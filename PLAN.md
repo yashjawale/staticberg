@@ -1,0 +1,488 @@
+# Staticberg implementation plan
+
+Status: implementation roadmap with agreed product constraints and approved portable-data scope. Storage mapping is proposed below; planned scope does not imply implemented support.
+
+## 1. Product definition
+
+Staticberg is a WordPress plugin for creating static websites with Gutenberg and publishing them without a production WordPress server.
+
+The repository contains editable source, not generated HTML. WordPress is the editing and build environment. Generated HTML is delivered as a downloadable ZIP or a deployment artifact.
+
+Primary uses:
+
+- Personal blogs and project sites.
+- GitHub-hosted projects whose contributors propose website changes through pull requests.
+- Documentation and wiki-like sites, including sites authored entirely in Markdown.
+
+Initial deployment target: GitHub Pages. Cloudflare Pages and other providers come later.
+
+## 2. Agreed decisions
+
+- Use one static export engine for WordPress downloads and automated builds.
+- Support FSE/block themes only.
+- Baseline: WordPress 7.1, PHP 8.5, and Twenty Twenty-Five (`twentytwentyfive`). The official WordPress PHP compatibility matrix lists PHP 8.5 as supported for WordPress 7.1 and it is the highest version listed at planning time. Use current stable patch releases within these lines and the current stable Twenty Twenty-Five release at initial setup, then pin exact versions/commits for development and CI; never use floating `latest` for repeatable builds. Broader/older PHP support is not an initial requirement.
+- Theme PHP may run at build time; published sites must not require PHP or WordPress.
+- Fail builds for broken required output; warn for unsupported functionality. Never silently omit content. Escalate an unsupported feature to an error if it prevents faithful export of required content.
+- Export supported site routes and their local dependencies only. Preserve external links and external asset URLs; do not crawl external pages, mirror external assets, or test arbitrary third-party endpoints. Report external dependencies.
+- Start with manual source import/export. Direct GitHub connection and PR creation are later features.
+- The repository is the authoritative published source; WordPress is an editing workspace. Changes in WordPress become authoritative only after source is exported and accepted into the repository.
+- Begin with empty-site imports; never automatically merge or overwrite conflicting workspace changes.
+- Keep generated HTML out of the source repository. GitHub Actions publishes a Pages artifact.
+- Store configuration and optional theme overrides in `.staticberg/`.
+- Store Gutenberg content and Markdown documents outside `.staticberg/`.
+- Store committed media and other public files in `public/`.
+- Reference the base theme by Git repository and pin its resolved commit.
+- Markdown documentation sections are configured explicitly and determine top-level navigation.
+- Markdown filenames determine slugs; other document metadata belongs in frontmatter.
+- Allow Markdown documents and Gutenberg content in the same site; reject route collisions. Markdown remains file-owned and read-only in the WordPress editor initially.
+- Exclude drafts, private/password-protected content, secrets, user accounts, and unnecessary personal information from default source export and public output.
+- Staticberg Studio is a future, separate packaging/orchestration project, not an MVP dependency.
+
+## 3. Delivery strategy: build vertical slices
+
+The main risk is trying to complete a source format, importer, exporter, theme system, CI environment, and Git UI before anything works.
+
+Instead, each milestone must produce a usable end-to-end result. Early milestones intentionally support a small subset of WordPress.
+
+Dependency order:
+
+```text
+One-page static export
+  → small multi-page export + ZIP
+  → portable source round-trip
+  → clean-environment rebuild
+  → GitHub Actions / Pages
+  → Markdown documentation
+  → direct GitHub collaboration
+  → Studio
+```
+
+Do not begin with a custom theme, generic deployment-provider framework, or Git synchronization. Use an existing block theme as the reference fixture.
+
+### Milestone 0 — Smallest working static export
+
+Goal: prove that normal WordPress rendering can produce a usable static page.
+
+Implement:
+
+- Minimal plugin scaffold and development WordPress environment.
+- Twenty Twenty-Five and a fixture site with a homepage, navigation, and a local image.
+- A build service that renders the homepage through WordPress's normal HTTP request lifecycle.
+- Collection of the local CSS, JavaScript, fonts, and images needed by that page.
+- Destination URL/base-path rewriting.
+- Static output directory and a downloadable ZIP through a minimal admin action.
+
+Keep this deliberately narrow: one page, one theme, no source import, no Git, no docs support.
+
+Acceptance:
+
+- Download the ZIP, unpack it, and serve it using a plain static HTTP server.
+- The page renders with its styles and image without contacting the authoring WordPress server.
+- It works at both `/` and a project prefix such as `/my-project/`.
+- The shared renderer does not depend on the ZIP packaging or admin UI.
+
+This milestone is an architectural spike. Record unsupported assets or rendering behavior instead of pretending arbitrary themes already work.
+
+### Milestone 1 — Useful WordPress-to-static exporter
+
+Goal: make the plugin useful even before repository reconstruction exists.
+
+Implement:
+
+- Explicit route discovery for published pages and posts; homepage and post index support.
+- Supported navigation and asset rewriting across multiple pages.
+- A route/output manifest, build diagnostics, and clear failures for missing required assets.
+- The same build service invoked by both an admin ZIP action and WP-CLI.
+- Temporary-output cleanup and protection against simultaneous builds colliding.
+- Basic exclusions for feeds, search, previews, admin, REST endpoints, and other unsupported routes until deliberately implemented.
+
+Acceptance:
+
+- A small blog with multiple posts and pages exports successfully.
+- Internal navigation stays within the published site.
+- CLI and admin builds have equivalent normalized output.
+- No generated files need to be committed anywhere.
+
+This is the first usable exporter, not yet the repository-backed MVP.
+
+### Milestone 2 — Portable source round-trip
+
+Goal: export editable source and reconstruct it in another WordPress installation.
+
+Implement:
+
+- Versioned source schema, validation, and a small documented fixture repository.
+- Source ZIP export and source-directory/ZIP import.
+- Stable Staticberg IDs independent of WordPress database IDs.
+- Published posts/pages with frontmatter and native block markup.
+- Media copying and portable references.
+- Site settings, selected theme, global styles, templates, template parts, and a narrowly supported navigation format.
+- Dependency records for the WordPress version, theme commit, and supported plugins.
+- Preflight validation before writes; staging and recovery behavior for partial imports.
+
+Initially import into a new/empty site. Reject conflicting existing content unless the user explicitly chooses a supported replacement operation. Do not imply automatic merging or deletion synchronization.
+
+Acceptance:
+
+- Export fixture site A; import into fresh site B; build B successfully.
+- Different database IDs and authoring URLs do not change public links or break blocks.
+- Repeated imports do not duplicate content or media.
+- Export → import → export produces equivalent normalized source.
+- Unsupported block attributes or site entities cause actionable diagnostics, not silent data loss.
+
+### Milestone 3 — Repository-backed MVP and GitHub Pages
+
+Goal: build and publish solely from committed source.
+
+Implement:
+
+- Repeatable build bootstrap: provision WordPress, install pinned dependencies, import source, invoke the shared exporter.
+- A documented CLI entry point and a sample GitHub Actions workflow.
+- Pages artifact upload and deployment; no generated-HTML commit.
+- Project-site base-path handling and explicit production URL configuration.
+- Link/asset validation and build logs suitable for CI.
+- Archives, pagination, RSS, sitemap, and 404 behavior as explicit supported features before advertising complete blog support.
+
+Acceptance:
+
+- A clean checkout builds without access to the original WordPress installation.
+- A source-only pull request can be validated without publishing or exposing deployment credentials.
+- A merge to the configured branch deploys to GitHub Pages.
+- The same source can instead be imported into WordPress and downloaded as an HTML ZIP.
+
+This is the repository-backed MVP. Direct GitHub integration inside WordPress is not required: users can manually export source, commit it, and use Actions.
+
+### Milestone 4 — Markdown documentation
+
+Goal: contributors maintain documentation using Markdown without needing WordPress.
+
+Implement:
+
+- Configured documentation sections and recursive Markdown discovery.
+- Frontmatter validation, nested routes, directory landing pages, navigation ordering, and sidebar generation.
+- Markdown parsing with a defined safe HTML/link policy.
+- Local Markdown link and image resolution, including `.md` links becoming published URLs.
+- A documented theme contract for document layouts and sidebars; one compatible reference theme.
+- Build-time transformation into content WordPress can render through the chosen theme.
+
+Acceptance:
+
+- A repository containing configuration, Markdown folders, and optional public assets builds without committed Gutenberg templates.
+- Section order controls top-level navigation.
+- Nested documents, code blocks, images, and relative links work under a GitHub project path.
+- Original Markdown remains the source of truth; generated WordPress content is not exported back as replacement HTML.
+
+Markdown documents are initially read-only in the WordPress editor and marked as generated from files. Mixed Markdown/Gutenberg sites are supported when this milestone lands. Do not promise lossless Markdown ↔ Gutenberg conversion.
+
+### Later milestones
+
+- GitHub repository connection, branch creation, source diff review, and PR submission.
+- Conflict detection before any automatic synchronization.
+- Additional publishing providers, search, forms, comments, and other static-compatible integrations.
+- Broader block-theme compatibility and supported plugin catalog.
+- Staticberg Studio: Dockerized multisite, curated dependencies, per-site repositories, and publishing configuration.
+
+## 4. Proposed source format
+
+### Gutenberg site
+
+```text
+.staticberg/
+  site.json
+  dependencies.lock.json
+  theme.json
+  templates/
+    single.html
+  parts/
+    header.html
+content/
+  posts/
+    hello-world.html
+  pages/
+    about.html
+public/
+  images/
+    profile.webp
+```
+
+Only include theme overrides that exist. The base theme comes from its declared dependency, not a duplicate copy of its files. The examples above show content/layout files; the complete metadata-file inventory and proposed entity representations are in section 13. Validate these representations in the portability spike before freezing the schema.
+
+Content example:
+
+```html
+---
+id: "a-stable-staticberg-id"
+title: "Hello world"
+slug: "hello-world"
+date: "2026-10-18T10:00:00Z"
+status: "published"
+---
+
+<!-- wp:paragraph -->
+<p>Hello from Staticberg.</p>
+<!-- /wp:paragraph -->
+```
+
+Use a real YAML/frontmatter parser with a restricted data schema. Define date/timezone semantics explicitly. Private/draft content is excluded from published output and should not be included in source export by default.
+
+### Markdown documentation site
+
+```text
+.staticberg/
+  site.json
+  dependencies.lock.json
+references/
+  index.md
+  configuration.md
+contributing/
+  index.md
+  development.md
+public/
+  images/
+```
+
+Illustrative configuration, not yet a frozen schema:
+
+```json
+{
+  "formatVersion": 1,
+  "site": {
+    "title": "Project documentation",
+    "language": "en-US",
+    "timezone": "UTC"
+  },
+  "theme": {
+    "repository": "https://github.com/example/docs-theme",
+    "ref": "<tag-or-commit>"
+  },
+  "docs": {
+    "sections": [
+      { "title": "References", "directory": "references" },
+      { "title": "Contributing", "directory": "contributing" }
+    ]
+  }
+}
+```
+
+Rules:
+
+- An ordered sections array controls navbar order.
+- Relative directories and filenames determine routes.
+- `index.md` represents its directory's landing page.
+- Frontmatter supports title, optional navigation label, order, and visibility.
+- Use a deterministic filename fallback when order is absent.
+- Validate duplicate routes, reserved paths, case collisions, and missing section landing pages.
+- Decide root-homepage selection explicitly; do not silently redirect the first section.
+- Lock files resolve requested dependency references to exact versions/commits.
+- Credentials, local authoring URLs, and WordPress database IDs do not belong in portable source.
+
+## 5. Internal architecture
+
+Start with modules inside one WordPress plugin, not separately published packages.
+
+| Module | Responsibility |
+| --- | --- |
+| Source schema | Parse, validate, normalize, and version portable source. |
+| WordPress adapter | Map source entities and IDs to WordPress state and back. |
+| Route planner | Enumerate supported output URLs and detect collisions. |
+| Renderer | Render routes through WordPress's normal request lifecycle. |
+| Asset collector/rewriter | Collect supported dependencies and rewrite links for the target URL. |
+| Build service | Coordinate a build and report results independently of its caller. |
+| Output packaging | Write directory output and ZIP downloads. |
+| Admin/CLI adapters | Permissions, progress, arguments, and presentation. |
+| CI bootstrap | Provision dependencies and invoke the same plugin commands. |
+
+The exporter starts from the current WordPress site. Import is an optional preceding step, not something required for every admin download.
+
+Keep deployment outside the renderer. Initially GitHub Actions handles uploading and publishing the completed directory.
+
+### Automated build environment
+
+- Start with a conventional workflow and a Docker Compose build environment; package a reusable GitHub Action only after the underlying flow works.
+- A build container supplies PHP, WordPress, WP-CLI, Staticberg, and a local HTTP server. A separate disposable database service is acceptable; an all-in-one image is not required.
+- Mount the checked-out source read-only where practical and use separate temporary workspace/output directories.
+- Bootstrap WordPress, install trusted pinned dependencies, import source, then invoke the plugin's WP-CLI build command. Do not directly execute an arbitrary plugin PHP file.
+- The CLI calls the same PHP build service as the admin ZIP action. ZIP packaging is optional and separate from rendering.
+- Upload the output directory using GitHub Pages artifact/deployment steps. The renderer has no GitHub-specific publishing logic.
+- Version the build environment and record its identity in build diagnostics. Keep it separate from the future Studio image.
+
+### Rendering decisions to validate early
+
+- Prefer actual HTTP rendering to calling individual content/template functions: themes rely on the complete request lifecycle.
+- Avoid long synchronous admin requests. The first spike may be synchronous, but useful multi-page exports need bounded batches or background execution.
+- CLI orchestration may render through a temporary local HTTP server. Do not assume all WordPress hosting allows shell execution; admin export must have a hosting-compatible path.
+- Use explicit WordPress route discovery rather than unbounded crawling. Inspect rendered resources to find required assets.
+- Use structured URL/HTML/CSS handling where possible, not blanket string replacements.
+- Copy supported local dependencies. Preserve external URLs without fetching or mirroring them; report external dependencies separately from missing local assets.
+- Keep builds isolated from authoring state. Do not change the live site's URL just to render for another destination.
+
+## 6. Portability risks to investigate
+
+These are acceptance gates, not details to defer until after UI work:
+
+1. Block attributes can contain attachment IDs, post IDs, navigation references, and absolute URLs. Define supported mappings and normalize them on export/import.
+2. Global styles, navigation, template parts, synced patterns, and fonts may live in database entities rather than theme files. Explicitly support or reject them.
+3. Theme PHP and dynamic blocks can render at build time, but features depending on authenticated requests, REST calls, AJAX, or a live backend will not work automatically.
+4. Responsive images, CSS URLs/imports, script dependencies, and inline configuration may retain authoring URLs.
+5. WordPress/plugin versions and external services affect reproducibility. Pin dependencies and distinguish semantic output equivalence from byte-identical ZIPs.
+6. Large sites need batching, bounded memory, timeouts, progress, cleanup, and actionable partial-failure reports.
+
+## 7. Security and trust boundaries
+
+- Check capabilities and nonces for admin actions; limit access to exported files and remove temporary artifacts.
+- Validate ZIP paths, extraction sizes, filenames, symlinks, and all configured relative paths against traversal and escaping allowed roots.
+- Importing configuration must not silently install or execute a referenced theme/plugin. Dependency installation is an explicit trusted operation.
+- Restrict renderer fetches to approved local resources and declared external policies; guard against SSRF and unsafe redirects.
+- Treat fork PR builds as untrusted code, including changes to theme references. Give them no secrets or deployment permissions and isolate their execution.
+- Never put GitHub tokens or provider credentials in the source format.
+- Do not claim that installing the plugin disables or secures the rest of WordPress. Studio guardrails are a separate concern.
+
+## 8. Testing and development setup
+
+Create the minimum tooling needed for each milestone:
+
+- Local disposable WordPress environment, initially using a straightforward container setup.
+- PHP dependency management/autoloading, coding standards, and unit tests.
+- Unit tests for schema validation, route mapping, URL rewriting, and ID mapping.
+- WordPress integration tests for import/export and site entities.
+- Fixture sites: tiny page, small blog, theme overrides, and later Markdown docs.
+- End-to-end tests against a static HTTP server with the authoring server unavailable.
+- Root-domain and `/project/` deployment cases.
+- Round-trip source comparisons and fresh-environment rebuild tests.
+
+Keep an example source repository/fixture alongside the implementation early. It serves as the format specification in executable form.
+
+## 9. Explicit initial exclusions
+
+- Classic themes, arbitrary plugin compatibility, and runtime PHP on the published site.
+- Automatic bidirectional Git sync or automatic conflict resolution.
+- Markdown/Gutenberg round-trip editing.
+- Authentication, commerce, native WordPress comments, and backend-dependent forms/search.
+- Multiple publishing-provider integrations and Studio orchestration.
+- Custom post types, arbitrary custom fields, multilingual plugins, and advanced block data bindings until explicitly supported.
+
+Wiki-like initially means documentation structure and navigation, not collaborative editing on the published static site.
+
+## 10. Immediate next work
+
+1. Create the plugin scaffold and a disposable WordPress development environment.
+2. Pin stable patch releases of WordPress 7.1 and PHP 8.5 plus a stable Twenty Twenty-Five version/commit, and create the tiny fixture site. If a dependency is unavailable or incompatible, report the blocker rather than changing the baseline silently.
+3. Implement one-page rendering, local assets, target URL rewriting, and ZIP packaging.
+4. Test the ZIP independently at root and project paths.
+5. Write down compatibility findings before expanding to multiple pages.
+
+Do not wait for the final source schema, Markdown support, GitHub API integration, or Studio to deliver this first working slice.
+
+## 11. Approved portable-data inventory
+
+This scope has been reviewed and accepted, but is not a requirement to implement everything in milestone 0. Milestones 2–3 introduce the approved core data; Markdown support arrives in milestone 4. Exact representations should be validated against the reference fixtures before freezing the schema.
+
+| Data | Proposed handling | Timing / limits |
+| --- | --- | --- |
+| Published posts and pages | Export title, stable Staticberg ID, slug, dates, excerpt, content, parent reference, template assignment, and supported ordering fields. | Milestone 2. Exclude revisions, autosaves, trash, drafts, private, scheduled, and password-protected content by default. |
+| Categories and tags | Export names, slugs, descriptions, category hierarchy, and content assignments using portable references. | Milestones 2–3. Category/tag archive rendering belongs to milestone 3. |
+| Authors | Export only explicitly approved public display name, public slug, optional public bio, and content attribution; represent authors separately from login accounts. | Proposed for milestone 2. No emails, login names, password hashes, roles, or account creation. Warn if a theme needs unsupported author-account data. Author archives are deferred. |
+| Media | Export public files needed by included content/design, with alt text, captions, descriptions, and portable content references. Preserve required responsive variants or regenerate them deterministically. | Milestone 2. Do not dump the entire media library or private/unreferenced uploads. Embedded metadata in original files may still need privacy review. |
+| Core site settings | Allowlist title, tagline, language, timezone, permalink structure, homepage/posts-page assignments, and supported pagination settings. | Milestone 2. No general database-options dump. Production destination URL is a build input, separate from the local authoring URL. |
+| Site identity assets | Export selected public logo/icon and their local assets. | Milestone 2. Normalize underlying attachment references. |
+| Theme dependency | Record repository, optional theme subdirectory, requested ref, and resolved commit. | Milestone 2. Reference baseline is Twenty Twenty-Five. Dependency installation requires trust. |
+| Templates and template parts | Export site-created/customized block markup and portable metadata, not unchanged base-theme files. | Milestone 2. Preserve assignments and rewrite supported references. |
+| Global styles | Export site-level `theme.json`-compatible overrides, including supported style-variation selections. | Milestone 2. Resolve into a portable representation, not a raw database row. |
+| Navigation | Export supported ordered links, labels, nested items, and portable content references. | Milestone 2. Preserve external URLs without crawling them. No classic-menu compatibility promise. |
+| Local fonts and design assets | Include files required by the selected theme/overrides, including supported locally installed fonts and backgrounds. | Milestone 2. External fonts remain external dependencies. Report unsupported font-library state. |
+| Synced patterns/reusable blocks | Detect and report references initially. Add explicit portable entities and remapping before claiming support; do not silently flatten or drop them. | Deferred beyond baseline milestone 2 unless the fixture requires them. Block export when an unresolved reference prevents reconstruction. |
+| Markdown documents and section navigation | Preserve original Markdown/frontmatter and configured directory structure. Generate WordPress content for rendering only. | Milestone 4. Never overwrite Markdown with generated block HTML on source export. |
+| Runtime/build dependencies | Record exact WordPress, theme, supported plugin, and Staticberg/build-tool versions. | Milestones 2–3. No arbitrary active-plugin directory export. |
+| Custom post types, custom taxonomies, arbitrary metadata, plugin tables/options, and block bindings | Unsupported until an explicit adapter/schema is added. Detect relevant use and report it. | Deferred. Never export all postmeta/options by default. |
+| Comments, accounts, credentials, sessions, analytics, caches, logs, and revision history | Exclude. | Not portable site source. |
+
+### Compatibility diagnostics
+
+- Error examples: a required local image is missing, two sources map to the same route, a required block reference cannot be reconstructed, a required page fails to render, or a supported internal link points to a missing exported target.
+- Warning examples: a search/form/comments feature requires a backend, an external font remains remotely hosted, or an unused installed plugin is outside the supported set.
+- Never claim a warning-only feature works statically. Reports must identify affected pages/blocks and suggest removing the feature or using a static-compatible alternative.
+- UI/CLI should distinguish unsupported data from intentionally excluded private data, without exposing private content in public CI logs.
+
+## 12. Implementation handoff
+
+- Begin with milestone 0 only; this document is not an instruction to implement all milestones at once.
+- Keep plugin modules simple and extend them as fixtures demonstrate the need. Avoid premature packages, provider abstractions, or Git APIs.
+- Implement the approved portable-data scope incrementally. Validate the proposed storage mapping below with round-trip fixtures before declaring the source schema stable.
+- Keep a short record of completed acceptance checks, known limitations, and any deviations from this plan.
+- Ask before changing agreed product constraints or substituting unavailable dependency targets.
+
+## 13. Proposed storage mapping — few files, clear ownership
+
+Use three shared JSON files, plus one optional native theme override file. Do not create a separate JSON file for every author, term, menu item, image, or template's metadata.
+
+```text
+.staticberg/
+  site.json                 # Human-maintained configuration and dependency requests
+  entities.json             # Shared portable records and asset metadata; omit if empty
+  dependencies.lock.json    # Exact resolved build/dependency versions
+  theme.json                # Optional native global-style overrides
+  templates/
+    single.html             # One file per customized template
+  parts/
+    header.html             # One file per customized template part
+content/
+  posts/
+    hello-world.html        # Frontmatter + native Gutenberg block markup
+  pages/
+    about.html
+references/
+  index.md                  # Original Markdown + frontmatter
+public/
+  images/
+    profile.webp
+  fonts/
+    example.woff2
+```
+
+For a minimal Markdown-only site, `site.json` and `dependencies.lock.json` can be the only files inside `.staticberg/`. Directly linked public files need no entity record unless they carry portable metadata or are referenced by entity ID. Existing theme templates provide the layout unless overridden.
+
+| Data part | Stored where | Representation / ownership |
+| --- | --- | --- |
+| Schema version and site settings | `.staticberg/site.json` | `formatVersion`, `site`, and an allowlisted routing/content configuration. Homepage/posts-page assignments use portable content references. |
+| Theme request | `.staticberg/site.json` | `theme`: repository, optional subdirectory, requested tag/commit. Do not bundle unchanged theme files. |
+| Supported plugin requests | `.staticberg/site.json` | A dependency list with source and requested version. No credentials or exported plugin directories. |
+| Resolved runtime/dependency versions | `.staticberg/dependencies.lock.json` | Exact WordPress/PHP patch versions, theme commit, plugin versions, Staticberg version, and versioned build-environment identity; integrity information where available. Tool-generated, committed, and changed only on explicit resolution/update. |
+| Posts and pages | `content/posts/*.html`, `content/pages/*.html` | One file per item, frontmatter plus native block markup. Frontmatter holds stable ID, title, slug, timestamps, excerpt, parent, template, authors, terms, featured media, and supported ordering fields. No separate metadata sidecars. |
+| Markdown content | Configured folders outside `.staticberg/`, e.g. `references/**/*.md` | Original Markdown/frontmatter; file path determines route. Do not duplicate generated content under `content/`. |
+| Documentation sections/navigation rules | `.staticberg/site.json` | Ordered `docs.sections` array, homepage choice, and supported sidebar rules. Document-specific label/order/visibility belongs in document frontmatter. Generated navigation is not committed separately. |
+| Categories and tags | `.staticberg/entities.json` | Grouped `categories` and `tags` records with stable IDs, slugs, descriptions, and parent references where applicable. Content frontmatter references their stable IDs. |
+| Public authors | `.staticberg/entities.json` | `authors` records with stable IDs and approved public profile fields only. Content references these records; no account credentials or login metadata. |
+| Navigation | `.staticberg/entities.json` | `navigation` records containing ordered, nested block-compatible items and supported presentation attributes. Internal targets use portable references; external targets retain URLs. Template block references resolve to these records. |
+| Media metadata | `.staticberg/entities.json` | `media` records keyed by portable IDs: relative public file path, alt text, caption, description, and required variant information. Files are not embedded in JSON. |
+| Media and other public files | `public/` | Actual images, fonts, downloads, and other included local assets. Preserve sensible paths; normalize imported upload references. Referenced files form the minimum export set. |
+| Logo and site icon selection | `.staticberg/site.json` | Portable media references under site identity settings; corresponding metadata lives in `entities.json` and bytes in `public/`. |
+| Customized template markup | `.staticberg/templates/<slug>.html` | Native Gutenberg template markup only. No separate per-template JSON file. |
+| Customized template-part markup | `.staticberg/parts/<slug>.html` | Native Gutenberg block markup only. |
+| Template/part metadata | `.staticberg/entities.json` | Small `templates` and `templateParts` catalogs keyed by slug; hold required title, supported post types, area, and other approved metadata. Paths follow the directory convention rather than duplicating markup. |
+| Global styles and supported variation selection | `.staticberg/theme.json` | Export resolved site-level overrides in native `theme.json` shape. Do not maintain a second competing copy in `site.json` or `entities.json`. |
+| Local fonts and design registrations | `.staticberg/theme.json` and `public/` | Supported declarations/URLs in theme settings/styles, bytes in `public/`. Unchanged assets provided by the pinned theme are not duplicated. |
+| Synced patterns | No baseline storage yet | Deferred. If supported later, define a dedicated block-markup representation and shared metadata without changing existing IDs; unresolved required references currently fail export/import. |
+| WordPress ID mappings, sync state, import journals | WordPress-local state or disposable build workspace | Never portable source. Reconstructed from stable source IDs as needed. |
+| Destination URL, logs, manifests, generated HTML/ZIP | Build inputs and output/workspace directories | Not committed site source. Keep private diagnostics out of public output artifacts. |
+
+### File-count and consistency rules
+
+- Use `site.json` for configuration, `entities.json` for shared content records, and the lock file for resolved dependencies. Avoid splitting these into many tiny files until real scale or conflict evidence justifies it.
+- Each shared JSON file includes its format version. Omit empty optional files and collections; do not generate placeholder directories.
+- Use stable keys and deterministic formatting/order to keep Git diffs small. Preserve semantic list order for navigation, section order, and other ordered data.
+- Define each datum in one authoritative place. For example, content stores author references, not duplicated author profiles.
+- Keep Gutenberg block-reference rewriting in the adapter. Never expose local WordPress numeric IDs as portable entity identifiers.
+- Portable media references use source paths/IDs and are rewritten during import/build; do not bake the editing environment's domain into source.
+- The exact portable reference syntax and full JSON schemas remain implementation details to validate in milestone 2. Document them before accepting external repositories as stable input.
+
+### Font handling
+
+- A dashboard font selection does not by itself determine whether a font is local or remote. Inspect the resulting registration and URLs.
+- Externally hosted fonts, including Google Fonts stylesheets/font URLs, stay external. Preserve their URLs without downloading them, and report the published site's network dependency.
+- Fonts installed locally through the WordPress Font Library, including Google Fonts downloaded by that library, are local assets. Export required font files under `public/` and their supported declarations in `.staticberg/theme.json`; rewrite URLs during import/build.
+- Fonts bundled with the pinned theme come from that dependency and are collected into static output as needed. Do not duplicate unchanged theme assets in source `public/`.
+- `.staticberg/theme.json` is a single optional file, not a directory: it uses WordPress's native schema and contains site-level overrides, not a copy of the base theme.
+
+### Baseline reference
+
+Official PHP compatibility matrix consulted for the baseline: https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/ (lists WordPress 7.1 with PHP 8.5 support).
