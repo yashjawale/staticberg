@@ -26,7 +26,7 @@ final class Renderer {
 	 */
 	public function render_homepage( ?string $request_url = null ): string {
 		$site_url   = home_url( '/' );
-		$target_url = null === $request_url ? $site_url : $request_url;
+		$target_url = $this->get_request_url( $request_url, $site_url );
 		$site_host  = wp_parse_url( $site_url, PHP_URL_HOST );
 		$site_port  = wp_parse_url( $site_url, PHP_URL_PORT );
 
@@ -72,5 +72,30 @@ final class Renderer {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Resolves the HTTP endpoint used to render the WordPress homepage.
+	 *
+	 * In wp-env, the CLI and web containers share a Docker network; the `wordpress` service alias
+	 * reaches the web container while `localhost:<published-port>` does not.
+	 *
+	 * @param string|null $request_url Explicit reachable endpoint, when supplied.
+	 * @param string|null $site_url    Configured public WordPress URL; defaults to home_url().
+	 * @return string HTTP endpoint.
+	 */
+	public function get_request_url( ?string $request_url = null, ?string $site_url = null ): string {
+		if ( null !== $request_url ) {
+			return $request_url;
+		}
+
+		$site_url = null === $site_url ? home_url( '/' ) : $site_url;
+		$host     = wp_parse_url( $site_url, PHP_URL_HOST );
+		if ( 'local' === wp_get_environment_type() && in_array( $host, array( 'localhost', '127.0.0.1' ), true ) ) {
+			$path = wp_parse_url( $site_url, PHP_URL_PATH );
+			return 'http://wordpress' . ( is_string( $path ) ? $path : '/' );
+		}
+
+		return $site_url;
 	}
 }

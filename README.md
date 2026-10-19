@@ -48,17 +48,27 @@ Commit `composer.lock` whenever development dependencies are resolved; do not us
 
 ## Current scope
 
-The plugin scaffold, pinned disposable environment, and block-theme fixture are in place. The first renderer now requests the homepage through WordPress's HTTP lifecycle and rejects failed, non-HTML, or empty responses. Asset collection, destination URL rewriting, static output, ZIP delivery, and end-to-end renderer tests remain to be implemented. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+Milestone 0 now renders the homepage through WordPress's HTTP lifecycle, collects same-site image, stylesheet, and script resources referenced by that page, rewrites same-site URLs for a destination base path, writes static output, and packages it as a ZIP. The admin download is capability- and nonce-protected. Compatibility remains intentionally limited to the fixture page; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
 
 ## Manually test the renderer
 
 With `wp-env` running and **Staticberg Fixture** active, invoke the renderer through WP-CLI:
 
 ```sh
-npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_homepage("http://host.docker.internal:8890/"); echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
+npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_homepage(); echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
 ```
 
-The output should report non-zero bytes and `fixture=found`. The explicit URL is needed because the wp-env CLI container cannot reach the host-published site URL through `localhost`; ordinary installations can omit the argument and use the configured WordPress homepage URL.
+The output should report non-zero bytes and `fixture=found`. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL.
+
+## Manually test a static ZIP
+
+1. In WordPress, open **Tools → Staticberg Export** and enter `http://localhost:8765/` as the destination URL. Download the ZIP.
+2. Unpack it and serve the extracted directory with `python3 -m http.server 8765 --directory /path/to/extracted-site`.
+3. Open <http://localhost:8765/>. Confirm the fixture page is styled and its SVG loads.
+4. Repeat with destination `http://localhost:8765/my-project/`, unpack the ZIP into a `my-project/` subdirectory under the server root, and open <http://localhost:8765/my-project/>.
+5. Stop `wp-env` and reload both static URLs. The page and copied local assets should remain available without the authoring WordPress server.
+
+The renderer can also be invoked directly with `wp eval`; the ZIP packaging and admin page are separate adapters around the shared build service.
 
 ## Manual scaffold smoke test
 

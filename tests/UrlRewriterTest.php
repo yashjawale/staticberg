@@ -1,0 +1,41 @@
+<?php
+/**
+ * Tests static destination URL rewriting.
+ *
+ * @package Staticberg\Tests
+ */
+
+namespace Staticberg\Tests;
+
+use PHPUnit\Framework\TestCase;
+use Staticberg\UrlRewriter;
+
+/**
+ * Verifies local URL rewriting at root and project paths.
+ */
+final class UrlRewriterTest extends TestCase {
+	/**
+	 * Confirms same-site URLs are rewritten for a project prefix and external links remain intact.
+	 */
+	public function test_rewrites_local_and_preserves_external_urls(): void {
+		$html = '<html><body><a href="http://author.test/about/">About</a><img src="/wp-content/image.svg" srcset="/small.png 1x, https://cdn.test/large.png 2x"><script>const asset = "http://author.test/wp-includes/js/example.js";</script><a href="https://external.test/">External</a></body></html>';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://pages.test/my-project/' );
+
+		$this->assertStringContainsString( 'https://pages.test/my-project/about/', $rewritten );
+		$this->assertStringContainsString( 'https://pages.test/my-project/wp-content/image.svg', $rewritten );
+		$this->assertStringContainsString( 'https://pages.test/my-project/small.png 1x', $rewritten );
+		$this->assertStringContainsString( 'https://pages.test/my-project/wp-includes/js/example.js', $rewritten );
+		$this->assertStringContainsString( 'https://cdn.test/large.png 2x', $rewritten );
+		$this->assertStringContainsString( 'https://external.test/', $rewritten );
+	}
+
+	/**
+	 * Confirms a root-domain destination does not retain the authoring origin.
+	 */
+	public function test_rewrites_local_urls_for_root_destination(): void {
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( '<img src="http://author.test/uploads/image.png">', 'http://author.test/', 'https://static.test/' );
+
+		$this->assertStringContainsString( 'https://static.test/uploads/image.png', $rewritten );
+	}
+}

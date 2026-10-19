@@ -544,3 +544,12 @@ These rules apply from milestone 0. Add the corresponding tooling as part of sca
 - Record completed checks, known limitations, and agreed deviations in the plan or linked documentation. Do not mark deferred support as implemented.
 - Explain non-obvious decisions and public contracts in comments/docblocks; avoid narrating obvious code. Use small decision notes for significant architectural changes rather than burying them in implementation comments.
 - Never silently change agreed constraints or overwrite unrelated work. Ask when a compatibility finding requires changing the baseline, source format, or product scope.
+
+## 15. Milestone 0 implementation record
+
+- Implemented the singleton renderer, which fetches the homepage through WordPress's HTTP lifecycle and rejects failed, unsuccessful, non-HTML, or empty responses. In local wp-env, it routes through the Docker `wordpress` alias while preserving the configured site Host header.
+- Implemented same-site asset collection for rendered-page images, stylesheets, scripts, source sets, and WordPress asset URLs embedded in inline style/script content. Assets are copied into a private build directory; unsafe paths and failed required local requests fail the build. External resources are not fetched.
+- Implemented same-site HTML URL rewriting, static `index.html` output, ZIP packaging, and a `manage_options` admin download action protected by a nonce. The build service is independent of the admin and ZIP adapters.
+- Manual acceptance verified with the running WordPress 7.1/PHP 8.4 wp-env fixture: admin action returned a ZIP containing `index.html`, fixture SVG, and local WordPress CSS/JS. The extracted output served over plain HTTP at `/` and `/my-project/`; page, stylesheet, and image requests returned 200, and the page contained no authoring-server URL.
+- Automated checks: PHP lint, PHPCS, and PHPUnit pass. PHPUnit covers singleton lifecycle, stable renderer error codes, and root/project URL rewriting. End-to-end rendering/build/ZIP/static-server verification is currently a documented manual check rather than an automated test suite.
+- Deliberate limit: compatibility is proven only against the one-page fixture. This is not a claim of arbitrary block-theme support; custom/dynamic assets and backend-dependent behavior still require explicit detection/diagnostics before broad compatibility is advertised.

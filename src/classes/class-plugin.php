@@ -18,5 +18,7 @@ final class Plugin {
 	/**
 	 * Registers plugin integrations.
 	 */
-	public function init(): void {}
+	public function init(): void {
+		Admin::get_instance()->init();
+	}
 }
