@@ -13,7 +13,7 @@ npm ci
 npm run env:start
 ```
 
-Open <http://localhost:8890> (admin / password). `wp-env` mounts and activates Staticberg and installs the `staticberg-fixture` theme. Activate that theme from Appearance → Themes. The first run downloads the required Docker images and WordPress core.
+Open <http://localhost:8890> (admin / password). `wp-env` mounts and activates Staticberg; WordPress 7.1 includes Twenty Twenty-Five. Seed the fixture homepage and activate that theme with `npm run env:fixture`. The first run downloads the required Docker images and WordPress core.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
@@ -52,19 +52,19 @@ Milestone 0 now renders the homepage through WordPress's HTTP lifecycle, collect
 
 ## Manually test the renderer
 
-With `wp-env` running and **Staticberg Fixture** active, invoke the renderer through WP-CLI:
+With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:
 
 ```sh
 npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_homepage(); echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
 ```
 
-The output should report non-zero bytes and `fixture=found`. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL.
+The output should report non-zero bytes and `fixture=found`. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL. The `npm run env:fixture` setup is idempotent and creates the homepage content with a local plugin-hosted SVG.
 
 ## Manually test a static ZIP
 
 1. In WordPress, open **Tools → Staticberg Export** and enter `http://localhost:8765/` as the destination URL. Download the ZIP.
 2. Unpack it and serve the extracted directory with `python3 -m http.server 8765 --directory /path/to/extracted-site`.
-3. Open <http://localhost:8765/>. Confirm the fixture page is styled and its SVG loads.
+3. Open <http://localhost:8765/>. Confirm the Twenty Twenty-Five page is styled and its SVG loads.
 4. Repeat with destination `http://localhost:8765/my-project/`, unpack the ZIP into a `my-project/` subdirectory under the server root, and open <http://localhost:8765/my-project/>.
 5. Stop `wp-env` and reload both static URLs. The page and copied local assets should remain available without the authoring WordPress server.
 
@@ -74,7 +74,7 @@ The renderer can also be invoked directly with `wp eval`; the ZIP packaging and 
 
 1. Run Composer install as described above, then `npm ci` and `npm run env:start`.
 2. Open <http://localhost:8890> and sign in as admin / password.
-3. Activate **Staticberg Fixture** under Appearance → Themes, then visit the homepage. The fixture template includes a local SVG and a posts query.
-4. Confirm the page and image load. This only tests plugin loading and the theme fixture—not the Milestone 0 static ZIP acceptance test.
+3. Run `npm run env:fixture`, then visit the homepage. The fixture content includes a navigation block and a local SVG, rendered with Twenty Twenty-Five.
+4. Confirm the page and image load. This only tests plugin loading and fixture rendering—not the Milestone 0 static ZIP acceptance test.
 
 Stop the environment with `npm run env:stop`. `wp-env` keeps its local database and uploads unless explicitly cleaned with `npx wp-env clean all`.

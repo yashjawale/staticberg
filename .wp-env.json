@@ -5,9 +5,6 @@
 	"plugins": [
 		"."
 	],
-	"themes": [
-		"./fixtures/theme"
-	],
 	"testsEnvironment": false,
 	"port": 8890
 }

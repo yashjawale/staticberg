@@ -10,6 +10,7 @@
 	"scripts": {
 		"build": "node ./scripts/build.mjs",
 		"env:start": "wp-env start",
+		"env:fixture": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/fixtures/seed.php",
 		"env:stop": "wp-env stop",
 		"env:logs": "wp-env logs"
 	}
