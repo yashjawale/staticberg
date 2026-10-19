@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/wp/7.1/theme.json",
+	"version": 3,
+	"settings": {
+		"appearanceTools": true
+	},
+	"styles": {
+		"color": {
+			"background": "#ffffff",
+			"text": "#202124"
+		},
+		"typography": {
+			"fontFamily": "system-ui, sans-serif"
+		}
+	}
+}

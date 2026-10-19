@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title">
+	<title id="title">Blue hills beneath a yellow sun</title>
+	<rect width="640" height="360" fill="#d9efff"/>
+	<circle cx="500" cy="90" r="42" fill="#ffc857"/>
+	<path d="M0 290 180 100l180 190z" fill="#4a8fbd"/>
+	<path d="m180 290 190-220 270 220z" fill="#286789"/>
+	<path d="M0 290h640v70H0z" fill="#173f5f"/>
+</svg>
