@@ -48,7 +48,17 @@ Commit `composer.lock` whenever development dependencies are resolved; do not us
 
 ## Current scope
 
-The plugin scaffold, pinned disposable environment, block-theme fixture, and initial PHP checks are in place. The static renderer, asset collection, URL rewriting, export ZIP action, and exporter-specific tests remain to be implemented. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+The plugin scaffold, pinned disposable environment, and block-theme fixture are in place. The first renderer now requests the homepage through WordPress's HTTP lifecycle and rejects failed, non-HTML, or empty responses. Asset collection, destination URL rewriting, static output, ZIP delivery, and end-to-end renderer tests remain to be implemented. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+
+## Manually test the renderer
+
+With `wp-env` running and **Staticberg Fixture** active, invoke the renderer through WP-CLI:
+
+```sh
+npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_homepage("http://host.docker.internal:8890/"); echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
+```
+
+The output should report non-zero bytes and `fixture=found`. The explicit URL is needed because the wp-env CLI container cannot reach the host-published site URL through `localhost`; ordinary installations can omit the argument and use the configured WordPress homepage URL.
 
 ## Manual scaffold smoke test
 
