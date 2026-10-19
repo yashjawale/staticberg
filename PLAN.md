@@ -20,7 +20,7 @@ Initial deployment target: GitHub Pages. Cloudflare Pages and other providers co
 
 - Use one static export engine for WordPress downloads and automated builds.
 - Support FSE/block themes only.
-- Baseline: WordPress 7.1, PHP 8.5, and Twenty Twenty-Five (`twentytwentyfive`). The official WordPress PHP compatibility matrix lists PHP 8.5 as supported for WordPress 7.1 and it is the highest version listed at planning time. Use current stable patch releases within these lines and the current stable Twenty Twenty-Five release at initial setup, then pin exact versions/commits for development and CI; never use floating `latest` for repeatable builds. Broader/older PHP support is not an initial requirement.
+- Baseline: WordPress 7.1, PHP 8.4 or newer, and Twenty Twenty-Five (`twentytwentyfive`). PHP 8.4 is the minimum supported development/runtime version; test against it and the selected current PHP release. Use current stable patch releases within these lines and the current stable Twenty Twenty-Five release at initial setup, then pin exact versions/commits for development and CI; never use floating `latest` for repeatable builds. Broader/older PHP support is not an initial requirement.
 - Theme PHP may run at build time; published sites must not require PHP or WordPress.
 - Fail builds for broken required output; warn for unsupported functionality. Never silently omit content. Escalate an unsupported feature to an error if it prevents faithful export of required content.
 - Export supported site routes and their local dependencies only. Preserve external links and external asset URLs; do not crawl external pages, mirror external assets, or test arbitrary third-party endpoints. Report external dependencies.
@@ -366,7 +366,7 @@ Wiki-like initially means documentation structure and navigation, not collaborat
 ## 10. Immediate next work
 
 1. Create the plugin scaffold and a disposable WordPress development environment.
-2. Pin stable patch releases of WordPress 7.1 and PHP 8.5 plus a stable Twenty Twenty-Five version/commit, and create the tiny fixture site. If a dependency is unavailable or incompatible, report the blocker rather than changing the baseline silently.
+2. Pin stable patch releases of WordPress 7.1 and PHP 8.4 plus a stable Twenty Twenty-Five version/commit, and create the tiny fixture site. If a dependency is unavailable or incompatible, report the blocker rather than changing the baseline silently.
 3. Implement one-page rendering, local assets, target URL rewriting, and ZIP packaging.
 4. Test the ZIP independently at root and project paths.
 5. Write down compatibility findings before expanding to multiple pages.
@@ -485,7 +485,7 @@ For a minimal Markdown-only site, `site.json` and `dependencies.lock.json` can b
 
 ### Baseline reference
 
-Official PHP compatibility matrix consulted for the baseline: https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/ (lists WordPress 7.1 with PHP 8.5 support).
+Official PHP compatibility matrix consulted for the baseline: https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/ (WordPress 7.1 supports the selected PHP baseline).
 
 ## 14. Coding standards and contribution rules
 
@@ -494,7 +494,7 @@ These rules apply from milestone 0. Add the corresponding tooling as part of sca
 ### PHP and WordPress conventions
 
 - Follow WordPress Coding Standards, enforced with PHP_CodeSniffer and `wp-coding-standards/wpcs` through a committed `phpcs.xml.dist`. Use the `WordPress` ruleset; document narrowly scoped exceptions rather than disabling checks project-wide.
-- Use the `Staticberg` PHP namespace for classes in `src/classes/` and Composer classmap autoloading. Name class files `class-<class-name>.php` and trait files `trait-<trait-name>.php`, using lowercase hyphenated names. Put shared traits in `src/traits/`. Keep the root `staticberg.php` plugin bootstrap small.
+- Use the `Staticberg` PHP namespace for classes in `src/classes/` and Composer classmap autoloading. Name class files `class-<lowercase-class-name>.php` and trait files `trait-<lowercase-trait-name>.php`, matching the WordPress filename sniff. Put shared traits in `src/traits/`. Keep the root `staticberg.php` plugin bootstrap small.
 - Use Composer's generated `vendor/autoload.php` from the plugin bootstrap. Do not implement a custom autoloader or manually require individual class files. Composer's classmap must include `src/classes/` and `src/traits/`.
 - Prefix global functions, hook names, options, transients, and other shared identifiers with `staticberg_` (or `staticberg/` for deliberately namespaced hook names). Namespace classes rather than prefixing every class name.
 - Use WordPress-style method/variable naming and explicit visibility. Add parameter, property, and return types where accurate; document structured array shapes and non-obvious contracts with PHPDoc. Avoid `mixed` and untyped data where a clear contract is available.

@@ -2,6 +2,10 @@
 <ruleset name="Staticberg">
 	<description>WordPress coding standards for Staticberg.</description>
 	<rule ref="WordPress" />
+	<!-- PHPUnit discovers *Test.php files; exclude only those from the class- prefix filename rule. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>tests/*Test.php</exclude-pattern>
+	</rule>
 	<file>staticberg.php</file>
 	<file>src</file>
 	<file>tests</file>

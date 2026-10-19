@@ -1,5 +1,6 @@
 /vendor/
-/wordpress/
+/node_modules/
+/.wp-env/
 /build/
 /.env
 /.phpunit.cache/

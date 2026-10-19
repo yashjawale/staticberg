@@ -4,17 +4,38 @@ Staticberg is a WordPress plugin that builds downloadable static sites. The acti
 
 ## Development environment
 
-The disposable environment is pinned to WordPress 7.1.0, PHP 8.5, and MariaDB 11.4.5. Start it with:
+The disposable `wp-env` environment is pinned to WordPress 7.1 and PHP 8.4. `wp-env` currently selects its own MariaDB LTS image. The environment requires Docker and Node.js. Use [nvm](https://github.com/nvm-sh/nvm) to select the project version, then install the locked JavaScript tools and start it:
 
 ```sh
-docker compose up -d
+nvm install
+nvm use
+npm ci
+npm run env:start
 ```
 
-Open <http://localhost:8080>. Activate **Staticberg** in Plugins. The theme fixture directory is mounted as `staticberg-fixture`; activate it through Appearance → Themes. The first run requires Docker to pull the pinned images.
+Open <http://localhost:8890> (admin / password). `wp-env` mounts and activates Staticberg and installs the `staticberg-fixture` theme. Activate that theme from Appearance → Themes. The first run downloads the required Docker images and WordPress core.
 
-The plugin bootstrap requires Composer's generated autoloader. Run `composer install` from the repository root before activating the plugin (this requires PHP 8.5 and Composer on the host).
+The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
-Install development dependencies on a PHP 8.5 host with Composer:
+```sh
+docker run --rm -v "$PWD":/app -w /app composer:2.8.12 install
+```
+
+Alternatively, on Ubuntu/Debian install the local tools with `sudo apt install php8.4-cli php8.4-xml composer` (`php8.4-xml` provides DOM and XMLReader), then run `composer install`.
+
+## Build the plugin
+
+Run `npm run build` to create an installable plugin directory at `build/staticberg/`. This packages the plugin bootstrap, uninstall handler, source classes/traits, README, and Composer's optimized production autoloader; it does not include development dependencies or the fixture theme. The build requires the Node version in `.nvmrc`, Composer on `PATH`, and PHP 8.4+. It installs production dependencies in a staging directory and leaves the development vendor tree untouched. The `build/` output is generated and must not be committed.
+
+Run the project checks with Composer in the same pinned container:
+
+```sh
+docker run --rm -v "$PWD":/app -w /app composer:2.8.12 run-script lint
+docker run --rm -v "$PWD":/app -w /app composer:2.8.12 run-script cs
+docker run --rm -v "$PWD":/app -w /app composer:2.8.12 run-script test
+```
+
+Install development dependencies on a PHP 8.4+ host with Composer:
 
 ```sh
 composer install
@@ -27,14 +48,13 @@ Commit `composer.lock` whenever development dependencies are resolved; do not us
 
 ## Current scope
 
-The plugin scaffold, pinned disposable environment, and block-theme fixture are in progress. The renderer, asset collection, URL rewriting, ZIP action, and automated checks remain to be implemented. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+The plugin scaffold, pinned disposable environment, block-theme fixture, and initial PHP checks are in place. The static renderer, asset collection, URL rewriting, export ZIP action, and exporter-specific tests remain to be implemented. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
 
 ## Manual scaffold smoke test
 
-1. Run `composer install`, then `docker compose up -d`.
-2. Complete the WordPress setup at <http://localhost:8080>.
-3. In Plugins, activate **Staticberg**. This currently only verifies plugin loading; there is no export UI yet.
-4. In Appearance → Themes, activate **Staticberg Fixture**. Create/select a navigation menu in the Site Editor and visit the homepage. The fixture template includes a local SVG and a posts query.
-5. Confirm the page and image load. This is only a WordPress/theme fixture smoke test—not the Milestone 0 static ZIP acceptance test.
+1. Run Composer install as described above, then `npm ci` and `npm run env:start`.
+2. Open <http://localhost:8890> and sign in as admin / password.
+3. Activate **Staticberg Fixture** under Appearance → Themes, then visit the homepage. The fixture template includes a local SVG and a posts query.
+4. Confirm the page and image load. This only tests plugin loading and the theme fixture—not the Milestone 0 static ZIP acceptance test.
 
-Stop the services with `docker compose down`. The named database and WordPress volumes are retained; `docker compose down -v` deletes those local test databases and uploads.
+Stop the environment with `npm run env:stop`. `wp-env` keeps its local database and uploads unless explicitly cleaned with `npx wp-env clean all`.

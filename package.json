@@ -1,0 +1,16 @@
+{
+	"name": "staticberg",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Staticberg WordPress plugin and development tools.",
+	"license": "GPL-2.0-or-later",
+	"devDependencies": {
+		"@wordpress/env": "11.16.0"
+	},
+	"scripts": {
+		"build": "node ./scripts/build.mjs",
+		"env:start": "wp-env start",
+		"env:stop": "wp-env stop",
+		"env:logs": "wp-env logs"
+	}
+}
