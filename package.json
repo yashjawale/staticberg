@@ -12,7 +12,6 @@
 		"@wordpress/env": "11.16.0",
 		"@wordpress/i18n": "^6.30.0",
 		"@wordpress/scripts": "^36.1.0",
-		"@wordpress/ui": "^0.24.0",
 		"typescript": "^6.0.3"
 	},
 	"scripts": {

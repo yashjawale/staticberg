@@ -1,7 +1,13 @@
-import { Notice } from '@wordpress/components';
+import {
+	Button,
+	Card,
+	CardBody,
+	Flex,
+	Notice,
+	TextControl,
+} from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Button, Card, InputControl, Stack } from '@wordpress/ui';
 
 declare global {
 	interface Window {
@@ -34,14 +40,10 @@ export function ExportApp() {
 	}
 
 	return (
-		<Card.Root className="staticberg-export-card">
-			<Card.Header>
-				<Card.Title>
-					{ __( 'Staticberg Export', 'staticberg' ) }
-				</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<Stack direction="column" gap="md">
+		<Card className="staticberg-export-card">
+			<CardBody>
+				<h1>{ __( 'Staticberg Export', 'staticberg' ) }</h1>
+				<Flex direction="column" gap={ 4 } align="stretch">
 					<p>
 						{ __(
 							'Build a static copy of your homepage and download it as a ZIP file.',
@@ -68,8 +70,8 @@ export function ExportApp() {
 							name="_wpnonce"
 							value={ window.staticbergAdmin.nonce }
 						/>
-						<Stack direction="column" gap="md" align="stretch">
-							<InputControl
+						<Flex direction="column" gap={ 4 } align="stretch">
+							<TextControl
 								className="staticberg-destination-control"
 								label={ __(
 									'Published destination URL',
@@ -83,23 +85,23 @@ export function ExportApp() {
 									'staticberg'
 								) }
 								required
-								onValueChange={ ( value ) => {
+								onChange={ ( value ) => {
 									setDestination( value );
 									setError( '' );
 								} }
 							/>
 							<div className="staticberg-export-submit">
-								<Button type="submit">
+								<Button variant="primary" type="submit">
 									{ __(
 										'Build and download ZIP',
 										'staticberg'
 									) }
 								</Button>
 							</div>
-						</Stack>
+						</Flex>
 					</form>
-				</Stack>
-			</Card.Content>
-		</Card.Root>
+				</Flex>
+			</CardBody>
+		</Card>
 	);
 }
