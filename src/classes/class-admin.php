@@ -190,6 +190,14 @@ final class Admin {
 	 * @param string $error_code Allowlisted error code displayed by the admin UI.
 	 */
 	private function redirect_with_export_error( string $error_code ): void {
+		if ( wp_is_json_request() ) {
+			$status = 'invalid_url' === $error_code ? 400 : 500;
+			wp_send_json_error(
+				array( 'message' => $this->get_export_error_message( $error_code ) ),
+				$status
+			);
+		}
+
 		$url = add_query_arg(
 			array(
 				'page'                    => 'staticberg-export',
@@ -204,13 +212,16 @@ final class Admin {
 	/**
 	 * Gets a translated message for a recognized export error query parameter.
 	 *
+	 * @param string $error_code Error code to convert to a translated message.
 	 * @return string Error message, or an empty string when no known error is present.
 	 */
-	private function get_export_error_message(): string {
-		// This only reads a display code from the GET query; it does not perform an action.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$error_code = isset( $_GET['staticberg_export_error'] ) ? sanitize_key( wp_unslash( $_GET['staticberg_export_error'] ) ) : '';
-		$messages   = array(
+	private function get_export_error_message( string $error_code = '' ): string {
+		if ( '' === $error_code ) {
+			// This only reads a display code from the GET query; it does not perform an action.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$error_code = isset( $_GET['staticberg_export_error'] ) ? sanitize_key( wp_unslash( $_GET['staticberg_export_error'] ) ) : '';
+		}
+		$messages = array(
 			'invalid_url'         => __( 'Enter a valid HTTP or HTTPS destination URL.', 'staticberg' ),
 			'temporary_directory' => __( 'A temporary build location could not be created. Please try again.', 'staticberg' ),
 			'build_failed'        => __( 'The static export could not be built. Check that the homepage can be rendered, then try again.', 'staticberg' ),

@@ -6,7 +6,7 @@ import {
 	Notice,
 	TextControl,
 } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 declare global {
@@ -22,21 +22,68 @@ declare global {
 export function ExportApp() {
 	const [ destination, setDestination ] = useState( '' );
 	const [ error, setError ] = useState( window.staticbergAdmin.error );
+	const [ isSubmitting, setIsSubmitting ] = useState( false );
+	const isSubmittingRef = useRef( false );
 
-	function handleSubmit( event: { preventDefault: () => void } ): void {
+	async function handleSubmit( event: {
+		preventDefault: () => void;
+		currentTarget: HTMLFormElement;
+	} ): Promise< void > {
+		event.preventDefault();
+		if ( isSubmittingRef.current ) {
+			return;
+		}
 		try {
 			const url = new URL( destination );
 			if ( ! [ 'http:', 'https:' ].includes( url.protocol ) ) {
 				throw new Error( 'Invalid protocol' );
 			}
 		} catch {
-			event.preventDefault();
 			setError(
 				__(
 					'Enter a valid HTTP or HTTPS destination URL.',
 					'staticberg'
 				)
 			);
+			return;
+		}
+
+		setError( '' );
+		isSubmittingRef.current = true;
+		setIsSubmitting( true );
+		try {
+			const response = await fetch( event.currentTarget.action, {
+				method: 'POST',
+				body: new FormData( event.currentTarget ),
+				credentials: 'same-origin',
+				headers: { Accept: 'application/json' },
+			} );
+			if ( ! response.ok ) {
+				const result = await response.json();
+				throw new Error(
+					result?.data?.message ||
+						__(
+							'The export failed. Please try again.',
+							'staticberg'
+						)
+				);
+			}
+
+			const downloadUrl = URL.createObjectURL( await response.blob() );
+			const link = document.createElement( 'a' );
+			link.href = downloadUrl;
+			link.download = 'staticberg-export.zip';
+			link.click();
+			window.setTimeout( () => URL.revokeObjectURL( downloadUrl ), 1000 );
+		} catch ( caughtError ) {
+			setError(
+				caughtError instanceof Error
+					? caughtError.message
+					: __( 'The export failed. Please try again.', 'staticberg' )
+			);
+		} finally {
+			isSubmittingRef.current = false;
+			setIsSubmitting( false );
 		}
 	}
 
@@ -92,11 +139,17 @@ export function ExportApp() {
 								} }
 							/>
 							<div className="staticberg-export-submit">
-								<Button variant="primary" type="submit">
-									{ __(
-										'Build and download ZIP',
-										'staticberg'
-									) }
+								<Button
+									variant="primary"
+									type="submit"
+									disabled={ isSubmitting }
+								>
+									{ isSubmitting
+										? __( 'Building export…', 'staticberg' )
+										: __(
+												'Build and download ZIP',
+												'staticberg'
+											) }
 								</Button>
 							</div>
 						</Flex>
