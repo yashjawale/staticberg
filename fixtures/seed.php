@@ -1,6 +1,6 @@
 <?php
 /**
- * Seeds the disposable wp-env site with a Twenty Twenty-Five homepage fixture.
+ * Selects the default posts homepage and Twenty Twenty-Five for wp-env.
  *
  * Run through WP-CLI with `npm run env:fixture` after starting wp-env.
  *
@@ -8,7 +8,7 @@
  */
 
 /**
- * Activates Twenty Twenty-Five and idempotently creates the one-page fixture.
+ * Activates Twenty Twenty-Five and restores WordPress's default homepage mode.
  */
 function staticberg_seed_fixture(): void {
 	$theme = wp_get_theme( 'twentytwentyfive' );
@@ -17,49 +17,21 @@ function staticberg_seed_fixture(): void {
 	}
 
 	switch_theme( 'twentytwentyfive' );
+	update_option( 'show_on_front', 'posts' );
+	update_option( 'page_on_front', 0 );
 
-	$image_url = plugins_url( 'assets/fixture.svg', __FILE__ );
-	$content   = <<<'STATICBERG_FIXTURE'
-<!-- wp:navigation {"overlayMenu":"never","layout":{"type":"flex","justifyContent":"left"}} -->
-<!-- wp:navigation-link {"label":"Home","url":"/","kind":"custom"} /-->
-<!-- wp:navigation-link {"label":"Fixture image","url":"#fixture-image","kind":"custom"} /-->
-<!-- /wp:navigation -->
-<!-- wp:heading {"level":1} -->
-<h1 class="wp-block-heading">Staticberg fixture</h1>
-<!-- /wp:heading -->
-<!-- wp:paragraph -->
-<p>A one-page export fixture rendered with Twenty Twenty-Five.</p>
-<!-- /wp:paragraph -->
-<!-- wp:heading {"level":2,"anchor":"fixture-image"} -->
-<h2 class="wp-block-heading" id="fixture-image">Local image</h2>
-<!-- /wp:heading -->
-<!-- wp:image {"sizeSlug":"large"} -->
-<figure class="wp-block-image size-large"><img src="__STATICBERG_FIXTURE_IMAGE__" alt="A simple blue landscape illustration" /></figure>
-<!-- /wp:image -->
-STATICBERG_FIXTURE;
-	$content   = str_replace( '__STATICBERG_FIXTURE_IMAGE__', esc_url( $image_url ), $content );
-
-	$page = get_page_by_path( 'staticberg-fixture-home', OBJECT, 'page' );
-	$post = array(
-		'post_title'   => 'Staticberg fixture',
-		'post_name'    => 'staticberg-fixture-home',
-		'post_status'  => 'publish',
-		'post_type'    => 'page',
-		'post_content' => $content,
-	);
-	if ( $page instanceof WP_Post ) {
-		$post['ID'] = $page->ID;
+	$fixture_page = get_page_by_path( 'staticberg-fixture-home', OBJECT, 'page' );
+	if ( $fixture_page instanceof WP_Post ) {
+		wp_delete_post( $fixture_page->ID, true );
+		if ( 'Staticberg fixture' === get_option( 'blogname' ) ) {
+			update_option( 'blogname', 'staticberg' );
+		}
 	}
 
-	$page_id = wp_insert_post( $post, true );
-	if ( is_wp_error( $page_id ) ) {
-		WP_CLI::error( 'The Staticberg fixture homepage could not be created.' );
-	}
+	require_once __DIR__ . '/seed-content.php';
+	staticberg_seed_content_fixtures();
 
-	update_option( 'show_on_front', 'page' );
-	update_option( 'page_on_front', (int) $page_id );
-	update_option( 'blogname', 'Staticberg fixture' );
-	WP_CLI::success( 'Twenty Twenty-Five is active and the Staticberg homepage fixture is ready.' );
+	WP_CLI::success( 'Twenty Twenty-Five is active and WordPress’s default posts homepage is selected.' );
 }
 
 staticberg_seed_fixture();
