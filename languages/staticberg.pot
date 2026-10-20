@@ -1,0 +1,72 @@
+# Copyright (C) 2026 Staticberg contributors
+msgid ""
+msgstr ""
+"Project-Id-Version: Staticberg 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-10-20T10:26:21+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: staticberg\n"
+
+#. Plugin Name of the plugin
+#: staticberg.php
+#: src/classes/class-admin.php:33
+msgid "Staticberg"
+msgstr ""
+
+#. Description of the plugin
+#: staticberg.php
+msgid "Build static sites from WordPress."
+msgstr ""
+
+#: src/classes/class-admin.php:32
+#: build/admin/index.js:1
+msgid "Staticberg Export"
+msgstr ""
+
+#: src/classes/class-admin.php:98
+#: src/classes/class-admin.php:110
+msgid "You are not allowed to export this site."
+msgstr ""
+
+#: src/classes/class-admin.php:225
+#: build/admin/index.js:1
+msgid "Enter a valid HTTP or HTTPS destination URL."
+msgstr ""
+
+#: src/classes/class-admin.php:226
+msgid "A temporary build location could not be created. Please try again."
+msgstr ""
+
+#: src/classes/class-admin.php:227
+msgid "The static export could not be built. Check that the homepage can be rendered, then try again."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Build a static copy of your homepage and download it as a ZIP file."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "The export failed. Please try again."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Published destination URL"
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "https://example.com/my-project/"
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Building export…"
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Build and download ZIP"
+msgstr ""
