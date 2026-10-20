@@ -5,6 +5,8 @@
 	"description": "Staticberg WordPress plugin and development tools.",
 	"license": "GPL-2.0-or-later",
 	"devDependencies": {
+		"@testing-library/jest-dom": "^7.0.1",
+		"@testing-library/react": "^16.3.3",
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",
 		"@wordpress/components": "^42.0.0",
@@ -12,13 +14,17 @@
 		"@wordpress/env": "11.16.0",
 		"@wordpress/i18n": "^6.30.0",
 		"@wordpress/scripts": "^36.1.0",
-		"typescript": "^6.0.3"
+		"jsdom": "^30.1.3",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.4",
+		"vitest": "^5.0.5"
 	},
 	"scripts": {
 		"build": "node ./scripts/build.mjs",
 		"build:admin": "wp-scripts build src/admin/index.tsx --output-path=build/admin",
 		"check:types": "tsc --noEmit",
 		"i18n:make-pot": "npm run build:admin && wp-env run cli wp i18n make-pot /var/www/html/wp-content/plugins/staticberg /var/www/html/wp-content/plugins/staticberg/languages/staticberg.pot --domain=staticberg --file-comment='Copyright (C) 2026 Staticberg contributors' --exclude=node_modules,vendor,build/staticberg",
+		"test:admin": "wp-scripts test-unit-js --environment jsdom --run",
 		"start:admin": "wp-scripts start src/admin/index.tsx --output-path=build/admin",
 		"env:start": "wp-env start",
 		"env:fixture": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/fixtures/seed.php",

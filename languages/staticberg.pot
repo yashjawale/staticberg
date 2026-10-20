@@ -8,7 +8,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-20T10:26:21+00:00\n"
+"POT-Creation-Date: 2026-10-20T10:28:26+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: staticberg\n"
@@ -49,6 +49,10 @@ msgstr ""
 
 #: build/admin/index.js:1
 msgid "Build a static copy of your homepage and download it as a ZIP file."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Static site export"
 msgstr ""
 
 #: build/admin/index.js:1

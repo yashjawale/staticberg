@@ -106,6 +106,7 @@ export function ExportApp() {
 					<form
 						method="post"
 						action={ window.staticbergAdmin.actionUrl }
+						aria-label={ __( 'Static site export', 'staticberg' ) }
 						onSubmit={ handleSubmit }
 					>
 						<input
