@@ -25,7 +25,9 @@ Alternatively, on Ubuntu/Debian install the local tools with `sudo apt install p
 
 ## Build the plugin
 
-Run `npm run build` to create an installable plugin directory at `build/staticberg/`. This packages the plugin bootstrap, uninstall handler, source classes/traits, README, and Composer's optimized production autoloader; it does not include development dependencies or fixture tooling. The build requires the Node version in `.nvmrc`, Composer on `PATH`, and PHP 8.4+. It installs production dependencies in a staging directory and leaves the development vendor tree untouched. The `build/` output is generated and must not be committed.
+The admin interface is written in `src/admin/index.tsx` and built with the WordPress `@wordpress/scripts` toolchain. `npm run build:admin` creates JavaScript and dependency metadata in `build/admin/`; `npm run start:admin` watches and rebuilds it during UI development. `npm run check:types` checks TSX types using `tsconfig.json`, including types needed by editors such as Zed. The metadata file is used by PHP to enqueue the WordPress-provided React and component packages instead of bundling duplicate copies.
+
+Run `npm run build` to build the admin UI and create an installable plugin directory at `build/staticberg/`. This packages the compiled admin assets, plugin bootstrap, uninstall handler, source classes/traits, README, and Composer's optimized production autoloader; it does not include development dependencies or fixture tooling. The build requires the Node version in `.nvmrc`, Composer on `PATH`, and PHP 8.4+. It installs production dependencies in a staging directory and leaves the development vendor tree untouched. The `build/` output is generated and must not be committed.
 
 Run the project checks with Composer in the same pinned container:
 

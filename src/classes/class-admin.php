@@ -20,6 +20,7 @@ final class Admin {
 	 */
 	public function init(): void {
 		add_action( 'admin_menu', array( $this, 'register_page' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 		add_action( 'admin_post_staticberg_export_homepage', array( $this, 'download_homepage' ) );
 	}
 
@@ -27,12 +28,64 @@ final class Admin {
 	 * Adds the Staticberg tool page.
 	 */
 	public function register_page(): void {
-		add_management_page(
+		add_menu_page(
 			esc_html__( 'Staticberg Export', 'staticberg' ),
-			esc_html__( 'Staticberg Export', 'staticberg' ),
+			esc_html__( 'Staticberg', 'staticberg' ),
 			'manage_options',
 			'staticberg-export',
-			array( $this, 'render_page' )
+			array( $this, 'render_page' ),
+			'dashicons-download'
+		);
+	}
+
+	/**
+	 * Loads WordPress component-based UI assets only on the Staticberg page.
+	 *
+	 * @param string $hook_suffix Current admin page hook.
+	 */
+	public function enqueue_admin_assets( string $hook_suffix ): void {
+		if ( 'toplevel_page_staticberg-export' !== $hook_suffix ) {
+			return;
+		}
+
+		$plugin_file = dirname( __DIR__, 2 ) . '/staticberg.php';
+		$asset_dir   = dirname( __DIR__, 2 ) . '/assets/admin';
+		$asset_url   = 'assets/admin';
+		if ( ! file_exists( $asset_dir . '/index.asset.php' ) ) {
+			$asset_dir = dirname( __DIR__, 2 ) . '/build/admin';
+			$asset_url = 'build/admin';
+		}
+		$asset_file = $asset_dir . '/index.asset.php';
+		$asset      = file_exists( $asset_file ) ? require $asset_file : array(
+			'dependencies' => array( 'wp-element', 'wp-components' ),
+			'version'      => '0.1.0',
+		);
+		wp_enqueue_script(
+			'staticberg-admin',
+			plugins_url( $asset_url . '/index.js', $plugin_file ),
+			$asset['dependencies'],
+			$asset['version'],
+			true
+		);
+		wp_enqueue_style( 'wp-components' );
+		$admin_css = $asset_dir . '/style-index.css';
+		if ( file_exists( $admin_css ) ) {
+			wp_enqueue_style(
+				'staticberg-admin',
+				plugins_url( $asset_url . '/style-index.css', $plugin_file ),
+				array( 'wp-components' ),
+				$asset['version']
+			);
+		}
+		wp_add_inline_script(
+			'staticberg-admin',
+			'window.staticbergAdmin = ' . wp_json_encode(
+				array(
+					'actionUrl' => admin_url( 'admin-post.php' ),
+					'nonce'     => wp_create_nonce( 'staticberg_export_homepage' ),
+				)
+			) . ';',
+			'before'
 		);
 	}
 
@@ -44,19 +97,7 @@ final class Admin {
 			wp_die( esc_html__( 'You are not allowed to export this site.', 'staticberg' ) );
 		}
 		?>
-		<div class="wrap">
-			<h1><?php echo esc_html__( 'Staticberg Export', 'staticberg' ); ?></h1>
-			<p><?php echo esc_html__( 'Build a static copy of the homepage and download it as a ZIP file.', 'staticberg' ); ?></p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="staticberg_export_homepage" />
-				<?php wp_nonce_field( 'staticberg_export_homepage' ); ?>
-				<p>
-					<label for="staticberg-destination-url"><?php echo esc_html__( 'Published destination URL', 'staticberg' ); ?></label><br />
-					<input id="staticberg-destination-url" name="destination_url" type="url" class="regular-text" required placeholder="https://example.com/my-project/" />
-				</p>
-				<?php submit_button( __( 'Build and download ZIP', 'staticberg' ) ); ?>
-			</form>
-		</div>
+		<div class="wrap"><div id="staticberg-admin"></div></div>
 		<?php
 	}
 
