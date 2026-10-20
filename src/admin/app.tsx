@@ -82,7 +82,7 @@ export function ExportApp() {
 							message = result.data.message;
 						}
 					} catch {
-						// Keep the translated fallback for malformed JSON error responses.
+						// Keep the translated fallback initialized above instead of surfacing a JSON parse error.
 					}
 				}
 				throw new Error( message );
