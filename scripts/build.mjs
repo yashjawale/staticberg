@@ -28,9 +28,16 @@ function buildPlugin() {
 			fs.copyFileSync( path.join( projectRoot, file ), path.join( stagingOutput, file ) );
 		}
 
-		fs.cpSync( path.join( projectRoot, 'src' ), path.join( stagingOutput, 'src' ), {
-			recursive: true,
-		} );
+		fs.mkdirSync( path.join( stagingOutput, 'src' ), { recursive: true } );
+		for ( const directory of [ 'classes', 'traits' ] ) {
+			fs.cpSync(
+				path.join( projectRoot, 'src', directory ),
+				path.join( stagingOutput, 'src', directory ),
+				{
+					recursive: true,
+				}
+			);
+		}
 		fs.cpSync( path.join( buildRoot, 'admin' ), path.join( stagingOutput, 'assets', 'admin' ), {
 			recursive: true,
 		} );
