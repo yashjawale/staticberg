@@ -58,15 +58,34 @@ export function ExportApp() {
 				credentials: 'same-origin',
 				headers: { Accept: 'application/json' },
 			} );
-			if ( ! response.ok ) {
-				const result = await response.json();
-				throw new Error(
-					result?.data?.message ||
-						__(
-							'The export failed. Please try again.',
+			const contentType = response.headers.get( 'content-type' ) || '';
+			if (
+				! response.ok ||
+				! contentType.includes( 'application/zip' )
+			) {
+				let message = response.redirected
+					? __(
+							'Your admin session may have expired. Refresh the page and try again.',
 							'staticberg'
 						)
-				);
+					: __(
+							'The server returned an unexpected response. Refresh the page and try again.',
+							'staticberg'
+						);
+				if (
+					! response.ok &&
+					contentType.includes( 'application/json' )
+				) {
+					try {
+						const result = await response.json();
+						if ( typeof result?.data?.message === 'string' ) {
+							message = result.data.message;
+						}
+					} catch {
+						// Keep the translated fallback for malformed JSON error responses.
+					}
+				}
+				throw new Error( message );
 			}
 
 			const downloadUrl = URL.createObjectURL( await response.blob() );

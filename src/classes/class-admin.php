@@ -107,9 +107,20 @@ final class Admin {
 	 */
 	public function download_homepage(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You are not allowed to export this site.', 'staticberg' ), 403 );
+			$message = __( 'You are not allowed to export this site.', 'staticberg' );
+			if ( wp_is_json_request() ) {
+				wp_send_json_error( array( 'message' => $message ), 403 );
+			}
+			wp_die( esc_html( $message ), 403 );
 		}
-		check_admin_referer( 'staticberg_export_homepage' );
+		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'staticberg_export_homepage' ) ) {
+			$message = __( 'Your security token has expired. Refresh the page and try again.', 'staticberg' );
+			if ( wp_is_json_request() ) {
+				wp_send_json_error( array( 'message' => $message ), 403 );
+			}
+			wp_die( esc_html( $message ), 403 );
+		}
 
 		$destination_url = isset( $_POST['destination_url'] ) ? esc_url_raw( wp_unslash( $_POST['destination_url'] ) ) : '';
 		$destination     = wp_parse_url( $destination_url );
@@ -129,7 +140,7 @@ final class Admin {
 		try {
 			BuildService::get_instance()->build( $destination_url, $output_dir );
 			OutputPackager::get_instance()->create_zip( $output_dir, $archive );
-		} catch ( RenderException $exception ) {
+		} catch ( \Throwable ) {
 			$error_code = 'build_failed';
 		} finally {
 			$this->remove_tree( $output_dir );

@@ -8,7 +8,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-20T10:28:26+00:00\n"
+"POT-Creation-Date: 2026-10-20T10:45:32+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: staticberg\n"
@@ -34,16 +34,20 @@ msgstr ""
 msgid "You are not allowed to export this site."
 msgstr ""
 
-#: src/classes/class-admin.php:225
+#: src/classes/class-admin.php:118
+msgid "Your security token has expired. Refresh the page and try again."
+msgstr ""
+
+#: src/classes/class-admin.php:236
 #: build/admin/index.js:1
 msgid "Enter a valid HTTP or HTTPS destination URL."
 msgstr ""
 
-#: src/classes/class-admin.php:226
+#: src/classes/class-admin.php:237
 msgid "A temporary build location could not be created. Please try again."
 msgstr ""
 
-#: src/classes/class-admin.php:227
+#: src/classes/class-admin.php:238
 msgid "The static export could not be built. Check that the homepage can be rendered, then try again."
 msgstr ""
 
@@ -53,6 +57,14 @@ msgstr ""
 
 #: build/admin/index.js:1
 msgid "Static site export"
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Your admin session may have expired. Refresh the page and try again."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "The server returned an unexpected response. Refresh the page and try again."
 msgstr ""
 
 #: build/admin/index.js:1

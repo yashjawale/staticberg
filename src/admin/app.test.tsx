@@ -145,8 +145,9 @@ describe( 'Staticberg export form', () => {
 		).toBeDisabled();
 		finishRequest( {
 			ok: true,
+			headers: { get: () => 'application/zip' },
 			blob: async () => new Blob( [ 'zip data' ] ),
-		} as Response );
+		} as unknown as Response );
 		await waitFor( () =>
 			expect(
 				screen.getByRole( 'button', { name: 'Build and download ZIP' } )
@@ -160,6 +161,7 @@ describe( 'Staticberg export form', () => {
 			'fetch',
 			vi.fn( async () => ( {
 				ok: false,
+				headers: { get: () => 'application/json' },
 				json: async () => ( {
 					data: { message: 'The static export could not be built.' },
 				} ),
@@ -176,6 +178,29 @@ describe( 'Staticberg export form', () => {
 
 		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
 			'The static export could not be built.'
+		);
+	} );
+
+	it( 'shows a useful fallback when WordPress returns an HTML error page', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => ( {
+				ok: false,
+				redirected: false,
+				headers: { get: () => 'text/html; charset=UTF-8' },
+			} ) )
+		);
+		render( <ExportApp /> );
+		fireEvent.change(
+			screen.getByLabelText( 'Published destination URL' ),
+			{
+				target: { value: 'https://example.com/site/' },
+			}
+		);
+		fireEvent.submit( screen.getByRole( 'form' ) );
+
+		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+			'The server returned an unexpected response. Refresh the page and try again.'
 		);
 	} );
 } );
