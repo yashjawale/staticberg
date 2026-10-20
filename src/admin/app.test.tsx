@@ -140,6 +140,10 @@ describe( 'Staticberg export form', () => {
 		fireEvent.submit( form );
 
 		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+		expect( fetchMock ).toHaveBeenCalledWith(
+			'/wp-admin/admin-post.php',
+			expect.objectContaining( { method: 'POST' } )
+		);
 		expect(
 			screen.getByRole( 'button', { name: 'Building export…' } )
 		).toBeDisabled();

@@ -52,7 +52,7 @@ export function ExportApp() {
 		isSubmittingRef.current = true;
 		setIsSubmitting( true );
 		try {
-			const response = await fetch( event.currentTarget.action, {
+			const response = await fetch( window.staticbergAdmin.actionUrl, {
 				method: 'POST',
 				body: new FormData( event.currentTarget ),
 				credentials: 'same-origin',
