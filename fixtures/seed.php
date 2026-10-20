@@ -19,10 +19,25 @@ function staticberg_seed_fixture(): void {
 	switch_theme( 'twentytwentyfive' );
 
 	$image_url = plugins_url( 'assets/fixture.svg', __FILE__ );
-	$content   = sprintf(
-		'<!-- wp:navigation {"overlayMenu":"never","layout":{"type":"flex","justifyContent":"left"}} -->\n<!-- wp:navigation-link {"label":"Home","url":"/","kind":"custom"} /-->\n<!-- wp:navigation-link {"label":"Fixture image","url":"#fixture-image","kind":"custom"} /-->\n<!-- /wp:navigation -->\n<!-- wp:heading {"level":1} -->\n<h1 class="wp-block-heading">Staticberg fixture</h1>\n<!-- /wp:heading -->\n<!-- wp:paragraph -->\n<p>A one-page export fixture rendered with Twenty Twenty-Five.</p>\n<!-- /wp:paragraph -->\n<!-- wp:heading {"level":2,"anchor":"fixture-image"} -->\n<h2 class="wp-block-heading" id="fixture-image">Local image</h2>\n<!-- /wp:heading -->\n<!-- wp:image {"sizeSlug":"large"} -->\n<figure class="wp-block-image size-large"><img src="%1$s" alt="A simple blue landscape illustration" /></figure>\n<!-- /wp:image -->',
-		esc_url( $image_url )
-	);
+	$content   = <<<'STATICBERG_FIXTURE'
+<!-- wp:navigation {"overlayMenu":"never","layout":{"type":"flex","justifyContent":"left"}} -->
+<!-- wp:navigation-link {"label":"Home","url":"/","kind":"custom"} /-->
+<!-- wp:navigation-link {"label":"Fixture image","url":"#fixture-image","kind":"custom"} /-->
+<!-- /wp:navigation -->
+<!-- wp:heading {"level":1} -->
+<h1 class="wp-block-heading">Staticberg fixture</h1>
+<!-- /wp:heading -->
+<!-- wp:paragraph -->
+<p>A one-page export fixture rendered with Twenty Twenty-Five.</p>
+<!-- /wp:paragraph -->
+<!-- wp:heading {"level":2,"anchor":"fixture-image"} -->
+<h2 class="wp-block-heading" id="fixture-image">Local image</h2>
+<!-- /wp:heading -->
+<!-- wp:image {"sizeSlug":"large"} -->
+<figure class="wp-block-image size-large"><img src="__STATICBERG_FIXTURE_IMAGE__" alt="A simple blue landscape illustration" /></figure>
+<!-- /wp:image -->
+STATICBERG_FIXTURE;
+	$content   = str_replace( '__STATICBERG_FIXTURE_IMAGE__', esc_url( $image_url ), $content );
 
 	$page = get_page_by_path( 'staticberg-fixture-home', OBJECT, 'page' );
 	$post = array(
