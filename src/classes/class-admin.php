@@ -159,7 +159,7 @@ final class Admin {
 		header( 'Content-Length: ' . (string) filesize( $archive ) );
 		try {
 			// Stream the completed archive directly to the authorized download response.
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- Stream the generated archive bytes directly to the authorized download response.
 			readfile( $archive );
 		} finally {
 			wp_delete_file( $archive );
@@ -184,14 +184,14 @@ final class Admin {
 		foreach ( $iterator as $entry ) {
 			if ( $entry->isDir() && ! $entry->isLink() ) {
 				// This tree was created under this request's unique temporary path.
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove a directory created inside this request's private temporary build tree.
 				rmdir( $entry->getPathname() );
 			} else {
 				wp_delete_file( $entry->getPathname() );
 			}
 		}
 		// This tree was created under this request's unique temporary path.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove the private temporary build root created for this request.
 		rmdir( $path );
 	}
 
@@ -229,7 +229,7 @@ final class Admin {
 	private function get_export_error_message( string $error_code = '' ): string {
 		if ( '' === $error_code ) {
 			// This only reads a display code from the GET query; it does not perform an action.
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This only reads an allowlisted display code from GET and performs no state change.
 			$error_code = isset( $_GET['staticberg_export_error'] ) ? sanitize_key( wp_unslash( $_GET['staticberg_export_error'] ) ) : '';
 		}
 		$messages = array(

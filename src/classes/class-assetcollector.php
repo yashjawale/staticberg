@@ -43,7 +43,7 @@ final class AssetCollector {
 		$assets = array();
 		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
 			// DOMElement exposes this native property in camelCase.
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
 			$tag = strtolower( $element->tagName );
 			if ( in_array( $tag, array( 'img', 'script', 'source', 'video', 'audio', 'track', 'input' ), true ) && $element->hasAttribute( 'src' ) ) {
 				$assets[] = $element->getAttribute( 'src' );
@@ -66,7 +66,7 @@ final class AssetCollector {
 			}
 			if ( in_array( $tag, array( 'script', 'style' ), true ) ) {
 				// DOMElement exposes this native property in camelCase.
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native textContent property in camelCase.
 				$inline_content = $element->textContent;
 				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\']+#', $inline_content, $inline_urls );
 				$assets = array_merge( $assets, $inline_urls[0] );
@@ -118,7 +118,7 @@ final class AssetCollector {
 			}
 
 			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write fetched assets to private build output without interactive WP_Filesystem credentials.
 			$bytes = file_put_contents( $destination, wp_remote_retrieve_body( $response ), LOCK_EX );
 			if ( false === $bytes ) {
 				throw new RenderException( 'A required local homepage asset could not be written.', 12 );

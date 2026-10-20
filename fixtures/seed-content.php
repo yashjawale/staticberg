@@ -126,7 +126,7 @@ function staticberg_extract_content_title( string $content, string $slug ): stri
  */
 function staticberg_read_fixture_file( string $path ): string {
 	// These paths come only from globbing tracked fixture directories.
-	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- This reads a known tracked fixture file without requiring interactive WP_Filesystem credentials.
 	$content = file_get_contents( $path );
 	if ( false === $content || '' === trim( $content ) ) {
 		WP_CLI::error( 'A fixture content file is missing or empty.' );

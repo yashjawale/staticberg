@@ -46,7 +46,7 @@ final class UrlRewriter {
 		$source_origin    = $source['scheme'] . '://' . $source['host'] . ( isset( $source['port'] ) ? ':' . $source['port'] : '' );
 		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
 			// DOMElement exposes this native property in camelCase.
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
 			$tag_name = strtolower( $element->tagName );
 			foreach ( array( 'href', 'src', 'poster', 'action' ) as $attribute ) {
 				if ( $element->hasAttribute( $attribute ) ) {
@@ -60,13 +60,13 @@ final class UrlRewriter {
 
 			if ( in_array( $tag_name, array( 'script', 'style' ), true ) ) {
 				// DOMElement exposes this native property in camelCase.
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native childNodes property in camelCase.
 				foreach ( $element->childNodes as $child ) {
 					// DOMNode exposes these native properties in camelCase.
-					// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+					// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeType property in camelCase.
 					$node_type = $child->nodeType;
 					if ( XML_TEXT_NODE === $node_type || XML_CDATA_SECTION_NODE === $node_type ) {
-						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
 						$child->nodeValue = str_replace( $source_origin, $destination_base, $child->nodeValue );
 					}
 				}
@@ -147,7 +147,7 @@ final class UrlRewriter {
 		}
 
 		// The fallback keeps this pure rewriting service unit-testable without loading WordPress.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- The native parser keeps this pure service testable when WordPress is not loaded.
 		return parse_url( $url );
 	}
 

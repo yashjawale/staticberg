@@ -38,7 +38,7 @@ final class BuildService {
 			$html        = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
 
 			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write to the private build staging directory without interactive WP_Filesystem credentials.
 			if ( false === file_put_contents( trailingslashit( $output_dir ) . 'index.html', $html, LOCK_EX ) ) {
 				throw new RenderException( 'The rendered homepage could not be written to static output.', 15 );
 			}
@@ -53,7 +53,7 @@ final class BuildService {
 				throw $exception;
 			}
 			// Preserve the internal cause; it is not rendered to a user here.
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the internal cause for diagnostics; it is not displayed to users.
 			throw new RenderException( 'The static homepage build failed.', 16, $exception );
 		}
 	}
@@ -75,14 +75,14 @@ final class BuildService {
 		foreach ( $iterator as $entry ) {
 			if ( $entry->isDir() && ! $entry->isLink() ) {
 				// Build output contains only files created by this service.
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove a directory created inside this failed build's private output tree.
 				rmdir( $entry->getPathname() );
 			} else {
 				wp_delete_file( $entry->getPathname() );
 			}
 		}
 		// Build output contains only files created by this service.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove the private output root created by this failed build.
 		rmdir( $directory );
 	}
 }

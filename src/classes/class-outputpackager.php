@@ -65,7 +65,7 @@ final class OutputPackager {
 				throw $exception;
 			}
 			// Preserve the internal cause; it is not rendered to a user here.
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The exception is chained for diagnostics and its message is not rendered.
 			throw new RenderException( 'The static output ZIP could not be completed.', 22, $exception );
 		}
 
