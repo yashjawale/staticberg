@@ -83,6 +83,7 @@ final class Admin {
 				array(
 					'actionUrl' => admin_url( 'admin-post.php' ),
 					'nonce'     => wp_create_nonce( 'staticberg_export_homepage' ),
+					'error'     => $this->get_export_error_message(),
 				)
 			) . ';',
 			'before'
@@ -113,32 +114,32 @@ final class Admin {
 		$destination_url = isset( $_POST['destination_url'] ) ? esc_url_raw( wp_unslash( $_POST['destination_url'] ) ) : '';
 		$destination     = wp_parse_url( $destination_url );
 		if ( ! is_array( $destination ) || ! in_array( $destination['scheme'] ?? '', array( 'http', 'https' ), true ) || empty( $destination['host'] ) || isset( $destination['user'] ) || isset( $destination['pass'] ) ) {
-			wp_die( esc_html__( 'Enter a valid HTTP or HTTPS destination URL.', 'staticberg' ), 400 );
+			$this->redirect_with_export_error( 'invalid_url' );
 		}
 
 		$temp_file = wp_tempnam( 'staticberg-export' );
 		if ( false === $temp_file ) {
-			wp_die( esc_html__( 'A temporary build location could not be created.', 'staticberg' ), 500 );
+			$this->redirect_with_export_error( 'temporary_directory' );
 		}
 		wp_delete_file( $temp_file );
-		$output_dir    = $temp_file . '-site';
-		$archive       = $temp_file . '.zip';
-		$error_message = '';
+		$output_dir = $temp_file . '-site';
+		$archive    = $temp_file . '.zip';
+		$error_code = '';
 
 		try {
 			BuildService::get_instance()->build( $destination_url, $output_dir );
 			OutputPackager::get_instance()->create_zip( $output_dir, $archive );
 		} catch ( RenderException $exception ) {
-			$error_message = $exception->getMessage();
+			$error_code = 'build_failed';
 		} finally {
 			$this->remove_tree( $output_dir );
 		}
 
-		if ( '' !== $error_message ) {
+		if ( '' !== $error_code ) {
 			if ( file_exists( $archive ) ) {
 				wp_delete_file( $archive );
 			}
-			wp_die( esc_html( $error_message ), 500 );
+			$this->redirect_with_export_error( $error_code );
 		}
 
 		nocache_headers();
@@ -181,5 +182,40 @@ final class Admin {
 		// This tree was created under this request's unique temporary path.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 		rmdir( $path );
+	}
+
+	/**
+	 * Redirects to the admin page with a safe, non-sensitive error code.
+	 *
+	 * @param string $error_code Allowlisted error code displayed by the admin UI.
+	 */
+	private function redirect_with_export_error( string $error_code ): void {
+		$url = add_query_arg(
+			array(
+				'page'                    => 'staticberg-export',
+				'staticberg_export_error' => $error_code,
+			),
+			admin_url( 'admin.php' )
+		);
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	/**
+	 * Gets a translated message for a recognized export error query parameter.
+	 *
+	 * @return string Error message, or an empty string when no known error is present.
+	 */
+	private function get_export_error_message(): string {
+		// This only reads a display code from the GET query; it does not perform an action.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$error_code = isset( $_GET['staticberg_export_error'] ) ? sanitize_key( wp_unslash( $_GET['staticberg_export_error'] ) ) : '';
+		$messages   = array(
+			'invalid_url'         => __( 'Enter a valid HTTP or HTTPS destination URL.', 'staticberg' ),
+			'temporary_directory' => __( 'A temporary build location could not be created. Please try again.', 'staticberg' ),
+			'build_failed'        => __( 'The static export could not be built. Check that the homepage can be rendered, then try again.', 'staticberg' ),
+		);
+
+		return $messages[ $error_code ] ?? '';
 	}
 }

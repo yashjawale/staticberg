@@ -14,13 +14,14 @@ declare global {
 		staticbergAdmin: {
 			actionUrl: string;
 			nonce: string;
+			error: string;
 		};
 	}
 }
 
 export function ExportApp() {
 	const [ destination, setDestination ] = useState( '' );
-	const [ error, setError ] = useState( '' );
+	const [ error, setError ] = useState( window.staticbergAdmin.error );
 
 	function handleSubmit( event: { preventDefault: () => void } ): void {
 		try {
