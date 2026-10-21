@@ -64,50 +64,7 @@ final class AssetCollector {
 	 * @throws RenderException When the HTML cannot be parsed.
 	 */
 	private function extract_asset_urls( string $html ): array {
-		$previous = libxml_use_internal_errors( true );
-		$document = new \DOMDocument( '1.0', 'UTF-8' );
-		$loaded   = $document->loadHTML( $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-		if ( ! $loaded ) {
-			throw new RenderException( 'The homepage could not be parsed for assets.', 9 );
-		}
-
-		$assets = array();
-		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
-			// DOMElement exposes this native property in camelCase.
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
-			$tag = strtolower( $element->tagName );
-			if ( in_array( $tag, array( 'img', 'script', 'source', 'video', 'audio', 'track', 'input' ), true ) && $element->hasAttribute( 'src' ) ) {
-				$assets[] = $element->getAttribute( 'src' );
-			}
-			if ( 'link' === $tag && $element->hasAttribute( 'href' ) && preg_match( '/\bstylesheet\b/i', $element->getAttribute( 'rel' ) ) ) {
-				$assets[] = $element->getAttribute( 'href' );
-			}
-			if ( $element->hasAttribute( 'poster' ) ) {
-				$assets[] = $element->getAttribute( 'poster' );
-			}
-			foreach ( array( 'srcset', 'imagesrcset' ) as $srcset_attribute ) {
-				// A data URL contains a comma, so splitting its candidate list would create false asset URLs.
-				if ( $element->hasAttribute( $srcset_attribute ) && ! preg_match( '/(?:^|,)\s*data:/i', $element->getAttribute( $srcset_attribute ) ) ) {
-					foreach ( explode( ',', $element->getAttribute( $srcset_attribute ) ) as $candidate ) {
-						$parts = preg_split( '/\s+/', trim( $candidate ), 2 );
-						if ( ! empty( $parts[0] ) ) {
-							$assets[] = $parts[0];
-						}
-					}
-				}
-			}
-			if ( in_array( $tag, array( 'script', 'style' ), true ) ) {
-				// DOMElement exposes this native property in camelCase.
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native textContent property in camelCase.
-				$inline_content = $element->textContent;
-				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\']+#', $inline_content, $inline_urls );
-				$assets = array_merge( $assets, $inline_urls[0] );
-			}
-		}
-
-		return $assets;
+		return ( new AssetReferenceExtractor() )->extract( $html );
 	}
 
 	/**

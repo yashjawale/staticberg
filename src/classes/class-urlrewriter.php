@@ -57,6 +57,16 @@ final class UrlRewriter {
 			if ( $element->hasAttribute( 'srcset' ) ) {
 				$element->setAttribute( 'srcset', $this->rewrite_srcset( $element->getAttribute( 'srcset' ), $source, $destination_base ) );
 			}
+			if ( 'meta' === $tag_name && $element->hasAttribute( 'content' ) ) {
+				$metadata_name = $element->getAttribute( 'property' );
+				if ( '' === $metadata_name ) {
+					$metadata_name = $element->getAttribute( 'name' );
+				}
+				$metadata_name = strtolower( $metadata_name );
+				if ( in_array( $metadata_name, array( 'og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src' ), true ) ) {
+					$element->setAttribute( 'content', $this->rewrite_url( $element->getAttribute( 'content' ), $source, $destination_base ) );
+				}
+			}
 
 			if ( in_array( $tag_name, array( 'script', 'style' ), true ) ) {
 				// DOMElement exposes this native property in camelCase.

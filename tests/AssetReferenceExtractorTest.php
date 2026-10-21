@@ -1,0 +1,40 @@
+<?php
+/**
+ * Tests extraction of local asset references from rendered HTML.
+ *
+ * @package Staticberg\Tests
+ */
+
+namespace Staticberg\Tests;
+
+use PHPUnit\Framework\TestCase;
+use Staticberg\AssetReferenceExtractor;
+
+/**
+ * Verifies metadata, icon, manifest, and ordinary resource extraction.
+ */
+final class AssetReferenceExtractorTest extends TestCase {
+	/**
+	 * Extracts social images, icons, manifests, and preload resources.
+	 */
+	public function test_extracts_metadata_and_linked_asset_urls(): void {
+		$html = '<meta property="og:image" content="/uploads/social.png"><meta name="twitter:image" content="/uploads/social.png"><link rel="icon" href="/favicon.png"><link rel="apple-touch-icon" href="/apple.png"><link rel="manifest" href="/site.webmanifest"><link rel="preload" as="image" href="/hero.webp"><img src="/content.png">';
+
+		$this->assertSame(
+			array( '/uploads/social.png', '/favicon.png', '/apple.png', '/site.webmanifest', '/hero.webp', '/content.png' ),
+			( new AssetReferenceExtractor() )->extract( $html )
+		);
+	}
+
+	/**
+	 * Keeps external asset URLs available to the collector for normal host filtering.
+	 */
+	public function test_extracts_external_metadata_image_reference(): void {
+		$html = '<meta property="og:image" content="https://cdn.example.test/social.png">';
+
+		$this->assertSame(
+			array( 'https://cdn.example.test/social.png' ),
+			( new AssetReferenceExtractor() )->extract( $html )
+		);
+	}
+}

@@ -31,6 +31,18 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Rewrites local social preview images while preserving external metadata images.
+	 */
+	public function test_rewrites_social_metadata_image_urls(): void {
+		$html = '<meta property="og:image" content="http://author.test/uploads/social.png"><meta name="twitter:image" content="https://cdn.test/social.png">';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://pages.test/project/' );
+
+		$this->assertStringContainsString( 'content="https://pages.test/project/uploads/social.png"', $rewritten );
+		$this->assertStringContainsString( 'content="https://cdn.test/social.png"', $rewritten );
+	}
+
+	/**
 	 * Confirms a root-domain destination does not retain the authoring origin.
 	 */
 	public function test_rewrites_local_urls_for_root_destination(): void {
