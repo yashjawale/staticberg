@@ -1,0 +1,204 @@
+<?php
+/**
+ * Rewrites rendered HTML URLs for a static deployment base URL.
+ *
+ * @package Staticberg
+ */
+
+namespace Staticberg;
+
+use Staticberg\Traits\Singleton;
+
+/**
+ * Rewrites same-site URLs while preserving external dependencies.
+ */
+final class UrlRewriter {
+	use Singleton;
+
+	/**
+	 * Rewrites local URL-bearing HTML attributes to the destination site.
+	 *
+	 * @param string $html           Rendered page markup.
+	 * @param string $source_url     WordPress site URL.
+	 * @param string $destination_url Published static-site URL, optionally with a path prefix.
+	 * @return string Rewritten markup.
+	 * @throws RenderException When either URL is invalid or the HTML cannot be parsed.
+	 */
+	public function rewrite_html( string $html, string $source_url, string $destination_url ): string {
+		$source      = $this->parse_url( $source_url );
+		$destination = $this->parse_url( $destination_url );
+
+		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
+			throw new RenderException( 'The source or destination URL is invalid.', 6 );
+		}
+
+		$previous = libxml_use_internal_errors( true );
+		$document = new \DOMDocument( '1.0', 'UTF-8' );
+		$loaded   = $document->loadHTML( $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+
+		if ( ! $loaded ) {
+			throw new RenderException( 'The rendered homepage could not be parsed as HTML.', 7 );
+		}
+
+		$destination_base = rtrim( $destination_url, '/' );
+		$source_origin    = $source['scheme'] . '://' . $source['host'] . ( isset( $source['port'] ) ? ':' . $source['port'] : '' );
+		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
+			// DOMElement exposes this native property in camelCase.
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
+			$tag_name = strtolower( $element->tagName );
+			foreach ( array( 'href', 'src', 'poster', 'action' ) as $attribute ) {
+				if ( $element->hasAttribute( $attribute ) ) {
+					$element->setAttribute( $attribute, $this->rewrite_url( $element->getAttribute( $attribute ), $source, $destination_base ) );
+				}
+			}
+
+			if ( $element->hasAttribute( 'srcset' ) ) {
+				$element->setAttribute( 'srcset', $this->rewrite_srcset( $element->getAttribute( 'srcset' ), $source, $destination_base ) );
+			}
+
+			if ( in_array( $tag_name, array( 'script', 'style' ), true ) ) {
+				// DOMElement exposes this native property in camelCase.
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native childNodes property in camelCase.
+				foreach ( $element->childNodes as $child ) {
+					// DOMNode exposes these native properties in camelCase.
+					// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeType property in camelCase.
+					$node_type = $child->nodeType;
+					if ( XML_TEXT_NODE === $node_type || XML_CDATA_SECTION_NODE === $node_type ) {
+						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+						$child->nodeValue = str_replace( $source_origin, $destination_base, $child->nodeValue );
+					}
+				}
+			}
+		}
+
+		return $document->saveHTML();
+	}
+
+	/**
+	 * Rewrites a single URL only when it targets the source site.
+	 *
+	 * @param string               $url URL to rewrite.
+	 * @param array<string, mixed> $source Parsed source URL.
+	 * @param string               $destination_base Destination URL without a trailing slash.
+	 * @return string Rewritten or unchanged URL.
+	 */
+	private function rewrite_url( string $url, array $source, string $destination_base ): string {
+		if ( '' === $url || str_starts_with( $url, '#' ) || str_starts_with( $url, '?' ) ) {
+			return $url;
+		}
+
+		$parts = $this->parse_url( $url );
+		if ( false === $parts ) {
+			return $url;
+		}
+		if ( isset( $parts['scheme'] ) && ! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) ) {
+			return $url;
+		}
+
+		if ( ! $this->is_local_url( $parts, $source ) ) {
+			return $url;
+		}
+
+		$source_path = isset( $source['path'] ) ? rtrim( $source['path'], '/' ) : '';
+		$path        = $parts['path'] ?? '/';
+		if ( '' !== $source_path && ( $path === $source_path || str_starts_with( $path, $source_path . '/' ) ) ) {
+			$path = substr( $path, strlen( $source_path ) );
+			if ( '' === $path ) {
+				$path = '/';
+			}
+		}
+
+		$rewritten = $destination_base . '/' . ltrim( $path, '/' );
+		if ( isset( $parts['query'] ) ) {
+			$rewritten .= '?' . $parts['query'];
+		}
+		if ( isset( $parts['fragment'] ) ) {
+			$rewritten .= '#' . $parts['fragment'];
+		}
+
+		return $rewritten;
+	}
+
+	/**
+	 * Checks whether a parsed URL targets the WordPress site.
+	 *
+	 * @param array<string, mixed> $url    Parsed URL to check.
+	 * @param array<string, mixed> $source Parsed WordPress site URL.
+	 * @return bool Whether the URL is local or relative.
+	 */
+	private function is_local_url( array $url, array $source ): bool {
+		if ( ! isset( $url['host'] ) ) {
+			return true;
+		}
+
+		if ( strtolower( $url['host'] ) !== strtolower( $source['host'] ) ) {
+			return false;
+		}
+
+		$url_scheme = strtolower( $url['scheme'] ?? $source['scheme'] );
+		if ( strtolower( $source['scheme'] ) !== $url_scheme ) {
+			return false;
+		}
+
+		return $this->get_effective_port( $url, $url_scheme ) === $this->get_effective_port( $source, $url_scheme );
+	}
+
+	/**
+	 * Resolves an explicit or scheme-default HTTP port.
+	 *
+	 * @param array<string, mixed> $url Parsed URL.
+	 * @param string               $scheme URL scheme.
+	 * @return int|null Effective port.
+	 */
+	private function get_effective_port( array $url, string $scheme ): ?int {
+		if ( isset( $url['port'] ) ) {
+			return (int) $url['port'];
+		}
+
+		return 'https' === strtolower( $scheme ) ? 443 : 80;
+	}
+
+	/**
+	 * Parses URLs using WordPress's normalized helper, with a standalone unit-test fallback.
+	 *
+	 * @param string $url URL to parse.
+	 * @return array<string, mixed>|false Parsed components or false when invalid.
+	 */
+	private function parse_url( string $url ): array|false {
+		if ( function_exists( 'wp_parse_url' ) ) {
+			return wp_parse_url( $url );
+		}
+
+		// The fallback keeps this pure rewriting service unit-testable without loading WordPress.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- The native parser keeps this pure service testable when WordPress is not loaded.
+		return parse_url( $url );
+	}
+
+	/**
+	 * Rewrites URLs in a srcset attribute while preserving descriptors.
+	 *
+	 * @param string               $srcset Source set value.
+	 * @param array<string, mixed> $source Parsed source URL.
+	 * @param string               $destination_base Destination URL without a trailing slash.
+	 * @return string Rewritten source set.
+	 */
+	private function rewrite_srcset( string $srcset, array $source, string $destination_base ): string {
+		// Commas are part of data URLs; leave this source set intact rather than corrupting its candidates.
+		if ( preg_match( '/(?:^|,)\s*data:/i', $srcset ) ) {
+			return $srcset;
+		}
+
+		$entries = array();
+		foreach ( explode( ',', $srcset ) as $candidate ) {
+			$parts = preg_split( '/\s+/', trim( $candidate ), 2 );
+			if ( empty( $parts[0] ) ) {
+				continue;
+			}
+			$entries[] = $this->rewrite_url( $parts[0], $source, $destination_base ) . ( isset( $parts[1] ) ? ' ' . $parts[1] : '' );
+		}
+
+		return implode( ', ', $entries );
+	}
+}

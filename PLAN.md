@@ -20,7 +20,7 @@ Initial deployment target: GitHub Pages. Cloudflare Pages and other providers co
 
 - Use one static export engine for WordPress downloads and automated builds.
 - Support FSE/block themes only.
-- Baseline: WordPress 7.1, PHP 8.5, and Twenty Twenty-Five (`twentytwentyfive`). The official WordPress PHP compatibility matrix lists PHP 8.5 as supported for WordPress 7.1 and it is the highest version listed at planning time. Use current stable patch releases within these lines and the current stable Twenty Twenty-Five release at initial setup, then pin exact versions/commits for development and CI; never use floating `latest` for repeatable builds. Broader/older PHP support is not an initial requirement.
+- Baseline: WordPress 7.1, PHP 8.4 or newer, and Twenty Twenty-Five (`twentytwentyfive`). PHP 8.4 is the minimum supported development/runtime version; test against it and the selected current PHP release. Use current stable patch releases within these lines and the current stable Twenty Twenty-Five release at initial setup, then pin exact versions/commits for development and CI; never use floating `latest` for repeatable builds. Broader/older PHP support is not an initial requirement.
 - Theme PHP may run at build time; published sites must not require PHP or WordPress.
 - Fail builds for broken required output; warn for unsupported functionality. Never silently omit content. Escalate an unsupported feature to an error if it prevents faithful export of required content.
 - Export supported site routes and their local dependencies only. Preserve external links and external asset URLs; do not crawl external pages, mirror external assets, or test arbitrary third-party endpoints. Report external dependencies.
@@ -366,7 +366,7 @@ Wiki-like initially means documentation structure and navigation, not collaborat
 ## 10. Immediate next work
 
 1. Create the plugin scaffold and a disposable WordPress development environment.
-2. Pin stable patch releases of WordPress 7.1 and PHP 8.5 plus a stable Twenty Twenty-Five version/commit, and create the tiny fixture site. If a dependency is unavailable or incompatible, report the blocker rather than changing the baseline silently.
+2. Pin stable patch releases of WordPress 7.1 and PHP 8.4 plus a stable Twenty Twenty-Five version/commit, and create the tiny fixture site. If a dependency is unavailable or incompatible, report the blocker rather than changing the baseline silently.
 3. Implement one-page rendering, local assets, target URL rewriting, and ZIP packaging.
 4. Test the ZIP independently at root and project paths.
 5. Write down compatibility findings before expanding to multiple pages.
@@ -485,7 +485,7 @@ For a minimal Markdown-only site, `site.json` and `dependencies.lock.json` can b
 
 ### Baseline reference
 
-Official PHP compatibility matrix consulted for the baseline: https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/ (lists WordPress 7.1 with PHP 8.5 support).
+Official PHP compatibility matrix consulted for the baseline: https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/ (WordPress 7.1 supports the selected PHP baseline).
 
 ## 14. Coding standards and contribution rules
 
@@ -494,8 +494,8 @@ These rules apply from milestone 0. Add the corresponding tooling as part of sca
 ### PHP and WordPress conventions
 
 - Follow WordPress Coding Standards, enforced with PHP_CodeSniffer and `wp-coding-standards/wpcs` through a committed `phpcs.xml.dist`. Use the `WordPress` ruleset; document narrowly scoped exceptions rather than disabling checks project-wide.
-- Use the `Staticberg` PHP namespace and Composer PSR-4 autoloading for classes in `src/`. Class filenames follow their PSR-4 class names; configure the WordPress filename sniff exception for those files only. Keep the root `staticberg.php` plugin bootstrap small.
-- Use Composer's generated `vendor/autoload.php` from the plugin bootstrap. Do not implement a custom autoloader or manually require individual class files. Register the shared trait namespace through the same Composer PSR-4 mapping.
+- Use the `Staticberg` PHP namespace for classes in `src/classes/` and Composer classmap autoloading. Name class files `class-<lowercase-class-name>.php` and trait files `trait-<lowercase-trait-name>.php`, matching the WordPress filename sniff. Put shared traits in `src/traits/`. Keep the root `staticberg.php` plugin bootstrap small.
+- Use Composer's generated `vendor/autoload.php` from the plugin bootstrap. Do not implement a custom autoloader or manually require individual class files. Composer's classmap must include `src/classes/` and `src/traits/`.
 - Prefix global functions, hook names, options, transients, and other shared identifiers with `staticberg_` (or `staticberg/` for deliberately namespaced hook names). Namespace classes rather than prefixing every class name.
 - Use WordPress-style method/variable naming and explicit visibility. Add parameter, property, and return types where accurate; document structured array shapes and non-obvious contracts with PHPDoc. Avoid `mixed` and untyped data where a clear contract is available.
 - All authored code files, classes, traits, functions, and methods must have docblock comments, including non-public methods and constructors. Use PHPDoc for PHP and JSDoc for JavaScript; add an appropriate file-header block comment to SCSS. Document purpose, parameters, return values, and thrown exceptions where applicable. Generated/vendor files and data/content files such as JSON, Markdown documents, and Gutenberg markup are exempt; never insert comments into JSON.
@@ -544,3 +544,24 @@ These rules apply from milestone 0. Add the corresponding tooling as part of sca
 - Record completed checks, known limitations, and agreed deviations in the plan or linked documentation. Do not mark deferred support as implemented.
 - Explain non-obvious decisions and public contracts in comments/docblocks; avoid narrating obvious code. Use small decision notes for significant architectural changes rather than burying them in implementation comments.
 - Never silently change agreed constraints or overwrite unrelated work. Ask when a compatibility finding requires changing the baseline, source format, or product scope.
+
+## 15. Milestone 0 implementation record
+
+- Implemented the singleton renderer, which fetches the homepage through WordPress's HTTP lifecycle and rejects failed, unsuccessful, non-HTML, or empty responses. In local wp-env, it routes through the Docker `wordpress` alias while preserving the configured site Host header.
+- Implemented same-site asset collection for rendered-page images, stylesheets, scripts, source sets, and WordPress asset URLs embedded in inline style/script content. Assets are copied into a private build directory; unsafe paths and failed required local requests fail the build. External resources are not fetched.
+- Implemented same-site HTML URL rewriting, static `index.html` output, ZIP packaging, and a `manage_options` admin download action protected by a nonce. The build service is independent of the admin and ZIP adapters.
+- Admin styles are authored in `src/admin/style.scss` and compiled to CSS by `@wordpress/scripts` for enqueueing.
+- The fixture uses WordPress's bundled Twenty Twenty-Five theme and the default posts homepage. `npm run env:fixture` activates the theme, restores posts-front-page mode, seeds the complete Hello world! content from a direct file (retaining the starter paragraph and adding one local SVG), and removes only the previously seeded Staticberg homepage if present.
+- Fixture content uses one complete Gutenberg HTML file per post/page under `fixtures/posts/` and `fixtures/pages/`. Filenames identify targets; fixture-owned pages are tracked in local post meta so reruns update them without overwriting unrelated pages. Twenty Twenty-Five's templates remain in the installed theme rather than being copied into the fixture.
+- Manual acceptance verified with the running WordPress 7.1/PHP 8.4 wp-env fixture: the admin action returned a ZIP containing `index.html`, the fixture SVG, Twenty Twenty-Five styles/fonts, and local WordPress CSS/JS. The extracted output served over plain HTTP at `/` and `/my-project/`; page, stylesheet, font, and image requests returned 200 while the WordPress web container was stopped, and the page contained no authoring-server URL. The web container was restarted afterward; its database was left intact.
+- Automated checks: PHP lint, PHPCS, and PHPUnit pass. PHPUnit covers singleton lifecycle, stable renderer error codes, and URL rewriting. End-to-end rendering/build/ZIP/static-server verification is currently a documented manual check rather than an automated test suite.
+- Deliberate limit: compatibility is proven only against the default Twenty Twenty-Five posts homepage with the fixture image appended to its starter post. This is not a claim of arbitrary block-theme support; custom/dynamic assets and backend-dependent behavior still require explicit detection/diagnostics before broad compatibility is advertised.
+
+### Known gaps to address before broad Milestone 1 compatibility claims
+
+- The renderer's `local` + localhost heuristic selects wp-env's Docker `wordpress` alias. Other local WordPress environments may also use `WP_ENVIRONMENT_TYPE=local`; those environments should pass an explicit reachable request URL until wp-env detection is made more specific.
+- Renderer and asset requests disable redirects. Canonical redirects can therefore fail a build; any redirect support must validate the destination to avoid following local asset requests to unrelated hosts.
+- Copied CSS and JavaScript are not parsed or rewritten, and the HTML rewriter does not yet cover every URL-bearing context (for example inline style attributes and metadata). Assets containing authoring-origin URLs may still depend on WordPress.
+- Source-set parsing is deliberately conservative around data URLs: the rewriter preserves such an entire `srcset`, while the collector skips collecting candidates from any source-set attribute containing a data URL. A complete parser is needed to preserve and rewrite mixed data/local candidates correctly.
+- Automated tests do not yet exercise asset fetching/path safety, ZIP integrity, admin capability/nonce/download behavior, or complete build cleanup. The documented end-to-end check remains manual.
+- Cleanup traversal is duplicated between the admin adapter and build service.

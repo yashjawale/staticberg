@@ -1,0 +1,84 @@
+# Staticberg
+
+Staticberg is a WordPress plugin that builds downloadable static sites. The active work is Milestone 0: prove a narrow one-page export against WordPress's normal rendering lifecycle.
+
+## Development environment
+
+The disposable `wp-env` environment is pinned to WordPress 7.1 and PHP 8.4. `wp-env` currently selects its own MariaDB LTS image. The environment requires Docker and Node.js. Use [nvm](https://github.com/nvm-sh/nvm) to select the project version, then install the locked JavaScript tools and start it:
+
+```sh
+nvm install
+nvm use
+npm ci
+npm run env:start
+```
+
+Open <http://localhost:8890> (admin / password). `wp-env` mounts and activates Staticberg; WordPress 7.1 includes Twenty Twenty-Five. Run `npm run env:fixture` to activate that theme and restore WordPress's default posts homepage. The first run downloads the required Docker images and WordPress core.
+
+The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
+
+```sh
+docker run --rm -v "$PWD":/app -w /app composer:2.8.12 install
+```
+
+Alternatively, on Ubuntu/Debian install the local tools with `sudo apt install php8.4-cli php8.4-xml composer` (`php8.4-xml` provides DOM and XMLReader), then run `composer install`.
+
+## Build the plugin
+
+The admin interface is written in `src/admin/index.tsx` and built with the WordPress `@wordpress/scripts` toolchain. `npm run build:admin` creates JavaScript and dependency metadata in `build/admin/`; `npm run start:admin` watches and rebuilds it during UI development. `npm run check:types` checks TSX types using `tsconfig.json`, including types needed by editors such as Zed. Run `npm run test:admin` for admin UI tests. The metadata file is used by PHP to enqueue the WordPress-provided React and component packages instead of bundling duplicate copies. With the wp-env CLI running, `npm run i18n:make-pot` builds the TSX bundle for string extraction, then extracts PHP and JavaScript translations into `languages/staticberg.pot`.
+
+Run `npm run build` to build the admin UI and create an installable plugin directory at `build/staticberg/`. This packages the compiled admin assets, plugin bootstrap, uninstall handler, source classes/traits, translations, README, and Composer's optimized production autoloader; it does not include development dependencies or fixture tooling. The build requires the Node version in `.nvmrc`, Composer on `PATH`, and PHP 8.4+ with the DOM and ZIP extensions. It installs production dependencies in a staging directory and leaves the development vendor tree untouched. The `build/` output is generated and must not be committed.
+
+Run the project checks with Composer in the same pinned container:
+
+```sh
+docker run --rm -v "$PWD":/app -w /app composer:2.8.12 run-script lint
+docker run --rm -v "$PWD":/app -w /app composer:2.8.12 run-script cs
+docker run --rm -v "$PWD":/app -w /app composer:2.8.12 run-script test
+```
+
+Install development dependencies on a PHP 8.4+ host with Composer:
+
+```sh
+composer install
+composer lint
+composer cs
+composer test
+```
+
+Commit `composer.lock` whenever development dependencies are resolved; do not use floating dependency versions in repeatable development.
+
+## Current scope
+
+Milestone 0 renders the default Twenty Twenty-Five posts homepage through WordPress's HTTP lifecycle, collects same-site resources, rewrites URLs for a destination base path, writes static output, and packages it as a ZIP. The admin download is capability- and nonce-protected. Compatibility remains intentionally limited to this fixture environment; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+
+## Manually test the renderer
+
+With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:
+
+```sh
+npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_homepage(); echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
+```
+
+The output should report non-zero bytes and `Hello world!` present. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL. The `npm run env:fixture` setup is idempotent: it activates Twenty Twenty-Five, selects the default posts homepage, seeds complete post/page content from `fixtures/posts/` and `fixtures/pages/`, and removes only the old Staticberg-seeded homepage if present. The Sample Page remains unchanged; `fixtures/posts/hello-world.html` preserves the starter paragraph and adds the fixture image.
+
+Fixture content is stored separately from setup logic. Add a `<post-slug>.html` or `<page-slug>.html` file under the matching directory with the complete Gutenberg content. The seeder discovers these files by filename and rejects collisions with existing non-fixture pages instead of overwriting them. See `fixtures/README.md` for the file conventions.
+
+## Manually test a static ZIP
+
+1. In WordPress, open **Tools → Staticberg Export** and enter `http://localhost:8765/` as the destination URL. Download the ZIP.
+2. Unpack it and serve the extracted directory with `python3 -m http.server 8765 --directory /path/to/extracted-site`.
+3. Open <http://localhost:8765/>. Confirm the default Twenty Twenty-Five homepage is styled and both its local theme assets and the fixture SVG load.
+4. Repeat with destination `http://localhost:8765/my-project/`, unpack the ZIP into a `my-project/` subdirectory under the server root, and open <http://localhost:8765/my-project/>.
+5. Stop `wp-env` and reload both static URLs. The page and copied local assets should remain available without the authoring WordPress server.
+
+The renderer can also be invoked directly with `wp eval`; the ZIP packaging and admin page are separate adapters around the shared build service.
+
+## Manual scaffold smoke test
+
+1. Run Composer install as described above, then `npm ci` and `npm run env:start`.
+2. Open <http://localhost:8890> and sign in as admin / password.
+3. Run `npm run env:fixture`, then visit the homepage. It uses the standard WordPress starter content with Twenty Twenty-Five's default templates and navigation, plus the fixture image in “Hello world!”.
+4. Confirm the page and image load. This only tests plugin loading and default-theme rendering—not the Milestone 0 static ZIP acceptance test.
+
+Stop the environment with `npm run env:stop`. `wp-env` keeps its local database and uploads unless explicitly cleaned with `npx wp-env clean all`.

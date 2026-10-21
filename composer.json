@@ -1,0 +1,34 @@
+{
+  "name": "staticberg/staticberg",
+  "description": "Build static sites from WordPress.",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=8.4",
+    "ext-dom": "*",
+    "ext-zip": "*"
+  },
+  "require-dev": {
+    "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+    "phpunit/phpunit": "^12.0",
+    "wp-coding-standards/wpcs": "^3.2",
+    "ext-xmlreader": "*"
+  },
+  "autoload": {
+    "classmap": [
+      "src/classes/",
+      "src/traits/"
+    ]
+  },
+  "scripts": {
+		"lint": "find src tests fixtures -name '*.php' -print0 | xargs -0 -n1 php -l",
+    "cs": "phpcs",
+    "test": "phpunit"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    },
+    "sort-packages": true
+  }
+}

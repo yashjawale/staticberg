@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<ruleset name="Staticberg">
+	<description>WordPress coding standards for Staticberg.</description>
+	<rule ref="WordPress" />
+	<!-- PHPUnit discovers *Test.php files; exclude only those from the class- prefix filename rule. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>tests/*Test.php</exclude-pattern>
+	</rule>
+	<file>staticberg.php</file>
+	<file>src</file>
+	<file>tests</file>
+	<file>fixtures</file>
+	<arg name="basepath" value="." />
+	<arg name="colors" />
+	<arg name="cache" value=".phpcs-cache" />
+</ruleset>

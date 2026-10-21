@@ -1,0 +1,7 @@
+/vendor/
+/node_modules/
+/.wp-env/
+/build/
+/.env
+/.phpunit.cache/
+/.phpcs-cache

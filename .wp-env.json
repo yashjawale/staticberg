@@ -1,0 +1,10 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/wp-env.json",
+	"core": "WordPress/WordPress#7.1",
+	"phpVersion": "8.4",
+	"plugins": [
+		"."
+	],
+	"testsEnvironment": false,
+	"port": 8890
+}
