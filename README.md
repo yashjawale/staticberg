@@ -52,6 +52,8 @@ Commit `composer.lock` whenever development dependencies are resolved; do not us
 
 The exporter renders discovered published pages and posts through WordPress's HTTP lifecycle, collects same-site resources, rewrites URLs for a destination base path, writes static output, and packages it as a ZIP. The admin download is capability- and nonce-protected. Compatibility remains intentionally limited to this fixture environment; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
 
+When WordPress core XML sitemaps are enabled, the export includes the sitemap index and its supported published-post and published-page sitemap files. Sitemap entries for taxonomies and author archives are omitted because those archive routes are not exported.
+
 ## Manually test the renderer
 
 With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:

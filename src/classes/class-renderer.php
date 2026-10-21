@@ -37,6 +37,23 @@ final class Renderer {
 	 * @throws RenderException When the request fails or does not return HTML.
 	 */
 	public function render_url( string $url, ?string $request_url = null ): string {
+		$document = $this->render_document( $url, $request_url );
+		if ( ! str_contains( strtolower( $document['content_type'] ), 'text/html' ) ) {
+			throw new RenderException( 'The rendered route response was not HTML.', 3 );
+		}
+
+		return $document['body'];
+	}
+
+	/**
+	 * Fetches a route and returns its body and response media type.
+	 *
+	 * @param string      $url         Public URL of the route to render.
+	 * @param string|null $request_url Optional reachable homepage endpoint.
+	 * @return array{body: string, content_type: string} Rendered document and media type.
+	 * @throws RenderException When the request fails, is unsupported, or is empty.
+	 */
+	public function render_document( string $url, ?string $request_url = null ): array {
 		$site_url   = home_url( '/' );
 		$endpoint   = $this->get_request_url( $request_url, $site_url );
 		$route      = wp_parse_url( $url );
@@ -63,7 +80,7 @@ final class Renderer {
 				'redirection'         => 0,
 				'limit_response_size' => 10 * MB_IN_BYTES,
 				'headers'             => array(
-					'Accept' => 'text/html',
+					'Accept' => 'text/html, application/xml, text/xml, application/rss+xml, application/atom+xml, application/rdf+xml',
 					'Host'   => $host_header,
 				),
 			)
@@ -78,9 +95,11 @@ final class Renderer {
 			throw new RenderException( 'The homepage returned an unsuccessful HTTP status.', 2 );
 		}
 
-		$content_type = (string) wp_remote_retrieve_header( $response, 'content-type' );
-		if ( ! str_contains( strtolower( $content_type ), 'text/html' ) ) {
-			throw new RenderException( 'The homepage response was not HTML.', 3 );
+		$content_type  = (string) wp_remote_retrieve_header( $response, 'content-type' );
+		$allowed_types = array( 'text/html', 'application/xml', 'text/xml', 'application/rss+xml', 'application/atom+xml', 'application/rdf+xml' );
+		$media_type    = strtolower( trim( explode( ';', $content_type )[0] ) );
+		if ( ! in_array( $media_type, $allowed_types, true ) ) {
+			throw new RenderException( 'The rendered route response has an unsupported content type.', 3 );
 		}
 
 		$html = (string) wp_remote_retrieve_body( $response );
@@ -88,7 +107,10 @@ final class Renderer {
 			throw new RenderException( 'The homepage response was empty.', 4 );
 		}
 
-		return $html;
+		return array(
+			'body'         => $html,
+			'content_type' => $media_type,
+		);
 	}
 
 	/**

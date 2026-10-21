@@ -47,6 +47,18 @@ final class RoutePlannerTest extends TestCase {
 	}
 
 	/**
+	 * Writes sitemap endpoints as XML files instead of directory index pages.
+	 */
+	public function test_preserves_xml_file_routes(): void {
+		$routes = ( new RoutePlanner() )->plan(
+			'https://author.test/',
+			array( 'https://author.test/wp-sitemap.xml', 'https://author.test/wp-sitemap-posts-post-1.xml' )
+		);
+
+		$this->assertSame( array( 'wp-sitemap.xml', 'wp-sitemap-posts-post-1.xml' ), array_column( $routes, 'path' ) );
+	}
+
+	/**
 	 * Rejects routes that escape the output root.
 	 */
 	public function test_rejects_path_traversal_routes(): void {

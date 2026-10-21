@@ -43,6 +43,22 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Rewrites sitemap and feed URLs in XML while preserving external and opaque identifiers.
+	 */
+	public function test_rewrites_xml_urls(): void {
+		$xml = '<?xml-stylesheet type="text/xsl" href="http://author.test/wp-sitemap.xsl"?><urlset><url><loc>http://author.test/about/</loc><image:image><image:loc>https://cdn.test/image.png</image:loc></image:image></url><item><guid isPermaLink="false">post-123</guid><link>http://author.test/post/</link></item></urlset>';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_xml( $xml, 'http://author.test/', 'https://pages.test/project/' );
+
+		$this->assertStringContainsString( '<loc>https://pages.test/project/about/</loc>', $rewritten );
+		$this->assertStringContainsString( '<image:loc>https://cdn.test/image.png</image:loc>', $rewritten );
+		$this->assertStringContainsString( '<guid isPermaLink="false">post-123</guid>', $rewritten );
+		$this->assertStringContainsString( '<link>https://pages.test/project/post/</link>', $rewritten );
+		$this->assertStringNotContainsString( 'xml-stylesheet', $rewritten );
+		$this->assertStringNotContainsString( 'author.test', $rewritten );
+	}
+
+	/**
 	 * Confirms a root-domain destination does not retain the authoring origin.
 	 */
 	public function test_rewrites_local_urls_for_root_destination(): void {

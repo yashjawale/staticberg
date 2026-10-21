@@ -87,6 +87,80 @@ final class UrlRewriter {
 	}
 
 	/**
+	 * Rewrites same-site URLs in XML feeds and sitemap documents.
+	 *
+	 * @param string $xml             XML document.
+	 * @param string $source_url      WordPress site URL.
+	 * @param string $destination_url Published static-site URL.
+	 * @return string Rewritten XML.
+	 * @throws RenderException When a URL is invalid or XML cannot be parsed.
+	 */
+	public function rewrite_xml( string $xml, string $source_url, string $destination_url ): string {
+		$source      = $this->parse_url( $source_url );
+		$destination = $this->parse_url( $destination_url );
+		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
+			throw new RenderException( 'The source or destination URL is invalid.', 6 );
+		}
+
+		$previous = libxml_use_internal_errors( true );
+		$document = new \DOMDocument( '1.0', 'UTF-8' );
+		$loaded   = $document->loadXML( $xml, LIBXML_NONET | LIBXML_NOBLANKS );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+		if ( ! $loaded ) {
+			throw new RenderException( 'The rendered XML could not be parsed for URL rewriting.', 28 );
+		}
+
+		$xpath = new \DOMXPath( $document );
+		foreach ( $xpath->query( '//@href | //@url | //@src | //*[local-name()="loc" or local-name()="link" or local-name()="id"]' ) as $node ) {
+			// DOMNode exposes native properties in camelCase.
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeType property in camelCase.
+			$node_type = $node->nodeType;
+			if ( XML_ATTRIBUTE_NODE === $node_type ) {
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+				$node_value = $node->nodeValue;
+				$node_value = $this->rewrite_url( $node_value, $source, rtrim( $destination_url, '/' ) );
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+				$node->nodeValue = $node_value;
+				continue;
+			}
+			if ( XML_ELEMENT_NODE === $node_type ) {
+				foreach ( array( 'href', 'url', 'src' ) as $attribute ) {
+					if ( $node->hasAttribute( $attribute ) ) {
+						$node->setAttribute( $attribute, $this->rewrite_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) ) );
+					}
+				}
+				// DOMNode exposes the native nodeValue property in camelCase.
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+				$node_value = trim( $node->nodeValue );
+				$node_value = $this->rewrite_url( $node_value, $source, rtrim( $destination_url, '/' ) );
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+				$node->nodeValue = $node_value;
+				continue;
+			}
+
+			// DOMNode exposes the native parentNode property in camelCase.
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
+			$parent = $node->parentNode;
+			if ( $parent instanceof \DOMElement && 'false' === $parent->getAttribute( 'isPermaLink' ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+			$node_value = trim( $node->nodeValue );
+			$node_value = $this->rewrite_url( $node_value, $source, rtrim( $destination_url, '/' ) );
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+			$node->nodeValue = $node_value;
+		}
+		foreach ( $xpath->query( '//processing-instruction("xml-stylesheet")' ) as $processing_instruction ) {
+			// DOMNode exposes the native parentNode property in camelCase.
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
+			$processing_instruction->parentNode->removeChild( $processing_instruction );
+		}
+
+		return (string) $document->saveXML();
+	}
+
+	/**
 	 * Rewrites a single URL only when it targets the source site.
 	 *
 	 * @param string               $url URL to rewrite.

@@ -44,7 +44,10 @@ final class RoutePlanner {
 				throw new RenderException( 'A published route contains an unsafe output path.', 25 );
 			}
 
-			$output_path = ( '' === $relative ? '' : $relative . '/' ) . 'index.html';
+			$basename    = basename( $relative );
+			$output_path = str_ends_with( strtolower( $basename ), '.xml' )
+				? $relative
+				: ( '' === $relative ? '' : $relative . '/' ) . 'index.html';
 			if ( isset( $routes[ $output_path ] ) ) {
 				throw new RenderException( 'Two published routes map to the same static output path.', 26 );
 			}

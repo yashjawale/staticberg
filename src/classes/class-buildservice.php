@@ -35,10 +35,20 @@ final class BuildService {
 			$request_url = $renderer->get_request_url( $request_url );
 			$assets      = array();
 			$routes      = $this->discover_routes();
-			foreach ( $routes as $route ) {
-				$html   = $renderer->render_url( $route['url'], $request_url );
-				$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url ) );
-				$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
+			$route_index = 0;
+			$route_count = count( $routes );
+			while ( $route_index < $route_count ) {
+				$route    = $routes[ $route_index ];
+				$document = $renderer->render_document( $route['url'], $request_url );
+				$html     = $document['body'];
+				if ( str_contains( $document['content_type'], 'html' ) ) {
+					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url ) );
+					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
+				} else {
+					$routes      = array_merge( $routes, $this->discover_sitemap_children( $html ) );
+					$route_count = count( $routes );
+					$html        = UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url );
+				}
 				$target = trailingslashit( $output_dir ) . $route['path'];
 				if ( ! wp_mkdir_p( dirname( $target ) ) ) {
 					throw new RenderException( 'A route output directory could not be created.', 15 );
@@ -48,6 +58,7 @@ final class BuildService {
 				if ( false === file_put_contents( $target, $html, LOCK_EX ) ) {
 					throw new RenderException( 'A rendered route could not be written to static output.', 15 );
 				}
+				++$route_index;
 			}
 
 			$manifest = array(
@@ -105,8 +116,25 @@ final class BuildService {
 		if ( $posts_page > 0 ) {
 			$urls[] = get_permalink( $posts_page );
 		}
+		if ( function_exists( 'wp_sitemaps_get_server' ) && 1 === (int) get_option( 'blog_public' ) ) {
+			$urls[] = home_url( '/wp-sitemap.xml' );
+		}
 
 		return ( new RoutePlanner() )->plan( $site_url, $urls );
+	}
+
+	/**
+	 * Keeps supported page/post sitemaps and finds their output routes.
+	 *
+	 * @param string $xml Rendered sitemap XML; unsupported child entries are removed.
+	 * @return list<array{url: string, path: string}> Child sitemap routes.
+	 * @throws RenderException When the sitemap index cannot be parsed.
+	 */
+	private function discover_sitemap_children( string &$xml ): array {
+		$index = ( new SitemapIndexProcessor() )->process( $xml );
+		$xml   = $index['xml'];
+
+		return empty( $index['urls'] ) ? array() : ( new RoutePlanner() )->plan( home_url( '/' ), $index['urls'] );
 	}
 
 	/**
