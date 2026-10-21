@@ -55,7 +55,8 @@ final class AssetCollector {
 				$assets[] = $element->getAttribute( 'poster' );
 			}
 			foreach ( array( 'srcset', 'imagesrcset' ) as $srcset_attribute ) {
-				if ( $element->hasAttribute( $srcset_attribute ) ) {
+				// A data URL contains a comma, so splitting its candidate list would create false asset URLs.
+				if ( $element->hasAttribute( $srcset_attribute ) && ! preg_match( '/(?:^|,)\s*data:/i', $element->getAttribute( $srcset_attribute ) ) ) {
 					foreach ( explode( ',', $element->getAttribute( $srcset_attribute ) ) as $candidate ) {
 						$parts = preg_split( '/\s+/', trim( $candidate ), 2 );
 						if ( ! empty( $parts[0] ) ) {

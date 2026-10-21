@@ -105,8 +105,11 @@ final class UrlRewriter {
 
 		$source_path = isset( $source['path'] ) ? rtrim( $source['path'], '/' ) : '';
 		$path        = $parts['path'] ?? '/';
-		if ( '' !== $source_path && str_starts_with( $path, $source_path . '/' ) ) {
+		if ( '' !== $source_path && ( $path === $source_path || str_starts_with( $path, $source_path . '/' ) ) ) {
 			$path = substr( $path, strlen( $source_path ) );
+			if ( '' === $path ) {
+				$path = '/';
+			}
 		}
 
 		$rewritten = $destination_base . '/' . ltrim( $path, '/' );

@@ -38,4 +38,14 @@ final class UrlRewriterTest extends TestCase {
 
 		$this->assertStringContainsString( 'https://static.test/uploads/image.png', $rewritten );
 	}
+
+	/**
+	 * Confirms a URL for the source installation root maps to the destination root.
+	 */
+	public function test_rewrites_source_installation_root_to_destination_root(): void {
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( '<a href="http://author.test/wordpress">Home</a>', 'http://author.test/wordpress/', 'https://static.test/project/' );
+
+		$this->assertStringContainsString( 'https://static.test/project/', $rewritten );
+		$this->assertStringNotContainsString( 'https://static.test/project/wordpress', $rewritten );
+	}
 }
