@@ -48,11 +48,12 @@ final class Admin {
 			return;
 		}
 
-		$plugin_file = dirname( __DIR__, 2 ) . '/staticberg.php';
-		$asset_dir   = dirname( __DIR__, 2 ) . '/assets/admin';
+		$plugin_dir  = dirname( __DIR__, 2 );
+		$plugin_file = $plugin_dir . '/staticberg.php';
+		$asset_dir   = $plugin_dir . '/assets/admin';
 		$asset_url   = 'assets/admin';
 		if ( ! file_exists( $asset_dir . '/index.asset.php' ) ) {
-			$asset_dir = dirname( __DIR__, 2 ) . '/build/admin';
+			$asset_dir = $plugin_dir . '/build/admin';
 			$asset_url = 'build/admin';
 		}
 		$asset_file = $asset_dir . '/index.asset.php';
