@@ -45,11 +45,13 @@ final class BuildService {
 					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url ) );
 					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
 				} else {
-					if ( str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
+					if ( str_contains( $document['content_type'], 'xml' ) && str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
 						$routes      = array_merge( $routes, $this->discover_sitemap_children( $html ) );
 						$route_count = count( $routes );
 					}
-					$html = UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url );
+					$html = str_contains( $document['content_type'], 'xml' )
+						? UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url )
+						: UrlRewriter::get_instance()->rewrite_text( $html, home_url( '/' ), $destination_url );
 				}
 				$target = trailingslashit( $output_dir ) . $route['path'];
 				if ( ! wp_mkdir_p( dirname( $target ) ) ) {
@@ -134,6 +136,7 @@ final class BuildService {
 		if ( function_exists( 'wp_sitemaps_get_server' ) && 1 === (int) get_option( 'blog_public' ) ) {
 			$urls[] = home_url( '/wp-sitemap.xml' );
 		}
+		$urls[] = home_url( '/robots.txt' );
 
 		$routes = ( new RoutePlanner() )->plan( $site_url, $urls );
 		$routes = array_merge( $routes, $this->get_feed_routes() );

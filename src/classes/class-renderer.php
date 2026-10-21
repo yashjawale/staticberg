@@ -96,7 +96,7 @@ final class Renderer {
 		}
 
 		$content_type  = (string) wp_remote_retrieve_header( $response, 'content-type' );
-		$allowed_types = array( 'text/html', 'application/xml', 'text/xml', 'application/rss+xml', 'application/atom+xml', 'application/rdf+xml' );
+		$allowed_types = array( 'text/html', 'text/plain', 'application/xml', 'text/xml', 'application/rss+xml', 'application/atom+xml', 'application/rdf+xml' );
 		$media_type    = strtolower( trim( explode( ';', $content_type )[0] ) );
 		if ( ! in_array( $media_type, $allowed_types, true ) ) {
 			throw new RenderException( 'The rendered route response has an unsupported content type.', 3 );

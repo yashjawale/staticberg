@@ -31,10 +31,16 @@ final class AssetCollector {
 			throw new RenderException( 'Asset collection received an invalid source URL or output directory.', 8 );
 		}
 
-		$assets = $this->extract_asset_urls( $html );
-		$copied = array();
-		foreach ( array_unique( $assets ) as $asset_url ) {
-			$asset = $this->resolve_local_url( $asset_url, $source );
+		$assets    = $this->extract_asset_urls( $html );
+		$copied    = array();
+		$processed = array();
+		while ( ! empty( $assets ) ) {
+			$asset_url = array_shift( $assets );
+			if ( isset( $processed[ $asset_url ] ) ) {
+				continue;
+			}
+			$processed[ $asset_url ] = true;
+			$asset                   = $this->resolve_local_url( $asset_url, $source );
 			if ( null === $asset ) {
 				continue;
 			}
@@ -46,11 +52,23 @@ final class AssetCollector {
 			$destination = trailingslashit( $output_dir ) . $relative_path;
 			if ( is_file( $destination ) ) {
 				$copied[ $relative_path ] = true;
-				continue;
+			} else {
+				$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
+				$copied[ $relative_path ] = true;
 			}
 
-			$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
-			$copied[ $relative_path ] = true;
+			if ( str_ends_with( strtolower( $relative_path ), '.webmanifest' ) ) {
+				// The manifest is a local asset fetched from the same-site endpoint above.
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the manifest from the private staging directory to discover its local icon assets.
+				$manifest_json = file_get_contents( $destination );
+				if ( false !== $manifest_json ) {
+					$manifest_url = ( $asset['scheme'] ?? $source['scheme'] ?? 'https' ) . '://' . ( $asset['host'] ?? $source['host'] ) . ( isset( $asset['port'] ) ? ':' . $asset['port'] : '' ) . '/' . ltrim( $asset['path'] ?? '/', '/' );
+					if ( isset( $asset['query'] ) ) {
+						$manifest_url .= '?' . $asset['query'];
+					}
+					$assets = array_merge( $assets, ( new WebManifestReferenceExtractor() )->extract( $manifest_json, $manifest_url ) );
+				}
+			}
 		}
 
 		return array_keys( $copied );

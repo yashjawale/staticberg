@@ -74,6 +74,20 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Rewrites sitemap locations in plain-text robots directives.
+	 */
+	public function test_rewrites_robots_sitemap_directive(): void {
+		$text = "User-agent: *\nAllow: /\nDisallow: /wp-admin/\nSitemap: http://author.test/wp-sitemap.xml\n";
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_text( $text, 'http://author.test/', 'https://pages.test/project/' );
+
+		$this->assertStringContainsString( 'Sitemap: https://pages.test/project/wp-sitemap.xml', $rewritten );
+		$this->assertStringContainsString( 'Allow: /project/', $rewritten );
+		$this->assertStringContainsString( 'Disallow: /project/wp-admin/', $rewritten );
+		$this->assertStringNotContainsString( 'author.test', $rewritten );
+	}
+
+	/**
 	 * Confirms a root-domain destination does not retain the authoring origin.
 	 */
 	public function test_rewrites_local_urls_for_root_destination(): void {

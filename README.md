@@ -56,6 +56,8 @@ When WordPress core XML sitemaps are enabled, the export includes the sitemap in
 
 The export renders WordPress's public post feeds in its RSS2, RSS, RDF, and Atom formats. Feed endpoints are available as directory-index documents (for example, `feed/index.html`) and as `.xml` files for static hosts that use file extensions to select the XML content type. Comment feeds are excluded.
 
+The export also includes WordPress's rendered `robots.txt`, rewrites its sitemap directive for the destination, and copies linked site icons and web app manifests with their referenced icon and screenshot assets.
+
 ## Manually test the renderer
 
 With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:

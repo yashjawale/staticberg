@@ -167,6 +167,49 @@ final class UrlRewriter {
 	}
 
 	/**
+	 * Rewrites absolute same-site URLs in plain-text metadata such as robots.txt.
+	 *
+	 * @param string $text            Plain-text metadata.
+	 * @param string $source_url      WordPress site URL.
+	 * @param string $destination_url Published static-site URL.
+	 * @return string Rewritten plain text.
+	 * @throws RenderException When a URL is invalid.
+	 */
+	public function rewrite_text( string $text, string $source_url, string $destination_url ): string {
+		$source      = $this->parse_url( $source_url );
+		$destination = $this->parse_url( $destination_url );
+		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
+			throw new RenderException( 'The source or destination URL is invalid.', 6 );
+		}
+
+		$rewritten        = (string) preg_replace_callback(
+			'#https?://[^\s<>"\']+#i',
+			function ( array $matches ) use ( $source, $destination_url ): string {
+				return $this->rewrite_url( $matches[0], $source, rtrim( $destination_url, '/' ) );
+			},
+			$text
+		);
+		$destination_path = rtrim( $destination['path'] ?? '', '/' );
+		$source_path      = rtrim( $source['path'] ?? '', '/' );
+
+		return (string) preg_replace_callback(
+			'/^(Allow|Disallow):[ \t]*(\/\S*)[ \t]*$/mi',
+			static function ( array $matches ) use ( $destination_path, $source_path ): string {
+				$path = $matches[2];
+				if ( '' !== $source_path && ( $path === $source_path || str_starts_with( $path, $source_path . '/' ) ) ) {
+					$path = substr( $path, strlen( $source_path ) );
+				}
+				$path = $destination_path . '/' . ltrim( $path, '/' );
+				if ( '/' === $path ) {
+					$path = '/';
+				}
+				return $matches[1] . ': ' . $path;
+			},
+			$rewritten
+		);
+	}
+
+	/**
 	 * Rewrites a single URL only when it targets the source site.
 	 *
 	 * @param string               $url URL to rewrite.

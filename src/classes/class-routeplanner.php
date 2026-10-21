@@ -45,7 +45,7 @@ final class RoutePlanner {
 			}
 
 			$basename    = basename( $relative );
-			$output_path = str_ends_with( strtolower( $basename ), '.xml' )
+			$output_path = preg_match( '/\.(?:xml|txt)$/i', $basename )
 				? $relative
 				: ( '' === $relative ? '' : $relative . '/' ) . 'index.html';
 			if ( isset( $routes[ $output_path ] ) ) {

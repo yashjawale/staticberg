@@ -59,6 +59,15 @@ final class RoutePlannerTest extends TestCase {
 	}
 
 	/**
+	 * Keeps robots.txt at the site's root as a plain-text file.
+	 */
+	public function test_preserves_robots_text_file_route(): void {
+		$routes = ( new RoutePlanner() )->plan( 'https://author.test/', array( 'https://author.test/robots.txt' ) );
+
+		$this->assertSame( 'robots.txt', $routes[0]['path'] );
+	}
+
+	/**
 	 * Rejects routes that escape the output root.
 	 */
 	public function test_rejects_path_traversal_routes(): void {
