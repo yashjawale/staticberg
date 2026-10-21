@@ -113,7 +113,7 @@ export function ExportApp() {
 				<Flex direction="column" gap={ 4 } align="stretch">
 					<p>
 						{ __(
-							'Build a static copy of your homepage and download it as a ZIP file.',
+							'Build a static copy of your published pages and posts and download it as a ZIP file.',
 							'staticberg'
 						) }
 					</p>

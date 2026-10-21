@@ -43,6 +43,11 @@ final class AssetCollector {
 			if ( isset( $copied[ $relative_path ] ) ) {
 				continue;
 			}
+			$destination = trailingslashit( $output_dir ) . $relative_path;
+			if ( is_file( $destination ) ) {
+				$copied[ $relative_path ] = true;
+				continue;
+			}
 
 			$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
 			$copied[ $relative_path ] = true;

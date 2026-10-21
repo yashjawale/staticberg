@@ -25,8 +25,25 @@ final class Renderer {
 	 * @throws RenderException When the request fails or does not return HTML.
 	 */
 	public function render_homepage( ?string $request_url = null ): string {
+		return $this->render_url( home_url( '/' ), $request_url );
+	}
+
+	/**
+	 * Fetches a published route through WordPress's normal HTTP request lifecycle.
+	 *
+	 * @param string      $url         Public URL of the route to render.
+	 * @param string|null $request_url Optional reachable homepage endpoint.
+	 * @return string Rendered HTML.
+	 * @throws RenderException When the request fails or does not return HTML.
+	 */
+	public function render_url( string $url, ?string $request_url = null ): string {
 		$site_url   = home_url( '/' );
-		$target_url = $this->get_request_url( $request_url, $site_url );
+		$endpoint   = $this->get_request_url( $request_url, $site_url );
+		$route      = wp_parse_url( $url );
+		$endpoint   = wp_parse_url( $endpoint );
+		$target_url = is_array( $route ) && is_array( $endpoint )
+			? ( $endpoint['scheme'] ?? 'http' ) . '://' . $endpoint['host'] . ( isset( $endpoint['port'] ) ? ':' . $endpoint['port'] : '' ) . ( $route['path'] ?? '/' ) . ( isset( $route['query'] ) ? '?' . $route['query'] : '' )
+			: '';
 		$site_host  = wp_parse_url( $site_url, PHP_URL_HOST );
 		$site_port  = wp_parse_url( $site_url, PHP_URL_PORT );
 

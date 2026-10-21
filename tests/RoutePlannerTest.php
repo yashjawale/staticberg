@@ -1,0 +1,81 @@
+<?php
+/**
+ * Tests mapping WordPress routes to static output paths.
+ *
+ * @package Staticberg\Tests
+ */
+
+namespace Staticberg\Tests;
+
+use PHPUnit\Framework\TestCase;
+use Staticberg\RenderException;
+use Staticberg\RoutePlanner;
+
+/**
+ * Verifies route mapping, project subdirectories, and unsafe route rejection.
+ */
+final class RoutePlannerTest extends TestCase {
+	/**
+	 * Maps the homepage, nested pages, and dated posts to directory index files.
+	 */
+	public function test_maps_routes_to_directory_index_files(): void {
+		$routes = ( new RoutePlanner() )->plan(
+			'https://author.test/',
+			array(
+				'https://author.test/',
+				'https://author.test/about/team/',
+				'https://author.test/2026/10/hello-world/',
+			)
+		);
+
+		$this->assertSame(
+			array( 'index.html', 'about/team/index.html', '2026/10/hello-world/index.html' ),
+			array_column( $routes, 'path' )
+		);
+	}
+
+	/**
+	 * Removes the WordPress installation prefix from emitted paths.
+	 */
+	public function test_maps_routes_for_wordpress_installed_in_subdirectory(): void {
+		$routes = ( new RoutePlanner() )->plan(
+			'https://author.test/wordpress/',
+			array( 'https://author.test/wordpress/', 'https://author.test/wordpress/about/' )
+		);
+
+		$this->assertSame( array( 'index.html', 'about/index.html' ), array_column( $routes, 'path' ) );
+	}
+
+	/**
+	 * Rejects routes that escape the output root.
+	 */
+	public function test_rejects_path_traversal_routes(): void {
+		$this->expectException( RenderException::class );
+		$this->expectExceptionCode( 25 );
+
+		( new RoutePlanner() )->plan( 'https://author.test/', array( 'https://author.test/%2e%2e/private/' ) );
+	}
+
+	/**
+	 * Rejects routes on another host rather than silently exporting them.
+	 */
+	public function test_rejects_external_routes(): void {
+		$this->expectException( RenderException::class );
+		$this->expectExceptionCode( 24 );
+
+		( new RoutePlanner() )->plan( 'https://author.test/', array( 'https://external.test/page/' ) );
+	}
+
+	/**
+	 * Rejects distinct route URLs that normalize to the same output file.
+	 */
+	public function test_rejects_output_path_collisions(): void {
+		$this->expectException( RenderException::class );
+		$this->expectExceptionCode( 26 );
+
+		( new RoutePlanner() )->plan(
+			'https://author.test/',
+			array( 'https://author.test/about', 'https://author.test/about/' )
+		);
+	}
+}

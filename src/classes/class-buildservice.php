@@ -1,6 +1,6 @@
 <?php
 /**
- * Coordinates a single-page static build independently of its caller.
+ * Coordinates a multi-page static build independently of its caller.
  *
  * @package Staticberg
  */
@@ -10,18 +10,18 @@ namespace Staticberg;
 use Staticberg\Traits\Singleton;
 
 /**
- * Renders the homepage, copies required local assets, and writes static output.
+ * Renders published pages and posts, copies required local assets, and writes static output.
  */
 final class BuildService {
 	use Singleton;
 
 	/**
-	 * Builds a homepage and its local assets into a new output directory.
+	 * Builds published routes and their local assets into a new output directory.
 	 *
 	 * @param string      $destination_url Published destination URL, optionally with a path prefix.
 	 * @param string      $output_dir      Directory to create for the generated site; it must not exist.
 	 * @param string|null $request_url     Optional reachable endpoint for the WordPress HTTP renderer.
-	 * @return array{output_directory: string, asset_count: int} Build summary.
+	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>} Build summary.
 	 * @throws RenderException When rendering, collection, rewriting, or output writing fails.
 	 * @throws \Throwable When an unexpected build operation fails.
 	 */
@@ -33,19 +33,39 @@ final class BuildService {
 		try {
 			$renderer    = Renderer::get_instance();
 			$request_url = $renderer->get_request_url( $request_url );
-			$html        = $renderer->render_homepage( $request_url );
-			$assets      = AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url );
-			$html        = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
+			$assets      = array();
+			$routes      = $this->discover_routes();
+			foreach ( $routes as $route ) {
+				$html   = $renderer->render_url( $route['url'], $request_url );
+				$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url ) );
+				$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
+				$target = trailingslashit( $output_dir ) . $route['path'];
+				if ( ! wp_mkdir_p( dirname( $target ) ) ) {
+					throw new RenderException( 'A route output directory could not be created.', 15 );
+				}
+				// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write to the private build staging directory without interactive WP_Filesystem credentials.
+				if ( false === file_put_contents( $target, $html, LOCK_EX ) ) {
+					throw new RenderException( 'A rendered route could not be written to static output.', 15 );
+				}
+			}
 
+			$manifest = array(
+				'formatVersion' => 1,
+				'routes'        => array_column( $routes, 'path' ),
+				'assets'        => array_values( array_unique( $assets ) ),
+			);
 			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write to the private build staging directory without interactive WP_Filesystem credentials.
-			if ( false === file_put_contents( trailingslashit( $output_dir ) . 'index.html', $html, LOCK_EX ) ) {
-				throw new RenderException( 'The rendered homepage could not be written to static output.', 15 );
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the build manifest to the private build output directory.
+			if ( false === file_put_contents( trailingslashit( $output_dir ) . 'staticberg-manifest.json', wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ), LOCK_EX ) ) {
+				throw new RenderException( 'The route manifest could not be written to static output.', 27 );
 			}
 
 			return array(
 				'output_directory' => $output_dir,
-				'asset_count'      => count( $assets ),
+				'asset_count'      => count( array_unique( $assets ) ),
+				'route_count'      => count( $routes ),
+				'routes'           => array_column( $routes, 'path' ),
 			);
 		} catch ( \Throwable $exception ) {
 			$this->remove_output_directory( $output_dir );
@@ -54,8 +74,39 @@ final class BuildService {
 			}
 			// Preserve the internal cause; it is not rendered to a user here.
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the internal cause for diagnostics; it is not displayed to users.
-			throw new RenderException( 'The static homepage build failed.', 16, $exception );
+			throw new RenderException( 'The static site build failed.', 16, $exception );
 		}
+	}
+
+	/**
+	 * Discovers the homepage and published page/post routes without crawling the site.
+	 *
+	 * @return list<array{url: string, path: string}> Routes and their static output paths.
+	 * @throws RenderException When routes collide or cannot be mapped safely.
+	 */
+	private function discover_routes(): array {
+		$site_url = home_url( '/' );
+		$objects  = get_posts(
+			array(
+				'post_type'        => array( 'page', 'post' ),
+				'post_status'      => 'publish',
+				'posts_per_page'   => -1,
+				'orderby'          => 'ID',
+				'order'            => 'ASC',
+				'has_password'     => false,
+				'suppress_filters' => false,
+			)
+		);
+		$urls     = array( $site_url );
+		foreach ( $objects as $object ) {
+			$urls[] = get_permalink( $object );
+		}
+		$posts_page = (int) get_option( 'page_for_posts' );
+		if ( $posts_page > 0 ) {
+			$urls[] = get_permalink( $posts_page );
+		}
+
+		return ( new RoutePlanner() )->plan( $site_url, $urls );
 	}
 
 	/**
