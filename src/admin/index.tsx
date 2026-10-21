@@ -1,6 +1,6 @@
 import { createRoot } from '@wordpress/element';
 import { ExportApp } from './app';
-import './style.css';
+import './style.scss';
 
 const root = document.getElementById( 'staticberg-admin' );
 if ( root ) {
