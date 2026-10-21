@@ -118,6 +118,11 @@ final class UrlRewriter {
 		}
 
 		$xpath = new \DOMXPath( $document );
+		foreach ( $xpath->query( '//*[local-name()="comments" or local-name()="commentRss"]' ) as $comment_link ) {
+			// DOMNode exposes the native parentNode property in camelCase.
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
+			$comment_link->parentNode->removeChild( $comment_link );
+		}
 		foreach ( $xpath->query( '//@href | //@url | //@src | //*[local-name()="loc" or local-name()="link" or local-name()="id"]' ) as $node ) {
 			// DOMNode exposes native properties in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeType property in camelCase.
@@ -133,7 +138,8 @@ final class UrlRewriter {
 			if ( XML_ELEMENT_NODE === $node_type ) {
 				foreach ( array( 'href', 'url', 'src' ) as $attribute ) {
 					if ( $node->hasAttribute( $attribute ) ) {
-						$node->setAttribute( $attribute, $this->rewrite_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) ) );
+						$rewrite = 'href' === $attribute ? $this->rewrite_feed_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) ) : $this->rewrite_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) );
+						$node->setAttribute( $attribute, $rewrite );
 					}
 				}
 				// DOMNode exposes the native nodeValue property in camelCase.
