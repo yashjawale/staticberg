@@ -48,4 +48,17 @@ final class UrlRewriterTest extends TestCase {
 		$this->assertStringContainsString( 'https://static.test/project/', $rewritten );
 		$this->assertStringNotContainsString( 'https://static.test/project/wordpress', $rewritten );
 	}
+
+	/**
+	 * Confirms query-only URLs remain relative and data URLs in source sets are preserved.
+	 */
+	public function test_preserves_query_only_urls_and_data_source_sets(): void {
+		$html = '<a href="?page=2">Next</a><a href="HTTP://author.test/about/">About</a><img srcset="data:image/svg+xml,%3Csvg 1x, /local.png 2x">';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://static.test/project/' );
+
+		$this->assertStringContainsString( 'href="?page=2"', $rewritten );
+		$this->assertStringContainsString( 'https://static.test/project/about/', $rewritten );
+		$this->assertStringContainsString( 'srcset="data:image/svg+xml,%3Csvg 1x, /local.png 2x"', $rewritten );
+	}
 }

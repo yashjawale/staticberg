@@ -4,13 +4,14 @@
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
   "require": {
-    "php": ">=8.4"
+    "php": ">=8.4",
+    "ext-dom": "*",
+    "ext-zip": "*"
   },
   "require-dev": {
     "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
     "phpunit/phpunit": "^12.0",
     "wp-coding-standards/wpcs": "^3.2",
-    "ext-dom": "*",
     "ext-xmlreader": "*"
   },
   "autoload": {

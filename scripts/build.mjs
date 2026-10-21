@@ -27,6 +27,10 @@ function buildPlugin() {
 		for ( const file of [ 'staticberg.php', 'uninstall.php', 'README.md', 'composer.json', 'composer.lock' ] ) {
 			fs.copyFileSync( path.join( projectRoot, file ), path.join( stagingOutput, file ) );
 		}
+		const languagesDirectory = path.join( projectRoot, 'languages' );
+		if ( fs.existsSync( languagesDirectory ) ) {
+			fs.cpSync( languagesDirectory, path.join( stagingOutput, 'languages' ), { recursive: true } );
+		}
 
 		fs.mkdirSync( path.join( stagingOutput, 'src' ), { recursive: true } );
 		for ( const directory of [ 'classes', 'traits' ] ) {

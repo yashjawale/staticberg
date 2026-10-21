@@ -85,7 +85,7 @@ final class UrlRewriter {
 	 * @return string Rewritten or unchanged URL.
 	 */
 	private function rewrite_url( string $url, array $source, string $destination_base ): string {
-		if ( '' === $url || str_starts_with( $url, '#' ) ) {
+		if ( '' === $url || str_starts_with( $url, '#' ) || str_starts_with( $url, '?' ) ) {
 			return $url;
 		}
 
@@ -185,6 +185,11 @@ final class UrlRewriter {
 	 * @return string Rewritten source set.
 	 */
 	private function rewrite_srcset( string $srcset, array $source, string $destination_base ): string {
+		// Commas are part of data URLs; leave this source set intact rather than corrupting its candidates.
+		if ( preg_match( '/(?:^|,)\s*data:/i', $srcset ) ) {
+			return $srcset;
+		}
+
 		$entries = array();
 		foreach ( explode( ',', $srcset ) as $candidate ) {
 			$parts = preg_split( '/\s+/', trim( $candidate ), 2 );

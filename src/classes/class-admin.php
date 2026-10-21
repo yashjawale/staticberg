@@ -67,6 +67,7 @@ final class Admin {
 			$asset['version'],
 			true
 		);
+		wp_set_script_translations( 'staticberg-admin', 'staticberg', dirname( $plugin_file ) . '/languages' );
 		wp_enqueue_style( 'wp-components' );
 		$admin_css = $asset_dir . '/style-index.css';
 		if ( file_exists( $admin_css ) ) {
@@ -95,7 +96,7 @@ final class Admin {
 	 */
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You are not allowed to export this site.', 'staticberg' ) );
+			wp_die( esc_html__( 'You are not allowed to export this site.', 'staticberg' ), '', array( 'response' => 403 ) );
 		}
 		?>
 		<div class="wrap"><div id="staticberg-admin"></div></div>
