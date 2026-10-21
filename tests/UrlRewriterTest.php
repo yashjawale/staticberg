@@ -59,6 +59,21 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Maps native WordPress feed discovery links to static XML aliases.
+	 */
+	public function test_rewrites_pretty_and_query_feed_discovery_links(): void {
+		$html = '<link rel="alternate" type="application/rss+xml" href="http://author.test/feed/"><link rel="alternate" type="application/atom+xml" href="http://author.test/feed/atom/"><link rel="alternate" type="application/rss+xml" href="http://author.test/?feed=rss"><link rel="alternate" type="application/rdf+xml" href="http://author.test/feed/rdf/"><link rel="alternate" type="application/rss+xml" href="http://author.test/feed/rss2/">';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://pages.test/project/' );
+
+		$this->assertStringContainsString( 'href="https://pages.test/project/feed.xml"', $rewritten );
+		$this->assertStringContainsString( 'href="https://pages.test/project/feed-atom.xml"', $rewritten );
+		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rss.xml"', $rewritten );
+		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rdf.xml"', $rewritten );
+		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rss2.xml"', $rewritten );
+	}
+
+	/**
 	 * Confirms a root-domain destination does not retain the authoring origin.
 	 */
 	public function test_rewrites_local_urls_for_root_destination(): void {

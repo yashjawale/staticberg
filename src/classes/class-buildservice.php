@@ -45,9 +45,11 @@ final class BuildService {
 					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url ) );
 					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
 				} else {
-					$routes      = array_merge( $routes, $this->discover_sitemap_children( $html ) );
-					$route_count = count( $routes );
-					$html        = UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url );
+					if ( str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
+						$routes      = array_merge( $routes, $this->discover_sitemap_children( $html ) );
+						$route_count = count( $routes );
+					}
+					$html = UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url );
 				}
 				$target = trailingslashit( $output_dir ) . $route['path'];
 				if ( ! wp_mkdir_p( dirname( $target ) ) ) {
@@ -58,8 +60,21 @@ final class BuildService {
 				if ( false === file_put_contents( $target, $html, LOCK_EX ) ) {
 					throw new RenderException( 'A rendered route could not be written to static output.', 15 );
 				}
+				if ( isset( $route['feed_alias'] ) ) {
+					$alias = trailingslashit( $output_dir ) . $route['feed_alias'];
+					// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the feed alias to the private build output directory.
+					if ( false === file_put_contents( $alias, $html, LOCK_EX ) ) {
+						throw new RenderException( 'A feed XML alias could not be written to static output.', 30 );
+					}
+					$routes[] = array(
+						'url'  => $route['url'],
+						'path' => $route['feed_alias'],
+					);
+				}
 				++$route_index;
 			}
+			$route_count = count( $routes );
 
 			$manifest = array(
 				'formatVersion' => 1,
@@ -120,7 +135,54 @@ final class BuildService {
 			$urls[] = home_url( '/wp-sitemap.xml' );
 		}
 
-		return ( new RoutePlanner() )->plan( $site_url, $urls );
+		$routes = ( new RoutePlanner() )->plan( $site_url, $urls );
+		$routes = array_merge( $routes, $this->get_feed_routes() );
+		$paths  = array();
+		foreach ( $routes as $route ) {
+			if ( isset( $paths[ $route['path'] ] ) ) {
+				throw new RenderException( 'A feed route collides with another static output path.', 31 );
+			}
+			$paths[ $route['path'] ] = true;
+			if ( isset( $route['feed_alias'] ) ) {
+				if ( isset( $paths[ $route['feed_alias'] ] ) ) {
+					throw new RenderException( 'A feed XML alias collides with another static output path.', 31 );
+				}
+				$paths[ $route['feed_alias'] ] = true;
+			}
+		}
+
+		return $routes;
+	}
+
+	/**
+	 * Creates routes for WordPress's public post feed formats.
+	 *
+	 * @return list<array{url: string, path: string, feed_alias: string}> WordPress feed routes and static XML aliases.
+	 */
+	private function get_feed_routes(): array {
+		$feeds  = array(
+			''     => array( 'feed/index.html', 'feed.xml' ),
+			'rss2' => array( 'feed/rss2/index.html', 'feed-rss2.xml' ),
+			'rss'  => array( 'feed/rss/index.html', 'feed-rss.xml' ),
+			'rdf'  => array( 'feed/rdf/index.html', 'feed-rdf.xml' ),
+			'atom' => array( 'feed/atom/index.html', 'feed-atom.xml' ),
+		);
+		$routes = array();
+		$seen   = array();
+		foreach ( $feeds as $format => $output ) {
+			$url = '' === $format ? get_feed_link() : get_feed_link( $format );
+			if ( isset( $seen[ $url ] ) ) {
+				continue;
+			}
+			$seen[ $url ] = true;
+			$routes[]     = array(
+				'url'        => $url,
+				'path'       => $output[0],
+				'feed_alias' => $output[1],
+			);
+		}
+
+		return $routes;
 	}
 
 	/**

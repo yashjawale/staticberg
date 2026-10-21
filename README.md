@@ -54,6 +54,8 @@ The exporter renders discovered published pages and posts through WordPress's HT
 
 When WordPress core XML sitemaps are enabled, the export includes the sitemap index and its supported published-post and published-page sitemap files. Sitemap entries for taxonomies and author archives are omitted because those archive routes are not exported.
 
+The export renders WordPress's public post feeds in its RSS2, RSS, RDF, and Atom formats. Feed endpoints are available as directory-index documents (for example, `feed/index.html`) and as `.xml` files for static hosts that use file extensions to select the XML content type. Comment feeds are excluded.
+
 ## Manually test the renderer
 
 With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:

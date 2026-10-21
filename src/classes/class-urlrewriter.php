@@ -47,10 +47,16 @@ final class UrlRewriter {
 		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
 			// DOMElement exposes this native property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
-			$tag_name = strtolower( $element->tagName );
+			$tag_name     = strtolower( $element->tagName );
+			$is_feed_link = 'link' === $tag_name
+				&& preg_match( '/(?:^|\s)alternate(?:\s|$)/i', $element->getAttribute( 'rel' ) )
+				&& preg_match( '#(?:rss|atom|rdf)\+xml#i', $element->getAttribute( 'type' ) );
 			foreach ( array( 'href', 'src', 'poster', 'action' ) as $attribute ) {
 				if ( $element->hasAttribute( $attribute ) ) {
-					$element->setAttribute( $attribute, $this->rewrite_url( $element->getAttribute( $attribute ), $source, $destination_base ) );
+					$rewritten_url = $is_feed_link && 'href' === $attribute
+						? $this->rewrite_feed_url( $element->getAttribute( $attribute ), $source, $destination_base )
+						: $this->rewrite_url( $element->getAttribute( $attribute ), $source, $destination_base );
+					$element->setAttribute( $attribute, $rewritten_url );
 				}
 			}
 
@@ -284,5 +290,61 @@ final class UrlRewriter {
 		}
 
 		return implode( ', ', $entries );
+	}
+
+	/**
+	 * Maps the site's primary feed discovery URLs to static XML aliases.
+	 *
+	 * @param string               $url URL declared by a feed-discovery link.
+	 * @param array<string, mixed> $source Parsed source site URL.
+	 * @param string               $destination_base Destination URL without a trailing slash.
+	 * @return string Rewritten static feed URL or normal rewritten URL when unsupported.
+	 */
+	private function rewrite_feed_url( string $url, array $source, string $destination_base ): string {
+		$parts = $this->parse_url( $url );
+		if ( false === $parts || ! $this->is_local_url( $parts, $source ) ) {
+			return $this->rewrite_url( $url, $source, $destination_base );
+		}
+
+		$source_path = isset( $source['path'] ) ? rtrim( $source['path'], '/' ) : '';
+		$path        = $parts['path'] ?? '/';
+		if ( '' !== $source_path && ( $path === $source_path || str_starts_with( $path, $source_path . '/' ) ) ) {
+			$path = substr( $path, strlen( $source_path ) );
+		}
+		$trimmed_path   = trim( $path, '/' );
+		$path           = '' === $trimmed_path ? '/' : '/' . $trimmed_path . '/';
+		$query          = array();
+		$feed_parameter = '';
+		if ( isset( $parts['query'] ) ) {
+			parse_str( $parts['query'], $query );
+			$feed_parameter = (string) ( $query['feed'] ?? '' );
+		}
+
+		if ( '/' === $path && '' !== $feed_parameter ) {
+			$path = '/feed/';
+		}
+		if ( ! in_array( $path, array( '/feed/', '/feed/rss2/', '/feed/rss/', '/feed/rdf/', '/feed/atom/' ), true ) ) {
+			return $this->rewrite_url( $url, $source, $destination_base );
+		}
+
+		$basename = basename( rtrim( $path, '/' ) );
+		if ( in_array( $feed_parameter, array( 'rss', 'rdf', 'atom' ), true ) ) {
+			$format = $feed_parameter;
+		} elseif ( 'feed' === $basename ) {
+			$format = 'default';
+		} elseif ( '' !== $feed_parameter ) {
+			$format = $feed_parameter;
+		} else {
+			$format = $basename;
+		}
+		$filename = match ( $format ) {
+			'atom' => 'feed-atom.xml',
+			'rdf' => 'feed-rdf.xml',
+			'rss' => 'feed-rss.xml',
+			'rss2' => 'feed-rss2.xml',
+			default => 'feed.xml',
+		};
+
+		return $destination_base . '/' . $filename;
 	}
 }
