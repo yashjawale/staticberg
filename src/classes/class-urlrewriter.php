@@ -97,10 +97,8 @@ final class UrlRewriter {
 			return $url;
 		}
 
-		if ( isset( $parts['host'] ) ) {
-			if ( strtolower( $parts['host'] ) !== strtolower( $source['host'] ) || ( $parts['scheme'] ?? $source['scheme'] ) !== $source['scheme'] || $this->get_effective_port( $parts, $source['scheme'] ) !== $this->get_effective_port( $source, $source['scheme'] ) ) {
-				return $url;
-			}
+		if ( ! $this->is_local_url( $parts, $source ) ) {
+			return $url;
 		}
 
 		$source_path = isset( $source['path'] ) ? rtrim( $source['path'], '/' ) : '';
@@ -121,6 +119,30 @@ final class UrlRewriter {
 		}
 
 		return $rewritten;
+	}
+
+	/**
+	 * Checks whether a parsed URL targets the WordPress site.
+	 *
+	 * @param array<string, mixed> $url    Parsed URL to check.
+	 * @param array<string, mixed> $source Parsed WordPress site URL.
+	 * @return bool Whether the URL is local or relative.
+	 */
+	private function is_local_url( array $url, array $source ): bool {
+		if ( ! isset( $url['host'] ) ) {
+			return true;
+		}
+
+		if ( strtolower( $url['host'] ) !== strtolower( $source['host'] ) ) {
+			return false;
+		}
+
+		$url_scheme = strtolower( $url['scheme'] ?? $source['scheme'] );
+		if ( strtolower( $source['scheme'] ) !== $url_scheme ) {
+			return false;
+		}
+
+		return $this->get_effective_port( $url, $url_scheme ) === $this->get_effective_port( $source, $url_scheme );
 	}
 
 	/**

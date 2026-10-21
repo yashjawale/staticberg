@@ -31,6 +31,34 @@ final class AssetCollector {
 			throw new RenderException( 'Asset collection received an invalid source URL or output directory.', 8 );
 		}
 
+		$assets = $this->extract_asset_urls( $html );
+		$copied = array();
+		foreach ( array_unique( $assets ) as $asset_url ) {
+			$asset = $this->resolve_local_url( $asset_url, $source );
+			if ( null === $asset ) {
+				continue;
+			}
+
+			$relative_path = $this->get_safe_relative_path( $asset );
+			if ( isset( $copied[ $relative_path ] ) ) {
+				continue;
+			}
+
+			$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
+			$copied[ $relative_path ] = true;
+		}
+
+		return array_keys( $copied );
+	}
+
+	/**
+	 * Parses markup and extracts URL references to local page assets.
+	 *
+	 * @param string $html Rendered page markup.
+	 * @return array<int, string> URLs referenced by asset-bearing markup.
+	 * @throws RenderException When the HTML cannot be parsed.
+	 */
+	private function extract_asset_urls( string $html ): array {
 		$previous = libxml_use_internal_errors( true );
 		$document = new \DOMDocument( '1.0', 'UTF-8' );
 		$loaded   = $document->loadHTML( $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
@@ -74,60 +102,76 @@ final class AssetCollector {
 			}
 		}
 
-		$copied = array();
-		foreach ( array_unique( $assets ) as $asset_url ) {
-			$asset = $this->resolve_local_url( $asset_url, $source );
-			if ( null === $asset ) {
-				continue;
-			}
+		return $assets;
+	}
 
-			$relative_path = $this->get_safe_relative_path( $asset );
-			if ( isset( $copied[ $relative_path ] ) ) {
-				continue;
-			}
-
-			$fetch_url = $asset;
-			$headers   = array();
-			if ( null !== $request_url ) {
-				$request = wp_parse_url( $request_url );
-				if ( is_array( $request ) && ! empty( $request['host'] ) ) {
-					$fetch_url = $request['scheme'] . '://' . $request['host'] . ( isset( $request['port'] ) ? ':' . $request['port'] : '' ) . ( $asset['path'] ?? '/' );
-					if ( isset( $asset['query'] ) ) {
-						$fetch_url .= '?' . $asset['query'];
-					}
-					$headers['Host'] = $source['host'] . ( isset( $source['port'] ) ? ':' . $source['port'] : '' );
-				}
-			}
-
-			$response = wp_remote_get(
-				$fetch_url,
-				array(
-					'timeout'             => 30,
-					'redirection'         => 0,
-					'limit_response_size' => 20 * MB_IN_BYTES,
-					'headers'             => $headers,
-				)
-			);
-			if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-				throw new RenderException( 'A required local homepage asset could not be retrieved.', 10 );
-			}
-
-			$destination = trailingslashit( $output_dir ) . $relative_path;
-			$directory   = dirname( $destination );
-			if ( ! wp_mkdir_p( $directory ) ) {
-				throw new RenderException( 'The output directory for a local asset could not be created.', 11 );
-			}
-
-			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write fetched assets to private build output without interactive WP_Filesystem credentials.
-			$bytes = file_put_contents( $destination, wp_remote_retrieve_body( $response ), LOCK_EX );
-			if ( false === $bytes ) {
-				throw new RenderException( 'A required local homepage asset could not be written.', 12 );
-			}
-			$copied[ $relative_path ] = true;
+	/**
+	 * Fetches one asset and writes it beneath the build output directory.
+	 *
+	 * @param array<string, mixed> $asset        Parsed local asset URL.
+	 * @param array<string, mixed> $source       Parsed WordPress site URL.
+	 * @param string|null          $request_url  Optional reachable WordPress endpoint.
+	 * @param string               $output_dir   Existing build output directory.
+	 * @param string               $relative_path Safe output path for the asset.
+	 * @throws RenderException When fetching or writing the asset fails.
+	 */
+	private function copy_asset( array $asset, array $source, ?string $request_url, string $output_dir, string $relative_path ): void {
+		[ $fetch_url, $headers ] = $this->get_fetch_target( $asset, $source, $request_url );
+		$response                = wp_remote_get(
+			$fetch_url,
+			array(
+				'timeout'             => 30,
+				'redirection'         => 0,
+				'limit_response_size' => 20 * MB_IN_BYTES,
+				'headers'             => $headers,
+			)
+		);
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			throw new RenderException( 'A required local homepage asset could not be retrieved.', 10 );
 		}
 
-		return array_keys( $copied );
+		$destination = trailingslashit( $output_dir ) . $relative_path;
+		if ( ! wp_mkdir_p( dirname( $destination ) ) ) {
+			throw new RenderException( 'The output directory for a local asset could not be created.', 11 );
+		}
+
+		// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write fetched assets to private build output without interactive WP_Filesystem credentials.
+		$bytes = file_put_contents( $destination, wp_remote_retrieve_body( $response ), LOCK_EX );
+		if ( false === $bytes ) {
+			throw new RenderException( 'A required local homepage asset could not be written.', 12 );
+		}
+	}
+
+	/**
+	 * Resolves the reachable URL and Host header used to fetch a local asset.
+	 *
+	 * @param array<string, mixed> $asset       Parsed local asset URL.
+	 * @param array<string, mixed> $source      Parsed WordPress site URL.
+	 * @param string|null          $request_url Optional reachable WordPress endpoint.
+	 * @return array{0: string, 1: array<string, string>} Fetch URL and request headers.
+	 */
+	private function get_fetch_target( array $asset, array $source, ?string $request_url ): array {
+		$scheme    = $asset['scheme'] ?? $source['scheme'] ?? 'https';
+		$host      = $asset['host'] ?? $source['host'];
+		$port      = $asset['port'] ?? $source['port'] ?? null;
+		$fetch_url = $scheme . '://' . $host . ( null !== $port ? ':' . $port : '' ) . ( $asset['path'] ?? '/' );
+		if ( isset( $asset['query'] ) ) {
+			$fetch_url .= '?' . $asset['query'];
+		}
+		$headers = array();
+		if ( null !== $request_url ) {
+			$request = wp_parse_url( $request_url );
+			if ( is_array( $request ) && ! empty( $request['host'] ) && ! empty( $request['scheme'] ) ) {
+				$fetch_url = $request['scheme'] . '://' . $request['host'] . ( isset( $request['port'] ) ? ':' . $request['port'] : '' ) . ( $asset['path'] ?? '/' );
+				if ( isset( $asset['query'] ) ) {
+					$fetch_url .= '?' . $asset['query'];
+				}
+				$headers['Host'] = $source['host'] . ( isset( $source['port'] ) ? ':' . $source['port'] : '' );
+			}
+		}
+
+		return array( $fetch_url, $headers );
 	}
 
 	/**
