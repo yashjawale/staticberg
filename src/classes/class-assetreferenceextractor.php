@@ -43,6 +43,9 @@ final class AssetReferenceExtractor {
 			if ( 'object' === $tag && $element->hasAttribute( 'data' ) ) {
 				$assets[] = $element->getAttribute( 'data' );
 			}
+			if ( 'a' === $tag && $element->hasAttribute( 'download' ) && $element->hasAttribute( 'href' ) ) {
+				$assets[] = $element->getAttribute( 'href' );
+			}
 			if ( 'link' === $tag && $element->hasAttribute( 'href' ) ) {
 				$relations = preg_split( '/\s+/', strtolower( $element->getAttribute( 'rel' ) ) );
 				if ( ! is_array( $relations ) ) {

@@ -61,4 +61,16 @@ final class AssetReferenceExtractorTest extends TestCase {
 			( new AssetReferenceExtractor() )->extract( $html )
 		);
 	}
+
+	/**
+	 * Collects explicit downloadable links without treating ordinary navigation as an asset.
+	 */
+	public function test_extracts_downloadable_links(): void {
+		$html = '<a href="/files/guide.pdf" download>Download PDF</a><a href="/about/">About</a>';
+
+		$this->assertSame(
+			array( '/files/guide.pdf' ),
+			( new AssetReferenceExtractor() )->extract( $html )
+		);
+	}
 }
