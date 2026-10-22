@@ -118,6 +118,11 @@ final class UrlRewriter {
 		}
 
 		$xpath = new \DOMXPath( $document );
+		foreach ( $xpath->query( '//*[local-name()="encoded" or local-name()="description" or local-name()="summary" or local-name()="content"]' ) as $content ) {
+			// DOMNode exposes the native nodeValue property in camelCase.
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+			$content->nodeValue = $this->rewrite_embedded_html( $content->nodeValue, $source_url, $destination_url );
+		}
 		foreach ( $xpath->query( '//*[local-name()="comments" or local-name()="commentRss"]' ) as $comment_link ) {
 			// DOMNode exposes the native parentNode property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
@@ -170,6 +175,45 @@ final class UrlRewriter {
 		}
 
 		return (string) $document->saveXML();
+	}
+
+	/**
+	 * Rewrites URLs inside HTML fragments embedded in XML feeds.
+	 *
+	 * @param string $html            Embedded HTML fragment.
+	 * @param string $source_url      WordPress site URL.
+	 * @param string $destination_url Published static-site URL.
+	 * @return string Rewritten fragment without an added document wrapper.
+	 * @throws RenderException When the fragment cannot be parsed.
+	 */
+	private function rewrite_embedded_html( string $html, string $source_url, string $destination_url ): string {
+		if ( '' === trim( $html ) ) {
+			return $html;
+		}
+
+		$rewritten = $this->rewrite_html( $html, $source_url, $destination_url );
+		$previous  = libxml_use_internal_errors( true );
+		$document  = new \DOMDocument( '1.0', 'UTF-8' );
+		$loaded    = $document->loadHTML( $rewritten, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+		if ( ! $loaded ) {
+			throw new RenderException( 'Embedded feed content could not be parsed after rewriting.', 33 );
+		}
+
+		$body = $document->getElementsByTagName( 'body' )->item( 0 );
+		if ( ! $body instanceof \DOMElement ) {
+			return $rewritten;
+		}
+
+		$fragment = '';
+		// DOMElement exposes this native property in camelCase.
+		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native childNodes property in camelCase.
+		foreach ( $body->childNodes as $child ) {
+			$fragment .= $document->saveHTML( $child );
+		}
+
+		return $fragment;
 	}
 
 	/**

@@ -45,6 +45,9 @@ final class BuildService {
 					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url ) );
 					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
 				} else {
+					if ( isset( $route['feed_alias'] ) ) {
+						$assets = array_merge( $assets, AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url ) );
+					}
 					if ( str_contains( $document['content_type'], 'xml' ) && str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
 						$routes      = array_merge( $routes, $this->discover_sitemap_children( $html ) );
 						$route_count = count( $routes );

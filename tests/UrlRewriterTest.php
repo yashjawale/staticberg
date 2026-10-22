@@ -46,7 +46,7 @@ final class UrlRewriterTest extends TestCase {
 	 * Rewrites sitemap and feed URLs in XML while preserving external and opaque identifiers.
 	 */
 	public function test_rewrites_xml_urls(): void {
-		$xml = '<?xml-stylesheet type="text/xsl" href="http://author.test/wp-sitemap.xsl"?><urlset xmlns:atom="http://www.w3.org/2005/Atom" xmlns:wfw="http://wellformedweb.org/CommentAPI/" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>http://author.test/about/</loc><image:image><image:loc>https://cdn.test/image.png</image:loc></image:image></url><item><guid isPermaLink="false">post-123</guid><link>http://author.test/post/</link><atom:link href="http://author.test/feed/" rel="self" type="application/rss+xml"/><comments>http://author.test/post/#comments</comments><wfw:commentRss>http://author.test/post/feed/</wfw:commentRss></item></urlset>';
+		$xml = '<?xml-stylesheet type="text/xsl" href="http://author.test/wp-sitemap.xsl"?><urlset xmlns:atom="http://www.w3.org/2005/Atom" xmlns:wfw="http://wellformedweb.org/CommentAPI/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>http://author.test/about/</loc><image:image><image:loc>https://cdn.test/image.png</image:loc></image:image></url><item><guid isPermaLink="false">post-123</guid><link>http://author.test/post/</link><atom:link href="http://author.test/feed/" rel="self" type="application/rss+xml"/><comments>http://author.test/post/#comments</comments><wfw:commentRss>http://author.test/post/feed/</wfw:commentRss><description></description><content:encoded><![CDATA[<p>Body</p><img src="http://author.test/wp-content/uploads/image.png" />]]></content:encoded></item></urlset>';
 
 		$rewritten = UrlRewriter::get_instance()->rewrite_xml( $xml, 'http://author.test/', 'https://pages.test/project/' );
 
@@ -59,6 +59,7 @@ final class UrlRewriterTest extends TestCase {
 		$this->assertStringContainsString( 'href="https://pages.test/project/feed.xml"', $rewritten );
 		$this->assertStringNotContainsString( '<comments>', $rewritten );
 		$this->assertStringNotContainsString( 'commentRss', $rewritten );
+		$this->assertStringContainsString( 'https://pages.test/project/wp-content/uploads/image.png', $rewritten );
 	}
 
 	/**

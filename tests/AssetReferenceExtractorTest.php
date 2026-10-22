@@ -37,4 +37,16 @@ final class AssetReferenceExtractorTest extends TestCase {
 			( new AssetReferenceExtractor() )->extract( $html )
 		);
 	}
+
+	/**
+	 * Extracts images embedded in CDATA feed content.
+	 */
+	public function test_extracts_image_references_from_xml_feed_content(): void {
+		$xml = '<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item><content:encoded><![CDATA[<p>Post body</p><img src="http://author.test/wp-content/uploads/post-image.jpg" />]]></content:encoded></item></channel></rss>';
+
+		$this->assertSame(
+			array( 'http://author.test/wp-content/uploads/post-image.jpg' ),
+			( new AssetReferenceExtractor() )->extract_xml( $xml )
+		);
+	}
 }

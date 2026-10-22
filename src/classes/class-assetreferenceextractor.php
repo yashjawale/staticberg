@@ -19,6 +19,10 @@ final class AssetReferenceExtractor {
 	 * @throws RenderException When the HTML cannot be parsed.
 	 */
 	public function extract( string $html ): array {
+		if ( '' === trim( $html ) ) {
+			return array();
+		}
+
 		$previous = libxml_use_internal_errors( true );
 		$document = new \DOMDocument( '1.0', 'UTF-8' );
 		$loaded   = $document->loadHTML( $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
@@ -79,6 +83,34 @@ final class AssetReferenceExtractor {
 				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\']+#', $inline_content, $inline_urls );
 				$assets = array_merge( $assets, $inline_urls[0] );
 			}
+		}
+
+		return array_values( array_unique( $assets ) );
+	}
+
+	/**
+	 * Extracts asset URLs embedded in XML feed content fields.
+	 *
+	 * @param string $xml Rendered XML feed.
+	 * @return string[] URLs referenced by embedded feed HTML.
+	 * @throws RenderException When the XML cannot be parsed.
+	 */
+	public function extract_xml( string $xml ): array {
+		$previous = libxml_use_internal_errors( true );
+		$document = new \DOMDocument( '1.0', 'UTF-8' );
+		$loaded   = $document->loadXML( $xml, LIBXML_NONET | LIBXML_NOBLANKS );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+		if ( ! $loaded ) {
+			throw new RenderException( 'The rendered XML feed could not be parsed for assets.', 32 );
+		}
+
+		$assets = array();
+		$xpath  = new \DOMXPath( $document );
+		foreach ( $xpath->query( '//*[local-name()="encoded" or local-name()="description" or local-name()="summary" or local-name()="content"]' ) as $content ) {
+			// DOMNode exposes this native property in camelCase.
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.
+			$assets = array_merge( $assets, $this->extract( $content->textContent ) );
 		}
 
 		return array_values( array_unique( $assets ) );

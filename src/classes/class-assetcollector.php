@@ -26,12 +26,39 @@ final class AssetCollector {
 	 * @throws RenderException When a required local asset cannot be retrieved or safely written.
 	 */
 	public function collect( string $html, string $source_url, string $output_dir, ?string $request_url = null ): array {
+		return $this->collect_references( ( new AssetReferenceExtractor() )->extract( $html ), $source_url, $output_dir, $request_url );
+	}
+
+	/**
+	 * Copies same-site assets referenced in XML feed content fields.
+	 *
+	 * @param string      $xml         Rendered XML feed.
+	 * @param string      $source_url  WordPress site URL.
+	 * @param string      $output_dir  Existing output directory.
+	 * @param string|null $request_url Optional reachable HTTP endpoint for the WordPress site.
+	 * @return string[] Relative output paths of copied assets.
+	 * @throws RenderException When a required local asset cannot be retrieved or safely written.
+	 */
+	public function collect_xml( string $xml, string $source_url, string $output_dir, ?string $request_url = null ): array {
+		return $this->collect_references( ( new AssetReferenceExtractor() )->extract_xml( $xml ), $source_url, $output_dir, $request_url );
+	}
+
+	/**
+	 * Copies a list of references into a validated output directory.
+	 *
+	 * @param string[]    $assets      Referenced asset URLs.
+	 * @param string      $source_url  WordPress site URL.
+	 * @param string      $output_dir  Existing output directory.
+	 * @param string|null $request_url Optional reachable HTTP endpoint for the WordPress site.
+	 * @return string[] Relative output paths of copied assets.
+	 * @throws RenderException When a required local asset cannot be retrieved or safely written.
+	 */
+	private function collect_references( array $assets, string $source_url, string $output_dir, ?string $request_url ): array {
 		$source = wp_parse_url( $source_url );
 		if ( ! is_array( $source ) || empty( $source['host'] ) || ! is_dir( $output_dir ) || ! wp_is_writable( $output_dir ) ) {
 			throw new RenderException( 'Asset collection received an invalid source URL or output directory.', 8 );
 		}
 
-		$assets    = $this->extract_asset_urls( $html );
 		$copied    = array();
 		$processed = array();
 		while ( ! empty( $assets ) ) {
@@ -72,17 +99,6 @@ final class AssetCollector {
 		}
 
 		return array_keys( $copied );
-	}
-
-	/**
-	 * Parses markup and extracts URL references to local page assets.
-	 *
-	 * @param string $html Rendered page markup.
-	 * @return array<int, string> URLs referenced by asset-bearing markup.
-	 * @throws RenderException When the HTML cannot be parsed.
-	 */
-	private function extract_asset_urls( string $html ): array {
-		return ( new AssetReferenceExtractor() )->extract( $html );
 	}
 
 	/**
