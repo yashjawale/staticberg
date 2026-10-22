@@ -49,4 +49,16 @@ final class AssetReferenceExtractorTest extends TestCase {
 			( new AssetReferenceExtractor() )->extract_xml( $xml )
 		);
 	}
+
+	/**
+	 * Extracts URLs from inline stylesheet declarations and style attributes.
+	 */
+	public function test_extracts_inline_css_dependencies(): void {
+		$html = '<style>.hero { background-image: url("../images/hero.png"); }</style><div style="background: url(/wp-content/uploads/pattern.svg)"></div>';
+
+		$this->assertSame(
+			array( '../images/hero.png', '/wp-content/uploads/pattern.svg' ),
+			( new AssetReferenceExtractor() )->extract( $html )
+		);
+	}
 }

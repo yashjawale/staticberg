@@ -92,6 +92,20 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Rewrites source-site URLs in CSS while preserving relative and external resources.
+	 */
+	public function test_rewrites_absolute_css_assets(): void {
+		$css = '.site { background: url("http://author.test/wp-content/uploads/bg.png"); } @import "/wp-content/themes/example/theme.css"; .remote { background: url(https://cdn.test/remote.png); } .relative { src: url(../fonts/site.woff2); }';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_css( $css, 'http://author.test/', 'https://pages.test/project/' );
+
+		$this->assertStringContainsString( 'https://pages.test/project/wp-content/uploads/bg.png', $rewritten );
+		$this->assertStringContainsString( 'https://pages.test/project/wp-content/themes/example/theme.css', $rewritten );
+		$this->assertStringContainsString( 'https://cdn.test/remote.png', $rewritten );
+		$this->assertStringContainsString( '../fonts/site.woff2', $rewritten );
+	}
+
+	/**
 	 * Confirms a root-domain destination does not retain the authoring origin.
 	 */
 	public function test_rewrites_local_urls_for_root_destination(): void {

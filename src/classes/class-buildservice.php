@@ -42,11 +42,11 @@ final class BuildService {
 				$document = $renderer->render_document( $route['url'], $request_url );
 				$html     = $document['body'];
 				if ( str_contains( $document['content_type'], 'html' ) ) {
-					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url ) );
+					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
 					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
 				} else {
 					if ( isset( $route['feed_alias'] ) ) {
-						$assets = array_merge( $assets, AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url ) );
+						$assets = array_merge( $assets, AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
 					}
 					if ( str_contains( $document['content_type'], 'xml' ) && str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
 						$routes      = array_merge( $routes, $this->discover_sitemap_children( $html ) );

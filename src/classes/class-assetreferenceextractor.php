@@ -82,6 +82,12 @@ final class AssetReferenceExtractor {
 				$inline_content = $element->textContent;
 				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\']+#', $inline_content, $inline_urls );
 				$assets = array_merge( $assets, $inline_urls[0] );
+				if ( 'style' === $tag ) {
+					$assets = array_merge( $assets, ( new CssReferenceExtractor() )->extract( $inline_content ) );
+				}
+			}
+			if ( $element->hasAttribute( 'style' ) ) {
+				$assets = array_merge( $assets, ( new CssReferenceExtractor() )->extract( $element->getAttribute( 'style' ) ) );
 			}
 		}
 

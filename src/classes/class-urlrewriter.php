@@ -260,6 +260,36 @@ final class UrlRewriter {
 	}
 
 	/**
+	 * Rewrites absolute and root-relative same-site URLs in copied stylesheets.
+	 *
+	 * @param string $css             Stylesheet text.
+	 * @param string $source_url      WordPress site URL.
+	 * @param string $destination_url Published static-site URL.
+	 * @return string Rewritten CSS.
+	 * @throws RenderException When either URL is invalid.
+	 */
+	public function rewrite_css( string $css, string $source_url, string $destination_url ): string {
+		$source      = $this->parse_url( $source_url );
+		$destination = $this->parse_url( $destination_url );
+		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
+			throw new RenderException( 'The source or destination URL is invalid.', 6 );
+		}
+
+		foreach ( ( new CssReferenceExtractor() )->extract( $css ) as $url ) {
+			$parts = $this->parse_url( $url );
+			if ( false === $parts || ( ! isset( $parts['scheme'], $parts['host'] ) && ! str_starts_with( $url, '/' ) ) ) {
+				continue;
+			}
+			$rewritten = $this->rewrite_url( $url, $source, rtrim( $destination_url, '/' ) );
+			if ( $rewritten !== $url ) {
+				$css = str_replace( $url, $rewritten, $css );
+			}
+		}
+
+		return $css;
+	}
+
+	/**
 	 * Rewrites a single URL only when it targets the source site.
 	 *
 	 * @param string               $url URL to rewrite.
