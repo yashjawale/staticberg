@@ -70,6 +70,7 @@ final class AssetCollector {
 
 		$copied    = array();
 		$processed = array();
+		// Stylesheets and manifests append their own dependencies here; processed URLs prevent duplicate fetches and import cycles.
 		while ( ! empty( $assets ) ) {
 			$asset_url = $this->resolve_reference_url( (string) array_shift( $assets ), $reference_base );
 			if ( null === $asset_url ) {
@@ -260,6 +261,7 @@ final class AssetCollector {
 		$body            = (string) wp_remote_retrieve_body( $response );
 		$content_length  = wp_remote_retrieve_header( $response, 'content-length' );
 		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
+		// A capped response can look successful; reject it when its declared size proves the body was truncated.
 		if ( strlen( $body ) > self::MAX_ASSET_BYTES || ( null !== $reported_length && $reported_length > self::MAX_ASSET_BYTES ) || ( strlen( $body ) === self::MAX_ASSET_BYTES && null === $reported_length ) ) {
 			throw new RenderException( 'A required local asset exceeded the maximum supported size.', 37 );
 		}
@@ -295,6 +297,7 @@ final class AssetCollector {
 		}
 		$headers = array();
 		if ( null !== $request_url ) {
+			// Fetch through the reachable endpoint while preserving WordPress's configured host for virtual-host routing.
 			$request = wp_parse_url( $request_url );
 			if ( is_array( $request ) && ! empty( $request['host'] ) && ! empty( $request['scheme'] ) ) {
 				$fetch_url = $request['scheme'] . '://' . $request['host'] . ( isset( $request['port'] ) ? ':' . $request['port'] : '' ) . ( $asset['path'] ?? '/' );
@@ -352,6 +355,7 @@ final class AssetCollector {
 	private function get_safe_relative_path( array $url, array $source ): string {
 		$path        = rawurldecode( (string) $url['path'] );
 		$source_path = rtrim( rawurldecode( (string) ( $source['path'] ?? '' ) ), '/' );
+		// Routes are rooted at the WordPress site, so remove its install prefix from copied asset paths too.
 		if ( '' !== $source_path && ( $path === $source_path || str_starts_with( $path, $source_path . '/' ) ) ) {
 			$path = substr( $path, strlen( $source_path ) );
 		}

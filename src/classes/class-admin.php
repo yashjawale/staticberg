@@ -259,6 +259,7 @@ final class Admin {
 			return 'build_failed';
 		}
 
+		// Convert stable internal codes to safe presentation categories; do not expose exception text in admin responses.
 		if ( in_array( $exception->get_error_code(), array( '1', '2' ), true ) ) {
 			return 'render_failed';
 		}

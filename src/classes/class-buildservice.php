@@ -40,6 +40,7 @@ final class BuildService {
 			$documents     = array();
 			$missing_feeds = array();
 			$feed_aliases  = array();
+			// Preflight optional feeds so rendered pages only advertise aliases that will exist; cache successful responses for the build pass.
 			foreach ( $route_queue as $optional_route ) {
 				if ( empty( $optional_route['feed_alias'] ) ) {
 					continue;
@@ -84,6 +85,7 @@ final class BuildService {
 						$assets = array_merge( $assets, AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
 					}
 					if ( str_contains( $document['content_type'], 'xml' ) && str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
+						// Sitemap indexes discover child routes at render time; enqueue them for the same build pass.
 						$route_queue = array_merge( $route_queue, $this->discover_sitemap_children( $html ) );
 					}
 					$html = str_contains( $document['content_type'], 'xml' )
@@ -100,6 +102,7 @@ final class BuildService {
 					throw new RenderException( 'A rendered route could not be written to static output.', 15 );
 				}
 				if ( isset( $route['feed_alias'] ) ) {
+					// Some static hosts serve directory indexes as HTML; the explicit XML alias preserves the feed content type.
 					$alias = trailingslashit( $output_dir ) . $route['feed_alias'];
 					// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the feed alias to the private build output directory.

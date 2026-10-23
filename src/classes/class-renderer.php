@@ -57,6 +57,7 @@ final class Renderer {
 	 * @throws RenderException When the request fails, is unsupported, or is empty.
 	 */
 	public function render_document( string $url, ?string $request_url = null ): array {
+		// Use the reachable endpoint's authority with the public route path; the Host header below selects the WordPress site.
 		$site_url   = home_url( '/' );
 		$endpoint   = $this->get_request_url( $request_url, $site_url );
 		$route      = wp_parse_url( $url );
@@ -108,6 +109,7 @@ final class Renderer {
 		$html            = (string) wp_remote_retrieve_body( $response );
 		$content_length  = wp_remote_retrieve_header( $response, 'content-length' );
 		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
+		// WordPress may silently cap the body; Content-Length detects truncation when the returned body is exactly at that cap.
 		if ( strlen( $html ) > self::MAX_RESPONSE_BYTES || ( null !== $reported_length && $reported_length > self::MAX_RESPONSE_BYTES ) || ( strlen( $html ) === self::MAX_RESPONSE_BYTES && null === $reported_length ) ) {
 			throw new RenderException( 'The rendered route response exceeded the maximum supported size.', 36 );
 		}

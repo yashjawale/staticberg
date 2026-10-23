@@ -32,6 +32,7 @@ final class RoutePlanner {
 				throw new RenderException( 'A published route could not be mapped to the WordPress site.', 24 );
 			}
 
+			// WordPress subdirectory prefixes belong to the authoring install, not the published route tree.
 			$base_path = rtrim( $site['path'] ?? '', '/' );
 			$path      = $parts['path'] ?? '/';
 			if ( '' !== $base_path && ( $path === $base_path || str_starts_with( $path, $base_path . '/' ) ) ) {
@@ -44,6 +45,7 @@ final class RoutePlanner {
 				throw new RenderException( 'A published route contains an unsafe output path.', 25 );
 			}
 
+			// Keep machine-readable endpoints as files; serve page routes through directory indexes.
 			$basename    = basename( $relative );
 			$output_path = preg_match( '/\.(?:xml|txt)$/i', $basename )
 				? $relative

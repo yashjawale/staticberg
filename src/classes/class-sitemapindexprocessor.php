@@ -30,6 +30,7 @@ final class SitemapIndexProcessor {
 
 		$urls  = array();
 		$xpath = new \DOMXPath( $document );
+		// Match by local name so the filter works regardless of sitemap namespace prefixes.
 		foreach ( $xpath->query( '//*[local-name()="sitemap"]' ) as $sitemap ) {
 			$location = $xpath->query( './*[local-name()="loc"]', $sitemap )->item( 0 );
 			if ( ! $location instanceof \DOMNode ) {
@@ -39,6 +40,7 @@ final class SitemapIndexProcessor {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.
 			$url  = $location->textContent;
 			$path = (string) $this->get_path( $url );
+			// Only page/post sitemaps have routes in this exporter; archive maps would point to missing output.
 			if ( preg_match( '#/wp-sitemap-posts-(post|page)-[0-9]+\.xml$#', $path ) ) {
 				$urls[] = $url;
 				continue;

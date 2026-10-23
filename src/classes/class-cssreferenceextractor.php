@@ -18,6 +18,7 @@ final class CssReferenceExtractor {
 	 * @return string[] Referenced resource URLs.
 	 */
 	public function extract( string $css ): array {
+		// Ignore commented-out declarations so they do not trigger unnecessary asset fetches.
 		$css  = (string) preg_replace( '#/\*.*?\*/#s', '', $css );
 		$urls = array();
 		preg_match_all( '/url\(\s*(?:(["\'])(.*?)\1|([^)]*?))\s*\)/is', $css, $matches, PREG_SET_ORDER );

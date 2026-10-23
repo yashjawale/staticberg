@@ -116,6 +116,7 @@ final class AssetReferenceExtractor {
 
 		$assets = array();
 		$xpath  = new \DOMXPath( $document );
+		// Feed content is HTML nested in namespaced XML fields, so select by local name and parse each fragment as HTML.
 		foreach ( $xpath->query( '//*[local-name()="encoded" or local-name()="description" or local-name()="summary" or local-name()="content"]' ) as $content ) {
 			// DOMNode exposes this native property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.

@@ -23,6 +23,7 @@ export function ExportApp() {
 	const [ destination, setDestination ] = useState( '' );
 	const [ error, setError ] = useState( window.staticbergAdmin.error );
 	const [ isSubmitting, setIsSubmitting ] = useState( false );
+	// React state updates after this handler returns; the ref blocks rapid duplicate submissions synchronously.
 	const isSubmittingRef = useRef( false );
 
 	async function handleSubmit( event: {

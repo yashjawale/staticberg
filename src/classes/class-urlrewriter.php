@@ -44,6 +44,7 @@ final class UrlRewriter {
 			throw new RenderException( 'The rendered homepage could not be parsed as HTML.', 7 );
 		}
 
+		// Removing unsupported feed links mutates the DOM, so iterate a snapshot instead of its live node list.
 		$destination_base = rtrim( $destination_url, '/' );
 		$elements         = iterator_to_array( $document->getElementsByTagName( '*' ) );
 		foreach ( $elements as $element ) {
@@ -146,12 +147,14 @@ final class UrlRewriter {
 		}
 
 		$xpath = new \DOMXPath( $document );
+		// Namespace-independent selection lets RSS, Atom, and sitemap XML share the same rewrite pass.
 		foreach ( $xpath->query( '//*[local-name()="encoded" or local-name()="description" or local-name()="summary" or local-name()="content"]' ) as $content ) {
 			// DOMNode exposes the native nodeValue property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
 			$content->nodeValue = $this->rewrite_embedded_html( $content->nodeValue, $source_url, $destination_url, $reference_url, $available_feed_aliases );
 		}
 		foreach ( $xpath->query( '//*[local-name()="comments" or local-name()="commentRss"]' ) as $comment_link ) {
+			// WordPress comment feeds are not exported, so remove their advertised endpoints rather than leave dead links.
 			// DOMNode exposes the native parentNode property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
 			$comment_link->parentNode->removeChild( $comment_link );
@@ -308,6 +311,7 @@ final class UrlRewriter {
 			}
 			$rewritten = $this->rewrite_url( $url, $source, rtrim( $destination_url, '/' ), $reference_url );
 			if ( $rewritten !== $url ) {
+				// Match the complete CSS URL token; a plain substring replacement can corrupt similarly named assets.
 				$pattern = '#(?<=[("\'])' . preg_quote( $url, '#' ) . '(?=["\')\s])#';
 				$css     = (string) preg_replace( $pattern, $rewritten, $css );
 			}
@@ -383,6 +387,7 @@ final class UrlRewriter {
 			return false;
 		}
 
+		// Scheme differences alone do not make a same-host resource external; explicit port differences still do.
 		if ( isset( $url['port'], $source['port'] ) ) {
 			return (int) $url['port'] === (int) $source['port'];
 		}
@@ -404,6 +409,7 @@ final class UrlRewriter {
 			return $url;
 		}
 
+		// Resolve against the actual rendered route first; prefix rewriting happens after this browser-style path normalization.
 		$base_path = $base['path'] ?? '/';
 		$directory = str_ends_with( $base_path, '/' ) ? $base_path : dirname( $base_path ) . '/';
 		$segments  = array_values( array_filter( explode( '/', trim( $directory, '/' ) ), 'strlen' ) );
@@ -446,6 +452,7 @@ final class UrlRewriter {
 		$origin      = $source['scheme'] . '://' . $source['host'] . ( isset( $source['port'] ) ? ':' . $source['port'] : '' );
 		$source_path = isset( $source['path'] ) ? rtrim( $source['path'], '/' ) : '';
 		if ( $encoded ) {
+			// oEmbed URLs may carry the source page percent-encoded inside another URL's query string.
 			if ( '' !== $source_path ) {
 				$encoded_install_url = rawurlencode( $origin . $source_path );
 				$text                = (string) preg_replace_callback(

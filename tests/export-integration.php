@@ -66,6 +66,7 @@ function staticberg_export_test_remove_tree( string $directory ): void {
  * @throws RuntimeException When either size limit is not enforced.
  */
 function staticberg_export_test_assert_response_size_limits(): void {
+	// Simulate a capped response with a tiny body; Content-Length proves truncation without a huge fixture file.
 	$filter           = static function ( $preempt, array $args, string $url ) {
 		$path = wp_parse_url( $url, PHP_URL_PATH );
 		if ( '/staticberg-oversized-page/' === $path ) {
@@ -175,6 +176,7 @@ try {
 		throw new RuntimeException( 'The export integration post could not be created.' );
 	}
 
+	// Simulate an advertised RSS route returning 404 so the build must prune its discovery link.
 	$missing_feed_filter = static function ( $preempt, array $args, string $url ) {
 		$path = wp_parse_url( $url, PHP_URL_PATH );
 		if ( is_string( $path ) && str_ends_with( $path, '/feed/rss/' ) ) {
