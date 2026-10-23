@@ -145,6 +145,25 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Resolves parent-relative references against the source route before applying a destination prefix.
+	 */
+	public function test_resolves_parent_relative_urls_inside_project_prefix(): void {
+		$html = '<a href="../sibling/">Sibling</a><img src="../images/page.svg"><div style="background:url(../images/background.svg)"></div>';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html(
+			$html,
+			'https://author.test/wordpress/',
+			'https://static.test/project/',
+			'https://author.test/wordpress/section/current/'
+		);
+
+		$this->assertStringContainsString( 'https://static.test/project/section/sibling/', $rewritten );
+		$this->assertStringContainsString( 'https://static.test/project/section/images/page.svg', $rewritten );
+		$this->assertStringContainsString( 'https://static.test/project/section/images/background.svg', $rewritten );
+		$this->assertStringNotContainsString( 'https://static.test/project/../', $rewritten );
+	}
+
+	/**
 	 * Confirms a URL for the source installation root maps to the destination root.
 	 */
 	public function test_rewrites_source_installation_root_to_destination_root(): void {

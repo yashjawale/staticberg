@@ -18,13 +18,15 @@ final class UrlRewriter {
 	/**
 	 * Rewrites local URL-bearing HTML attributes to the destination site.
 	 *
-	 * @param string $html           Rendered page markup.
-	 * @param string $source_url     WordPress site URL.
-	 * @param string $destination_url Published static-site URL, optionally with a path prefix.
+	 * @param string        $html           Rendered page markup.
+	 * @param string        $source_url     WordPress site URL.
+	 * @param string        $destination_url Published static-site URL, optionally with a path prefix.
+	 * @param string|null   $reference_url Current source route, for resolving relative references.
+	 * @param string[]|null $available_feed_aliases Feed XML aliases that will be present in output.
 	 * @return string Rewritten markup.
 	 * @throws RenderException When either URL is invalid or the HTML cannot be parsed.
 	 */
-	public function rewrite_html( string $html, string $source_url, string $destination_url ): string {
+	public function rewrite_html( string $html, string $source_url, string $destination_url, ?string $reference_url = null, ?array $available_feed_aliases = null ): string {
 		$source      = $this->parse_url( $source_url );
 		$destination = $this->parse_url( $destination_url );
 
@@ -52,7 +54,7 @@ final class UrlRewriter {
 				&& preg_match( '/(?:^|\s)alternate(?:\s|$)/i', $element->getAttribute( 'rel' ) )
 				&& preg_match( '#(?:rss|atom|rdf)\+xml#i', $element->getAttribute( 'type' ) );
 			if ( $is_feed_link ) {
-				$feed_url = $this->rewrite_feed_url( $element->getAttribute( 'href' ), $source, $destination_base );
+				$feed_url = $this->rewrite_feed_url( $element->getAttribute( 'href' ), $source, $destination_base, $available_feed_aliases );
 				if ( null === $feed_url ) {
 					// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes its native parentNode property in camelCase.
 					$element->parentNode?->removeChild( $element );
@@ -64,19 +66,19 @@ final class UrlRewriter {
 			foreach ( array( 'href', 'src', 'poster', 'action', 'data' ) as $attribute ) {
 				if ( $element->hasAttribute( $attribute ) ) {
 					if ( ! ( $is_feed_link && 'href' === $attribute ) ) {
-						$element->setAttribute( $attribute, $this->rewrite_url( $element->getAttribute( $attribute ), $source, $destination_base ) );
+						$element->setAttribute( $attribute, $this->rewrite_url( $element->getAttribute( $attribute ), $source, $destination_base, $reference_url ) );
 					}
 				}
 			}
 
 			foreach ( array( 'srcset', 'imagesrcset' ) as $srcset_attribute ) {
 				if ( $element->hasAttribute( $srcset_attribute ) ) {
-					$element->setAttribute( $srcset_attribute, $this->rewrite_srcset( $element->getAttribute( $srcset_attribute ), $source, $destination_base ) );
+					$element->setAttribute( $srcset_attribute, $this->rewrite_srcset( $element->getAttribute( $srcset_attribute ), $source, $destination_base, $reference_url ) );
 				}
 			}
 
 			if ( $element->hasAttribute( 'style' ) ) {
-				$element->setAttribute( 'style', $this->rewrite_css( $element->getAttribute( 'style' ), $source_url, $destination_url ) );
+				$element->setAttribute( 'style', $this->rewrite_css( $element->getAttribute( 'style' ), $source_url, $destination_url, $reference_url ) );
 			}
 			if ( 'meta' === $tag_name && $element->hasAttribute( 'content' ) ) {
 				$metadata_name = $element->getAttribute( 'property' );
@@ -85,7 +87,7 @@ final class UrlRewriter {
 				}
 				$metadata_name = strtolower( $metadata_name );
 				if ( in_array( $metadata_name, array( 'og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src' ), true ) ) {
-					$element->setAttribute( 'content', $this->rewrite_url( $element->getAttribute( 'content' ), $source, $destination_base ) );
+					$element->setAttribute( 'content', $this->rewrite_url( $element->getAttribute( 'content' ), $source, $destination_base, $reference_url ) );
 				}
 			}
 
@@ -100,7 +102,7 @@ final class UrlRewriter {
 						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
 						$node_value = $child->nodeValue;
 						if ( 'style' === $tag_name ) {
-							$node_value = $this->rewrite_css( $node_value, $source_url, $destination_url );
+							$node_value = $this->rewrite_css( $node_value, $source_url, $destination_url, $reference_url );
 						} else {
 							$node_value = $this->rewrite_embedded_source_origin( $node_value, $source, $destination_base );
 						}
@@ -119,13 +121,15 @@ final class UrlRewriter {
 	/**
 	 * Rewrites same-site URLs in XML feeds and sitemap documents.
 	 *
-	 * @param string $xml             XML document.
-	 * @param string $source_url      WordPress site URL.
-	 * @param string $destination_url Published static-site URL.
+	 * @param string        $xml             XML document.
+	 * @param string        $source_url      WordPress site URL.
+	 * @param string        $destination_url Published static-site URL.
+	 * @param string|null   $reference_url Current source route, for embedded feed content.
+	 * @param string[]|null $available_feed_aliases Feed XML aliases that will be present in output.
 	 * @return string Rewritten XML.
 	 * @throws RenderException When a URL is invalid or XML cannot be parsed.
 	 */
-	public function rewrite_xml( string $xml, string $source_url, string $destination_url ): string {
+	public function rewrite_xml( string $xml, string $source_url, string $destination_url, ?string $reference_url = null, ?array $available_feed_aliases = null ): string {
 		$source      = $this->parse_url( $source_url );
 		$destination = $this->parse_url( $destination_url );
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
@@ -145,7 +149,7 @@ final class UrlRewriter {
 		foreach ( $xpath->query( '//*[local-name()="encoded" or local-name()="description" or local-name()="summary" or local-name()="content"]' ) as $content ) {
 			// DOMNode exposes the native nodeValue property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
-			$content->nodeValue = $this->rewrite_embedded_html( $content->nodeValue, $source_url, $destination_url );
+			$content->nodeValue = $this->rewrite_embedded_html( $content->nodeValue, $source_url, $destination_url, $reference_url, $available_feed_aliases );
 		}
 		foreach ( $xpath->query( '//*[local-name()="comments" or local-name()="commentRss"]' ) as $comment_link ) {
 			// DOMNode exposes the native parentNode property in camelCase.
@@ -168,8 +172,8 @@ final class UrlRewriter {
 				foreach ( array( 'href', 'url', 'src' ) as $attribute ) {
 					if ( $node->hasAttribute( $attribute ) ) {
 						$rewrite = 'href' === $attribute
-							? $this->rewrite_feed_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) )
-							: $this->rewrite_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) );
+							? $this->rewrite_feed_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ), $available_feed_aliases )
+							: $this->rewrite_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ), $reference_url );
 						if ( null === $rewrite ) {
 							// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes its native parentNode property in camelCase.
 							$node->parentNode?->removeChild( $node );
@@ -199,18 +203,20 @@ final class UrlRewriter {
 	/**
 	 * Rewrites URLs inside HTML fragments embedded in XML feeds.
 	 *
-	 * @param string $html            Embedded HTML fragment.
-	 * @param string $source_url      WordPress site URL.
-	 * @param string $destination_url Published static-site URL.
+	 * @param string        $html            Embedded HTML fragment.
+	 * @param string        $source_url      WordPress site URL.
+	 * @param string        $destination_url Published static-site URL.
+	 * @param string|null   $reference_url Current source route, for resolving relative references.
+	 * @param string[]|null $available_feed_aliases Feed XML aliases that will be present in output.
 	 * @return string Rewritten fragment without an added document wrapper.
 	 * @throws RenderException When the fragment cannot be parsed.
 	 */
-	private function rewrite_embedded_html( string $html, string $source_url, string $destination_url ): string {
+	private function rewrite_embedded_html( string $html, string $source_url, string $destination_url, ?string $reference_url = null, ?array $available_feed_aliases = null ): string {
 		if ( '' === trim( $html ) ) {
 			return $html;
 		}
 
-		$rewritten = $this->rewrite_html( $html, $source_url, $destination_url );
+		$rewritten = $this->rewrite_html( $html, $source_url, $destination_url, $reference_url, $available_feed_aliases );
 		$previous  = libxml_use_internal_errors( true );
 		$document  = new \DOMDocument( '1.0', 'UTF-8' );
 		$loaded    = $document->loadHTML( $rewritten, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
@@ -281,13 +287,14 @@ final class UrlRewriter {
 	/**
 	 * Rewrites absolute and root-relative same-site URLs in copied stylesheets.
 	 *
-	 * @param string $css             Stylesheet text.
-	 * @param string $source_url      WordPress site URL.
-	 * @param string $destination_url Published static-site URL.
+	 * @param string      $css             Stylesheet text.
+	 * @param string      $source_url      WordPress site URL.
+	 * @param string      $destination_url Published static-site URL.
+	 * @param string|null $reference_url Current source route when rewriting inline CSS.
 	 * @return string Rewritten CSS.
 	 * @throws RenderException When either URL is invalid.
 	 */
-	public function rewrite_css( string $css, string $source_url, string $destination_url ): string {
+	public function rewrite_css( string $css, string $source_url, string $destination_url, ?string $reference_url = null ): string {
 		$source      = $this->parse_url( $source_url );
 		$destination = $this->parse_url( $destination_url );
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
@@ -296,10 +303,10 @@ final class UrlRewriter {
 
 		foreach ( ( new CssReferenceExtractor() )->extract( $css ) as $url ) {
 			$parts = $this->parse_url( $url );
-			if ( false === $parts || ( ! isset( $parts['scheme'], $parts['host'] ) && ! str_starts_with( $url, '/' ) ) ) {
+			if ( false === $parts || ( ! isset( $parts['scheme'], $parts['host'] ) && ! str_starts_with( $url, '/' ) && null === $reference_url ) ) {
 				continue;
 			}
-			$rewritten = $this->rewrite_url( $url, $source, rtrim( $destination_url, '/' ) );
+			$rewritten = $this->rewrite_url( $url, $source, rtrim( $destination_url, '/' ), $reference_url );
 			if ( $rewritten !== $url ) {
 				$pattern = '#(?<=[("\'])' . preg_quote( $url, '#' ) . '(?=["\')\s])#';
 				$css     = (string) preg_replace( $pattern, $rewritten, $css );
@@ -316,11 +323,16 @@ final class UrlRewriter {
 	 * @param string               $url URL to rewrite.
 	 * @param array<string, mixed> $source Parsed source URL.
 	 * @param string               $destination_base Destination URL without a trailing slash.
+	 * @param string|null          $reference_url Source route used to resolve relative URLs.
 	 * @return string Rewritten or unchanged URL.
 	 */
-	private function rewrite_url( string $url, array $source, string $destination_base ): string {
+	private function rewrite_url( string $url, array $source, string $destination_base, ?string $reference_url = null ): string {
 		if ( '' === $url || str_starts_with( $url, '#' ) || str_starts_with( $url, '?' ) ) {
 			return $url;
+		}
+
+		if ( null !== $reference_url && ! str_starts_with( $url, '/' ) && ! preg_match( '#^[a-z][a-z0-9+.-]*:#i', $url ) ) {
+			$url = $this->resolve_relative_url( $url, $reference_url );
 		}
 
 		$parts = $this->parse_url( $url );
@@ -376,6 +388,49 @@ final class UrlRewriter {
 		}
 
 		return ! isset( $url['port'] ) && ! isset( $source['port'] );
+	}
+
+	/**
+	 * Resolves a relative URL against the source route before mapping it to the destination.
+	 *
+	 * @param string $url           Relative URL reference.
+	 * @param string $reference_url Source route URL used as the document base.
+	 * @return string Resolved root-relative URL.
+	 */
+	private function resolve_relative_url( string $url, string $reference_url ): string {
+		$reference = $this->parse_url( $url );
+		$base      = $this->parse_url( $reference_url );
+		if ( false === $reference || false === $base ) {
+			return $url;
+		}
+
+		$base_path = $base['path'] ?? '/';
+		$directory = str_ends_with( $base_path, '/' ) ? $base_path : dirname( $base_path ) . '/';
+		$segments  = array_values( array_filter( explode( '/', trim( $directory, '/' ) ), 'strlen' ) );
+		foreach ( explode( '/', $reference['path'] ?? '' ) as $segment ) {
+			$decoded_segment = rawurldecode( $segment );
+			if ( '' === $decoded_segment || '.' === $decoded_segment ) {
+				continue;
+			}
+			if ( '..' === $decoded_segment ) {
+				array_pop( $segments );
+				continue;
+			}
+			$segments[] = $segment;
+		}
+
+		$resolved = '/' . implode( '/', $segments );
+		if ( str_ends_with( $reference['path'] ?? '', '/' ) && ! str_ends_with( $resolved, '/' ) ) {
+			$resolved .= '/';
+		}
+		if ( isset( $reference['query'] ) ) {
+			$resolved .= '?' . $reference['query'];
+		}
+		if ( isset( $reference['fragment'] ) ) {
+			$resolved .= '#' . $reference['fragment'];
+		}
+
+		return $resolved;
 	}
 
 	/**
@@ -436,9 +491,10 @@ final class UrlRewriter {
 	 * @param string               $srcset Source set value.
 	 * @param array<string, mixed> $source Parsed source URL.
 	 * @param string               $destination_base Destination URL without a trailing slash.
+	 * @param string|null          $reference_url Source route used to resolve relative URLs.
 	 * @return string Rewritten source set.
 	 */
-	private function rewrite_srcset( string $srcset, array $source, string $destination_base ): string {
+	private function rewrite_srcset( string $srcset, array $source, string $destination_base, ?string $reference_url = null ): string {
 		// Commas are part of data URLs; leave this source set intact rather than corrupting its candidates.
 		if ( preg_match( '/(?:^|,)\s*data:/i', $srcset ) ) {
 			return $srcset;
@@ -450,7 +506,7 @@ final class UrlRewriter {
 			if ( empty( $parts[0] ) ) {
 				continue;
 			}
-			$entries[] = $this->rewrite_url( $parts[0], $source, $destination_base ) . ( isset( $parts[1] ) ? ' ' . $parts[1] : '' );
+			$entries[] = $this->rewrite_url( $parts[0], $source, $destination_base, $reference_url ) . ( isset( $parts[1] ) ? ' ' . $parts[1] : '' );
 		}
 
 		return implode( ', ', $entries );
@@ -462,9 +518,10 @@ final class UrlRewriter {
 	 * @param string               $url URL declared by a feed-discovery link.
 	 * @param array<string, mixed> $source Parsed source site URL.
 	 * @param string               $destination_base Destination URL without a trailing slash.
+	 * @param string[]|null        $available_feed_aliases Feed XML aliases that will be present in output.
 	 * @return string|null Rewritten static feed URL, or null for unsupported feeds.
 	 */
-	private function rewrite_feed_url( string $url, array $source, string $destination_base ): ?string {
+	private function rewrite_feed_url( string $url, array $source, string $destination_base, ?array $available_feed_aliases = null ): ?string {
 		$parts = $this->parse_url( $url );
 		if ( false === $parts || ! $this->is_local_url( $parts, $source ) ) {
 			return $this->rewrite_url( $url, $source, $destination_base );
@@ -511,6 +568,9 @@ final class UrlRewriter {
 			'rss2' => 'feed-rss2.xml',
 			default => 'feed.xml',
 		};
+		if ( null !== $available_feed_aliases && ! in_array( $filename, $available_feed_aliases, true ) ) {
+			return null;
+		}
 
 		return $destination_base . '/' . $filename;
 	}

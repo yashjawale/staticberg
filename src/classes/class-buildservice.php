@@ -31,16 +31,40 @@ final class BuildService {
 		}
 
 		try {
-			$renderer    = Renderer::get_instance();
-			$request_url = $renderer->get_request_url( $request_url );
-			$assets      = array();
-			$route_queue = $this->discover_routes();
-			$routes      = array();
-			$warnings    = array();
+			$renderer      = Renderer::get_instance();
+			$request_url   = $renderer->get_request_url( $request_url );
+			$assets        = array();
+			$route_queue   = $this->discover_routes();
+			$routes        = array();
+			$warnings      = array();
+			$documents     = array();
+			$missing_feeds = array();
+			$feed_aliases  = array();
+			foreach ( $route_queue as $optional_route ) {
+				if ( empty( $optional_route['feed_alias'] ) ) {
+					continue;
+				}
+				try {
+					$documents[ $optional_route['url'] ] = $renderer->render_document( $optional_route['url'], $request_url );
+					$feed_aliases[]                      = basename( $optional_route['feed_alias'] );
+				} catch ( RenderException $exception ) {
+					if ( '2' !== $exception->get_error_code() ) {
+						throw $exception;
+					}
+					$missing_feeds[ $optional_route['url'] ] = true;
+					$warnings[]                              = array(
+						'code'  => 'optional_route_not_found',
+						'route' => $optional_route['path'],
+					);
+				}
+			}
 			while ( ! empty( $route_queue ) ) {
 				$route = array_shift( $route_queue );
+				if ( isset( $missing_feeds[ $route['url'] ] ) ) {
+					continue;
+				}
 				try {
-					$document = $renderer->render_document( $route['url'], $request_url );
+					$document = $documents[ $route['url'] ] ?? $renderer->render_document( $route['url'], $request_url );
 				} catch ( RenderException $exception ) {
 					if ( ! empty( $route['optional'] ) && '2' === $exception->get_error_code() ) {
 						$warnings[] = array(
@@ -54,7 +78,7 @@ final class BuildService {
 				$html = $document['body'];
 				if ( str_contains( $document['content_type'], 'html' ) ) {
 					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
-					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
+					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases );
 				} else {
 					if ( isset( $route['feed_alias'] ) ) {
 						$assets = array_merge( $assets, AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
@@ -63,7 +87,7 @@ final class BuildService {
 						$route_queue = array_merge( $route_queue, $this->discover_sitemap_children( $html ) );
 					}
 					$html = str_contains( $document['content_type'], 'xml' )
-						? UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url )
+						? UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases )
 						: UrlRewriter::get_instance()->rewrite_text( $html, home_url( '/' ), $destination_url );
 				}
 				$target = trailingslashit( $output_dir ) . $route['path'];
