@@ -43,6 +43,9 @@ final class AdminDiagnosticsTest extends TestCase {
 			'unsupported response' => array( 3, 'unsupported_content' ),
 			'missing asset'        => array( 10, 'missing_asset' ),
 			'unsafe asset path'    => array( 13, 'unsafe_asset' ),
+			'oversized page'       => array( 36, 'response_too_large' ),
+			'oversized asset'      => array( 37, 'response_too_large' ),
+			'invalid homepage URL' => array( 5, 'invalid_url' ),
 		);
 	}
 }

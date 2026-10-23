@@ -242,6 +242,7 @@ final class Admin {
 			'unsupported_content' => __( 'A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text.', 'staticberg' ),
 			'missing_asset'       => __( 'A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible.', 'staticberg' ),
 			'unsafe_asset'        => __( 'A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again.', 'staticberg' ),
+			'response_too_large'  => __( 'A rendered page or required asset exceeded the 10 MB page or 20 MB asset limit. Reduce its size and export again.', 'staticberg' ),
 		);
 
 		return $messages[ $error_code ] ?? '';
@@ -261,7 +262,10 @@ final class Admin {
 		if ( in_array( $exception->get_error_code(), array( '1', '2' ), true ) ) {
 			return 'render_failed';
 		}
-		if ( in_array( $exception->get_error_code(), array( '3', '4', '5', '9', '28', '29', '32', '33' ), true ) ) {
+		if ( '5' === $exception->get_error_code() ) {
+			return 'invalid_url';
+		}
+		if ( in_array( $exception->get_error_code(), array( '3', '4', '9', '28', '29', '32', '33' ), true ) ) {
 			return 'unsupported_content';
 		}
 		if ( '10' === $exception->get_error_code() ) {
@@ -269,6 +273,9 @@ final class Admin {
 		}
 		if ( '13' === $exception->get_error_code() ) {
 			return 'unsafe_asset';
+		}
+		if ( in_array( $exception->get_error_code(), array( '36', '37' ), true ) ) {
+			return 'response_too_large';
 		}
 
 		return 'build_failed';

@@ -1,6 +1,6 @@
 <?php
 /**
- * Renders the homepage through WordPress's HTTP request lifecycle.
+ * Renders site routes through WordPress's HTTP request lifecycle.
  *
  * @package Staticberg
  */
@@ -10,10 +10,13 @@ namespace Staticberg;
 use Staticberg\Traits\Singleton;
 
 /**
- * Retrieves rendered homepage HTML from the current WordPress site.
+ * Retrieves rendered documents from the current WordPress site.
  */
 final class Renderer {
 	use Singleton;
+
+	/** Maximum response body size accepted for one rendered route. */
+	private const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 
 	/**
 	 * Fetches the homepage over HTTP through WordPress's normal request lifecycle.
@@ -78,7 +81,7 @@ final class Renderer {
 			array(
 				'timeout'             => 30,
 				'redirection'         => 0,
-				'limit_response_size' => 10 * MB_IN_BYTES,
+				'limit_response_size' => self::MAX_RESPONSE_BYTES,
 				'headers'             => array(
 					'Accept' => 'text/html, application/xml, text/xml, application/rss+xml, application/atom+xml, application/rdf+xml',
 					'Host'   => $host_header,
@@ -102,7 +105,12 @@ final class Renderer {
 			throw new RenderException( 'The rendered route response has an unsupported content type.', 3 );
 		}
 
-		$html = (string) wp_remote_retrieve_body( $response );
+		$html            = (string) wp_remote_retrieve_body( $response );
+		$content_length  = wp_remote_retrieve_header( $response, 'content-length' );
+		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
+		if ( strlen( $html ) > self::MAX_RESPONSE_BYTES || ( null !== $reported_length && $reported_length > self::MAX_RESPONSE_BYTES ) || ( strlen( $html ) === self::MAX_RESPONSE_BYTES && null === $reported_length ) ) {
+			throw new RenderException( 'The rendered route response exceeded the maximum supported size.', 36 );
+		}
 		if ( '' === trim( $html ) ) {
 			throw new RenderException( 'The homepage response was empty.', 4 );
 		}

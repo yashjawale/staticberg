@@ -21,7 +21,7 @@ final class BuildService {
 	 * @param string      $destination_url Published destination URL, optionally with a path prefix.
 	 * @param string      $output_dir      Directory to create for the generated site; it must not exist.
 	 * @param string|null $request_url     Optional reachable endpoint for the WordPress HTTP renderer.
-	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>} Build summary.
+	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>, warnings: list<array{code: string, route: string}>} Build summary.
 	 * @throws RenderException When rendering, collection, rewriting, or output writing fails.
 	 * @throws \Throwable When an unexpected build operation fails.
 	 */
@@ -34,13 +34,24 @@ final class BuildService {
 			$renderer    = Renderer::get_instance();
 			$request_url = $renderer->get_request_url( $request_url );
 			$assets      = array();
-			$routes      = $this->discover_routes();
-			$route_index = 0;
-			$route_count = count( $routes );
-			while ( $route_index < $route_count ) {
-				$route    = $routes[ $route_index ];
-				$document = $renderer->render_document( $route['url'], $request_url );
-				$html     = $document['body'];
+			$route_queue = $this->discover_routes();
+			$routes      = array();
+			$warnings    = array();
+			while ( ! empty( $route_queue ) ) {
+				$route = array_shift( $route_queue );
+				try {
+					$document = $renderer->render_document( $route['url'], $request_url );
+				} catch ( RenderException $exception ) {
+					if ( ! empty( $route['optional'] ) && '2' === $exception->get_error_code() ) {
+						$warnings[] = array(
+							'code'  => 'optional_route_not_found',
+							'route' => $route['path'],
+						);
+						continue;
+					}
+					throw $exception;
+				}
+				$html = $document['body'];
 				if ( str_contains( $document['content_type'], 'html' ) ) {
 					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
 					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url );
@@ -49,8 +60,7 @@ final class BuildService {
 						$assets = array_merge( $assets, AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
 					}
 					if ( str_contains( $document['content_type'], 'xml' ) && str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
-						$routes      = array_merge( $routes, $this->discover_sitemap_children( $html ) );
-						$route_count = count( $routes );
+						$route_queue = array_merge( $route_queue, $this->discover_sitemap_children( $html ) );
 					}
 					$html = str_contains( $document['content_type'], 'xml' )
 						? UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url )
@@ -77,14 +87,15 @@ final class BuildService {
 						'path' => $route['feed_alias'],
 					);
 				}
-				++$route_index;
+				unset( $route['optional'] );
+				$routes[] = $route;
 			}
-			$route_count = count( $routes );
 
 			$manifest = array(
 				'formatVersion' => 1,
 				'routes'        => array_column( $routes, 'path' ),
 				'assets'        => array_values( array_unique( $assets ) ),
+				'warnings'      => $warnings,
 			);
 			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the build manifest to the private build output directory.
@@ -97,6 +108,7 @@ final class BuildService {
 				'asset_count'      => count( array_unique( $assets ) ),
 				'route_count'      => count( $routes ),
 				'routes'           => array_column( $routes, 'path' ),
+				'warnings'         => $warnings,
 			);
 		} catch ( \Throwable $exception ) {
 			$this->remove_output_directory( $output_dir );
@@ -137,11 +149,21 @@ final class BuildService {
 			$urls[] = get_permalink( $posts_page );
 		}
 		if ( function_exists( 'wp_sitemaps_get_server' ) && 1 === (int) get_option( 'blog_public' ) ) {
-			$urls[] = home_url( '/wp-sitemap.xml' );
+			$sitemap_server = wp_sitemaps_get_server();
+			if ( is_object( $sitemap_server ) && method_exists( $sitemap_server, 'sitemaps_enabled' ) && $sitemap_server->sitemaps_enabled() ) {
+				$urls[] = home_url( '/wp-sitemap.xml' );
+			}
 		}
 		$urls[] = home_url( '/robots.txt' );
 
-		$routes = ( new RoutePlanner() )->plan( $site_url, $urls );
+		$routes      = ( new RoutePlanner() )->plan( $site_url, $urls );
+		$sitemap_url = home_url( '/wp-sitemap.xml' );
+		foreach ( $routes as &$route ) {
+			if ( $route['url'] === $sitemap_url ) {
+				$route['optional'] = true;
+			}
+		}
+		unset( $route );
 		$routes = array_merge( $routes, $this->get_feed_routes() );
 		$paths  = array();
 		foreach ( $routes as $route ) {
@@ -185,6 +207,7 @@ final class BuildService {
 				'url'        => $url,
 				'path'       => $output[0],
 				'feed_alias' => $output[1],
+				'optional'   => true,
 			);
 		}
 

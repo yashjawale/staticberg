@@ -31,6 +31,22 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Rewrites collected resources in inline CSS, object data, and responsive image source attributes.
+	 */
+	public function test_rewrites_all_collected_html_asset_references(): void {
+		$html = '<div style="background-image:url(http://author.test/wp-content/uploads/attr.svg)"></div><style>.probe{background-image:url(/wp-content/uploads/block.svg)}</style><object data="http://author.test/wp-content/uploads/object.svg"></object><link rel="preload" imagesrcset="/wp-content/uploads/small.svg 1x, http://author.test/wp-content/uploads/large.svg 2x">';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://static.test/project/' );
+
+		$this->assertStringContainsString( 'https://static.test/project/wp-content/uploads/attr.svg', $rewritten );
+		$this->assertStringContainsString( 'https://static.test/project/wp-content/uploads/block.svg', $rewritten );
+		$this->assertStringContainsString( 'data="https://static.test/project/wp-content/uploads/object.svg"', $rewritten );
+		$this->assertStringContainsString( 'https://static.test/project/wp-content/uploads/small.svg 1x', $rewritten );
+		$this->assertStringContainsString( 'https://static.test/project/wp-content/uploads/large.svg 2x', $rewritten );
+		$this->assertStringNotContainsString( 'http://author.test', $rewritten );
+	}
+
+	/**
 	 * Rewrites local social preview images while preserving external metadata images.
 	 */
 	public function test_rewrites_social_metadata_image_urls(): void {
@@ -78,6 +94,18 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Removes feed discovery URLs for comments and per-post feeds that are not exported.
+	 */
+	public function test_removes_unsupported_feed_discovery_links(): void {
+		$html = '<link rel="alternate" type="application/rss+xml" href="http://author.test/post/comments/feed/"><link rel="alternate" type="application/rss+xml" href="http://author.test/blog/hello-world/feed/">';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://static.test/project/' );
+
+		$this->assertStringNotContainsString( 'comments/feed', $rewritten );
+		$this->assertStringNotContainsString( 'hello-world/feed', $rewritten );
+	}
+
+	/**
 	 * Rewrites sitemap locations in plain-text robots directives.
 	 */
 	public function test_rewrites_robots_sitemap_directive(): void {
@@ -95,7 +123,7 @@ final class UrlRewriterTest extends TestCase {
 	 * Rewrites source-site URLs in CSS while preserving relative and external resources.
 	 */
 	public function test_rewrites_absolute_css_assets(): void {
-		$css = '.site { background: url("http://author.test/wp-content/uploads/bg.png"); } @import "/wp-content/themes/example/theme.css"; .remote { background: url(https://cdn.test/remote.png); } .relative { src: url(../fonts/site.woff2); }';
+		$css = '.site { background: url("http://author.test/wp-content/uploads/bg.png"); } @import "/wp-content/themes/example/theme.css"; .remote { background: url(https://cdn.test/remote.png); } .relative { src: url(../fonts/site.woff2); } .suffix { background: url(/a.png), url(/a.png.bak); } /* sourceURL=http://author.test/wp-includes/style.css */';
 
 		$rewritten = UrlRewriter::get_instance()->rewrite_css( $css, 'http://author.test/', 'https://pages.test/project/' );
 
@@ -103,6 +131,8 @@ final class UrlRewriterTest extends TestCase {
 		$this->assertStringContainsString( 'https://pages.test/project/wp-content/themes/example/theme.css', $rewritten );
 		$this->assertStringContainsString( 'https://cdn.test/remote.png', $rewritten );
 		$this->assertStringContainsString( '../fonts/site.woff2', $rewritten );
+		$this->assertStringContainsString( 'url(https://pages.test/project/a.png.bak)', $rewritten );
+		$this->assertStringNotContainsString( 'http://author.test', $rewritten );
 	}
 
 	/**

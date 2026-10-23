@@ -43,25 +43,40 @@ final class UrlRewriter {
 		}
 
 		$destination_base = rtrim( $destination_url, '/' );
-		$source_origin    = $source['scheme'] . '://' . $source['host'] . ( isset( $source['port'] ) ? ':' . $source['port'] : '' );
-		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
+		$elements         = iterator_to_array( $document->getElementsByTagName( '*' ) );
+		foreach ( $elements as $element ) {
 			// DOMElement exposes this native property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
 			$tag_name     = strtolower( $element->tagName );
 			$is_feed_link = 'link' === $tag_name
 				&& preg_match( '/(?:^|\s)alternate(?:\s|$)/i', $element->getAttribute( 'rel' ) )
 				&& preg_match( '#(?:rss|atom|rdf)\+xml#i', $element->getAttribute( 'type' ) );
-			foreach ( array( 'href', 'src', 'poster', 'action' ) as $attribute ) {
+			if ( $is_feed_link ) {
+				$feed_url = $this->rewrite_feed_url( $element->getAttribute( 'href' ), $source, $destination_base );
+				if ( null === $feed_url ) {
+					// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes its native parentNode property in camelCase.
+					$element->parentNode?->removeChild( $element );
+					continue;
+				}
+				$element->setAttribute( 'href', $feed_url );
+			}
+
+			foreach ( array( 'href', 'src', 'poster', 'action', 'data' ) as $attribute ) {
 				if ( $element->hasAttribute( $attribute ) ) {
-					$rewritten_url = $is_feed_link && 'href' === $attribute
-						? $this->rewrite_feed_url( $element->getAttribute( $attribute ), $source, $destination_base )
-						: $this->rewrite_url( $element->getAttribute( $attribute ), $source, $destination_base );
-					$element->setAttribute( $attribute, $rewritten_url );
+					if ( ! ( $is_feed_link && 'href' === $attribute ) ) {
+						$element->setAttribute( $attribute, $this->rewrite_url( $element->getAttribute( $attribute ), $source, $destination_base ) );
+					}
 				}
 			}
 
-			if ( $element->hasAttribute( 'srcset' ) ) {
-				$element->setAttribute( 'srcset', $this->rewrite_srcset( $element->getAttribute( 'srcset' ), $source, $destination_base ) );
+			foreach ( array( 'srcset', 'imagesrcset' ) as $srcset_attribute ) {
+				if ( $element->hasAttribute( $srcset_attribute ) ) {
+					$element->setAttribute( $srcset_attribute, $this->rewrite_srcset( $element->getAttribute( $srcset_attribute ), $source, $destination_base ) );
+				}
+			}
+
+			if ( $element->hasAttribute( 'style' ) ) {
+				$element->setAttribute( 'style', $this->rewrite_css( $element->getAttribute( 'style' ), $source_url, $destination_url ) );
 			}
 			if ( 'meta' === $tag_name && $element->hasAttribute( 'content' ) ) {
 				$metadata_name = $element->getAttribute( 'property' );
@@ -83,13 +98,22 @@ final class UrlRewriter {
 					$node_type = $child->nodeType;
 					if ( XML_TEXT_NODE === $node_type || XML_CDATA_SECTION_NODE === $node_type ) {
 						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
-						$child->nodeValue = str_replace( $source_origin, $destination_base, $child->nodeValue );
+						$node_value = $child->nodeValue;
+						if ( 'style' === $tag_name ) {
+							$node_value = $this->rewrite_css( $node_value, $source_url, $destination_url );
+						} else {
+							$node_value = $this->rewrite_embedded_source_origin( $node_value, $source, $destination_base );
+						}
+						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
+						$child->nodeValue = $node_value;
 					}
 				}
 			}
 		}
 
-		return $document->saveHTML();
+		$html = (string) $document->saveHTML();
+
+		return $this->rewrite_embedded_source_origin( $html, $source, $destination_base, true );
 	}
 
 	/**
@@ -143,7 +167,14 @@ final class UrlRewriter {
 			if ( XML_ELEMENT_NODE === $node_type ) {
 				foreach ( array( 'href', 'url', 'src' ) as $attribute ) {
 					if ( $node->hasAttribute( $attribute ) ) {
-						$rewrite = 'href' === $attribute ? $this->rewrite_feed_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) ) : $this->rewrite_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) );
+						$rewrite = 'href' === $attribute
+							? $this->rewrite_feed_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) )
+							: $this->rewrite_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ) );
+						if ( null === $rewrite ) {
+							// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes its native parentNode property in camelCase.
+							$node->parentNode?->removeChild( $node );
+							break;
+						}
 						$node->setAttribute( $attribute, $rewrite );
 					}
 				}
@@ -155,18 +186,6 @@ final class UrlRewriter {
 				$node->nodeValue = $node_value;
 				continue;
 			}
-
-			// DOMNode exposes the native parentNode property in camelCase.
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
-			$parent = $node->parentNode;
-			if ( $parent instanceof \DOMElement && 'false' === $parent->getAttribute( 'isPermaLink' ) ) {
-				continue;
-			}
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
-			$node_value = trim( $node->nodeValue );
-			$node_value = $this->rewrite_url( $node_value, $source, rtrim( $destination_url, '/' ) );
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
-			$node->nodeValue = $node_value;
 		}
 		foreach ( $xpath->query( '//processing-instruction("xml-stylesheet")' ) as $processing_instruction ) {
 			// DOMNode exposes the native parentNode property in camelCase.
@@ -282,9 +301,11 @@ final class UrlRewriter {
 			}
 			$rewritten = $this->rewrite_url( $url, $source, rtrim( $destination_url, '/' ) );
 			if ( $rewritten !== $url ) {
-				$css = str_replace( $url, $rewritten, $css );
+				$pattern = '#(?<=[("\'])' . preg_quote( $url, '#' ) . '(?=["\')\s])#';
+				$css     = (string) preg_replace( $pattern, $rewritten, $css );
 			}
 		}
+		$css = $this->rewrite_embedded_source_origin( $css, $source, rtrim( $destination_url, '/' ) );
 
 		return $css;
 	}
@@ -350,27 +371,47 @@ final class UrlRewriter {
 			return false;
 		}
 
-		$url_scheme = strtolower( $url['scheme'] ?? $source['scheme'] );
-		if ( strtolower( $source['scheme'] ) !== $url_scheme ) {
-			return false;
+		if ( isset( $url['port'], $source['port'] ) ) {
+			return (int) $url['port'] === (int) $source['port'];
 		}
 
-		return $this->get_effective_port( $url, $url_scheme ) === $this->get_effective_port( $source, $url_scheme );
+		return ! isset( $url['port'] ) && ! isset( $source['port'] );
 	}
 
 	/**
-	 * Resolves an explicit or scheme-default HTTP port.
+	 * Rewrites exact source-origin references embedded in markup or code text.
 	 *
-	 * @param array<string, mixed> $url Parsed URL.
-	 * @param string               $scheme URL scheme.
-	 * @return int|null Effective port.
+	 * @param string               $text             Markup or code text.
+	 * @param array<string, mixed> $source           Parsed WordPress site URL.
+	 * @param string               $destination_base Destination URL without a trailing slash.
+	 * @param bool                 $encoded           Whether percent-encoded origins should be replaced.
+	 * @return string Text with exact source-origin references rewritten.
 	 */
-	private function get_effective_port( array $url, string $scheme ): ?int {
-		if ( isset( $url['port'] ) ) {
-			return (int) $url['port'];
+	private function rewrite_embedded_source_origin( string $text, array $source, string $destination_base, bool $encoded = false ): string {
+		$origin      = $source['scheme'] . '://' . $source['host'] . ( isset( $source['port'] ) ? ':' . $source['port'] : '' );
+		$source_path = isset( $source['path'] ) ? rtrim( $source['path'], '/' ) : '';
+		if ( $encoded ) {
+			if ( '' !== $source_path ) {
+				$encoded_install_url = rawurlencode( $origin . $source_path );
+				$text                = (string) preg_replace_callback(
+					'~' . preg_quote( $encoded_install_url, '~' ) . '(?=%2f|%3f|%23|[&"\' ]|$)~i',
+					static fn(): string => rawurlencode( $destination_base ),
+					$text
+				);
+			}
+			$encoded_origin = rawurlencode( $origin );
+			$text           = (string) preg_replace_callback(
+				'~' . preg_quote( $encoded_origin, '~' ) . '(?=%2f|%3f|%23|[&"\' ]|$)~i',
+				static fn(): string => rawurlencode( $destination_base ),
+				$text
+			);
 		}
 
-		return 'https' === strtolower( $scheme ) ? 443 : 80;
+		return (string) preg_replace_callback(
+			'~' . preg_quote( $origin, '~' ) . '(?=[/?#\s"\'<>)]|$)~i',
+			static fn(): string => $destination_base,
+			$text
+		);
 	}
 
 	/**
@@ -421,9 +462,9 @@ final class UrlRewriter {
 	 * @param string               $url URL declared by a feed-discovery link.
 	 * @param array<string, mixed> $source Parsed source site URL.
 	 * @param string               $destination_base Destination URL without a trailing slash.
-	 * @return string Rewritten static feed URL or normal rewritten URL when unsupported.
+	 * @return string|null Rewritten static feed URL, or null for unsupported feeds.
 	 */
-	private function rewrite_feed_url( string $url, array $source, string $destination_base ): string {
+	private function rewrite_feed_url( string $url, array $source, string $destination_base ): ?string {
 		$parts = $this->parse_url( $url );
 		if ( false === $parts || ! $this->is_local_url( $parts, $source ) ) {
 			return $this->rewrite_url( $url, $source, $destination_base );
@@ -446,8 +487,11 @@ final class UrlRewriter {
 		if ( '/' === $path && '' !== $feed_parameter ) {
 			$path = '/feed/';
 		}
+		if ( ! in_array( $feed_parameter, array( '', 'rss2', 'rss', 'rdf', 'atom' ), true ) ) {
+			return null;
+		}
 		if ( ! in_array( $path, array( '/feed/', '/feed/rss2/', '/feed/rss/', '/feed/rdf/', '/feed/atom/' ), true ) ) {
-			return $this->rewrite_url( $url, $source, $destination_base );
+			return null;
 		}
 
 		$basename = basename( rtrim( $path, '/' ) );

@@ -79,13 +79,15 @@ try {
 	staticberg_export_test_write_file( $fixture_root . '/media/featured.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' );
 	staticberg_export_test_write_file( $fixture_root . '/media/feed.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' );
 	staticberg_export_test_write_file( $fixture_root . '/media/page.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' );
+	staticberg_export_test_write_file( $fixture_root . '/media/inline-attribute.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' );
+	staticberg_export_test_write_file( $fixture_root . '/media/inline-block.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' );
 	staticberg_export_test_write_file( $fixture_root . '/manifest/site.webmanifest', '{"icons":[{"src":"icons/app.svg"}]}' );
 	staticberg_export_test_write_file( $fixture_root . '/manifest/icons/app.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' );
 	staticberg_export_test_write_file( $fixture_root . '/downloads/guide.pdf', '%PDF-1.4 test fixture' );
 
 	// Keep a literal stylesheet link in content to exercise linked-asset discovery in the renderer.
 	// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- This integration fixture tests static asset collection from rendered HTML rather than WordPress enqueue registration.
-	$page_content = '<!-- wp:html --><link rel="stylesheet" href="' . esc_url( $fixture_url . '/css/main.css' ) . '"><link rel="manifest" href="' . esc_url( $fixture_url . '/manifest/site.webmanifest' ) . '"><meta property="og:image" content="' . esc_url( $fixture_url . '/media/featured.svg' ) . '"><img src="' . esc_url( $fixture_url . '/media/page.svg' ) . '" alt="Export fixture"><a href="' . esc_url( $fixture_url . '/downloads/guide.pdf' ) . '" download>Download</a><!-- /wp:html -->';
+	$page_content = '<!-- wp:html --><link rel="stylesheet" href="' . esc_url( $fixture_url . '/css/main.css' ) . '"><link rel="manifest" href="' . esc_url( $fixture_url . '/manifest/site.webmanifest' ) . '"><meta property="og:image" content="' . esc_url( $fixture_url . '/media/featured.svg' ) . '"><img src="' . esc_url( $fixture_url . '/media/page.svg' ) . '" alt="Export fixture"><div style="background-image:url(' . esc_url( $fixture_url . '/media/inline-attribute.svg' ) . ')"></div><style>.probe{background-image:url(/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg)}</style><a href="' . esc_url( $fixture_url . '/downloads/guide.pdf' ) . '" download>Download</a><!-- /wp:html -->';
 	$page_id      = wp_insert_post(
 		array(
 			'post_title'   => 'Staticberg export integration page',
@@ -130,15 +132,25 @@ try {
 		$css           = file_get_contents( $css_path );
 		$expected_base = rtrim( $destination_url, '/' );
 
-		staticberg_export_test_assert( $result['route_count'] > 5, 'The build did not include its discovered pages, posts, feeds, and sitemap routes.' );
+		staticberg_export_test_assert( in_array( 'index.html', $result['routes'], true ), 'The home route was not included.' );
+		staticberg_export_test_assert( in_array( 'staticberg-export-e2e/index.html', $result['routes'], true ), 'The integration page route was not included.' );
+		staticberg_export_test_assert( in_array( 'feed/index.html', $result['routes'], true ) && in_array( 'feed.xml', $result['routes'], true ), 'The default feed routes were not included.' );
+		staticberg_export_test_assert( in_array( 'wp-sitemap.xml', $result['routes'], true ), 'The sitemap index route was not included.' );
 		staticberg_export_test_assert( is_string( $page_html ) && str_contains( $page_html, 'Export fixture' ), 'The integration page was not rendered.' );
 		staticberg_export_test_assert( is_string( $page_html ) && str_contains( $page_html, $expected_base . '/wp-content/uploads/staticberg-export-e2e/downloads/guide.pdf' ), 'The downloadable PDF link was not rewritten for static output.' );
+		staticberg_export_test_assert( is_string( $page_html ) && str_contains( $page_html, $expected_base . '/wp-content/uploads/staticberg-export-e2e/media/inline-attribute.svg' ), 'The inline style attribute URL was not rewritten.' );
+		staticberg_export_test_assert( is_string( $page_html ) && str_contains( $page_html, $expected_base . '/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg' ), 'The inline style block URL was not rewritten.' );
+		staticberg_export_test_assert( is_string( $page_html ) && ! str_contains( $page_html, untrailingslashit( home_url( '/' ) ) ), 'The rendered page still contains the source-site origin.' );
+		staticberg_export_test_assert( is_string( $page_html ) && ! str_contains( strtolower( $page_html ), strtolower( rawurlencode( untrailingslashit( home_url( '/' ) ) ) ) ), 'The rendered page still contains an encoded source-site origin.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/downloads/guide.pdf' ), 'The downloadable PDF was not copied.' );
+		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/media/inline-attribute.svg' ), 'An inline style attribute dependency was not copied.' );
+		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg' ), 'An inline style block dependency was not copied.' );
 		staticberg_export_test_assert( is_string( $feed ) && str_contains( $feed, $expected_base . '/wp-content/uploads/staticberg-export-e2e/media/feed.svg' ), 'The feed image URL was not rewritten for static output.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/css/nested/theme.css' ), 'An imported stylesheet was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/css/images/background.svg' ), 'A CSS background image was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/fonts/site.woff2' ), 'A nested CSS font was not copied.' );
 		staticberg_export_test_assert( is_string( $css ) && str_contains( $css, $expected_base . '/wp-content/uploads/staticberg-export-e2e/media/featured.svg' ), 'An absolute CSS asset URL was not rewritten.' );
+		staticberg_export_test_assert( is_string( $css ) && ! str_contains( $css, untrailingslashit( home_url( '/' ) ) ), 'The copied stylesheet still contains the source-site origin.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/manifest/icons/app.svg' ), 'A web manifest icon was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-sitemap.xml' ), 'The WordPress sitemap index was not exported.' );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read robots.txt from the test-owned build output.

@@ -1,6 +1,6 @@
 <?php
 /**
- * Copies local assets referenced by the rendered homepage.
+ * Copies local assets referenced by rendered site routes.
  *
  * @package Staticberg
  */
@@ -10,10 +10,13 @@ namespace Staticberg;
 use Staticberg\Traits\Singleton;
 
 /**
- * Collects local image, stylesheet, and script dependencies for one page.
+ * Collects local resources referenced by rendered pages and feeds.
  */
 final class AssetCollector {
 	use Singleton;
+
+	/** Maximum response body size accepted for one local asset. */
+	private const MAX_ASSET_BYTES = 20 * 1024 * 1024;
 
 	/**
 	 * Copies HTML-referenced same-site resources into the output directory.
@@ -81,7 +84,7 @@ final class AssetCollector {
 				continue;
 			}
 
-			$relative_path = $this->get_safe_relative_path( $asset );
+			$relative_path = $this->get_safe_relative_path( $asset, $source );
 			if ( isset( $copied[ $relative_path ] ) ) {
 				continue;
 			}
@@ -104,7 +107,7 @@ final class AssetCollector {
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the manifest from the private staging directory to discover its local icon assets.
 				$manifest_json = file_get_contents( $destination );
 				if ( false !== $manifest_json ) {
-					$manifest_url = ( $asset['scheme'] ?? $source['scheme'] ?? 'https' ) . '://' . ( $asset['host'] ?? $source['host'] ) . ( isset( $asset['port'] ) ? ':' . $asset['port'] : '' ) . '/' . ltrim( $asset['path'] ?? '/', '/' );
+					$manifest_url = ( $asset['scheme'] ?? $source['scheme'] ?? 'https' ) . '://' . ( $asset['host'] ?? $source['host'] ) . ( isset( $asset['port'] ) ? ':' . $asset['port'] : '' ) . ( $asset['path'] ?? '/' );
 					if ( isset( $asset['query'] ) ) {
 						$manifest_url .= '?' . $asset['query'];
 					}
@@ -247,12 +250,18 @@ final class AssetCollector {
 			array(
 				'timeout'             => 30,
 				'redirection'         => 0,
-				'limit_response_size' => 20 * MB_IN_BYTES,
+				'limit_response_size' => self::MAX_ASSET_BYTES,
 				'headers'             => $headers,
 			)
 		);
 		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
 			throw new RenderException( 'A required local homepage asset could not be retrieved.', 10 );
+		}
+		$body            = (string) wp_remote_retrieve_body( $response );
+		$content_length  = wp_remote_retrieve_header( $response, 'content-length' );
+		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
+		if ( strlen( $body ) > self::MAX_ASSET_BYTES || ( null !== $reported_length && $reported_length > self::MAX_ASSET_BYTES ) || ( strlen( $body ) === self::MAX_ASSET_BYTES && null === $reported_length ) ) {
+			throw new RenderException( 'A required local asset exceeded the maximum supported size.', 37 );
 		}
 
 		$destination = trailingslashit( $output_dir ) . $relative_path;
@@ -262,7 +271,7 @@ final class AssetCollector {
 
 		// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write fetched assets to private build output without interactive WP_Filesystem credentials.
-		$bytes = file_put_contents( $destination, wp_remote_retrieve_body( $response ), LOCK_EX );
+		$bytes = file_put_contents( $destination, $body, LOCK_EX );
 		if ( false === $bytes ) {
 			throw new RenderException( 'A required local homepage asset could not be written.', 12 );
 		}
@@ -316,8 +325,16 @@ final class AssetCollector {
 			return null;
 		}
 
-		if ( isset( $parts['host'] ) && ( strtolower( $parts['host'] ) !== strtolower( $source['host'] ) || ( $parts['port'] ?? null ) !== ( $source['port'] ?? null ) ) ) {
-			return null;
+		if ( isset( $parts['host'] ) ) {
+			if ( strtolower( $parts['host'] ) !== strtolower( $source['host'] ) ) {
+				return null;
+			}
+			if ( isset( $parts['port'], $source['port'] ) && (int) $parts['port'] !== (int) $source['port'] ) {
+				return null;
+			}
+			if ( isset( $parts['port'] ) !== isset( $source['port'] ) ) {
+				return null;
+			}
 		}
 
 		$parts['path'] = $parts['path'] ?? '/';
@@ -327,12 +344,17 @@ final class AssetCollector {
 	/**
 	 * Converts a URL path into a traversal-safe relative filesystem path.
 	 *
-	 * @param array<string, mixed> $url Parsed asset URL.
+	 * @param array<string, mixed> $url    Parsed asset URL.
+	 * @param array<string, mixed> $source Parsed WordPress site URL.
 	 * @return string Safe relative path.
 	 * @throws RenderException When the URL path attempts to escape the output directory.
 	 */
-	private function get_safe_relative_path( array $url ): string {
-		$path   = rawurldecode( (string) $url['path'] );
+	private function get_safe_relative_path( array $url, array $source ): string {
+		$path        = rawurldecode( (string) $url['path'] );
+		$source_path = rtrim( rawurldecode( (string) ( $source['path'] ?? '' ) ), '/' );
+		if ( '' !== $source_path && ( $path === $source_path || str_starts_with( $path, $source_path . '/' ) ) ) {
+			$path = substr( $path, strlen( $source_path ) );
+		}
 		$pieces = explode( '/', ltrim( $path, '/' ) );
 		if ( '' === $path || str_contains( $path, "\0" ) || str_contains( $path, '\\' ) || str_contains( $path, ':' ) || in_array( '..', $pieces, true ) || in_array( '.', $pieces, true ) ) {
 			throw new RenderException( 'A local asset URL contains an unsafe path.', 13 );
