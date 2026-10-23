@@ -15,6 +15,9 @@ use Staticberg\Traits\Singleton;
 final class BuildService {
 	use Singleton;
 
+	/** Number of published objects fetched per route-discovery query. */
+	private const ROUTE_BATCH_SIZE = 100;
+
 	/**
 	 * Builds published routes and their local assets into a new output directory.
 	 *
@@ -156,21 +159,28 @@ final class BuildService {
 	 */
 	private function discover_routes(): array {
 		$site_url = home_url( '/' );
-		$objects  = get_posts(
-			array(
-				'post_type'        => array( 'page', 'post' ),
-				'post_status'      => 'publish',
-				'posts_per_page'   => -1,
-				'orderby'          => 'ID',
-				'order'            => 'ASC',
-				'has_password'     => false,
-				'suppress_filters' => false,
-			)
-		);
 		$urls     = array( $site_url );
-		foreach ( $objects as $object ) {
-			$urls[] = get_permalink( $object );
-		}
+		$page     = 1;
+		do {
+			// Bound each query and retain only permalinks, avoiding one unbounded posts query for large sites.
+			$objects = get_posts(
+				array(
+					'post_type'        => array( 'page', 'post' ),
+					'post_status'      => 'publish',
+					'posts_per_page'   => self::ROUTE_BATCH_SIZE,
+					'paged'            => $page,
+					'orderby'          => 'ID',
+					'order'            => 'ASC',
+					'has_password'     => false,
+					'suppress_filters' => false,
+				)
+			);
+			foreach ( $objects as $object ) {
+				$urls[] = get_permalink( $object );
+			}
+			$batch_count = count( $objects );
+			++$page;
+		} while ( self::ROUTE_BATCH_SIZE === $batch_count );
 		$posts_page = (int) get_option( 'page_for_posts' );
 		if ( $posts_page > 0 ) {
 			$urls[] = get_permalink( $posts_page );
