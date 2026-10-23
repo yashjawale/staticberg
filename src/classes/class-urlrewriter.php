@@ -172,9 +172,12 @@ final class UrlRewriter {
 				continue;
 			}
 			if ( XML_ELEMENT_NODE === $node_type ) {
+				$is_feed_link = $node->hasAttribute( 'rel' )
+				&& preg_match( '/(?:^|\s)(?:self|alternate)(?:\s|$)/i', $node->getAttribute( 'rel' ) )
+				&& preg_match( '#(?:rss|atom|rdf)\+xml#i', $node->getAttribute( 'type' ) );
 				foreach ( array( 'href', 'url', 'src' ) as $attribute ) {
 					if ( $node->hasAttribute( $attribute ) ) {
-						$rewrite = 'href' === $attribute
+						$rewrite = 'href' === $attribute && $is_feed_link
 							? $this->rewrite_feed_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ), $available_feed_aliases )
 							: $this->rewrite_url( $node->getAttribute( $attribute ), $source, rtrim( $destination_url, '/' ), $reference_url );
 						if ( null === $rewrite ) {
