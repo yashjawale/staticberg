@@ -1,6 +1,6 @@
 # Staticberg
 
-Staticberg is a WordPress plugin that builds downloadable static sites. The active work is Milestone 0: prove a narrow one-page export against WordPress's normal rendering lifecycle.
+Staticberg is a WordPress plugin that builds downloadable static sites. The current export work expands the renderer to discover and export published pages and posts, including the homepage and configured posts page.
 
 ## Development environment
 
@@ -14,6 +14,29 @@ npm run env:start
 ```
 
 Open <http://localhost:8890> (admin / password). `wp-env` mounts and activates Staticberg; WordPress 7.1 includes Twenty Twenty-Five. Run `npm run env:fixture` to activate that theme and restore WordPress's default posts homepage. The first run downloads the required Docker images and WordPress core.
+
+Before using the plugin, generate Composer's autoloader as described below. To work on the admin JavaScript/TypeScript UI, start the watcher in a separate terminal:
+
+```sh
+npm run start:admin
+```
+
+It watches `src/admin/` and rebuilds the assets in `build/admin/` as you edit. For a one-time asset build, use `npm run build:admin`. Keep the watcher running while developing the UI; restart it if the build process exits.
+
+Common local commands:
+
+| Command | Purpose |
+| --- | --- |
+| `npm run env:start` | Start the disposable WordPress environment. |
+| `npm run env:fixture` | Seed the development fixture site. |
+| `npm run start:admin` | Watch and rebuild admin UI assets during development. |
+| `npm run build:admin` | Build admin UI assets once. |
+| `npm run test:admin` | Run JavaScript unit tests. |
+| `npm run check:types` | Type-check the admin UI. |
+| `npm run test:export` | Run WordPress end-to-end export checks (requires wp-env). |
+| `npm run env:stop` | Stop the WordPress environment. |
+
+`npm run test:export` currently runs against an already-started wp-env and is not wired into CI yet.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
@@ -50,14 +73,24 @@ Commit `composer.lock` whenever development dependencies are resolved; do not us
 
 ## Current scope
 
-Milestone 0 renders the default Twenty Twenty-Five posts homepage through WordPress's HTTP lifecycle, collects same-site resources, rewrites URLs for a destination base path, writes static output, and packages it as a ZIP. The admin download is capability- and nonce-protected. Compatibility remains intentionally limited to this fixture environment; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+The exporter renders discovered published pages and posts through WordPress's HTTP lifecycle, collects same-site resources, rewrites URLs for a destination base path, writes static output, and packages it as a ZIP. The admin download is capability- and nonce-protected. Compatibility remains intentionally limited to this fixture environment; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+
+The current exporter does not generate archive, taxonomy, author, search, or paginated routes. Links to those routes may therefore lead to missing pages in the static output. Per-post and comment-feed discovery links are removed because those feeds are not exported; only site-level feeds are supported. A missing optional feed or sitemap endpoint is skipped and recorded in `staticberg-manifest.json` warnings, while failures rendering published pages/posts still fail the build.
+
+When WordPress core XML sitemaps are enabled, the export includes the sitemap index and its supported published-post and published-page sitemap files. Sitemap entries for taxonomies and author archives are omitted because those archive routes are not exported.
+
+The export renders WordPress's public post feeds in its RSS2, RSS, RDF, and Atom formats. Feed endpoints are available as directory-index documents (for example, `feed/index.html`) and as `.xml` files for static hosts that use file extensions to select the XML content type. Comment feeds are excluded.
+
+The export also includes WordPress's rendered `robots.txt`, rewrites its sitemap directive for the destination, and copies linked site icons and web app manifests with their referenced icon and screenshot assets.
+
+Local stylesheets are scanned recursively for CSS `url()` and `@import` dependencies. Same-site resources are copied, and absolute or root-relative same-site URLs in copied stylesheets are rewritten for the destination; external resources remain external.
 
 ## Manually test the renderer
 
 With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:
 
 ```sh
-npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_homepage(); echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
+npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_document( home_url( "/" ) )["body"]; echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
 ```
 
 The output should report non-zero bytes and `Hello world!` present. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL. The `npm run env:fixture` setup is idempotent: it activates Twenty Twenty-Five, selects the default posts homepage, seeds complete post/page content from `fixtures/posts/` and `fixtures/pages/`, and removes only the old Staticberg-seeded homepage if present. The Sample Page remains unchanged; `fixtures/posts/hello-world.html` preserves the starter paragraph and adds the fixture image.

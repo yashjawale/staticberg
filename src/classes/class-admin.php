@@ -142,8 +142,8 @@ final class Admin {
 		try {
 			BuildService::get_instance()->build( $destination_url, $output_dir );
 			OutputPackager::get_instance()->create_zip( $output_dir, $archive );
-		} catch ( \Throwable ) {
-			$error_code = 'build_failed';
+		} catch ( \Throwable $exception ) {
+			$error_code = $this->get_actionable_export_error_code( $exception );
 		} finally {
 			$this->remove_tree( $output_dir );
 		}
@@ -238,8 +238,47 @@ final class Admin {
 			'invalid_url'         => __( 'Enter a valid HTTP or HTTPS destination URL.', 'staticberg' ),
 			'temporary_directory' => __( 'A temporary build location could not be created. Please try again.', 'staticberg' ),
 			'build_failed'        => __( 'The static export could not be built. Check that the homepage can be rendered, then try again.', 'staticberg' ),
+			'render_failed'       => __( 'A published route could not be rendered. Check that its URL loads successfully without authentication or redirects.', 'staticberg' ),
+			'unsupported_content' => __( 'A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text.', 'staticberg' ),
+			'missing_asset'       => __( 'A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible.', 'staticberg' ),
+			'unsafe_asset'        => __( 'A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again.', 'staticberg' ),
+			'response_too_large'  => __( 'A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again.', 'staticberg' ),
 		);
 
 		return $messages[ $error_code ] ?? '';
+	}
+
+	/**
+	 * Maps internal failures to safe, actionable export diagnostics.
+	 *
+	 * @param \Throwable $exception Build or archive failure.
+	 * @return string Allowlisted error code for the admin interface.
+	 */
+	private function get_actionable_export_error_code( \Throwable $exception ): string {
+		if ( ! $exception instanceof RenderException ) {
+			return 'build_failed';
+		}
+
+		// Convert stable internal codes to safe presentation categories; do not expose exception text in admin responses.
+		if ( in_array( $exception->get_error_code(), array( '1', '2' ), true ) ) {
+			return 'render_failed';
+		}
+		if ( '5' === $exception->get_error_code() ) {
+			return 'invalid_url';
+		}
+		if ( in_array( $exception->get_error_code(), array( '3', '4', '9', '28', '29', '32', '33' ), true ) ) {
+			return 'unsupported_content';
+		}
+		if ( '10' === $exception->get_error_code() ) {
+			return 'missing_asset';
+		}
+		if ( '13' === $exception->get_error_code() ) {
+			return 'unsafe_asset';
+		}
+		if ( in_array( $exception->get_error_code(), array( '36', '37' ), true ) ) {
+			return 'response_too_large';
+		}
+
+		return 'build_failed';
 	}
 }

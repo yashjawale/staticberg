@@ -1,6 +1,6 @@
 <?php
 /**
- * Copies local assets referenced by the rendered homepage.
+ * Copies local assets referenced by rendered site routes.
  *
  * @package Staticberg
  */
@@ -10,10 +10,13 @@ namespace Staticberg;
 use Staticberg\Traits\Singleton;
 
 /**
- * Collects local image, stylesheet, and script dependencies for one page.
+ * Collects local resources referenced by rendered pages and feeds.
  */
 final class AssetCollector {
 	use Singleton;
+
+	/** Maximum response body size accepted for one local asset. */
+	private const MAX_ASSET_BYTES = 100 * 1024 * 1024;
 
 	/**
 	 * Copies HTML-referenced same-site resources into the output directory.
@@ -22,87 +25,217 @@ final class AssetCollector {
 	 * @param string      $source_url     WordPress site URL.
 	 * @param string      $output_dir     Existing output directory.
 	 * @param string|null $request_url    Optional reachable HTTP endpoint for the WordPress site.
+	 * @param string|null $reference_base Optional URL used to resolve relative asset references.
+	 * @param string|null $destination_url Published URL used to rewrite copied stylesheet URLs.
 	 * @return array<int, string> Relative output paths of copied assets.
 	 * @throws RenderException When a required local asset cannot be retrieved or safely written.
 	 */
-	public function collect( string $html, string $source_url, string $output_dir, ?string $request_url = null ): array {
+	public function collect( string $html, string $source_url, string $output_dir, ?string $request_url = null, ?string $reference_base = null, ?string $destination_url = null ): array {
+		return $this->collect_references( ( new AssetReferenceExtractor() )->extract( $html ), $source_url, $output_dir, $request_url, $reference_base ?? $source_url, $destination_url );
+	}
+
+	/**
+	 * Copies same-site assets referenced in XML feed content fields.
+	 *
+	 * @param string      $xml         Rendered XML feed.
+	 * @param string      $source_url  WordPress site URL.
+	 * @param string      $output_dir  Existing output directory.
+	 * @param string|null $request_url Optional reachable HTTP endpoint for the WordPress site.
+	 * @param string|null $reference_base Optional URL used to resolve relative asset references.
+	 * @param string|null $destination_url Published URL used to rewrite copied stylesheet URLs.
+	 * @return string[] Relative output paths of copied assets.
+	 * @throws RenderException When a required local asset cannot be retrieved or safely written.
+	 */
+	public function collect_xml( string $xml, string $source_url, string $output_dir, ?string $request_url = null, ?string $reference_base = null, ?string $destination_url = null ): array {
+		return $this->collect_references( ( new AssetReferenceExtractor() )->extract_xml( $xml ), $source_url, $output_dir, $request_url, $reference_base ?? $source_url, $destination_url );
+	}
+
+	/**
+	 * Copies a list of references into a validated output directory.
+	 *
+	 * @param string[]    $assets      Referenced asset URLs.
+	 * @param string      $source_url  WordPress site URL.
+	 * @param string      $output_dir  Existing output directory.
+	 * @param string|null $request_url Optional reachable HTTP endpoint for the WordPress site.
+	 * @param string      $reference_base URL used to resolve relative asset references.
+	 * @param string|null $destination_url Published URL used to rewrite copied stylesheet URLs.
+	 * @return string[] Relative output paths of copied assets.
+	 * @throws RenderException When a required local asset cannot be retrieved or safely written.
+	 */
+	private function collect_references( array $assets, string $source_url, string $output_dir, ?string $request_url, string $reference_base, ?string $destination_url ): array {
 		$source = wp_parse_url( $source_url );
 		if ( ! is_array( $source ) || empty( $source['host'] ) || ! is_dir( $output_dir ) || ! wp_is_writable( $output_dir ) ) {
 			throw new RenderException( 'Asset collection received an invalid source URL or output directory.', 8 );
 		}
 
-		$assets = $this->extract_asset_urls( $html );
-		$copied = array();
-		foreach ( array_unique( $assets ) as $asset_url ) {
-			$asset = $this->resolve_local_url( $asset_url, $source );
+		$copied      = array();
+		$processed   = array();
+		$asset_index = 0;
+		// Stylesheets and manifests append their own dependencies here; processed URLs prevent duplicate fetches and import cycles.
+		// A cursor avoids repeatedly reindexing the pending dependency list as recursive references are appended.
+		while ( isset( $assets[ $asset_index ] ) ) {
+			$asset_url = $this->resolve_reference_url( (string) $assets[ $asset_index++ ], $reference_base );
+			if ( null === $asset_url ) {
+				continue;
+			}
+			if ( isset( $processed[ $asset_url ] ) ) {
+				continue;
+			}
+			$processed[ $asset_url ] = true;
+			$asset                   = $this->resolve_local_url( $asset_url, $source );
 			if ( null === $asset ) {
 				continue;
 			}
 
-			$relative_path = $this->get_safe_relative_path( $asset );
+			$relative_path = $this->get_safe_relative_path( $asset, $source );
 			if ( isset( $copied[ $relative_path ] ) ) {
 				continue;
 			}
+			$destination  = trailingslashit( $output_dir ) . $relative_path;
+			$newly_copied = false;
+			if ( is_file( $destination ) ) {
+				$copied[ $relative_path ] = true;
+			} else {
+				$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
+				$copied[ $relative_path ] = true;
+				$newly_copied             = true;
+			}
 
-			$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
-			$copied[ $relative_path ] = true;
+			if ( $newly_copied && str_ends_with( strtolower( $relative_path ), '.css' ) ) {
+				$this->process_stylesheet( $destination, $asset, $source, $reference_base, $assets, $destination_url );
+			}
+
+			if ( str_ends_with( strtolower( $relative_path ), '.webmanifest' ) ) {
+				// The manifest is a local asset fetched from the same-site endpoint above.
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the manifest from the private staging directory to discover its local icon assets.
+				$manifest_json = file_get_contents( $destination );
+				if ( false !== $manifest_json ) {
+					$manifest_url = ( $asset['scheme'] ?? $source['scheme'] ?? 'https' ) . '://' . ( $asset['host'] ?? $source['host'] ) . ( isset( $asset['port'] ) ? ':' . $asset['port'] : '' ) . ( $asset['path'] ?? '/' );
+					if ( isset( $asset['query'] ) ) {
+						$manifest_url .= '?' . $asset['query'];
+					}
+					foreach ( ( new WebManifestReferenceExtractor() )->extract( $manifest_json, $manifest_url ) as $reference ) {
+						$assets[] = $reference;
+					}
+				}
+			}
 		}
 
 		return array_keys( $copied );
 	}
 
 	/**
-	 * Parses markup and extracts URL references to local page assets.
+	 * Discovers nested stylesheet resources and rewrites source URLs in the copied CSS.
 	 *
-	 * @param string $html Rendered page markup.
-	 * @return array<int, string> URLs referenced by asset-bearing markup.
-	 * @throws RenderException When the HTML cannot be parsed.
+	 * @param string               $destination      Staged stylesheet path.
+	 * @param array<string, mixed> $asset            Parsed stylesheet URL.
+	 * @param array<string, mixed> $source           Parsed WordPress site URL.
+	 * @param string               $reference_base   Current route URL.
+	 * @param string[]             $pending_assets   Pending references updated by reference.
+	 * @param string|null          $destination_url  Published site URL.
+	 * @throws RenderException When stylesheet reading or rewriting fails.
 	 */
-	private function extract_asset_urls( string $html ): array {
-		$previous = libxml_use_internal_errors( true );
-		$document = new \DOMDocument( '1.0', 'UTF-8' );
-		$loaded   = $document->loadHTML( $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-		if ( ! $loaded ) {
-			throw new RenderException( 'The homepage could not be parsed for assets.', 9 );
+	private function process_stylesheet( string $destination, array $asset, array $source, string $reference_base, array &$pending_assets, ?string $destination_url ): void {
+		// The stylesheet was fetched into the private build staging directory above.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a fetched CSS file to discover its nested resources.
+		$css = file_get_contents( $destination );
+		if ( false === $css ) {
+			throw new RenderException( 'A copied stylesheet could not be read for its dependencies.', 34 );
 		}
 
-		$assets = array();
-		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
-			// DOMElement exposes this native property in camelCase.
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
-			$tag = strtolower( $element->tagName );
-			if ( in_array( $tag, array( 'img', 'script', 'source', 'video', 'audio', 'track', 'input' ), true ) && $element->hasAttribute( 'src' ) ) {
-				$assets[] = $element->getAttribute( 'src' );
+		$stylesheet_url = $this->get_asset_url( $asset, $source, $reference_base );
+		foreach ( ( new CssReferenceExtractor() )->extract( $css ) as $reference ) {
+			$resolved = $this->resolve_reference_url( $reference, $stylesheet_url );
+			if ( null !== $resolved ) {
+				$pending_assets[] = $resolved;
 			}
-			if ( 'link' === $tag && $element->hasAttribute( 'href' ) && preg_match( '/\bstylesheet\b/i', $element->getAttribute( 'rel' ) ) ) {
-				$assets[] = $element->getAttribute( 'href' );
+		}
+
+		if ( null !== $destination_url ) {
+			$css = UrlRewriter::get_instance()->rewrite_css( $css, home_url( '/' ), $destination_url );
+			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Rewrite CSS in the private build staging directory.
+			if ( false === file_put_contents( $destination, $css, LOCK_EX ) ) {
+				throw new RenderException( 'A copied stylesheet could not be rewritten for static output.', 35 );
 			}
-			if ( $element->hasAttribute( 'poster' ) ) {
-				$assets[] = $element->getAttribute( 'poster' );
+		}
+	}
+
+	/**
+	 * Creates an absolute public URL for an asset, resolving path-only references against their base.
+	 *
+	 * @param array<string, mixed> $asset          Parsed asset URL.
+	 * @param array<string, mixed> $source         Parsed site URL.
+	 * @param string               $reference_base URL against which a relative asset is resolved.
+	 * @return string Absolute asset URL.
+	 */
+	private function get_asset_url( array $asset, array $source, string $reference_base ): string {
+		$url = ( $asset['scheme'] ?? $source['scheme'] ?? 'https' ) . '://' . ( $asset['host'] ?? $source['host'] ) . ( isset( $asset['port'] ) ? ':' . $asset['port'] : '' ) . ( $asset['path'] ?? '/' );
+		if ( isset( $asset['query'] ) ) {
+			$url .= '?' . $asset['query'];
+		}
+
+		return $this->resolve_reference_url( $url, $reference_base ) ?? $url;
+	}
+
+	/**
+	 * Resolves relative asset references using the browser's URL path rules.
+	 *
+	 * @param string $url  Asset reference.
+	 * @param string $base Page or stylesheet URL.
+	 * @return string|null Absolute URL, or null for non-fetchable schemes and fragments.
+	 */
+	private function resolve_reference_url( string $url, string $base ): ?string {
+		if ( '' === $url || str_starts_with( $url, '#' ) || str_starts_with( strtolower( $url ), 'data:' ) || str_starts_with( strtolower( $url ), 'blob:' ) ) {
+			return null;
+		}
+
+		$reference = wp_parse_url( $url );
+		$base_url  = wp_parse_url( $base );
+		if ( false === $reference || ! is_array( $base_url ) || empty( $base_url['host'] ) || empty( $base_url['scheme'] ) ) {
+			return null;
+		}
+		if ( isset( $reference['scheme'] ) ) {
+			return in_array( strtolower( $reference['scheme'] ), array( 'http', 'https' ), true ) ? $url : null;
+		}
+
+		$origin = $base_url['scheme'] . '://' . $base_url['host'] . ( isset( $base_url['port'] ) ? ':' . $base_url['port'] : '' );
+		if ( str_starts_with( $url, '//' ) ) {
+			return $base_url['scheme'] . ':' . $url;
+		}
+		$path = $reference['path'] ?? '';
+		if ( '' === $path ) {
+			return null;
+		}
+		$path      = rawurldecode( $path );
+		$base_path = $base_url['path'] ?? '/';
+		if ( str_starts_with( $path, '/' ) ) {
+			$segments = array();
+		} else {
+			$directory = str_ends_with( $base_path, '/' ) ? rtrim( $base_path, '/' ) : dirname( $base_path );
+			$directory = trim( $directory, '/' );
+			$segments  = '' === $directory ? array() : explode( '/', $directory );
+		}
+		foreach ( explode( '/', trim( $path, '/' ) ) as $segment ) {
+			if ( '' === $segment || '.' === $segment ) {
+				continue;
 			}
-			foreach ( array( 'srcset', 'imagesrcset' ) as $srcset_attribute ) {
-				// A data URL contains a comma, so splitting its candidate list would create false asset URLs.
-				if ( $element->hasAttribute( $srcset_attribute ) && ! preg_match( '/(?:^|,)\s*data:/i', $element->getAttribute( $srcset_attribute ) ) ) {
-					foreach ( explode( ',', $element->getAttribute( $srcset_attribute ) ) as $candidate ) {
-						$parts = preg_split( '/\s+/', trim( $candidate ), 2 );
-						if ( ! empty( $parts[0] ) ) {
-							$assets[] = $parts[0];
-						}
-					}
+			if ( '..' === $segment ) {
+				if ( empty( $segments ) ) {
+					return null;
 				}
+				array_pop( $segments );
+				continue;
 			}
-			if ( in_array( $tag, array( 'script', 'style' ), true ) ) {
-				// DOMElement exposes this native property in camelCase.
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native textContent property in camelCase.
-				$inline_content = $element->textContent;
-				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\']+#', $inline_content, $inline_urls );
-				$assets = array_merge( $assets, $inline_urls[0] );
-			}
+			$segments[] = $segment;
 		}
 
-		return $assets;
+		$resolved = $origin . '/' . implode( '/', $segments );
+		if ( isset( $reference['query'] ) ) {
+			$resolved .= '?' . $reference['query'];
+		}
+
+		return $resolved;
 	}
 
 	/**
@@ -122,12 +255,19 @@ final class AssetCollector {
 			array(
 				'timeout'             => 30,
 				'redirection'         => 0,
-				'limit_response_size' => 20 * MB_IN_BYTES,
+				'limit_response_size' => self::MAX_ASSET_BYTES,
 				'headers'             => $headers,
 			)
 		);
 		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
 			throw new RenderException( 'A required local homepage asset could not be retrieved.', 10 );
+		}
+		$body            = (string) wp_remote_retrieve_body( $response );
+		$content_length  = wp_remote_retrieve_header( $response, 'content-length' );
+		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
+		// A capped response can look successful; reject it when its declared size proves the body was truncated.
+		if ( strlen( $body ) > self::MAX_ASSET_BYTES || ( null !== $reported_length && $reported_length > self::MAX_ASSET_BYTES ) || ( strlen( $body ) === self::MAX_ASSET_BYTES && null === $reported_length ) ) {
+			throw new RenderException( 'A required local asset exceeded the maximum supported size.', 37 );
 		}
 
 		$destination = trailingslashit( $output_dir ) . $relative_path;
@@ -137,7 +277,7 @@ final class AssetCollector {
 
 		// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write fetched assets to private build output without interactive WP_Filesystem credentials.
-		$bytes = file_put_contents( $destination, wp_remote_retrieve_body( $response ), LOCK_EX );
+		$bytes = file_put_contents( $destination, $body, LOCK_EX );
 		if ( false === $bytes ) {
 			throw new RenderException( 'A required local homepage asset could not be written.', 12 );
 		}
@@ -161,6 +301,7 @@ final class AssetCollector {
 		}
 		$headers = array();
 		if ( null !== $request_url ) {
+			// Fetch through the reachable endpoint while preserving WordPress's configured host for virtual-host routing.
 			$request = wp_parse_url( $request_url );
 			if ( is_array( $request ) && ! empty( $request['host'] ) && ! empty( $request['scheme'] ) ) {
 				$fetch_url = $request['scheme'] . '://' . $request['host'] . ( isset( $request['port'] ) ? ':' . $request['port'] : '' ) . ( $asset['path'] ?? '/' );
@@ -191,8 +332,16 @@ final class AssetCollector {
 			return null;
 		}
 
-		if ( isset( $parts['host'] ) && ( strtolower( $parts['host'] ) !== strtolower( $source['host'] ) || ( $parts['port'] ?? null ) !== ( $source['port'] ?? null ) ) ) {
-			return null;
+		if ( isset( $parts['host'] ) ) {
+			if ( strtolower( $parts['host'] ) !== strtolower( $source['host'] ) ) {
+				return null;
+			}
+			if ( isset( $parts['port'], $source['port'] ) && (int) $parts['port'] !== (int) $source['port'] ) {
+				return null;
+			}
+			if ( isset( $parts['port'] ) !== isset( $source['port'] ) ) {
+				return null;
+			}
 		}
 
 		$parts['path'] = $parts['path'] ?? '/';
@@ -202,12 +351,18 @@ final class AssetCollector {
 	/**
 	 * Converts a URL path into a traversal-safe relative filesystem path.
 	 *
-	 * @param array<string, mixed> $url Parsed asset URL.
+	 * @param array<string, mixed> $url    Parsed asset URL.
+	 * @param array<string, mixed> $source Parsed WordPress site URL.
 	 * @return string Safe relative path.
 	 * @throws RenderException When the URL path attempts to escape the output directory.
 	 */
-	private function get_safe_relative_path( array $url ): string {
-		$path   = rawurldecode( (string) $url['path'] );
+	private function get_safe_relative_path( array $url, array $source ): string {
+		$path        = rawurldecode( (string) $url['path'] );
+		$source_path = rtrim( rawurldecode( (string) ( $source['path'] ?? '' ) ), '/' );
+		// Routes are rooted at the WordPress site, so remove its install prefix from copied asset paths too.
+		if ( '' !== $source_path && ( $path === $source_path || str_starts_with( $path, $source_path . '/' ) ) ) {
+			$path = substr( $path, strlen( $source_path ) );
+		}
 		$pieces = explode( '/', ltrim( $path, '/' ) );
 		if ( '' === $path || str_contains( $path, "\0" ) || str_contains( $path, '\\' ) || str_contains( $path, ':' ) || in_array( '..', $pieces, true ) || in_array( '.', $pieces, true ) ) {
 			throw new RenderException( 'A local asset URL contains an unsafe path.', 13 );
