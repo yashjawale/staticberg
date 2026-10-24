@@ -242,7 +242,7 @@ final class Admin {
 			'unsupported_content' => __( 'A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text.', 'staticberg' ),
 			'missing_asset'       => __( 'A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible.', 'staticberg' ),
 			'unsafe_asset'        => __( 'A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again.', 'staticberg' ),
-			'response_too_large'  => __( 'A rendered page or required asset exceeded the 10 MB page or 20 MB asset limit. Reduce its size and export again.', 'staticberg' ),
+			'response_too_large'  => __( 'A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again.', 'staticberg' ),
 		);
 
 		return $messages[ $error_code ] ?? '';

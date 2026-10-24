@@ -16,7 +16,7 @@ final class AssetCollector {
 	use Singleton;
 
 	/** Maximum response body size accepted for one local asset. */
-	private const MAX_ASSET_BYTES = 20 * 1024 * 1024;
+	private const MAX_ASSET_BYTES = 100 * 1024 * 1024;
 
 	/**
 	 * Copies HTML-referenced same-site resources into the output directory.

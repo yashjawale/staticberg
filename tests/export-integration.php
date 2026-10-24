@@ -72,7 +72,7 @@ function staticberg_export_test_assert_response_size_limits(): void {
 		if ( '/staticberg-oversized-page/' === $path ) {
 			$limit = 10 * 1024 * 1024;
 		} elseif ( '/staticberg-oversized-asset.bin' === $path ) {
-			$limit = 20 * 1024 * 1024;
+			$limit = 100 * 1024 * 1024;
 		} else {
 			return $preempt;
 		}
