@@ -89,6 +89,8 @@ Goal: export a complete supported small blog before repository reconstruction or
 
 Deliver in three sequential slices. These are work divisions within milestone 1, not new top-level milestones.
 
+Use one shared larger blog fixture across 1A, 1B, and 1C rather than separate simplified sites per slice. Seed enough published posts to exercise multiple listing pages, populated and empty terms, nested categories, tags, and varied content assignments. Keep fixture IDs/order deterministic and derive expected routes from explicit settings. Reuse it for admin/CLI parity, archive/pagination, feed/sitemap, and 404 checks at both root and project-prefix destinations. Extend the existing fixture without overwriting unrelated local content.
+
 #### 1A — Multi-page export and shared entry points
 
 - Explicit route discovery for published pages and posts; homepage and post index support.
@@ -106,6 +108,7 @@ Deliver in three sequential slices. These are work divisions within milestone 1,
 - Rewrite page-number, previous/next, archive, and content links consistently for root and project-prefix destinations.
 - Define empty-archive behavior explicitly and test it against WordPress's response; do not guess that every term has a publishable archive.
 - Keep author/date archives, arbitrary custom taxonomies, independently paginated Query Loop blocks, and multipage single-post content outside the initial guarantee. Detect relevant unsupported links/features and report them rather than implying support.
+- Treat independently paginated Query Loop blocks as a separate future capability, not standard archive pagination: they can use block-specific query parameters and multiple independent pagination states on one page. Do not assume enumerating archive `/page/N/` routes covers them. Add a negative compatibility fixture/check so such blocks produce actionable diagnostics instead of silently shipping broken pagination.
 
 #### 1C — Feeds, sitemap, and 404 output
 
