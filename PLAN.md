@@ -48,7 +48,7 @@ Dependency order:
 
 ```text
 One-page static export
-  → small multi-page export + ZIP
+  → multi-page export + archives, pagination, feeds, sitemap, and 404
   → portable source round-trip
   → clean-environment rebuild
   → GitHub Actions / Pages
@@ -83,18 +83,42 @@ Acceptance:
 
 This milestone is an architectural spike. Record unsupported assets or rendering behavior instead of pretending arbitrary themes already work.
 
-### Milestone 1 — Useful WordPress-to-static exporter
+### Milestone 1 — Complete core WordPress-to-static exporter
 
-Goal: make the plugin useful even before repository reconstruction exists.
+Goal: export a complete supported small blog before repository reconstruction or deployment automation exists. Archives, pagination, feeds, sitemap, and 404 output are exporter responsibilities shared by ZIP downloads and later CI builds, not GitHub-specific features.
 
-Implement:
+Deliver in three sequential slices. These are work divisions within milestone 1, not new top-level milestones.
+
+Use one shared larger blog fixture across 1A, 1B, and 1C rather than separate simplified sites per slice. Seed enough published posts to exercise multiple listing pages, populated and empty terms, nested categories, tags, and varied content assignments. Keep fixture IDs/order deterministic and derive expected routes from explicit settings. Reuse it for admin/CLI parity, archive/pagination, feed/sitemap, and 404 checks at both root and project-prefix destinations. Extend the existing fixture without overwriting unrelated local content.
+
+#### 1A — Multi-page export and shared entry points
 
 - Explicit route discovery for published pages and posts; homepage and post index support.
 - Supported navigation and asset rewriting across multiple pages.
 - A route/output manifest, build diagnostics, and clear failures for missing required assets.
 - The same build service invoked by both an admin ZIP action and WP-CLI.
 - Temporary-output cleanup and protection against simultaneous builds colliding.
-- Basic exclusions for feeds, search, previews, admin, REST endpoints, and other unsupported routes until deliberately implemented.
+- Explicit exclusions for search, previews, admin, REST endpoints, private content, and unsupported route types.
+
+#### 1B — Archives and pagination
+
+- Category and tag archive route discovery and rendering, including hierarchical category URLs where configured.
+- Pagination for the posts homepage, configured posts page, and supported category/tag archives, honoring WordPress's posts-per-page setting and permalink rules.
+- Discover valid pagination routes from the supported WordPress queries rather than by unbounded link crawling; do not emit nonexistent/out-of-range pages.
+- Rewrite page-number, previous/next, archive, and content links consistently for root and project-prefix destinations.
+- Define empty-archive behavior explicitly and test it against WordPress's response; do not guess that every term has a publishable archive.
+- Keep author/date archives, arbitrary custom taxonomies, independently paginated Query Loop blocks, and multipage single-post content outside the initial guarantee. Detect relevant unsupported links/features and report them rather than implying support.
+- Treat independently paginated Query Loop blocks as a separate future capability, not standard archive pagination: they can use block-specific query parameters and multiple independent pagination states on one page. Do not assume enumerating archive `/page/N/` routes covers them. Add a negative compatibility fixture/check so such blocks produce actionable diagnostics instead of silently shipping broken pagination.
+
+#### 1C — Feeds, sitemap, and 404 output
+
+- Complete and validate supported site-level RSS/feed output and core sitemap indexes/children, with production URLs and references only to exported, supported public routes.
+- Generate a theme-rendered `404.html` suitable for GitHub Pages and generic static hosting; treat WordPress's expected 404 response as intentional for this route only. For ZIP exports, including this file is the complete 404 deliverable; host configuration and missing-path HTTP status handling are outside the ZIP export contract.
+- Ensure XML URLs, content links, and pagination references are rewritten for the destination; sitemap/feed routes must not retain authoring URLs or advertise private/unsupported endpoints.
+- Keep unavailable optional feeds/sitemaps distinct from broken configured/required output in diagnostics.
+- Preserve and extend the existing route manifest and link/asset checks for these route types.
+
+Basic feed/sitemap discovery already shipped in milestone 0 (see section 15). Milestone 1 completes the contract and validates its integration with archive/pagination routes; this reordering does not imply those existing features are new or already fully validated.
 
 Acceptance:
 
@@ -102,8 +126,13 @@ Acceptance:
 - Internal navigation stays within the published site.
 - CLI and admin builds have equivalent normalized output.
 - No generated files need to be committed anywhere.
+- A fixture with more posts than the per-page limit exports every expected listing page exactly once, with working previous/next and page-number links and no out-of-range routes.
+- Category/tag fixtures cover populated terms, nested categories, empty terms, and multiple archive pages. Supported internal links resolve at both root and project-prefix destinations.
+- RSS/feed and sitemap XML are well-formed, use the destination URL, and exclude private/unsupported routes. Sitemap indexes resolve to exported child sitemaps.
+- The static package contains a valid theme-rendered `404.html` with correctly rewritten links and local assets. ZIP acceptance does not require host-specific missing-path handling; verify GitHub Pages behavior separately in milestone 3.
+- Serve the export with the authoring server unavailable and verify pages, archives, pagination, and their local assets work independently.
 
-This is the first usable exporter, not yet the repository-backed MVP.
+This is the complete core exporter milestone, not yet the repository-backed MVP or a claim of arbitrary WordPress feature compatibility. Preserve the actual milestone 0 implementation record; record new implementation/validation separately when shipped.
 
 ### Milestone 2 — Portable source round-trip
 
@@ -118,6 +147,7 @@ Implement:
 - Media copying and portable references.
 - Site settings, selected theme, global styles, templates, template parts, and a narrowly supported navigation format.
 - Dependency records for the WordPress version, theme commit, and supported plugins.
+- Preserve taxonomy assignments/hierarchy, permalink structure, homepage/posts-page selection, and pagination settings so a reconstructed site produces the same supported archive and pagination routes.
 - Preflight validation before writes; staging and recovery behavior for partial imports.
 
 Initially import into a new/empty site. Reject conflicting existing content unless the user explicitly chooses a supported replacement operation. Do not imply automatic merging or deletion synchronization.
@@ -128,6 +158,7 @@ Acceptance:
 - Different database IDs and authoring URLs do not change public links or break blocks.
 - Repeated imports do not duplicate content or media.
 - Export → import → export produces equivalent normalized source.
+- The reconstructed fixture has equivalent supported archive/pagination routes and feed/sitemap URLs when built for the same destination.
 - Unsupported block attributes or site entities cause actionable diagnostics, not silent data loss.
 
 ### Milestone 3 — Repository-backed MVP and GitHub Pages
@@ -141,7 +172,7 @@ Implement:
 - Pages artifact upload and deployment; no generated-HTML commit.
 - Project-site base-path handling and explicit production URL configuration.
 - Link/asset validation and build logs suitable for CI.
-- Archives, pagination, RSS, sitemap, and 404 behavior as explicit supported features before advertising complete blog support.
+- Run the milestone 1 archive, pagination, feed, sitemap, and 404 checks against fresh repository-backed builds. These features must already work through the shared exporter; milestone 3 adds CI/deployment validation rather than first implementing them.
 
 Acceptance:
 
@@ -149,6 +180,7 @@ Acceptance:
 - A source-only pull request can be validated without publishing or exposing deployment credentials.
 - A merge to the configured branch deploys to GitHub Pages.
 - The same source can instead be imported into WordPress and downloaded as an HTML ZIP.
+- The deployed fixture's archives and pagination links work under the project prefix, feeds/sitemaps use the production URL, and missing paths receive the host's expected 404 behavior.
 
 This is the repository-backed MVP. Direct GitHub integration inside WordPress is not required: users can manually export source, commit it, and use Actions.
 
@@ -380,7 +412,7 @@ This scope has been reviewed and accepted, but is not a requirement to implement
 | Data | Proposed handling | Timing / limits |
 | --- | --- | --- |
 | Published posts and pages | Export title, stable Staticberg ID, slug, dates, excerpt, content, parent reference, template assignment, and supported ordering fields. | Milestone 2. Exclude revisions, autosaves, trash, drafts, private, scheduled, and password-protected content by default. |
-| Categories and tags | Export names, slugs, descriptions, category hierarchy, and content assignments using portable references. | Milestones 2–3. Category/tag archive rendering belongs to milestone 3. |
+| Categories and tags | Export names, slugs, descriptions, category hierarchy, and content assignments using portable references. | Source round-trip in milestone 2. Category/tag archive rendering and pagination belong to milestone 1; repository-backed deployment is validated in milestone 3. |
 | Authors | Export only explicitly approved public display name, public slug, optional public bio, and content attribution; represent authors separately from login accounts. | Proposed for milestone 2. No emails, login names, password hashes, roles, or account creation. Warn if a theme needs unsupported author-account data. Author archives are deferred. |
 | Media | Export public files needed by included content/design, with alt text, captions, descriptions, and portable content references. Preserve required responsive variants or regenerate them deterministically. | Milestone 2. Do not dump the entire media library or private/unreferenced uploads. Embedded metadata in original files may still need privacy review. |
 | Core site settings | Allowlist title, tagline, language, timezone, permalink structure, homepage/posts-page assignments, and supported pagination settings. | Milestone 2. No general database-options dump. Production destination URL is a build input, separate from the local authoring URL. |
