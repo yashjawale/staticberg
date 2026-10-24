@@ -110,7 +110,7 @@ Deliver in three sequential slices. These are work divisions within milestone 1,
 #### 1C — Feeds, sitemap, and 404 output
 
 - Complete and validate supported site-level RSS/feed output and core sitemap indexes/children, with production URLs and references only to exported, supported public routes.
-- Generate a theme-rendered `404.html` suitable for GitHub Pages and generic static hosting; treat WordPress's expected 404 response as intentional for this route only. The static host, not the ZIP, controls the HTTP status returned for missing URLs.
+- Generate a theme-rendered `404.html` suitable for GitHub Pages and generic static hosting; treat WordPress's expected 404 response as intentional for this route only. For ZIP exports, including this file is the complete 404 deliverable; host configuration and missing-path HTTP status handling are outside the ZIP export contract.
 - Ensure XML URLs, content links, and pagination references are rewritten for the destination; sitemap/feed routes must not retain authoring URLs or advertise private/unsupported endpoints.
 - Keep unavailable optional feeds/sitemaps distinct from broken configured/required output in diagnostics.
 - Preserve and extend the existing route manifest and link/asset checks for these route types.
@@ -126,7 +126,7 @@ Acceptance:
 - A fixture with more posts than the per-page limit exports every expected listing page exactly once, with working previous/next and page-number links and no out-of-range routes.
 - Category/tag fixtures cover populated terms, nested categories, empty terms, and multiple archive pages. Supported internal links resolve at both root and project-prefix destinations.
 - RSS/feed and sitemap XML are well-formed, use the destination URL, and exclude private/unsupported routes. Sitemap indexes resolve to exported child sitemaps.
-- The static package contains a theme-rendered `404.html`; manually verify missing-path handling on a host configured to use it.
+- The static package contains a valid theme-rendered `404.html` with correctly rewritten links and local assets. ZIP acceptance does not require host-specific missing-path handling; verify GitHub Pages behavior separately in milestone 3.
 - Serve the export with the authoring server unavailable and verify pages, archives, pagination, and their local assets work independently.
 
 This is the complete core exporter milestone, not yet the repository-backed MVP or a claim of arbitrary WordPress feature compatibility. Preserve the actual milestone 0 implementation record; record new implementation/validation separately when shipped.
