@@ -27,8 +27,8 @@ final class UrlRewriter {
 	 * @throws RenderException When either URL is invalid or the HTML cannot be parsed.
 	 */
 	public function rewrite_html( string $html, string $source_url, string $destination_url, ?string $reference_url = null, ?array $available_feed_aliases = null ): string {
-		$source      = $this->parse_url( $source_url );
-		$destination = $this->parse_url( $destination_url );
+		$source      = UrlParser::parse( $source_url );
+		$destination = UrlParser::parse( $destination_url );
 
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
 			throw new RenderException( 'The source or destination URL is invalid.', 6 );
@@ -128,8 +128,8 @@ final class UrlRewriter {
 	 * @throws RenderException When a URL is invalid or XML cannot be parsed.
 	 */
 	public function rewrite_xml( string $xml, string $source_url, string $destination_url, ?string $reference_url = null, ?array $available_feed_aliases = null ): string {
-		$source      = $this->parse_url( $source_url );
-		$destination = $this->parse_url( $destination_url );
+		$source      = UrlParser::parse( $source_url );
+		$destination = UrlParser::parse( $destination_url );
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
 			throw new RenderException( 'The source or destination URL is invalid.', 6 );
 		}
@@ -248,8 +248,8 @@ final class UrlRewriter {
 	 * @throws RenderException When a URL is invalid.
 	 */
 	public function rewrite_text( string $text, string $source_url, string $destination_url ): string {
-		$source      = $this->parse_url( $source_url );
-		$destination = $this->parse_url( $destination_url );
+		$source      = UrlParser::parse( $source_url );
+		$destination = UrlParser::parse( $destination_url );
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
 			throw new RenderException( 'The source or destination URL is invalid.', 6 );
 		}
@@ -292,14 +292,14 @@ final class UrlRewriter {
 	 * @throws RenderException When either URL is invalid.
 	 */
 	public function rewrite_css( string $css, string $source_url, string $destination_url, ?string $reference_url = null ): string {
-		$source      = $this->parse_url( $source_url );
-		$destination = $this->parse_url( $destination_url );
+		$source      = UrlParser::parse( $source_url );
+		$destination = UrlParser::parse( $destination_url );
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
 			throw new RenderException( 'The source or destination URL is invalid.', 6 );
 		}
 
 		foreach ( ( new CssReferenceExtractor() )->extract( $css ) as $url ) {
-			$parts = $this->parse_url( $url );
+			$parts = UrlParser::parse( $url );
 			if ( false === $parts || ( ! isset( $parts['scheme'], $parts['host'] ) && ! str_starts_with( $url, '/' ) && null === $reference_url ) ) {
 				continue;
 			}
@@ -333,7 +333,7 @@ final class UrlRewriter {
 			$url = $this->resolve_relative_url( $url, $reference_url );
 		}
 
-		$parts = $this->parse_url( $url );
+		$parts = UrlParser::parse( $url );
 		if ( false === $parts ) {
 			return $url;
 		}
@@ -397,8 +397,8 @@ final class UrlRewriter {
 	 * @return string Resolved root-relative URL.
 	 */
 	private function resolve_relative_url( string $url, string $reference_url ): string {
-		$reference = $this->parse_url( $url );
-		$base      = $this->parse_url( $reference_url );
+		$reference = UrlParser::parse( $url );
+		$base      = UrlParser::parse( $reference_url );
 		if ( false === $reference || false === $base ) {
 			return $url;
 		}
@@ -471,22 +471,6 @@ final class UrlRewriter {
 	}
 
 	/**
-	 * Parses URLs using WordPress's normalized helper, with a standalone unit-test fallback.
-	 *
-	 * @param string $url URL to parse.
-	 * @return array<string, mixed>|false Parsed components or false when invalid.
-	 */
-	private function parse_url( string $url ): array|false {
-		if ( function_exists( 'wp_parse_url' ) ) {
-			return wp_parse_url( $url );
-		}
-
-		// The fallback keeps this pure rewriting service unit-testable without loading WordPress.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- The native parser keeps this pure service testable when WordPress is not loaded.
-		return parse_url( $url );
-	}
-
-	/**
 	 * Rewrites URLs in a srcset attribute while preserving descriptors.
 	 *
 	 * @param string               $srcset Source set value.
@@ -523,7 +507,7 @@ final class UrlRewriter {
 	 * @return string|null Rewritten static feed URL, or null for unsupported feeds.
 	 */
 	private function rewrite_feed_url( string $url, array $source, string $destination_base, ?array $available_feed_aliases = null ): ?string {
-		$parts = $this->parse_url( $url );
+		$parts = UrlParser::parse( $url );
 		if ( false === $parts || ! $this->is_local_url( $parts, $source ) ) {
 			return $this->rewrite_url( $url, $source, $destination_base );
 		}

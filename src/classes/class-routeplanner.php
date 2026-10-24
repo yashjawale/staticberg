@@ -20,14 +20,14 @@ final class RoutePlanner {
 	 * @throws RenderException When URLs are invalid, unsafe, external, or collide.
 	 */
 	public function plan( string $site_url, array $urls ): array {
-		$site = $this->parse_url( $site_url );
+		$site = UrlParser::parse( $site_url );
 		if ( ! is_array( $site ) || empty( $site['host'] ) ) {
 			throw new RenderException( 'The WordPress homepage URL is invalid.', 24 );
 		}
 
 		$routes = array();
 		foreach ( array_unique( $urls ) as $url ) {
-			$parts = $this->parse_url( $url );
+			$parts = UrlParser::parse( $url );
 			if ( ! is_array( $parts ) || strtolower( $parts['host'] ?? '' ) !== strtolower( $site['host'] ) ) {
 				throw new RenderException( 'A published route could not be mapped to the WordPress site.', 24 );
 			}
@@ -61,21 +61,5 @@ final class RoutePlanner {
 		}
 
 		return array_values( $routes );
-	}
-
-	/**
-	 * Parses URLs in WordPress or standalone unit-test contexts.
-	 *
-	 * @param string $url URL to parse.
-	 * @return array<string, mixed>|false Parsed URL components.
-	 */
-	private function parse_url( string $url ): array|false {
-		if ( function_exists( 'wp_parse_url' ) ) {
-			return wp_parse_url( $url );
-		}
-
-		// The native parser keeps this route-mapping service unit-testable without WordPress.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- The native parser supports standalone tests without loading WordPress.
-		return parse_url( $url );
 	}
 }

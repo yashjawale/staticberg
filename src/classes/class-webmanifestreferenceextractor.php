@@ -65,7 +65,7 @@ final class WebManifestReferenceExtractor {
 			return $url;
 		}
 
-		$manifest = $this->parse_url( $manifest_url );
+		$manifest = UrlParser::parse( $manifest_url );
 		if ( false === $manifest || empty( $manifest['host'] ) || empty( $manifest['scheme'] ) ) {
 			return null;
 		}
@@ -73,7 +73,7 @@ final class WebManifestReferenceExtractor {
 		if ( str_starts_with( $url, '//' ) ) {
 			return $manifest['scheme'] . ':' . $url;
 		}
-		$reference = $this->parse_url( $url );
+		$reference = UrlParser::parse( $url );
 		if ( false === $reference || isset( $reference['host'] ) ) {
 			return null;
 		}
@@ -102,21 +102,5 @@ final class WebManifestReferenceExtractor {
 		}
 
 		return $resolved;
-	}
-
-	/**
-	 * Parses URLs in WordPress or standalone unit-test contexts.
-	 *
-	 * @param string $url URL to parse.
-	 * @return array<string, mixed>|false Parsed URL components.
-	 */
-	private function parse_url( string $url ): array|false {
-		if ( function_exists( 'wp_parse_url' ) ) {
-			return wp_parse_url( $url );
-		}
-
-		// The native parser keeps this extractor unit-testable without WordPress.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- The native parser supports standalone unit tests.
-		return parse_url( $url );
 	}
 }

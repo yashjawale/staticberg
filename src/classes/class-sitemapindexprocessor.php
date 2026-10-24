@@ -38,7 +38,7 @@ final class SitemapIndexProcessor {
 			}
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.
 			$url  = $location->textContent;
-			$path = (string) $this->get_path( $url );
+			$path = (string) UrlParser::parse( $url, PHP_URL_PATH );
 			// Only page/post sitemaps have routes in this exporter; archive maps would point to missing output.
 			if ( preg_match( '#/wp-sitemap-posts-(post|page)-[0-9]+\.xml$#', $path ) ) {
 				$urls[] = $url;
@@ -52,21 +52,5 @@ final class SitemapIndexProcessor {
 			'xml'  => (string) $document->saveXML(),
 			'urls' => $urls,
 		);
-	}
-
-	/**
-	 * Gets a URL path in WordPress or standalone unit-test contexts.
-	 *
-	 * @param string $url Sitemap URL.
-	 * @return string Parsed path, or an empty string when unavailable.
-	 */
-	private function get_path( string $url ): string {
-		if ( function_exists( 'wp_parse_url' ) ) {
-			return (string) wp_parse_url( $url, PHP_URL_PATH );
-		}
-
-		// The native parser keeps this document processor testable without WordPress.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- The native parser supports standalone unit tests.
-		return (string) parse_url( $url, PHP_URL_PATH );
 	}
 }
