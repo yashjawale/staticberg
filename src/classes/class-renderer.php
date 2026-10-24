@@ -23,10 +23,11 @@ final class Renderer {
 	 *
 	 * @param string      $url         Public URL of the route to render.
 	 * @param string|null $request_url Optional reachable homepage endpoint.
+	 * @param bool        $allow_not_found Accept a 404 response for the generated error page only.
 	 * @return array{body: string, content_type: string} Rendered document and media type.
 	 * @throws RenderException When the request fails, is unsupported, or is empty.
 	 */
-	public function render_document( string $url, ?string $request_url = null ): array {
+	public function render_document( string $url, ?string $request_url = null, bool $allow_not_found = false ): array {
 		// Use the reachable endpoint's authority with the public route path; the Host header below selects the WordPress site.
 		$site_url   = home_url( '/' );
 		$endpoint   = $this->get_request_url( $request_url, $site_url );
@@ -65,7 +66,7 @@ final class Renderer {
 		}
 
 		$status_code = (int) wp_remote_retrieve_response_code( $response );
-		if ( 200 !== $status_code ) {
+		if ( $allow_not_found ? 404 !== $status_code : 200 !== $status_code ) {
 			throw new RenderException( 'The homepage returned an unsuccessful HTTP status.', 2 );
 		}
 

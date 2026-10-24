@@ -34,6 +34,47 @@ function staticberg_export_test_assert( bool $condition, string $message ): void
 }
 
 /**
+ * Creates one test-owned taxonomy term and returns its database ID.
+ *
+ * @param string $name     Term name.
+ * @param string $taxonomy Taxonomy name.
+ * @param int    $parent_id Optional parent term ID.
+ * @return int Created term ID.
+ * @throws RuntimeException When the term cannot be created.
+ */
+function staticberg_export_test_create_term( string $name, string $taxonomy, int $parent_id = 0 ): int {
+	$term = wp_insert_term(
+		$name,
+		$taxonomy,
+		array(
+			'slug'   => sanitize_title( $name ),
+			'parent' => $parent_id,
+		)
+	);
+	if ( is_wp_error( $term ) ) {
+		throw new RuntimeException( 'An export integration taxonomy term could not be created.' );
+	}
+
+	return (int) $term['term_id'];
+}
+
+/**
+ * Verifies that a test-owned output file contains well-formed XML.
+ *
+ * @param string $path XML file path.
+ * @param string $message Failure details.
+ * @throws RuntimeException When the document is malformed or unreadable.
+ */
+function staticberg_export_test_assert_xml( string $path, string $message ): void {
+	$previous = libxml_use_internal_errors( true );
+	$document = new DOMDocument();
+	$valid    = $document->load( $path, LIBXML_NONET | LIBXML_NOBLANKS );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $previous );
+	staticberg_export_test_assert( $valid, $message );
+}
+
+/**
  * Removes one integration output tree created by this test.
  *
  * @param string $directory Test-created output directory.
@@ -117,20 +158,83 @@ function staticberg_export_test_assert_response_size_limits(): void {
 	staticberg_export_test_assert( $asset_failed, 'An oversized local asset response was not rejected.' );
 }
 
-$uploads             = wp_upload_dir();
-$fixture_root        = trailingslashit( $uploads['basedir'] ) . 'staticberg-export-e2e';
-$fixture_url         = trailingslashit( $uploads['baseurl'] ) . 'staticberg-export-e2e';
-$page_id             = 0;
-$fixture_post_id     = 0;
-$output_dirs         = array();
-$missing_feed_filter = null;
-$destination_urls    = array(
+$uploads                      = wp_upload_dir();
+$fixture_root                 = trailingslashit( $uploads['basedir'] ) . 'staticberg-export-e2e';
+$fixture_url                  = trailingslashit( $uploads['baseurl'] ) . 'staticberg-export-e2e';
+$page_id                      = 0;
+$fixture_post_id              = 0;
+$fixture_post_ids             = array();
+$excluded_post_ids            = array();
+$fixture_term_ids             = array();
+$original_page_size           = (int) get_option( 'posts_per_page', 10 );
+$original_permalink_structure = (string) get_option( 'permalink_structure' );
+$output_dirs                  = array();
+$archive_paths                = array();
+$missing_feed_filter          = null;
+$destination_urls             = array(
 	'https://staticberg.example.test/',
 	'https://staticberg.example.test/project/',
 );
 
 try {
 	staticberg_export_test_assert_response_size_limits();
+	update_option( 'posts_per_page', 2 );
+	$parent_category_id             = staticberg_export_test_create_term( 'Staticberg export parent', 'category' );
+	$fixture_term_ids['category'][] = $parent_category_id;
+	$child_category_id              = staticberg_export_test_create_term( 'Staticberg export child', 'category', $parent_category_id );
+	$fixture_term_ids['category'][] = $child_category_id;
+	$fixture_tag_id                 = staticberg_export_test_create_term( 'Staticberg export tag', 'post_tag' );
+	$fixture_term_ids['post_tag'][] = $fixture_tag_id;
+	$empty_category_id              = staticberg_export_test_create_term( 'Staticberg export empty', 'category' );
+	$fixture_term_ids['category'][] = $empty_category_id;
+	$empty_archive_renders          = false;
+	try {
+		\Staticberg\Renderer::get_instance()->render_document( get_term_link( $empty_category_id, 'category' ) );
+		$empty_archive_renders = true;
+	} catch ( \Staticberg\RenderException $exception ) {
+		$empty_archive_renders = '2' !== $exception->get_error_code();
+	}
+	staticberg_export_test_assert( $empty_archive_renders, 'WordPress did not render the empty category archive successfully.' );
+	for ( $post_number = 1; $post_number <= 4; ++$post_number ) {
+		$fixture_id = wp_insert_post(
+			array(
+				'post_title'   => 'Staticberg archive fixture ' . $post_number,
+				'post_name'    => 'staticberg-archive-fixture-' . $post_number,
+				'post_status'  => 'publish',
+				'post_type'    => 'post',
+				'post_date'    => gmdate( 'Y-m-d H:i:s', strtotime( '2026-01-01 00:00:00 UTC' ) + $post_number ),
+				'post_content' => '<!-- wp:paragraph --><p>Archive pagination fixture.</p><!-- /wp:paragraph -->',
+			),
+			true
+		);
+		if ( is_wp_error( $fixture_id ) ) {
+			throw new RuntimeException( 'An export archive fixture post could not be created.' );
+		}
+		$fixture_post_ids[] = (int) $fixture_id;
+		wp_set_object_terms( (int) $fixture_id, array( $child_category_id ), 'category' );
+		wp_set_object_terms( (int) $fixture_id, array( $fixture_tag_id ), 'post_tag' );
+	}
+	foreach (
+		array(
+			array( 'staticberg-private-draft', 'draft', '' ),
+			array( 'staticberg-private-password', 'publish', 'fixture-password' ),
+		) as $excluded_fixture
+	) {
+		$excluded_id = wp_insert_post(
+			array(
+				'post_title'    => $excluded_fixture[0],
+				'post_name'     => $excluded_fixture[0],
+				'post_status'   => $excluded_fixture[1],
+				'post_type'     => 'post',
+				'post_password' => $excluded_fixture[2],
+			),
+			true
+		);
+		if ( is_wp_error( $excluded_id ) ) {
+			throw new RuntimeException( 'A private export integration post could not be created.' );
+		}
+		$excluded_post_ids[] = (int) $excluded_id;
+	}
 	staticberg_export_test_write_file( $fixture_root . '/css/main.css', '@import "nested/theme.css"; .hero { background-image: url(images/background.svg); } .absolute { background-image: url(/wp-content/uploads/staticberg-export-e2e/media/featured.svg); }' );
 	staticberg_export_test_write_file( $fixture_root . '/css/nested/theme.css', '@font-face { src: url(../../fonts/site.woff2); }' );
 	staticberg_export_test_write_file( $fixture_root . '/css/images/background.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' );
@@ -160,6 +264,48 @@ try {
 	if ( is_wp_error( $page_id ) ) {
 		throw new RuntimeException( 'The export integration page could not be created.' );
 	}
+	wp_update_post(
+		array(
+			'ID'           => $page_id,
+			'post_content' => $page_content . '<!-- wp:html --><div class="wp-block-query-pagination"><a href="/?query-42-page=2">Unsupported Query Loop pagination</a></div><span class="post-page-numbers">1</span><a href="/?s=unsupported">Unsupported search link</a><a href="/?preview=true&amp;preview_id=1">Unsupported preview</a><a href="/?author=1">Unsupported author archive</a><a href="/?m=202601">Unsupported date archive</a><a href="/wp-admin/">Unsupported admin link</a><a href="/wp-json/">Unsupported REST link</a><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Fixture category link</a><!-- /wp:html -->',
+		)
+	);
+	$failed_output_dir  = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-failure-' . wp_generate_password( 12, false );
+	$failed_page_filter = static function ( $preempt, array $args, string $url ) {
+		if ( '/staticberg-export-e2e/' !== wp_parse_url( $url, PHP_URL_PATH ) ) {
+			return $preempt;
+		}
+		return array(
+			'headers'  => array( 'content-type' => 'text/html' ),
+			'body'     => 'Missing required route',
+			'response' => array(
+				'code'    => 404,
+				'message' => 'Not Found',
+			),
+			'cookies'  => array(),
+		);
+	};
+	add_filter( 'pre_http_request', $failed_page_filter, 10, 3 );
+	$failed_build_code = '';
+	try {
+		\Staticberg\BuildService::get_instance()->build( $destination_urls[0], $failed_output_dir );
+	} catch ( \Staticberg\RenderException $exception ) {
+		$failed_build_code = $exception->get_error_code();
+	} finally {
+		remove_filter( 'pre_http_request', $failed_page_filter, 10 );
+	}
+	staticberg_export_test_assert( '2' === $failed_build_code && ! file_exists( $failed_output_dir ), 'A failed required route did not fail and clean the partial output tree.' );
+	$occupied_output_dir = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-occupied-' . wp_generate_password( 12, false );
+	wp_mkdir_p( $occupied_output_dir );
+	staticberg_export_test_write_file( $occupied_output_dir . '/keep.txt', 'existing user output' );
+	$occupied_build_code = '';
+	try {
+		\Staticberg\BuildService::get_instance()->build( $destination_urls[0], $occupied_output_dir );
+	} catch ( \Staticberg\RenderException $exception ) {
+		$occupied_build_code = $exception->get_error_code();
+	}
+	staticberg_export_test_assert( '14' === $occupied_build_code && is_file( $occupied_output_dir . '/keep.txt' ), 'A build collided with or removed an existing output directory.' );
+	staticberg_export_test_remove_tree( $occupied_output_dir );
 
 	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><!-- /wp:html -->';
 	$fixture_post_id = wp_insert_post(
@@ -197,21 +343,78 @@ try {
 		$output_dir    = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-e2e-' . wp_generate_password( 12, false );
 		$output_dirs[] = $output_dir;
 		$result        = \Staticberg\BuildService::get_instance()->build( $destination_url, $output_dir );
-		$page_path     = 'staticberg-export-e2e/index.html';
+		if ( $destination_urls[0] === $destination_url ) {
+			$archive_path    = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-e2e-' . wp_generate_password( 12, false ) . '.zip';
+			$archive_paths[] = $archive_path;
+			\Staticberg\OutputPackager::get_instance()->create_zip( $output_dir, $archive_path );
+			$archive = new ZipArchive();
+			staticberg_export_test_assert( true === $archive->open( $archive_path ), 'The completed static output could not be opened as a ZIP.' );
+			staticberg_export_test_assert( false !== $archive->locateName( 'index.html' ) && false !== $archive->locateName( '404.html' ) && false !== $archive->locateName( 'staticberg-manifest.json' ) && false !== $archive->locateName( 'feed.xml' ) && false !== $archive->locateName( 'wp-sitemap.xml' ), 'The static ZIP is missing core output files.' );
+			$archive->close();
+		}
+		$page_path = 'staticberg-export-e2e/index.html';
 		// Read only output files written by the build service under this test's private temp directory.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the generated feed from the test-owned build output.
 		$feed = file_get_contents( $output_dir . '/feed.xml' );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the generated page from the test-owned build output.
 		$page_html = file_get_contents( $output_dir . '/' . $page_path );
-		$css_path  = $output_dir . '/wp-content/uploads/staticberg-export-e2e/css/main.css';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a generated pagination route from the test-owned build output.
+		$home_page_two = file_get_contents( $output_dir . '/page/2/index.html' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the generated 404 route from the test-owned build output.
+		$error_html = file_get_contents( $output_dir . '/404.html' );
+		$css_path   = $output_dir . '/wp-content/uploads/staticberg-export-e2e/css/main.css';
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the rewritten stylesheet from the test-owned build output.
-		$css           = file_get_contents( $css_path );
-		$expected_base = rtrim( $destination_url, '/' );
+		$css                 = file_get_contents( $css_path );
+		$expected_base       = rtrim( $destination_url, '/' );
+		$child_archive_path  = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $child_category_id, 'category' ) ) )[0]['path'];
+		$parent_archive_path = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $parent_category_id, 'category' ) ) )[0]['path'];
+		$tag_archive_path    = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $fixture_tag_id, 'post_tag' ) ) )[0]['path'];
+		$empty_archive_path  = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $empty_category_id, 'category' ) ) )[0]['path'];
+		$child_archive_base  = rtrim( substr( $child_archive_path, 0, -strlen( 'index.html' ) ), '/' );
+		$parent_archive_base = rtrim( substr( $parent_archive_path, 0, -strlen( 'index.html' ) ), '/' );
+		$tag_archive_base    = rtrim( substr( $tag_archive_path, 0, -strlen( 'index.html' ) ), '/' );
+		$category_link_html  = \Staticberg\UrlRewriter::get_instance()->rewrite_html( '<a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Category</a>', home_url( '/' ), $destination_url );
+		$expected_home_query = new WP_Query(
+			array(
+				'post_type'           => 'post',
+				'post_status'         => 'publish',
+				'posts_per_page'      => 2,
+				'fields'              => 'ids',
+				'no_found_rows'       => false,
+				'ignore_sticky_posts' => true,
+			)
+		);
+		$expected_home_pages = (int) $expected_home_query->max_num_pages;
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a generated archive route from the test-owned build output.
+		$child_page_two = file_get_contents( $output_dir . '/' . $child_archive_base . '/page/2/index.html' );
 
 		staticberg_export_test_assert( in_array( 'index.html', $result['routes'], true ), 'The home route was not included.' );
 		staticberg_export_test_assert( in_array( 'staticberg-export-e2e/index.html', $result['routes'], true ), 'The integration page route was not included.' );
+		staticberg_export_test_assert( $expected_home_pages >= 3, 'The shared blog fixture did not exceed the configured posts-per-page limit.' );
+		for ( $listing_page = 2; $listing_page <= $expected_home_pages; ++$listing_page ) {
+			staticberg_export_test_assert( 1 === count( array_keys( $result['routes'], 'page/' . $listing_page . '/index.html', true ) ), 'A valid homepage pagination route was missing or duplicated.' );
+		}
+		staticberg_export_test_assert( ! in_array( 'page/' . ( $expected_home_pages + 1 ) . '/index.html', $result['routes'], true ), 'An out-of-range homepage pagination route was exported.' );
+		staticberg_export_test_assert( in_array( $child_archive_base . '/page/2/index.html', $result['routes'], true ), 'A nested category archive or its valid pagination route was not exported.' );
+		staticberg_export_test_assert( in_array( $parent_archive_base . '/index.html', $result['routes'], true ), 'A parent category archive containing descendant posts was omitted.' );
+		staticberg_export_test_assert( in_array( $tag_archive_base . '/page/2/index.html', $result['routes'], true ), 'A populated tag archive pagination route was not exported.' );
+		staticberg_export_test_assert( in_array( $empty_archive_path, $result['routes'], true ), 'An empty category archive returned by WordPress was not exported.' );
+		staticberg_export_test_assert( is_string( $home_page_two ) && str_contains( $home_page_two, $expected_base . '/page/3/' ), 'Homepage pagination links were not rewritten to the destination path.' );
+		staticberg_export_test_assert( is_string( $child_page_two ) && str_contains( $child_page_two, $expected_base . '/' . $child_archive_base . '/' ), 'Category archive links were not rewritten to the destination path.' );
+		staticberg_export_test_assert( str_contains( $category_link_html, $expected_base . '/' . $child_archive_base . '/' ), 'A supported content-to-archive link did not resolve under the destination prefix.' );
+		foreach ( $result['routes'] as $route_path ) {
+			staticberg_export_test_assert( is_file( $output_dir . '/' . $route_path ), 'The build manifest lists a route that was not written: ' . $route_path );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the manifest from the test-owned build output.
+		$manifest = json_decode( file_get_contents( $output_dir . '/staticberg-manifest.json' ), true );
+		staticberg_export_test_assert( is_array( $manifest ) && $result['routes'] === $manifest['routes'], 'The route manifest does not match the completed build summary.' );
+		foreach ( $manifest['assets'] as $asset_path ) {
+			staticberg_export_test_assert( is_file( $output_dir . '/' . $asset_path ), 'The build manifest lists an asset that was not written: ' . $asset_path );
+		}
 		staticberg_export_test_assert( in_array( 'feed/index.html', $result['routes'], true ) && in_array( 'feed.xml', $result['routes'], true ), 'The default feed routes were not included.' );
 		staticberg_export_test_assert( in_array( 'wp-sitemap.xml', $result['routes'], true ), 'The sitemap index route was not included.' );
+		staticberg_export_test_assert( in_array( '404.html', $result['routes'], true ), 'The theme-rendered 404 route was not included.' );
+		staticberg_export_test_assert( ! str_contains( implode( "\n", $result['routes'] ), 'staticberg-private-' ), 'A draft or password-protected post route was exported.' );
 		staticberg_export_test_assert( ! in_array( 'feed-rss.xml', $result['routes'], true ), 'A feed endpoint that returned 404 was incorrectly listed as exported.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'feed/rss/index.html' === $warning['route'] ) ), 'A missing optional feed was not reported in build warnings.' );
 		staticberg_export_test_assert( is_string( $page_html ) && str_contains( $page_html, 'Export fixture' ), 'The integration page was not rendered.' );
@@ -222,10 +425,28 @@ try {
 		staticberg_export_test_assert( is_string( $page_html ) && str_contains( $page_html, $expected_base . '/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg' ), 'The inline style block URL was not rewritten.' );
 		staticberg_export_test_assert( is_string( $page_html ) && ! str_contains( $page_html, untrailingslashit( home_url( '/' ) ) ), 'The rendered page still contains the source-site origin.' );
 		staticberg_export_test_assert( is_string( $page_html ) && ! str_contains( strtolower( $page_html ), strtolower( rawurlencode( untrailingslashit( home_url( '/' ) ) ) ) ), 'The rendered page still contains an encoded source-site origin.' );
+		staticberg_export_test_assert( is_string( $error_html ) && str_contains( $error_html, '<html' ) && ! str_contains( $error_html, untrailingslashit( home_url( '/' ) ) ), 'The generated 404 page is missing or retains the authoring-site origin.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_independent_pagination' === $warning['code'] && $page_path === $warning['route'] ) ), 'An independently paginated Query Loop did not produce an actionable build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_multipage_content' === $warning['code'] && $page_path === $warning['route'] ) ), 'Multipage content did not produce an actionable build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_search_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An unsupported search link did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_preview_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A preview link did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_author_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An author archive link did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_date_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A date archive link did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_admin_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An admin link did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_rest_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A REST API link did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_sitemap_urls_filtered' === $warning['code'] ) ), 'A sitemap entry excluded from public output was not reported.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/downloads/guide.pdf' ), 'The downloadable PDF was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/media/inline-attribute.svg' ), 'An inline style attribute dependency was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg' ), 'An inline style block dependency was not copied.' );
 		staticberg_export_test_assert( is_string( $feed ) && str_contains( $feed, $expected_base . '/wp-content/uploads/staticberg-export-e2e/media/feed.svg' ), 'The feed image URL was not rewritten for static output.' );
+		staticberg_export_test_assert( is_string( $feed ) && ! str_contains( $feed, 'staticberg-private-' ), 'The feed contains a draft or password-protected post.' );
+		staticberg_export_test_assert( is_string( $feed ) && ! str_contains( $feed, untrailingslashit( home_url( '/' ) ) ) && ! str_contains( $feed, 'localhost:8888' ), 'The feed retains an authoring origin in XML metadata.' );
+		foreach ( glob( $output_dir . '/*.xml' ) as $xml_path ) {
+			staticberg_export_test_assert_xml( $xml_path, 'A generated feed or sitemap document is not well-formed XML.' );
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read XML documents from this integration test's build output.
+			$xml_content = file_get_contents( $xml_path );
+			staticberg_export_test_assert( is_string( $xml_content ) && ! str_contains( $xml_content, 'staticberg-private-' ) && ! str_contains( $xml_content, untrailingslashit( home_url( '/' ) ) ) && ! str_contains( $xml_content, 'localhost:8888' ), 'A feed or sitemap exposes private content or an authoring origin: ' . basename( $xml_path ) );
+		}
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/css/nested/theme.css' ), 'An imported stylesheet was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/css/images/background.svg' ), 'A CSS background image was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/fonts/site.woff2' ), 'A nested CSS font was not copied.' );
@@ -233,11 +454,80 @@ try {
 		staticberg_export_test_assert( is_string( $css ) && ! str_contains( $css, untrailingslashit( home_url( '/' ) ) ), 'The copied stylesheet still contains the source-site origin.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/manifest/icons/app.svg' ), 'A web manifest icon was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-sitemap.xml' ), 'The WordPress sitemap index was not exported.' );
+		staticberg_export_test_assert_xml( $output_dir . '/wp-sitemap.xml', 'The generated sitemap index is not well-formed XML.' );
+		staticberg_export_test_assert_xml( $output_dir . '/feed.xml', 'The generated RSS feed is not well-formed XML.' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the sitemap index from the test-owned build output.
+		$sitemap = file_get_contents( $output_dir . '/wp-sitemap.xml' );
+		staticberg_export_test_assert( is_string( $sitemap ) && ! str_contains( $sitemap, untrailingslashit( home_url( '/' ) ) ), 'The sitemap index still advertises the authoring URL.' );
+		staticberg_export_test_assert( is_string( $sitemap ) && ! str_contains( $sitemap, 'taxonomies-' ), 'The sitemap index advertises unsupported taxonomy sitemaps.' );
+		$sitemap_document = new DOMDocument();
+		$sitemap_document->load( $output_dir . '/wp-sitemap.xml', LIBXML_NONET | LIBXML_NOBLANKS );
+		$sitemap_xpath = new DOMXPath( $sitemap_document );
+		foreach ( $sitemap_xpath->query( '//*[local-name()="loc"]' ) as $sitemap_location ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
+			$sitemap_child = trim( $sitemap_location->textContent );
+			$child_path    = ( new \Staticberg\RoutePlanner() )->plan( $destination_url, array( $sitemap_child ) )[0]['path'];
+			staticberg_export_test_assert( is_file( $output_dir . '/' . $child_path ), 'A sitemap index entry does not resolve to an exported child sitemap.' );
+			staticberg_export_test_assert_xml( $output_dir . '/' . $child_path, 'A child sitemap is not well-formed XML.' );
+			$child_document = new DOMDocument();
+			$child_document->load( $output_dir . '/' . $child_path, LIBXML_NONET | LIBXML_NOBLANKS );
+			$child_xpath = new DOMXPath( $child_document );
+			foreach ( $child_xpath->query( '//*[local-name()="url"]/*[local-name()="loc"]' ) as $public_location ) {
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
+				$public_url  = trim( $public_location->textContent );
+				$public_path = ( new \Staticberg\RoutePlanner() )->plan( $destination_url, array( $public_url ) )[0]['path'];
+				staticberg_export_test_assert( in_array( $public_path, $result['routes'], true ), 'A sitemap URL points to a route absent from the static package: ' . $public_url . ' => ' . $public_path );
+			}
+		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read robots.txt from the test-owned build output.
 		$robots = file_get_contents( $output_dir . '/robots.txt' );
 		staticberg_export_test_assert( is_file( $output_dir . '/robots.txt' ) && str_contains( (string) $robots, $expected_base . '/wp-sitemap.xml' ), 'robots.txt does not reference the static sitemap.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/feed/index.html' ) && is_file( $output_dir . '/feed.xml' ), 'The WordPress post feed endpoints were not exported.' );
 	}
+	$missing_sitemap_filter = static function ( $preempt, array $args, string $url ) {
+		if ( '/wp-sitemap.xml' !== wp_parse_url( $url, PHP_URL_PATH ) ) {
+			return $preempt;
+		}
+		return array(
+			'headers'  => array( 'content-type' => 'application/xml' ),
+			'body'     => '',
+			'response' => array(
+				'code'    => 404,
+				'message' => 'Not Found',
+			),
+			'cookies'  => array(),
+		);
+	};
+	$missing_sitemap_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-optional-sitemap-' . wp_generate_password( 12, false );
+	$output_dirs[]          = $missing_sitemap_output;
+	add_filter( 'pre_http_request', $missing_sitemap_filter, 10, 3 );
+	try {
+		$without_sitemap = \Staticberg\BuildService::get_instance()->build( $destination_urls[0], $missing_sitemap_output );
+	} finally {
+		remove_filter( 'pre_http_request', $missing_sitemap_filter, 10 );
+	}
+	staticberg_export_test_assert( ! in_array( 'wp-sitemap.xml', $without_sitemap['routes'], true ), 'An unavailable optional sitemap was listed as exported.' );
+	staticberg_export_test_assert( ! empty( array_filter( $without_sitemap['warnings'], static fn( array $warning ): bool => 'optional_route_not_found' === $warning['code'] && 'wp-sitemap.xml' === $warning['route'] ) ), 'An unavailable optional sitemap did not produce a route warning.' );
+
+	global $wp_rewrite;
+	$wp_rewrite->set_permalink_structure( '' );
+	wp_update_post(
+		array(
+			'ID'           => $page_id,
+			'post_content' => get_post_field( 'post_content', $page_id ) . '<!-- wp:html --><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Query-style category link</a><!-- /wp:html -->',
+		)
+	);
+	$plain_output_dir = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-query-permalinks-' . wp_generate_password( 12, false );
+	$output_dirs[]    = $plain_output_dir;
+	$plain_result     = \Staticberg\BuildService::get_instance()->build( $destination_urls[1], $plain_output_dir );
+	$plain_category   = ( new \Staticberg\QueryRouteMapper() )->map( array( 'cat' => $child_category_id ) );
+	$plain_tag        = ( new \Staticberg\QueryRouteMapper() )->map( array( 'tag_id' => $fixture_tag_id ) );
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the generated fixture page from the test-owned build output.
+	$plain_page_html = file_get_contents( $plain_output_dir . '/staticberg-export-e2e/index.html' );
+	staticberg_export_test_assert( is_string( $plain_category ) && in_array( $plain_category . '/page/2/index.html', $plain_result['routes'], true ), 'Query-style nested category pagination was not mapped to static paths.' );
+	staticberg_export_test_assert( is_string( $plain_tag ) && in_array( $plain_tag . '/page/2/index.html', $plain_result['routes'], true ), 'Query-style tag pagination was not mapped to static paths.' );
+	staticberg_export_test_assert( in_array( 'staticberg-archive-fixture-1/index.html', $plain_result['routes'], true ), 'A query-style post permalink was not mapped to a static path.' );
+	staticberg_export_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, rtrim( $destination_urls[1], '/' ) . '/' . $plain_category . '/' ), 'A query-style category link was not rewritten to its static archive route.' );
 } finally {
 	if ( is_callable( $missing_feed_filter ) ) {
 		remove_filter( 'pre_http_request', $missing_feed_filter, 10 );
@@ -248,8 +538,25 @@ try {
 	if ( $fixture_post_id > 0 ) {
 		wp_delete_post( $fixture_post_id, true );
 	}
+	foreach ( $fixture_post_ids as $fixture_id ) {
+		wp_delete_post( $fixture_id, true );
+	}
+	foreach ( $fixture_term_ids as $taxonomy_name => $term_ids ) {
+		foreach ( array_reverse( $term_ids ) as $term_id ) {
+			wp_delete_term( $term_id, $taxonomy_name );
+		}
+	}
+	update_option( 'posts_per_page', $original_page_size );
+	update_option( 'permalink_structure', $original_permalink_structure );
+	global $wp_rewrite;
+	if ( isset( $wp_rewrite ) && $wp_rewrite instanceof WP_Rewrite ) {
+		$wp_rewrite->set_permalink_structure( $original_permalink_structure );
+	}
 	foreach ( $output_dirs as $output_dir ) {
 		staticberg_export_test_remove_tree( $output_dir );
+	}
+	foreach ( $archive_paths as $archive_path ) {
+		wp_delete_file( $archive_path );
 	}
 	staticberg_export_test_remove_tree( $fixture_root );
 }

@@ -154,7 +154,7 @@ final class UrlRewriter {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
 			$comment_link->parentNode->removeChild( $comment_link );
 		}
-		foreach ( $xpath->query( '//@href | //@url | //@src | //*[local-name()="loc" or local-name()="link" or local-name()="id"]' ) as $node ) {
+		foreach ( $xpath->query( '//@href | //@url | //@src | //@about | //@resource | //*[local-name()="loc" or local-name()="link" or local-name()="id" or local-name()="guid" or local-name()="uri"]' ) as $node ) {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeType property in camelCase.
 			$node_type = $node->nodeType;
 			if ( XML_ATTRIBUTE_NODE === $node_type ) {
@@ -166,6 +166,10 @@ final class UrlRewriter {
 				continue;
 			}
 			if ( XML_ELEMENT_NODE === $node_type ) {
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase localName property.
+				if ( 'guid' === $node->localName && 'false' === strtolower( $node->getAttribute( 'isPermaLink' ) ) ) {
+					continue;
+				}
 				$is_feed_link = $node->hasAttribute( 'rel' )
 				&& preg_match( '/(?:^|\s)(?:self|alternate)(?:\s|$)/i', $node->getAttribute( 'rel' ) )
 				&& preg_match( '#(?:rss|atom|rdf)\+xml#i', $node->getAttribute( 'type' ) );
@@ -195,7 +199,15 @@ final class UrlRewriter {
 			$processing_instruction->parentNode->removeChild( $processing_instruction );
 		}
 
-		return (string) $document->saveXML();
+		$rewritten = $this->rewrite_embedded_source_origin( (string) $document->saveXML(), $source, rtrim( $destination_url, '/' ), true );
+		if ( function_exists( 'site_url' ) ) {
+			$installation = UrlParser::parse( site_url( '/' ) );
+			if ( is_array( $installation ) && ! empty( $installation['host'] ) ) {
+				$rewritten = $this->rewrite_embedded_source_origin( $rewritten, $installation, rtrim( $destination_url, '/' ), true );
+			}
+		}
+
+		return $rewritten;
 	}
 
 	/**
@@ -353,9 +365,23 @@ final class UrlRewriter {
 				$path = '/';
 			}
 		}
+		$query_args = array();
+		if ( isset( $parts['query'] ) ) {
+			parse_str( $parts['query'], $query_args );
+		}
+		$paged = isset( $query_args['paged'] ) && ctype_digit( (string) $query_args['paged'] ) && (int) $query_args['paged'] > 1
+			? (int) $query_args['paged']
+			: 0;
+		unset( $query_args['paged'] );
+		$query_route_path = ( new QueryRouteMapper() )->map( $query_args );
+		if ( null !== $query_route_path ) {
+			$path = '' === $query_route_path ? '/' : '/' . $query_route_path . '/';
+		}
 
 		$rewritten = $destination_base . '/' . ltrim( $path, '/' );
-		if ( isset( $parts['query'] ) ) {
+		if ( $paged > 1 && ( null !== $query_route_path || empty( $query_args ) ) ) {
+			$rewritten = rtrim( $rewritten, '/' ) . '/page/' . $paged . '/';
+		} elseif ( null === $query_route_path && isset( $parts['query'] ) ) {
 			$rewritten .= '?' . $parts['query'];
 		}
 		if ( isset( $parts['fragment'] ) ) {

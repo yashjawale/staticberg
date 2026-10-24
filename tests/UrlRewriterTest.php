@@ -31,6 +31,19 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Converts query-style pagination links into static-host-compatible paths.
+	 */
+	public function test_rewrites_query_style_pagination_to_path_routes(): void {
+		$html = '<a href="http://author.test/?paged=2">Next</a><a href="http://author.test/category/news/?paged=3">More</a>';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://pages.test/project/' );
+
+		$this->assertStringContainsString( 'https://pages.test/project/page/2/', $rewritten );
+		$this->assertStringContainsString( 'https://pages.test/project/category/news/page/3/', $rewritten );
+		$this->assertStringNotContainsString( '?paged=', $rewritten );
+	}
+
+	/**
 	 * Rewrites collected resources in inline CSS, object data, and responsive image source attributes.
 	 */
 	public function test_rewrites_all_collected_html_asset_references(): void {
