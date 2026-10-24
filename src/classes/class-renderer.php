@@ -19,36 +19,6 @@ final class Renderer {
 	private const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 
 	/**
-	 * Fetches the homepage over HTTP through WordPress's normal request lifecycle.
-	 *
-	 * @param string|null $request_url Optional internal URL for environments where the public site URL
-	 *                                  is not reachable from the PHP process. The original site host is
-	 *                                  retained in the HTTP Host header.
-	 * @return string Rendered HTML.
-	 * @throws RenderException When the request fails or does not return HTML.
-	 */
-	public function render_homepage( ?string $request_url = null ): string {
-		return $this->render_url( home_url( '/' ), $request_url );
-	}
-
-	/**
-	 * Fetches a published route through WordPress's normal HTTP request lifecycle.
-	 *
-	 * @param string      $url         Public URL of the route to render.
-	 * @param string|null $request_url Optional reachable homepage endpoint.
-	 * @return string Rendered HTML.
-	 * @throws RenderException When the request fails or does not return HTML.
-	 */
-	public function render_url( string $url, ?string $request_url = null ): string {
-		$document = $this->render_document( $url, $request_url );
-		if ( ! str_contains( strtolower( $document['content_type'] ), 'text/html' ) ) {
-			throw new RenderException( 'The rendered route response was not HTML.', 3 );
-		}
-
-		return $document['body'];
-	}
-
-	/**
 	 * Fetches a route and returns its body and response media type.
 	 *
 	 * @param string      $url         Public URL of the route to render.

@@ -90,7 +90,7 @@ Local stylesheets are scanned recursively for CSS `url()` and `@import` dependen
 With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:
 
 ```sh
-npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_homepage(); echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
+npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_document( home_url( "/" ) )["body"]; echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
 ```
 
 The output should report non-zero bytes and `Hello world!` present. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL. The `npm run env:fixture` setup is idempotent: it activates Twenty Twenty-Five, selects the default posts homepage, seeds complete post/page content from `fixtures/posts/` and `fixtures/pages/`, and removes only the old Staticberg-seeded homepage if present. The Sample Page remains unchanged; `fixtures/posts/hello-world.html` preserves the starter paragraph and adds the fixture image.
