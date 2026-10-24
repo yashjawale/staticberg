@@ -38,6 +38,7 @@ final class BuildService {
 			$request_url   = $renderer->get_request_url( $request_url );
 			$assets        = array();
 			$route_queue   = $this->discover_routes();
+			$route_index   = 0;
 			$routes        = array();
 			$warnings      = array();
 			$documents     = array();
@@ -62,8 +63,9 @@ final class BuildService {
 					);
 				}
 			}
-			while ( ! empty( $route_queue ) ) {
-				$route = array_shift( $route_queue );
+			// Advance through the growing queue by index instead of shifting and reindexing it per route.
+			while ( isset( $route_queue[ $route_index ] ) ) {
+				$route = $route_queue[ $route_index++ ];
 				if ( isset( $missing_feeds[ $route['url'] ] ) ) {
 					continue;
 				}
@@ -81,15 +83,21 @@ final class BuildService {
 				}
 				$html = $document['body'];
 				if ( str_contains( $document['content_type'], 'html' ) ) {
-					$assets = array_merge( $assets, AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
-					$html   = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases );
+					foreach ( AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) as $asset ) {
+						$assets[] = $asset;
+					}
+					$html = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases );
 				} else {
 					if ( isset( $route['feed_alias'] ) ) {
-						$assets = array_merge( $assets, AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
+						foreach ( AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) as $asset ) {
+							$assets[] = $asset;
+						}
 					}
 					if ( str_contains( $document['content_type'], 'xml' ) && str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
 						// Sitemap indexes discover child routes at render time; enqueue them for the same build pass.
-						$route_queue = array_merge( $route_queue, $this->discover_sitemap_children( $html ) );
+						foreach ( $this->discover_sitemap_children( $html ) as $child_route ) {
+							$route_queue[] = $child_route;
+						}
 					}
 					$html = str_contains( $document['content_type'], 'xml' )
 						? UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases )

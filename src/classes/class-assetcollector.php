@@ -68,11 +68,13 @@ final class AssetCollector {
 			throw new RenderException( 'Asset collection received an invalid source URL or output directory.', 8 );
 		}
 
-		$copied    = array();
-		$processed = array();
+		$copied      = array();
+		$processed   = array();
+		$asset_index = 0;
 		// Stylesheets and manifests append their own dependencies here; processed URLs prevent duplicate fetches and import cycles.
-		while ( ! empty( $assets ) ) {
-			$asset_url = $this->resolve_reference_url( (string) array_shift( $assets ), $reference_base );
+		// A cursor avoids repeatedly reindexing the pending dependency list as recursive references are appended.
+		while ( isset( $assets[ $asset_index ] ) ) {
+			$asset_url = $this->resolve_reference_url( (string) $assets[ $asset_index++ ], $reference_base );
 			if ( null === $asset_url ) {
 				continue;
 			}
@@ -112,7 +114,9 @@ final class AssetCollector {
 					if ( isset( $asset['query'] ) ) {
 						$manifest_url .= '?' . $asset['query'];
 					}
-					$assets = array_merge( $assets, ( new WebManifestReferenceExtractor() )->extract( $manifest_json, $manifest_url ) );
+					foreach ( ( new WebManifestReferenceExtractor() )->extract( $manifest_json, $manifest_url ) as $reference ) {
+						$assets[] = $reference;
+					}
 				}
 			}
 		}
