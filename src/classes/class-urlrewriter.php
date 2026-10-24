@@ -48,7 +48,6 @@ final class UrlRewriter {
 		$destination_base = rtrim( $destination_url, '/' );
 		$elements         = iterator_to_array( $document->getElementsByTagName( '*' ) );
 		foreach ( $elements as $element ) {
-			// DOMElement exposes this native property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
 			$tag_name     = strtolower( $element->tagName );
 			$is_feed_link = 'link' === $tag_name
@@ -93,10 +92,8 @@ final class UrlRewriter {
 			}
 
 			if ( in_array( $tag_name, array( 'script', 'style' ), true ) ) {
-				// DOMElement exposes this native property in camelCase.
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native childNodes property in camelCase.
 				foreach ( $element->childNodes as $child ) {
-					// DOMNode exposes these native properties in camelCase.
 					// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeType property in camelCase.
 					$node_type = $child->nodeType;
 					if ( XML_TEXT_NODE === $node_type || XML_CDATA_SECTION_NODE === $node_type ) {
@@ -149,18 +146,15 @@ final class UrlRewriter {
 		$xpath = new \DOMXPath( $document );
 		// Namespace-independent selection lets RSS, Atom, and sitemap XML share the same rewrite pass.
 		foreach ( $xpath->query( '//*[local-name()="encoded" or local-name()="description" or local-name()="summary" or local-name()="content"]' ) as $content ) {
-			// DOMNode exposes the native nodeValue property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
 			$content->nodeValue = $this->rewrite_embedded_html( $content->nodeValue, $source_url, $destination_url, $reference_url, $available_feed_aliases );
 		}
 		foreach ( $xpath->query( '//*[local-name()="comments" or local-name()="commentRss"]' ) as $comment_link ) {
 			// WordPress comment feeds are not exported, so remove their advertised endpoints rather than leave dead links.
-			// DOMNode exposes the native parentNode property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
 			$comment_link->parentNode->removeChild( $comment_link );
 		}
 		foreach ( $xpath->query( '//@href | //@url | //@src | //*[local-name()="loc" or local-name()="link" or local-name()="id"]' ) as $node ) {
-			// DOMNode exposes native properties in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeType property in camelCase.
 			$node_type = $node->nodeType;
 			if ( XML_ATTRIBUTE_NODE === $node_type ) {
@@ -188,7 +182,6 @@ final class UrlRewriter {
 						$node->setAttribute( $attribute, $rewrite );
 					}
 				}
-				// DOMNode exposes the native nodeValue property in camelCase.
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
 				$node_value = trim( $node->nodeValue );
 				$node_value = $this->rewrite_url( $node_value, $source, rtrim( $destination_url, '/' ) );
@@ -198,7 +191,6 @@ final class UrlRewriter {
 			}
 		}
 		foreach ( $xpath->query( '//processing-instruction("xml-stylesheet")' ) as $processing_instruction ) {
-			// DOMNode exposes the native parentNode property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
 			$processing_instruction->parentNode->removeChild( $processing_instruction );
 		}
@@ -238,7 +230,6 @@ final class UrlRewriter {
 		}
 
 		$fragment = '';
-		// DOMElement exposes this native property in camelCase.
 		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native childNodes property in camelCase.
 		foreach ( $body->childNodes as $child ) {
 			$fragment .= $document->saveHTML( $child );

@@ -34,7 +34,6 @@ final class AssetReferenceExtractor {
 
 		$assets = array();
 		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
-			// DOMElement exposes this native property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
 			$tag = strtolower( $element->tagName );
 			if ( in_array( $tag, array( 'img', 'script', 'source', 'video', 'audio', 'track', 'input', 'iframe', 'embed' ), true ) && $element->hasAttribute( 'src' ) ) {
@@ -80,7 +79,6 @@ final class AssetReferenceExtractor {
 				}
 			}
 			if ( in_array( $tag, array( 'script', 'style' ), true ) ) {
-				// DOMElement exposes this native property in camelCase.
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native textContent property in camelCase.
 				$inline_content = $element->textContent;
 				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\']+#', $inline_content, $inline_urls );
@@ -118,7 +116,6 @@ final class AssetReferenceExtractor {
 		$xpath  = new \DOMXPath( $document );
 		// Feed content is HTML nested in namespaced XML fields, so select by local name and parse each fragment as HTML.
 		foreach ( $xpath->query( '//*[local-name()="encoded" or local-name()="description" or local-name()="summary" or local-name()="content"]' ) as $content ) {
-			// DOMNode exposes this native property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.
 			$assets = array_merge( $assets, $this->extract( $content->textContent ) );
 		}

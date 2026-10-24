@@ -36,7 +36,6 @@ final class SitemapIndexProcessor {
 			if ( ! $location instanceof \DOMNode ) {
 				continue;
 			}
-			// DOMNode exposes this native property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.
 			$url  = $location->textContent;
 			$path = (string) $this->get_path( $url );
@@ -45,7 +44,6 @@ final class SitemapIndexProcessor {
 				$urls[] = $url;
 				continue;
 			}
-			// DOMNode exposes the native parentNode property in camelCase.
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native parentNode property in camelCase.
 			$sitemap->parentNode->removeChild( $sitemap );
 		}
