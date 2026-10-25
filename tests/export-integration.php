@@ -638,6 +638,10 @@ try {
 	update_option( 'show_on_front', 'page' );
 	update_option( 'page_on_front', $page_id );
 	update_option( 'page_for_posts', (int) $posts_page_id );
+	$wp_rewrite->set_permalink_structure( '' );
+	staticberg_export_test_assert( '' === $query_mapper->map( array( 'page_id' => $page_id ) ), 'A plain-permalink shortlink to the configured front page did not map to the homepage.' );
+	staticberg_export_test_assert( '' === $query_mapper->map( array( 'p' => $page_id ) ), 'A plain-permalink post-ID shortlink to the configured front page did not map to the homepage.' );
+	$wp_rewrite->set_permalink_structure( $original_permalink_structure );
 	$posts_page_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-posts-page-' . wp_generate_password( 12, false );
 	$output_dirs[]     = $posts_page_output;
 	$posts_page_result = \Staticberg\BuildService::get_instance()->build( $destination_urls[0], $posts_page_output );

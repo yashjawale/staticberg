@@ -28,6 +28,9 @@ final class QueryRouteMapper {
 			if ( ! $page instanceof \WP_Post || 'page' !== $page->post_type || 'publish' !== $page->post_status || '' !== $page->post_password ) {
 				return null;
 			}
+			if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $page_id ) {
+				return '';
+			}
 			return $this->get_pretty_permalink_path( get_permalink( $page ) ) ?? trim( (string) get_page_uri( $page ), '/' );
 		}
 
@@ -35,6 +38,9 @@ final class QueryRouteMapper {
 			$post = get_post( absint( $query['p'] ) );
 			if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) || 'publish' !== $post->post_status || '' !== $post->post_password ) {
 				return null;
+			}
+			if ( 'page' === $post->post_type && 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
+				return '';
 			}
 			return $this->get_pretty_permalink_path( get_permalink( $post ) ) ?? ( 'page' === $post->post_type ? trim( (string) get_page_uri( $post ), '/' ) : trim( $post->post_name, '/' ) );
 		}
