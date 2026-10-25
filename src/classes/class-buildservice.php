@@ -19,11 +19,11 @@ final class BuildService {
 	private const ROUTE_BATCH_SIZE = 100;
 
 	/**
-	 * Unsupported public route prefixes, cached for this service instance.
+	 * Lazily initialized HTML-link diagnostic service.
 	 *
-	 * @var array<string, string>|null
+	 * @var RouteLinkDiagnostics|null
 	 */
-	private ?array $unsupported_route_prefixes = null;
+	private ?RouteLinkDiagnostics $link_diagnostics = null;
 
 	/**
 	 * Builds published routes and their local assets into a new output directory.
@@ -100,8 +100,8 @@ final class BuildService {
 				}
 				$html = $document['body'];
 				if ( str_contains( $document['content_type'], 'html' ) ) {
-					$planned_paths = array_merge( array_column( $route_queue, 'path' ), array_column( $routes, 'path' ) );
-					foreach ( $this->get_unsupported_link_warnings( $html, $route['path'], $planned_paths ) as $link_warning ) {
+					$planned_paths = $this->get_planned_paths( $route_queue, $routes );
+					foreach ( $this->get_link_diagnostics()->inspect( $html, $route['path'], $planned_paths ) as $link_warning ) {
 						$warnings[] = $link_warning;
 					}
 					if ( preg_match( '/(?:\?|&|&amp;)query-[^=&#\s]+-page=/i', $html ) ) {
@@ -122,7 +122,7 @@ final class BuildService {
 					$html = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases );
 				} else {
 					if ( isset( $route['feed_alias'] ) && str_contains( $document['content_type'], 'xml' ) ) {
-						$planned_paths = array_merge( array_column( $route_queue, 'path' ), array_column( $routes, 'path' ) );
+						$planned_paths = $this->get_planned_paths( $route_queue, $routes );
 						$feed          = ( new FeedDocumentProcessor() )->process( $html, home_url( '/' ), $planned_paths );
 						$html          = $feed['xml'];
 						if ( $feed['removed'] > 0 ) {
@@ -144,7 +144,7 @@ final class BuildService {
 						}
 					}
 					if ( str_contains( $document['content_type'], 'xml' ) && preg_match( '#/wp-sitemap-posts-(?:post|page)-[0-9]+\.xml$#', $route['url'] ) ) {
-						$planned_paths = array_merge( array_column( $route_queue, 'path' ), array_column( $routes, 'path' ) );
+						$planned_paths = $this->get_planned_paths( $route_queue, $routes );
 						$sitemap       = ( new SitemapDocumentProcessor() )->process( $html, home_url( '/' ), $planned_paths );
 						$html          = $sitemap['xml'];
 						if ( $sitemap['removed'] > 0 ) {
@@ -386,184 +386,6 @@ final class BuildService {
 	}
 
 	/**
-	 * Reports links to explicitly unsupported WordPress endpoints without following them.
-	 *
-	 * @param string   $html Rendered route HTML.
-	 * @param string   $route Static output path containing the link.
-	 * @param string[] $planned_paths Static paths included in the current route plan.
-	 * @return list<array{code: string, route: string}> Unsupported-link diagnostics.
-	 */
-	private function get_unsupported_link_warnings( string &$html, string $route, array $planned_paths ): array {
-		$previous = libxml_use_internal_errors( true );
-		$document = new \DOMDocument( '1.0', 'UTF-8' );
-		$loaded   = $document->loadHTML( $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-		if ( ! $loaded ) {
-			return array();
-		}
-
-		$site_host = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
-		$warnings  = array();
-		$modified  = false;
-		$xpath     = new \DOMXPath( $document );
-		foreach ( $xpath->query( '//*[@href or @action]' ) as $element ) {
-			$attribute  = $element->hasAttribute( 'href' ) ? 'href' : 'action';
-			$href       = $element->getAttribute( $attribute );
-			$lookup_url = str_starts_with( $href, '?' ) ? home_url( '/' . $href ) : $href;
-			$url        = UrlParser::parse( $lookup_url );
-			if ( false === $url || 0 !== strcasecmp( $site_host, (string) ( $url['host'] ?? $site_host ) ) ) {
-				continue;
-			}
-
-			$code           = $this->get_unsupported_path_link_code( $url['path'] ?? '' );
-			$linked_post_id = url_to_postid( $lookup_url );
-			if ( $linked_post_id > 0 ) {
-				$linked_post = get_post( $linked_post_id );
-				if ( $linked_post instanceof \WP_Post ) {
-					$linked_url = get_permalink( $linked_post );
-					try {
-						$linked_route = ( new RoutePlanner() )->plan( home_url( '/' ), array( $linked_url ) )[0] ?? null;
-					} catch ( RenderException $exception ) {
-						$linked_route = null;
-					}
-					if ( null === $linked_route || ! in_array( $linked_route['path'], $planned_paths, true ) ) {
-						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
-						if ( 'href' === $attribute && in_array( strtolower( $element->tagName ), array( 'a', 'link' ), true ) ) {
-							$element->removeAttribute( 'href' );
-							$modified = true;
-						}
-						$code = 'unexported_internal_route_link';
-					}
-				}
-			}
-			if ( isset( $url['query'] ) ) {
-				$query = array();
-				parse_str( $url['query'], $query );
-				if ( isset( $query['s'] ) ) {
-					$code = 'unsupported_search_link';
-				} elseif ( isset( $query['preview'] ) || isset( $query['preview_id'] ) ) {
-					$code = 'unsupported_preview_link';
-				} elseif ( isset( $query['author'] ) ) {
-					$code = 'unsupported_author_archive_link';
-				} elseif ( isset( $query['m'] ) || isset( $query['year'] ) ) {
-					$code = 'unsupported_date_archive_link';
-				} else {
-					$route_query = $query;
-					unset( $route_query['paged'] );
-					$supported_feed = array( 'feed' ) === array_keys( $route_query )
-						&& in_array( (string) $route_query['feed'], array( '', 'rss2', 'rss', 'rdf', 'atom' ), true );
-					if ( ! empty( $route_query ) && ! $supported_feed && null === ( new QueryRouteMapper() )->map( $route_query ) ) {
-						$code = 'unsupported_internal_route_link';
-					}
-				}
-			}
-			// Search forms encode the term in an input field rather than the action URL.
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
-			if ( 'form' === strtolower( $element->tagName ) && $xpath->query( './/input[@name="s"]', $element )->length > 0 ) {
-				$code = 'unsupported_search_link';
-			}
-			if ( '' !== $code && ! in_array(
-				array(
-					'code'  => $code,
-					'route' => $route,
-				),
-				$warnings,
-				true
-			) ) {
-				$warnings[] = array(
-					'code'  => $code,
-					'route' => $route,
-				);
-			}
-		}
-
-		if ( $modified ) {
-			$html = (string) $document->saveHTML();
-		}
-		return $warnings;
-	}
-
-	/**
-	 * Identifies public WordPress route types intentionally excluded from static output.
-	 *
-	 * @param string $path Local URL path.
-	 * @return string Diagnostic code, or an empty string for supported/unknown paths.
-	 */
-	private function get_unsupported_path_link_code( string $path ): string {
-		$site_path = trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
-		$path      = trim( rawurldecode( $path ), '/' );
-		if ( '' !== $site_path && ( $path === $site_path || str_starts_with( $path, $site_path . '/' ) ) ) {
-			$path = ltrim( substr( $path, strlen( $site_path ) ), '/' );
-		}
-
-		global $wp_rewrite;
-		$author_base = is_object( $wp_rewrite )
-			? trim( rtrim( $wp_rewrite->front ?? '', '/' ) . '/' . $wp_rewrite->author_base, '/' )
-			: 'author';
-		if ( 'wp-json' === $path || str_starts_with( $path, 'wp-json/' ) ) {
-			return 'unsupported_rest_link';
-		}
-		if ( 'wp-admin' === $path || str_starts_with( $path, 'wp-admin/' ) ) {
-			return 'unsupported_admin_link';
-		}
-		if ( '' !== $author_base && ( $path === $author_base || str_starts_with( $path, $author_base . '/' ) ) ) {
-			return 'unsupported_author_archive_link';
-		}
-		if ( preg_match( '#(?:^|/)\d{4}/(?:0[1-9]|1[0-2])(?:/(?:0[1-9]|[12]\d|3[01]))?/?$#', $path ) ) {
-			return 'unsupported_date_archive_link';
-		}
-
-		foreach ( $this->get_unsupported_route_prefixes() as $base => $code ) {
-			if ( $path === $base || str_starts_with( $path, $base . '/' ) ) {
-				return $code;
-			}
-		}
-
-		return '';
-	}
-
-	/**
-	 * Builds a public rewrite base, including the permalink front when configured.
-	 *
-	 * @param array<string, mixed> $rewrite Rewrite configuration.
-	 * @return string Relative rewrite base.
-	 */
-	private function get_rewrite_base( array $rewrite ): string {
-		global $wp_rewrite;
-		$front = ! empty( $rewrite['with_front'] ) && is_object( $wp_rewrite ) ? $wp_rewrite->front : '';
-		return trim( rtrim( $front, '/' ) . '/' . trim( $rewrite['slug'], '/' ), '/' );
-	}
-
-	/**
-	 * Caches unsupported public route prefixes so HTML scanning does not query registries per link.
-	 *
-	 * @return array<string, string> Prefix-to-diagnostic-code map.
-	 */
-	private function get_unsupported_route_prefixes(): array {
-		if ( null !== $this->unsupported_route_prefixes ) {
-			return $this->unsupported_route_prefixes;
-		}
-
-		$prefixes = array();
-		foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) {
-			if ( in_array( $taxonomy->name, array( 'category', 'post_tag' ), true ) || ! is_array( $taxonomy->rewrite ) || empty( $taxonomy->rewrite['slug'] ) ) {
-				continue;
-			}
-			$prefixes[ $this->get_rewrite_base( $taxonomy->rewrite ) ] = 'unsupported_taxonomy_archive_link';
-		}
-		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $post_type ) {
-			if ( in_array( $post_type->name, array( 'post', 'page', 'attachment' ), true ) || ! is_array( $post_type->rewrite ) || empty( $post_type->rewrite['slug'] ) ) {
-				continue;
-			}
-			$prefixes[ $this->get_rewrite_base( $post_type->rewrite ) ] = 'unsupported_post_type_link';
-		}
-
-		$this->unsupported_route_prefixes = $prefixes;
-		return $prefixes;
-	}
-
-	/**
 	 * Creates routes for WordPress's public post feed formats.
 	 *
 	 * @return list<array{url: string, path: string, feed_alias: string}> WordPress feed routes and static XML aliases.
@@ -593,6 +415,28 @@ final class BuildService {
 		}
 
 		return $routes;
+	}
+
+	/**
+	 * Returns the planned output paths from queued and already-rendered routes.
+	 *
+	 * @param array<int, array{path: string}> $route_queue Routes still queued for rendering.
+	 * @param array<int, array{path: string}> $routes Routes already rendered.
+	 * @return string[] Unique output paths in stable order.
+	 */
+	private function get_planned_paths( array $route_queue, array $routes ): array {
+		return array_values( array_unique( array_merge( array_column( $route_queue, 'path' ), array_column( $routes, 'path' ) ) ) );
+	}
+
+	/**
+	 * Lazily creates the diagnostics helper so its rewrite-prefix cache spans all pages in this build.
+	 */
+	private function get_link_diagnostics(): RouteLinkDiagnostics {
+		if ( null === $this->link_diagnostics ) {
+			$this->link_diagnostics = new RouteLinkDiagnostics();
+		}
+
+		return $this->link_diagnostics;
 	}
 
 	/**
