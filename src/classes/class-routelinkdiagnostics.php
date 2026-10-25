@@ -49,6 +49,7 @@ final class RouteLinkDiagnostics {
 				continue;
 			}
 
+			// Resolve pretty and query-style links through WordPress so private or omitted posts can be distinguished from unknown URLs.
 			$code           = $this->get_unsupported_path_link_code( $url['path'] ?? '' );
 			$linked_post_id = url_to_postid( $lookup_url );
 			if ( $linked_post_id > 0 ) {
@@ -82,6 +83,7 @@ final class RouteLinkDiagnostics {
 				} elseif ( isset( $query['m'] ) || isset( $query['year'] ) ) {
 					$code = 'unsupported_date_archive_link';
 				} else {
+					// Feed endpoints are exported separately; their query-style URLs are valid even though they are not content routes.
 					$route_query = $query;
 					unset( $route_query['paged'] );
 					$supported_feed = array( 'feed' ) === array_keys( $route_query )
@@ -178,6 +180,7 @@ final class RouteLinkDiagnostics {
 			return $this->unsupported_route_prefixes;
 		}
 
+		// Snapshot public route registrations once; this scan runs for every rendered HTML document.
 		$prefixes = array();
 		foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) {
 			if ( in_array( $taxonomy->name, array( 'category', 'post_tag' ), true ) || ! is_array( $taxonomy->rewrite ) || empty( $taxonomy->rewrite['slug'] ) ) {
