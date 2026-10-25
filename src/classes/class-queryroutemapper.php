@@ -28,36 +28,67 @@ final class QueryRouteMapper {
 			if ( ! $page instanceof \WP_Post || 'page' !== $page->post_type || 'publish' !== $page->post_status || '' !== $page->post_password ) {
 				return null;
 			}
-			if ( (int) get_option( 'page_on_front' ) === $page_id ) {
-				return '';
-			}
-			$page_path = get_page_uri( $page );
-			return is_string( $page_path ) ? trim( $page_path, '/' ) : null;
+			return $this->get_pretty_permalink_path( get_permalink( $page ) ) ?? trim( (string) get_page_uri( $page ), '/' );
 		}
 
 		if ( isset( $query['p'] ) ) {
 			$post = get_post( absint( $query['p'] ) );
-			return $post instanceof \WP_Post && 'post' === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password
-				? trim( $post->post_name, '/' )
-				: null;
+			if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+				return null;
+			}
+			return $this->get_pretty_permalink_path( get_permalink( $post ) ) ?? ( 'page' === $post->post_type ? trim( (string) get_page_uri( $post ), '/' ) : trim( $post->post_name, '/' ) );
 		}
 
 		if ( isset( $query['cat'] ) ) {
 			$term = get_term( absint( $query['cat'] ), 'category' );
-			return $term instanceof \WP_Term ? $this->get_category_path( $term ) : null;
+			if ( ! $term instanceof \WP_Term ) {
+				return null;
+			}
+			$term_url = get_term_link( $term );
+			return ! is_wp_error( $term_url ) ? ( $this->get_pretty_permalink_path( $term_url ) ?? $this->get_category_path( $term ) ) : null;
 		}
 
 		if ( isset( $query['tag_id'] ) ) {
 			$term = get_term( absint( $query['tag_id'] ), 'post_tag' );
-			return $term instanceof \WP_Term ? $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) : null;
+			if ( ! $term instanceof \WP_Term ) {
+				return null;
+			}
+			$term_url = get_term_link( $term );
+			return ! is_wp_error( $term_url ) ? ( $this->get_pretty_permalink_path( $term_url ) ?? $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) ) : null;
 		}
 
 		if ( isset( $query['tag'] ) && is_string( $query['tag'] ) ) {
 			$term = get_term_by( 'slug', sanitize_title( $query['tag'] ), 'post_tag' );
-			return $term instanceof \WP_Term ? $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) : null;
+			if ( ! $term instanceof \WP_Term ) {
+				return null;
+			}
+			$term_url = get_term_link( $term );
+			return ! is_wp_error( $term_url ) ? ( $this->get_pretty_permalink_path( $term_url ) ?? $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) ) : null;
 		}
 
 		return null;
+	}
+
+	/**
+	 * Maps a pretty permalink using WordPress's configured permalink builders.
+	 *
+	 * @param string $url WordPress-generated permalink.
+	 * @return string|null Relative path, or null for query-style URLs.
+	 */
+	private function get_pretty_permalink_path( string $url ): ?string {
+		$parts = UrlParser::parse( $url );
+		$home  = UrlParser::parse( home_url( '/' ) );
+		if ( ! is_array( $parts ) || isset( $parts['query'] ) || ! is_array( $home ) || strtolower( (string) ( $parts['host'] ?? '' ) ) !== strtolower( (string) ( $home['host'] ?? '' ) ) ) {
+			return null;
+		}
+
+		$path      = rawurldecode( $parts['path'] ?? '/' );
+		$home_path = rtrim( $home['path'] ?? '', '/' );
+		if ( '' !== $home_path && ( $path === $home_path || str_starts_with( $path, $home_path . '/' ) ) ) {
+			$path = substr( $path, strlen( $home_path ) );
+		}
+
+		return trim( $path, '/' );
 	}
 
 	/**

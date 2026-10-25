@@ -8,7 +8,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-20T10:45:32+00:00\n"
+"POT-Creation-Date: 2026-10-25T14:56:29+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: staticberg\n"
@@ -25,64 +25,94 @@ msgid "Build static sites from WordPress."
 msgstr ""
 
 #: src/classes/class-admin.php:32
-#: build/admin/index.js:1
+#: build/admin/index.js:91
 msgid "Staticberg Export"
 msgstr ""
 
-#: src/classes/class-admin.php:98
-#: src/classes/class-admin.php:110
+#: src/classes/class-admin.php:100
+#: src/classes/class-admin.php:112
 msgid "You are not allowed to export this site."
 msgstr ""
 
-#: src/classes/class-admin.php:118
+#: src/classes/class-admin.php:120
 msgid "Your security token has expired. Refresh the page and try again."
 msgstr ""
 
-#: src/classes/class-admin.php:236
-#: build/admin/index.js:1
+#: src/classes/class-admin.php:238
+#: build/admin/index.js:44
 msgid "Enter a valid HTTP or HTTPS destination URL."
 msgstr ""
 
-#: src/classes/class-admin.php:237
+#: src/classes/class-admin.php:239
 msgid "A temporary build location could not be created. Please try again."
 msgstr ""
 
-#: src/classes/class-admin.php:238
+#: src/classes/class-admin.php:240
 msgid "The static export could not be built. Check that the homepage can be rendered, then try again."
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "Build a static copy of your homepage and download it as a ZIP file."
+#: src/classes/class-admin.php:241
+msgid "A published route could not be rendered. Check that its URL loads successfully without authentication or redirects."
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "Static site export"
+#: src/classes/class-admin.php:242
+msgid "A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text."
 msgstr ""
 
-#: build/admin/index.js:1
+#: src/classes/class-admin.php:243
+msgid "A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible."
+msgstr ""
+
+#: src/classes/class-admin.php:244
+msgid "A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again."
+msgstr ""
+
+#: src/classes/class-admin.php:245
+msgid "A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again."
+msgstr ""
+
+#: src/classes/class-cli.php:53
+msgid "Both --destination and --output are required."
+msgstr ""
+
+#. translators: 1: number of routes, 2: output directory.
+#: src/classes/class-cli.php:66
+#, php-format
+msgid "Exported %1$d routes to %2$s."
+msgstr ""
+
+#: build/admin/index.js:61
 msgid "Your admin session may have expired. Refresh the page and try again."
 msgstr ""
 
-#: build/admin/index.js:1
+#: build/admin/index.js:61
 msgid "The server returned an unexpected response. Refresh the page and try again."
 msgstr ""
 
-#: build/admin/index.js:1
+#: build/admin/index.js:81
 msgid "The export failed. Please try again."
 msgstr ""
 
-#: build/admin/index.js:1
+#: build/admin/index.js:97
+msgid "Build a static copy of your published pages and posts and download it as a ZIP file."
+msgstr ""
+
+#: build/admin/index.js:105
+msgid "Static site export"
+msgstr ""
+
+#: build/admin/index.js:121
 msgid "Published destination URL"
 msgstr ""
 
-#: build/admin/index.js:1
+#: build/admin/index.js:125
 msgid "https://example.com/my-project/"
 msgstr ""
 
-#: build/admin/index.js:1
+#: build/admin/index.js:137
 msgid "Building export…"
 msgstr ""
 
-#: build/admin/index.js:1
+#: build/admin/index.js:137
 msgid "Build and download ZIP"
 msgstr ""

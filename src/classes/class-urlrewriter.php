@@ -337,8 +337,39 @@ final class UrlRewriter {
 	 * @return string Rewritten or unchanged URL.
 	 */
 	private function rewrite_url( string $url, array $source, string $destination_base, ?string $reference_url = null ): string {
-		if ( '' === $url || str_starts_with( $url, '#' ) || str_starts_with( $url, '?' ) ) {
+		if ( '' === $url || str_starts_with( $url, '#' ) ) {
 			return $url;
+		}
+		if ( str_starts_with( $url, '?' ) ) {
+			$query_args = array();
+			parse_str( substr( $url, 1 ), $query_args );
+			$paged = isset( $query_args['paged'] ) && ctype_digit( (string) $query_args['paged'] ) && (int) $query_args['paged'] > 1
+				? (int) $query_args['paged']
+				: 0;
+			unset( $query_args['paged'] );
+			$query_path = ( new QueryRouteMapper() )->map( $query_args );
+			if ( null === $query_path ) {
+				if ( $paged <= 1 || ! empty( $query_args ) || null === $reference_url ) {
+					return $url;
+				}
+				try {
+					$current_route = ( new RoutePlanner() )->plan( home_url( '/' ), array( $reference_url ) )[0] ?? null;
+				} catch ( RenderException $exception ) {
+					$current_route = null;
+				}
+				if ( null === $current_route ) {
+					return $url;
+				}
+				$current_directory = dirname( $current_route['path'] );
+				$current_path      = '.' === $current_directory ? '' : $current_directory . '/';
+				return rtrim( $destination_base, '/' ) . '/' . $current_path . 'page/' . $paged . '/';
+			}
+
+			$static_path = '' === $query_path ? '' : $query_path . '/';
+			if ( $paged > 1 ) {
+				$static_path .= 'page/' . $paged . '/';
+			}
+			return rtrim( $destination_base, '/' ) . '/' . $static_path;
 		}
 
 		if ( null !== $reference_url && ! str_starts_with( $url, '/' ) && ! preg_match( '#^[a-z][a-z0-9+.-]*:#i', $url ) ) {
