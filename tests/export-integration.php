@@ -75,6 +75,54 @@ function staticberg_export_test_assert_xml( string $path, string $message ): voi
 }
 
 /**
+ * Creates a sorted content snapshot while normalizing generated XML timestamps.
+ *
+ * @param string $directory Completed build output.
+ * @return array<string, string> Relative file paths mapped to SHA-256 digests.
+ */
+function staticberg_export_test_snapshot( string $directory ): array {
+	$snapshot = array();
+	$iterator = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator( $directory, FilesystemIterator::SKIP_DOTS )
+	);
+	foreach ( $iterator as $file ) {
+		if ( ! $file->isFile() ) {
+			continue;
+		}
+		$relative_path = substr( $file->getPathname(), strlen( trailingslashit( $directory ) ) );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Hash files from the two test-owned build output trees.
+		$content = file_get_contents( $file->getPathname() );
+		if ( 'staticberg-manifest.json' === $relative_path ) {
+			$manifest = json_decode( (string) $content, true );
+			if ( is_array( $manifest ) && isset( $manifest['warnings'] ) ) {
+				// The temporary custom route registrations exist only in the parent integration request, not its nested WP-CLI process.
+				$manifest['warnings'] = array_values(
+					array_filter(
+						$manifest['warnings'],
+						static fn( array $warning ): bool => ! in_array( $warning['code'], array( 'unsupported_taxonomy_archive_link', 'unsupported_post_type_link' ), true )
+					)
+				);
+				$content              = wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+			}
+		} elseif ( str_ends_with( $relative_path, '.xml' ) ) {
+			$document = new DOMDocument();
+			if ( $document->loadXML( (string) $content, LIBXML_NONET | LIBXML_NOBLANKS ) ) {
+				$xpath = new DOMXPath( $document );
+				foreach ( $xpath->query( '//*[local-name()="pubDate" or local-name()="lastBuildDate" or local-name()="date" or local-name()="updated" or local-name()="lastmod"]' ) as $date_node ) {
+					// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase nodeValue property.
+					$date_node->nodeValue = 'STATICBERG_NORMALIZED_TIMESTAMP';
+				}
+				$content = (string) $document->saveXML();
+			}
+		}
+		$snapshot[ $relative_path ] = hash( 'sha256', (string) $content );
+	}
+	ksort( $snapshot );
+
+	return $snapshot;
+}
+
+/**
  * Removes one integration output tree created by this test.
  *
  * @param string $directory Test-created output directory.
@@ -166,6 +214,8 @@ $fixture_post_id              = 0;
 $fixture_post_ids             = array();
 $excluded_post_ids            = array();
 $fixture_term_ids             = array();
+$test_taxonomy_name           = 'staticberg_topic';
+$test_post_type_name          = 'staticberg_book';
 $original_page_size           = (int) get_option( 'posts_per_page', 10 );
 $original_permalink_structure = (string) get_option( 'permalink_structure' );
 $original_show_on_front       = (string) get_option( 'show_on_front' );
@@ -199,6 +249,28 @@ try {
 		$empty_archive_renders = '2' !== $exception->get_error_code();
 	}
 	staticberg_export_test_assert( $empty_archive_renders, 'WordPress did not render the empty category archive successfully.' );
+	$taxonomy_registration  = register_taxonomy(
+		$test_taxonomy_name,
+		array( 'post' ),
+		array(
+			'public'  => true,
+			'rewrite' => array(
+				'slug'       => 'staticberg-topics',
+				'with_front' => true,
+			),
+		)
+	);
+	$post_type_registration = register_post_type(
+		$test_post_type_name,
+		array(
+			'public'  => true,
+			'rewrite' => array(
+				'slug'       => 'staticberg-books',
+				'with_front' => true,
+			),
+		)
+	);
+	staticberg_export_test_assert( ! is_wp_error( $taxonomy_registration ) && ! is_wp_error( $post_type_registration ), 'Custom route diagnostic fixtures could not be registered.' );
 	for ( $post_number = 1; $post_number <= 4; ++$post_number ) {
 		$fixture_id = wp_insert_post(
 			array(
@@ -271,7 +343,7 @@ try {
 	wp_update_post(
 		array(
 			'ID'           => $page_id,
-			'post_content' => $page_content . '<!-- wp:html --><div class="wp-block-query-pagination"><a href="/?query-42-page=2">Unsupported Query Loop pagination</a></div><span class="post-page-numbers">1</span><form action="/" method="get"><input name="s"></form><link rel="alternate" type="application/json+oembed" href="/wp-json/oembed/1.0/embed"><a href="/?preview=true&amp;preview_id=1">Unsupported preview</a><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Pretty author archive</a><a href="/?m=202601">Unsupported date archive</a><a href="/wp-admin/">Unsupported admin link</a><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Fixture category link</a><!-- /wp:html -->',
+			'post_content' => $page_content . '<!-- wp:html --><div class="wp-block-query-pagination"><a href="/?query-42-page=2">Unsupported Query Loop pagination</a></div><span class="post-page-numbers">1</span><form action="/" method="get"><input name="s"></form><link rel="alternate" type="application/json+oembed" href="/wp-json/oembed/1.0/embed"><a href="/?preview=true&amp;preview_id=1">Unsupported preview</a><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Pretty author archive</a><a href="/?m=202601">Unsupported date archive</a><a href="/wp-admin/">Unsupported admin link</a><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Fixture category link</a><a href="' . esc_url( home_url( '/blog/staticberg-topics/review-term/' ) ) . '">Custom taxonomy with front</a><a href="' . esc_url( home_url( '/blog/staticberg-books/review-book/' ) ) . '">Custom post type with front</a><!-- /wp:html -->',
 		)
 	);
 	$failed_output_dir  = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-failure-' . wp_generate_password( 12, false );
@@ -442,6 +514,8 @@ try {
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_date_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A date archive link did not produce a build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_admin_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An admin link did not produce a build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_rest_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A REST API link did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_taxonomy_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A custom taxonomy link with with_front enabled did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_post_type_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A custom post-type link with with_front enabled did not produce a build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_sitemap_urls_filtered' === $warning['code'] ) ), 'A sitemap entry excluded from public output was not reported.' );
 		staticberg_export_test_assert( is_string( $home_html ) && ! str_contains( $home_html, 'href="' . $expected_base . '/blog/staticberg-private-' ), 'The homepage links to a draft or password-protected route.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unexported_internal_route_link' === $warning['code'] && 'index.html' === $warning['route'] ) ), 'An unexported private post link was not diagnosed.' );
@@ -605,6 +679,15 @@ try {
 	$output_dirs[]    = $unlimited_output;
 	$unlimited_result = \Staticberg\BuildService::get_instance()->build( $destination_urls[0], $unlimited_output );
 	staticberg_export_test_assert( ! in_array( 'page/2/index.html', $unlimited_result['routes'], true ), 'A non-positive posts-per-page setting generated unnecessary homepage pagination.' );
+	$parity_archive  = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-parity-' . wp_generate_password( 12, false ) . '.zip';
+	$archive_paths[] = $parity_archive;
+	\Staticberg\OutputPackager::get_instance()->create_zip( $unlimited_output, $parity_archive );
+	$packaged_service_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-parity-unpacked-' . wp_generate_password( 12, false );
+	$output_dirs[]           = $packaged_service_output;
+	$parity_zip              = new ZipArchive();
+	staticberg_export_test_assert( true === $parity_zip->open( $parity_archive ), 'The admin-equivalent service output could not be opened as a ZIP.' );
+	staticberg_export_test_assert( $parity_zip->extractTo( $packaged_service_output ), 'The admin-equivalent service ZIP could not be extracted for parity comparison.' );
+	$parity_zip->close();
 	$cli_output    = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-cli-' . wp_generate_password( 12, false );
 	$output_dirs[] = $cli_output;
 	$cli_result    = WP_CLI::runcommand(
@@ -612,6 +695,11 @@ try {
 		array( 'return' => 'all' )
 	);
 	staticberg_export_test_assert( 0 === $cli_result->return_code && str_contains( $cli_result->stdout, 'Exported ' ) && is_file( $cli_output . '/staticberg-manifest.json' ), 'The WP-CLI build command did not invoke the shared build service successfully.' );
+	// The admin adapter packages this same service output; compare its extracted normalized files with the CLI build.
+	$service_snapshot = staticberg_export_test_snapshot( $packaged_service_output );
+	$cli_snapshot     = staticberg_export_test_snapshot( $cli_output );
+	$differing_files  = array_unique( array_merge( array_keys( array_diff_assoc( $service_snapshot, $cli_snapshot ) ), array_keys( array_diff_assoc( $cli_snapshot, $service_snapshot ) ) ) );
+	staticberg_export_test_assert( $service_snapshot === $cli_snapshot, 'The shared-service and CLI builds differed in: ' . implode( ', ', $differing_files ) );
 } finally {
 	if ( is_callable( $missing_feed_filter ) ) {
 		remove_filter( 'pre_http_request', $missing_feed_filter, 10 );
@@ -632,6 +720,12 @@ try {
 		foreach ( array_reverse( $term_ids ) as $term_id ) {
 			wp_delete_term( $term_id, $taxonomy_name );
 		}
+	}
+	if ( taxonomy_exists( $test_taxonomy_name ) ) {
+		unregister_taxonomy( $test_taxonomy_name );
+	}
+	if ( post_type_exists( $test_post_type_name ) ) {
+		unregister_post_type( $test_post_type_name );
 	}
 	update_option( 'posts_per_page', $original_page_size );
 	update_option( 'show_on_front', $original_show_on_front );
