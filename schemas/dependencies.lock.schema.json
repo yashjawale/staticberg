@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staticberg.org/schemas/dependencies.lock.schema.json",
+  "title": "Staticberg resolved dependency lock",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formatVersion", "wordpressVersion", "phpVersion", "staticbergVersion", "buildEnvironment"],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "wordpressVersion": { "$ref": "#/$defs/exact" },
+    "phpVersion": { "$ref": "#/$defs/exact" },
+    "staticbergVersion": { "$ref": "#/$defs/exact" },
+    "buildEnvironment": { "$ref": "#/$defs/exact" },
+    "theme": { "$ref": "#/$defs/theme" },
+    "plugins": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/plugin" }
+    }
+  },
+  "$defs": {
+    "exact": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\s^~*<>|,]+$"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "version"],
+      "properties": {
+        "slug": { "$ref": "#/$defs/slug" },
+        "version": { "$ref": "#/$defs/exact" },
+        "commit": { "type": "string", "pattern": "^[0-9a-fA-F]{7,64}$" }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "version"],
+      "properties": {
+        "slug": { "$ref": "#/$defs/slug" },
+        "version": { "$ref": "#/$defs/exact" }
+      }
+    }
+  }
+}

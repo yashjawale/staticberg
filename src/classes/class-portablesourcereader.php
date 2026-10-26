@@ -54,6 +54,25 @@ final class PortableSourceReader {
 			}
 			$source['entities'] = ( new PortableEntityDocument() )->validate( $entities );
 		}
+		$lock_path = $root . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'dependencies.lock.json';
+		if ( file_exists( $lock_path ) || is_link( $lock_path ) ) {
+			if ( is_link( $lock_path ) || ! is_file( $lock_path ) || ! is_readable( $lock_path ) ) {
+				throw new \InvalidArgumentException( '.staticberg/dependencies.lock.json must be a readable regular file without symlinks.' );
+			}
+			$lock_json = file_get_contents( $lock_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the local dependency lock, not a remote URL.
+			if ( false === $lock_json ) {
+				throw new \InvalidArgumentException( 'The portable dependency lock could not be read.' );
+			}
+			try {
+				$lock = json_decode( $lock_json, true, 512, JSON_THROW_ON_ERROR );
+			} catch ( \JsonException $exception ) {
+				throw new \InvalidArgumentException( 'The portable dependency lock is not valid JSON.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve parser detail internally; diagnostics display the safe wrapper message.
+			}
+			if ( ! is_array( $lock ) ) {
+				throw new \InvalidArgumentException( 'The portable dependency lock must be a JSON object.' );
+			}
+			$source['dependencies'] = ( new PortableDependencyLock() )->validate( $lock );
+		}
 		$this->validate_entity_references( $root, $source );
 
 		return $source;
@@ -108,7 +127,7 @@ final class PortableSourceReader {
 		$metadata_directory = $source_root . DIRECTORY_SEPARATOR . '.staticberg';
 		try {
 			foreach ( new \DirectoryIterator( $metadata_directory ) as $entry ) {
-				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'entities.json' ), true ) ) {
+				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'entities.json', 'dependencies.lock.json' ), true ) ) {
 					continue;
 				}
 				throw new \InvalidArgumentException( 'The source contains unsupported .staticberg metadata.' );

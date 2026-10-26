@@ -155,4 +155,30 @@ final class PortableSourceWriterTest extends TestCase {
 		$this->assertSame( $media_id, $round_trip['pages'][0]['metadata']['featuredMediaId'] );
 		$this->assertSame( '<svg xmlns="http://www.w3.org/2000/svg"></svg>', file_get_contents( $destination . '/public/images/portable.svg' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned local source fixture, not a remote URL.
 	}
+
+	/**
+	 * Writes and reads the optional shared dependency lock without dropping resolutions.
+	 */
+	public function test_round_trips_dependency_lock(): void {
+		$fixture_root           = dirname( __DIR__ ) . '/fixtures/source';
+		$source                 = ( new PortableSourceReader() )->read( $fixture_root );
+		$source['dependencies'] = array(
+			'formatVersion'     => 1,
+			'wordpressVersion'  => '6.8.3',
+			'phpVersion'        => '8.4.13',
+			'staticbergVersion' => '1.2.0',
+			'buildEnvironment'  => 'staticberg/wp-build:2026.10.1',
+			'plugins'           => array(
+				array(
+					'slug'    => 'example-plugin',
+					'version' => '1.4.2',
+				),
+			),
+		);
+		$destination            = $this->temporary_root . '/source-with-lock';
+
+		( new PortableSourceWriter() )->write( $destination, $source, $fixture_root . '/themes/reference-theme' );
+
+		$this->assertSame( $source['dependencies'], ( new PortableSourceReader() )->read( $destination )['dependencies'] );
+	}
 }

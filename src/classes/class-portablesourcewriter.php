@@ -69,6 +69,10 @@ final class PortableSourceWriter {
 				$entities_json = ( new PortableEntityDocument() )->serialize( $source['entities'] );
 				$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'entities.json', $entities_json );
 			}
+			if ( isset( $source['dependencies'] ) ) {
+				$lock_json = ( new PortableDependencyLock() )->serialize( $source['dependencies'] );
+				$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'dependencies.lock.json', $lock_json );
+			}
 			$processor = new PortableContentDocument();
 			foreach ( array( 'posts', 'pages' ) as $collection ) {
 				foreach ( $source[ $collection ] as $record ) {
@@ -155,6 +159,14 @@ final class PortableSourceWriter {
 		$keys = array_keys( $source );
 		sort( $keys );
 		$expected_keys = array( 'configuration', 'pages', 'posts' );
+		if ( isset( $source['dependencies'] ) ) {
+			$expected_keys[] = 'dependencies';
+			sort( $expected_keys );
+			if ( ! is_array( $source['dependencies'] ) ) {
+				throw new \InvalidArgumentException( 'The dependency lock must be a structured object.' );
+			}
+			( new PortableDependencyLock() )->validate( $source['dependencies'] );
+		}
 		if ( isset( $source['entities'] ) ) {
 			$expected_keys[] = 'entities';
 			sort( $expected_keys );

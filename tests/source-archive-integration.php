@@ -74,6 +74,14 @@ try {
 		),
 	);
 	$media['pages'][0]['metadata']['featuredMediaId'] = $media_id;
+	$media['dependencies']                            = array(
+		'formatVersion'     => 1,
+		'wordpressVersion'  => '6.8.3',
+		'phpVersion'        => '8.4.13',
+		'staticbergVersion' => '1.2.0',
+		'buildEnvironment'  => 'staticberg/wp-build:2026.10.1',
+		'plugins'           => array(),
+	);
 	wp_mkdir_p( $media_public . '/images' );
 	file_put_contents( $media_public . '/images/archive.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a test-owned local asset for archive round-trip coverage.
 	$theme_directory = $fixture_path . '/themes/reference-theme';

@@ -346,14 +346,21 @@ final class PortableSourceImporter {
 			throw new \InvalidArgumentException( 'A validated source site UUID is required for import.' );
 		}
 		$expected_keys = array( 'configuration', 'pages', 'posts' );
+		if ( isset( $source['dependencies'] ) ) {
+			$expected_keys[] = 'dependencies';
+			if ( ! is_array( $source['dependencies'] ) ) {
+				throw new \InvalidArgumentException( 'The portable dependency lock must be an object.' );
+			}
+			( new PortableDependencyLock() )->validate( $source['dependencies'] );
+		}
 		if ( isset( $source['entities'] ) ) {
 			$expected_keys[] = 'entities';
-			sort( $expected_keys, SORT_STRING );
 			if ( ! is_array( $source['entities'] ) ) {
 				throw new \InvalidArgumentException( 'Portable entities must be a structured object.' );
 			}
 			( new PortableEntityDocument() )->validate( $source['entities'] );
 		}
+		sort( $expected_keys, SORT_STRING );
 		if ( $expected_keys !== $this->sorted_keys( $source ) || ! is_array( $source['configuration'] ) ) {
 			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );
 		}
