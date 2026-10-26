@@ -7,6 +7,7 @@
 
 namespace Staticberg\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Staticberg\PortableSourceValidator;
 
@@ -25,8 +26,8 @@ final class PortableSourceValidatorTest extends TestCase {
 					'formatVersion' => 1,
 					'site'          => array(
 						'title'    => 'Example documentation',
-						'language'  => 'en-US',
-						'timezone'  => 'UTC',
+						'language' => 'en-US',
+						'timezone' => 'UTC',
 					),
 					'theme'         => array(
 						'repository' => 'https://github.com/example/theme',
@@ -41,7 +42,7 @@ final class PortableSourceValidatorTest extends TestCase {
 	 * Validates the checked-in source tree and its local block theme.
 	 */
 	public function test_validates_the_portable_source_fixture(): void {
-		$source_path = dirname( __DIR__ ) . '/fixtures/source';
+		$source_path   = dirname( __DIR__ ) . '/fixtures/source';
 		$configuration = ( new PortableSourceValidator() )->validate_directory( $source_path );
 
 		$this->assertSame( 'themes/reference-theme', $configuration['theme']['path'] );
@@ -52,7 +53,8 @@ final class PortableSourceValidatorTest extends TestCase {
 	 */
 	public function test_schema_keys_match_the_supported_runtime_contract(): void {
 		$schema_path = dirname( __DIR__ ) . '/schemas/site.schema.json';
-		$schema = json_decode( file_get_contents( $schema_path ), true, 512, JSON_THROW_ON_ERROR );
+		$schema_json = file_get_contents( $schema_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the local checked-in schema fixture; no remote URL is requested.
+		$schema      = json_decode( $schema_json, true, 512, JSON_THROW_ON_ERROR );
 
 		$this->assertSame( 'https://json-schema.org/draft/2020-12/schema', $schema['$schema'] );
 		$this->assertSame( array( 'formatVersion', 'site', 'theme' ), array_keys( $schema['properties'] ) );
@@ -67,8 +69,15 @@ final class PortableSourceValidatorTest extends TestCase {
 	public function test_rejects_unknown_configuration_keys(): void {
 		$configuration = array(
 			'formatVersion' => 1,
-			'site'          => array( 'title' => 'Example', 'language' => 'en-US', 'timezone' => 'UTC' ),
-			'theme'         => array( 'repository' => 'https://github.com/example/theme', 'ref' => 'v1' ),
+			'site'          => array(
+				'title'    => 'Example',
+				'language' => 'en-US',
+				'timezone' => 'UTC',
+			),
+			'theme'         => array(
+				'repository' => 'https://github.com/example/theme',
+				'ref'        => 'v1',
+			),
 			'credentials'   => array( 'token' => 'must-not-be-portable' ),
 		);
 
@@ -98,7 +107,11 @@ final class PortableSourceValidatorTest extends TestCase {
 	public function test_accepts_a_wordpress_org_theme_slug(): void {
 		$configuration = array(
 			'formatVersion' => 1,
-			'site'          => array( 'title' => 'Example', 'language' => 'en-US', 'timezone' => 'UTC' ),
+			'site'          => array(
+				'title'    => 'Example',
+				'language' => 'en-US',
+				'timezone' => 'UTC',
+			),
 			'theme'         => array( 'slug' => 'twentytwentyfive' ),
 		);
 
@@ -111,7 +124,11 @@ final class PortableSourceValidatorTest extends TestCase {
 	public function test_accepts_a_relative_theme_directory(): void {
 		$configuration = array(
 			'formatVersion' => 1,
-			'site'          => array( 'title' => 'Example', 'language' => 'en-US', 'timezone' => 'UTC' ),
+			'site'          => array(
+				'title'    => 'Example',
+				'language' => 'en-US',
+				'timezone' => 'UTC',
+			),
 			'theme'         => array( 'path' => 'themes/custom-theme' ),
 		);
 
@@ -119,15 +136,19 @@ final class PortableSourceValidatorTest extends TestCase {
 	}
 
 	/**
-	 * Rejects ambiguous or malformed WordPress.org theme requests.
+	 * Rejects ambiguous or malformed theme requests.
 	 *
-	 * @dataProvider invalid_theme_configurations
 	 * @param array<string, mixed> $theme Invalid theme declaration.
 	 */
+	#[DataProvider( 'invalid_theme_configurations' )]
 	public function test_rejects_invalid_theme_declarations( array $theme ): void {
 		$configuration = array(
 			'formatVersion' => 1,
-			'site'          => array( 'title' => 'Example', 'language' => 'en-US', 'timezone' => 'UTC' ),
+			'site'          => array(
+				'title'    => 'Example',
+				'language' => 'en-US',
+				'timezone' => 'UTC',
+			),
 			'theme'         => $theme,
 		);
 
@@ -144,13 +165,35 @@ final class PortableSourceValidatorTest extends TestCase {
 		return array(
 			'empty'                  => array( 'theme' => array() ),
 			'bad slug'               => array( 'theme' => array( 'slug' => '../theme' ) ),
-			'repository and slug'    => array( 'theme' => array( 'repository' => 'https://github.com/example/theme', 'ref' => 'v1', 'slug' => 'theme' ) ),
-			'subdirectory with slug' => array( 'theme' => array( 'slug' => 'theme', 'subdirectory' => 'theme' ) ),
+			'repository and slug'    => array(
+				'theme' => array(
+					'repository' => 'https://github.com/example/theme',
+					'ref'        => 'v1',
+					'slug'       => 'theme',
+				),
+			),
+			'subdirectory with slug' => array(
+				'theme' => array(
+					'slug'         => 'theme',
+					'subdirectory' => 'theme',
+				),
+			),
 			'absolute path'          => array( 'theme' => array( 'path' => '/themes/theme' ) ),
 			'parent traversal'       => array( 'theme' => array( 'path' => 'themes/../theme' ) ),
 			'backslash path'         => array( 'theme' => array( 'path' => 'themes\\theme' ) ),
-			'path and slug'          => array( 'theme' => array( 'path' => 'themes/theme', 'slug' => 'theme' ) ),
-			'path and repository'    => array( 'theme' => array( 'path' => 'themes/theme', 'repository' => 'https://github.com/example/theme', 'ref' => 'v1' ) ),
+			'path and slug'          => array(
+				'theme' => array(
+					'path' => 'themes/theme',
+					'slug' => 'theme',
+				),
+			),
+			'path and repository'    => array(
+				'theme' => array(
+					'path'       => 'themes/theme',
+					'repository' => 'https://github.com/example/theme',
+					'ref'        => 'v1',
+				),
+			),
 			'windows drive path'     => array( 'theme' => array( 'path' => 'C:/themes/theme' ) ),
 		);
 	}

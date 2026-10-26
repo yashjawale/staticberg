@@ -22,8 +22,8 @@ function staticberg_source_id_test_assert( bool $condition, string $message ): v
 
 $created_ids = array();
 try {
-	$mapper = new PortableIdMapper();
-	$post_id = wp_insert_post(
+	$mapper         = new PortableIdMapper();
+	$source_post_id = wp_insert_post(
 		array(
 			'post_type'    => 'post',
 			'post_status'  => 'publish',
@@ -32,13 +32,13 @@ try {
 		),
 		true
 	);
-	staticberg_source_id_test_assert( ! is_wp_error( $post_id ), 'A source-ID fixture post could not be created.' );
-	$created_ids[] = (int) $post_id;
+	staticberg_source_id_test_assert( ! is_wp_error( $source_post_id ), 'A source-ID fixture post could not be created.' );
+	$created_ids[] = (int) $source_post_id;
 
-	$portable_id = $mapper->get_or_create( (int) $post_id );
+	$portable_id = $mapper->get_or_create( (int) $source_post_id );
 	staticberg_source_id_test_assert( wp_is_uuid( $portable_id, 4 ), 'A generated portable ID was not a UUID v4.' );
-	staticberg_source_id_test_assert( $portable_id === $mapper->get_or_create( (int) $post_id ), 'Repeated lookup changed the portable ID.' );
-	staticberg_source_id_test_assert( (int) $post_id === $mapper->find_post_id( $portable_id ), 'Portable ID lookup did not resolve its WordPress post.' );
+	staticberg_source_id_test_assert( $portable_id === $mapper->get_or_create( (int) $source_post_id ), 'Repeated lookup changed the portable ID.' );
+	staticberg_source_id_test_assert( (int) $source_post_id === $mapper->find_post_id( $portable_id ), 'Portable ID lookup did not resolve its WordPress post.' );
 
 	$imported_page_id = wp_insert_post(
 		array(

@@ -66,8 +66,7 @@ final class PortableIdMapper {
 	 *
 	 * @param string $portable_id Portable UUID.
 	 * @return int Matching post ID, or zero when no item is mapped.
-	 * @throws \InvalidArgumentException When the identifier is not a UUID.
-	 * @throws \RuntimeException When multiple WordPress items share the identifier.
+	 * @throws \InvalidArgumentException|\RuntimeException When the identifier is invalid or the mapping is ambiguous.
 	 */
 	public function find_post_id( string $portable_id ): int {
 		$this->assert_valid_id( $portable_id );

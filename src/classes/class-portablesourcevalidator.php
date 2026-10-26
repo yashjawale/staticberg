@@ -38,14 +38,14 @@ final class PortableSourceValidator {
 			);
 		}
 
-		$config_json = file_get_contents( $config_path );
+		$config_json = file_get_contents( $config_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the local source manifest; no remote URL is requested.
 		if ( false === $config_json ) {
 			throw new \InvalidArgumentException( 'The portable site configuration could not be read.' );
 		}
 		try {
 			$configuration = json_decode( $config_json, true, 512, JSON_THROW_ON_ERROR );
 		} catch ( \JsonException $exception ) {
-			throw new \InvalidArgumentException( 'The portable site configuration is not valid JSON.', 0, $exception );
+			throw new \InvalidArgumentException( 'The portable site configuration is not valid JSON.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the parser cause internally; source diagnostics escape messages at presentation boundaries.
 		}
 		if ( ! is_array( $configuration ) ) {
 			throw new \InvalidArgumentException( 'The portable site configuration must be a JSON object.' );
@@ -79,7 +79,7 @@ final class PortableSourceValidator {
 		$this->assert_keys( $site, array( 'title', 'language', 'timezone' ), 'site' );
 		foreach ( array( 'title', 'language', 'timezone' ) as $required ) {
 			if ( ! isset( $site[ $required ] ) || ! is_string( $site[ $required ] ) || '' === trim( $site[ $required ] ) ) {
-				throw new \InvalidArgumentException( sprintf( 'site.%s must be a non-empty string.', $required ) );
+				throw new \InvalidArgumentException( sprintf( 'site.%s must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The field name comes from a fixed allowlist; the diagnostic adapter escapes displayed messages.
 			}
 		}
 
@@ -99,10 +99,10 @@ final class PortableSourceValidator {
 		} else {
 			foreach ( array( 'repository', 'ref' ) as $required ) {
 				if ( ! isset( $theme[ $required ] ) || ! is_string( $theme[ $required ] ) || '' === trim( $theme[ $required ] ) ) {
-					throw new \InvalidArgumentException( sprintf( 'theme.%s must be a non-empty string.', $required ) );
+					throw new \InvalidArgumentException( sprintf( 'theme.%s must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The field name comes from a fixed allowlist; the diagnostic adapter escapes displayed messages.
 				}
 			}
-			$repository_scheme = parse_url( $theme['repository'], PHP_URL_SCHEME );
+			$repository_scheme = UrlParser::parse( $theme['repository'], PHP_URL_SCHEME );
 			if (
 				false === filter_var( $theme['repository'], FILTER_VALIDATE_URL ) ||
 				! in_array( $repository_scheme, array( 'https', 'http' ), true )
@@ -128,7 +128,7 @@ final class PortableSourceValidator {
 		if (
 			! is_string( $path ) ||
 			'' === trim( $path ) ||
-			$path !== trim( $path ) ||
+			trim( $path ) !== $path ||
 			str_starts_with( $path, '/' ) ||
 			preg_match( '/^[A-Za-z]:/', $path ) ||
 			str_contains( $path, '\\' ) ||
@@ -177,14 +177,14 @@ final class PortableSourceValidator {
 				}
 			}
 		} catch ( \UnexpectedValueException $exception ) {
-			throw new \InvalidArgumentException( 'The local theme directory could not be read.', 0, $exception );
+			throw new \InvalidArgumentException( 'The local theme directory could not be read.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the filesystem cause internally; source diagnostics escape messages at presentation boundaries.
 		}
 
 		foreach ( array( 'style.css', 'templates/index.html' ) as $required_file ) {
 			$file_path = $theme_directory . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $required_file );
 			if ( is_link( $file_path ) || ! is_file( $file_path ) || ! is_readable( $file_path ) ) {
 				throw new \InvalidArgumentException(
-					sprintf( 'The local block theme is missing required file "%s".', $required_file )
+					sprintf( 'The local block theme is missing required file "%s".', $required_file ) // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The filename comes from a fixed allowlist; the diagnostic adapter escapes displayed messages.
 				);
 			}
 		}
@@ -194,7 +194,7 @@ final class PortableSourceValidator {
 	 * Rejects unknown keys so unsupported source data cannot be silently ignored.
 	 *
 	 * @param array<string, mixed> $value Object data to inspect.
-	 * @param list<string>         $allowed Supported keys.
+	 * @param string[]             $allowed Supported keys.
 	 * @param string               $name   Object name used in diagnostics.
 	 * @throws \InvalidArgumentException When an unrecognized key is present.
 	 */
@@ -202,7 +202,7 @@ final class PortableSourceValidator {
 		$unknown = array_diff( array_keys( $value ), $allowed );
 		if ( array() !== $unknown ) {
 			throw new \InvalidArgumentException(
-				sprintf( '%s contains unsupported key "%s".', $name, (string) reset( $unknown ) )
+				sprintf( '%s contains unsupported key "%s".', $name, (string) reset( $unknown ) ) // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The object label is internal and the supplied key is escaped by the diagnostic presentation layer.
 			);
 		}
 	}
