@@ -49,6 +49,9 @@ final class PortableSourceExporter {
 			'page' => 'pages',
 		) as $post_type => $collection ) {
 			foreach ( $this->published_posts( $post_type ) as $post ) {
+				if ( '1' === get_post_meta( $post->ID, '_staticberg_source_excluded', true ) ) {
+					continue;
+				}
 				$portable_id = get_post_meta( $post->ID, '_staticberg_source_id', true );
 				if ( ! is_string( $portable_id ) || '' === $portable_id ) {
 					continue; // Existing content is included only after explicit adoption.

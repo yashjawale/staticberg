@@ -24,6 +24,8 @@ final class CLI {
 			\WP_CLI::add_command( 'staticberg source import', array( $this, 'import_source' ) );
 			\WP_CLI::add_command( 'staticberg source export', array( $this, 'export_source' ) );
 			\WP_CLI::add_command( 'staticberg source adopt', array( $this, 'adopt_content' ) );
+			\WP_CLI::add_command( 'staticberg source exclude', array( $this, 'exclude_content' ) );
+			\WP_CLI::add_command( 'staticberg source include', array( $this, 'include_content' ) );
 		}
 	}
 
@@ -97,8 +99,8 @@ final class CLI {
 	 * --source=<directory>
 	 * : Existing linked portable source checkout.
 	 *
-	 * --output=<directory>
-	 * : New directory to create with the updated portable source tree.
+	 * --output=<path>
+	 * : New directory or .zip archive to create with the updated portable source tree.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -106,7 +108,6 @@ final class CLI {
 	 *
 	 * @param string[]              $args Positional arguments (unused).
 	 * @param array<string, string> $assoc_args Named command arguments.
-	 * @throws \InvalidArgumentException When source edits conflict or a path is invalid.
 	 * @throws \RuntimeException When export output cannot be written.
 	 */
 	public function export_source( array $args, array $assoc_args ): void {
@@ -116,8 +117,19 @@ final class CLI {
 			\WP_CLI::error( __( 'Both --source and --output are required.', 'staticberg' ) );
 		}
 
+		$temporary_root = '';
 		try {
-			$result = ( new PortableSourceExporter() )->export( $source_path, $output_path );
+			if ( 'zip' === strtolower( pathinfo( $output_path, PATHINFO_EXTENSION ) ) ) {
+				$temporary_root = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-' . wp_generate_uuid4();
+				if ( ! wp_mkdir_p( $temporary_root ) ) {
+					throw new \RuntimeException( 'A private source export directory could not be created.' );
+				}
+				$staged_source = $temporary_root . DIRECTORY_SEPARATOR . 'source';
+				$result        = ( new PortableSourceExporter() )->export( $source_path, $staged_source );
+				( new PortableSourceArchive() )->create( $staged_source, $output_path );
+			} else {
+				$result = ( new PortableSourceExporter() )->export( $source_path, $output_path );
+			}
 		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
 			\WP_CLI::error(
 				sprintf(
@@ -127,6 +139,10 @@ final class CLI {
 				)
 			);
 			return;
+		} finally {
+			if ( '' !== $temporary_root ) {
+				$this->remove_temporary_tree( $temporary_root );
+			}
 		}
 
 		\WP_CLI::success(
@@ -188,6 +204,74 @@ final class CLI {
 				count( array_unique( $ids ) )
 			)
 		);
+	}
+
+	/**
+	 * Explicitly opts published posts/pages out of automatic source export.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --ids=<ids>
+	 * : Comma-separated WordPress post/page IDs.
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function exclude_content( array $args, array $assoc_args ): void {
+		$this->set_content_exclusion( $assoc_args, true );
+	}
+
+	/**
+	 * Removes an explicit source-export exclusion from posts/pages.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --ids=<ids>
+	 * : Comma-separated WordPress post/page IDs.
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function include_content( array $args, array $assoc_args ): void {
+		$this->set_content_exclusion( $assoc_args, false );
+	}
+
+	/**
+	 * Applies an explicit per-item source export inclusion choice.
+	 *
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 * @param bool                  $excluded Whether to exclude matching items.
+	 */
+	private function set_content_exclusion( array $assoc_args, bool $excluded ): void {
+		$ids = array_unique( array_filter( array_map( 'absint', explode( ',', $assoc_args['ids'] ?? '' ) ) ) );
+		if ( empty( $ids ) ) {
+			\WP_CLI::error( __( 'Provide one or more comma-separated post IDs using --ids.', 'staticberg' ) );
+		}
+
+		try {
+			$mapper = new PortableIdMapper();
+			foreach ( $ids as $post_id ) {
+				$mapper->set_export_excluded( $post_id, $excluded );
+			}
+		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
+			\WP_CLI::error(
+				sprintf(
+					/* translators: %s: content export-control error details. */
+					__( 'The source export setting could not be changed: %s', 'staticberg' ),
+					$exception->getMessage()
+				)
+			);
+			return;
+		}
+
+		if ( $excluded ) {
+			/* translators: %d: number of posts/pages excluded from source export. */
+			$message = _n( 'Excluded %d item from source export.', 'Excluded %d items from source export.', count( $ids ), 'staticberg' );
+		} else {
+			/* translators: %d: number of posts/pages included in source export. */
+			$message = _n( 'Included %d item in source export.', 'Included %d items in source export.', count( $ids ), 'staticberg' );
+		}
+		\WP_CLI::success( sprintf( $message, count( $ids ) ) );
 	}
 
 	/**

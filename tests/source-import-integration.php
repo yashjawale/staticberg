@@ -59,6 +59,7 @@ $source['pages']                       = array( $record );
 $importer                              = new PortableSourceImporter();
 $imported_page_id                      = 0;
 $new_page_id                           = 0;
+$excluded_page_id                      = 0;
 $temporary_root                        = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
 wp_mkdir_p( $temporary_root );
 
@@ -92,6 +93,18 @@ try {
 	staticberg_source_import_test_assert( is_int( $new_page_id ) && $new_page_id > 0, 'A new linked page could not be created.' );
 	$new_page_source_id = get_post_meta( $new_page_id, '_staticberg_source_id', true );
 	staticberg_source_import_test_assert( is_string( $new_page_source_id ) && wp_is_uuid( $new_page_source_id, 4 ), 'Newly published linked content did not receive a portable ID.' );
+	$excluded_page_id = wp_insert_post(
+		array(
+			'post_content' => 'Explicitly excluded content.',
+			'post_name'    => 'staticberg-excluded-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ),
+			'post_status'  => 'publish',
+			'post_title'   => 'Excluded Linked Page',
+			'post_type'    => 'page',
+		),
+		true
+	);
+	staticberg_source_import_test_assert( is_int( $excluded_page_id ) && $excluded_page_id > 0, 'An excluded test page could not be created.' );
+	( new PortableIdMapper() )->set_export_excluded( $excluded_page_id, true );
 
 	wp_update_post(
 		array(
@@ -103,6 +116,13 @@ try {
 	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], 'Export did not include the workspace edit and newly published linked page.' );
 	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
+	( new PortableIdMapper() )->set_export_excluded( $excluded_page_id, false );
+	$included_tree = $temporary_root . '/included-export';
+	( new PortableSourceExporter() )->export( $source_checkout, $included_tree );
+	$included_source = ( new PortableSourceReader() )->read( $included_tree );
+	staticberg_source_import_test_assert( 3 === count( $included_source['pages'] ), 'Removing an explicit exclusion did not include the adopted page on the next export.' );
+	$round_trip = $importer->import( $exported_source );
+	staticberg_source_import_test_assert( 2 === $round_trip['unchanged'], 'Reimporting the exported workspace snapshot changed or duplicated managed content.' );
 
 	wp_update_post(
 		array(
@@ -126,6 +146,9 @@ try {
 	}
 	if ( is_int( $new_page_id ) && 0 < $new_page_id ) {
 		wp_delete_post( $new_page_id, true );
+	}
+	if ( is_int( $excluded_page_id ) && 0 < $excluded_page_id ) {
+		wp_delete_post( $excluded_page_id, true );
 	}
 	delete_option( 'staticberg_source_identity' );
 	staticberg_source_import_test_remove_tree( $temporary_root );

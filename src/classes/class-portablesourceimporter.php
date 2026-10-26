@@ -54,8 +54,10 @@ final class PortableSourceImporter {
 				}
 				$seen_ids[ $id ] = true;
 				$this->assert_supported_record( $metadata );
-				$post_id  = $mapper->find_post_id( $id );
-				$baseline = '';
+				$post_id       = $mapper->find_post_id( $id );
+				$baseline      = '';
+				$data          = $this->wordpress_data( $metadata, $record['content'] );
+				$incoming_hash = $this->content_hash( $data );
 				if ( 0 === $post_id ) {
 					$this->assert_slug_available( $post_type, $metadata['slug'] );
 					$action = 'create';
@@ -64,27 +66,32 @@ final class PortableSourceImporter {
 					if ( ! $post instanceof \WP_Post || $post_type !== $post->post_type ) {
 						throw new \InvalidArgumentException( 'A portable ID is mapped to a different WordPress content type.' );
 					}
-					$baseline = get_post_meta( $post_id, self::BASELINE_META, true );
+					$baseline     = get_post_meta( $post_id, self::BASELINE_META, true );
+					$current_hash = $this->content_hash( $this->post_data( $post ) );
 					if ( ! is_string( $baseline ) || '' === $baseline ) {
-						throw new \InvalidArgumentException( 'A managed WordPress item has no import baseline; refusing an unsafe replacement.' );
-					}
-					$current_hash  = $this->content_hash( $this->post_data( $post ) );
-					$incoming_hash = $this->content_hash( $this->wordpress_data( $metadata, $record['content'] ) );
-					if ( hash_equals( $baseline, $current_hash ) ) {
+						if ( hash_equals( $current_hash, $incoming_hash ) ) {
+							$action = 'converged';
+						} else {
+							throw new \InvalidArgumentException( 'A managed WordPress item has no import baseline and differs from source; refusing an unsafe replacement.' );
+						}
+					} elseif ( hash_equals( $baseline, $current_hash ) ) {
 						$action = hash_equals( $baseline, $incoming_hash ) ? 'unchanged' : 'update';
 					} elseif ( hash_equals( $baseline, $incoming_hash ) ) {
 						$action = 'local-only';
+					} elseif ( hash_equals( $current_hash, $incoming_hash ) ) {
+						$action = 'converged';
 					} else {
 						throw new \InvalidArgumentException( sprintf( 'Portable content "%s" has conflicting local and incoming edits.', $metadata['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slugs are validated source path segments; user-facing adapters escape diagnostics.
 					}
 				}
 				$plan[] = array(
-					'action'    => $action,
-					'baseline'  => $baseline,
-					'data'      => $this->wordpress_data( $metadata, $record['content'] ),
-					'id'        => $id,
-					'post_id'   => $post_id,
-					'post_type' => $post_type,
+					'action'        => $action,
+					'baseline'      => $baseline,
+					'data'          => $data,
+					'id'            => $id,
+					'incoming_hash' => $incoming_hash,
+					'post_id'       => $post_id,
+					'post_type'     => $post_type,
 				);
 			}
 		}
@@ -99,6 +106,19 @@ final class PortableSourceImporter {
 		try {
 			foreach ( $plan as $item ) {
 				if ( 'local-only' === $item['action'] || 'unchanged' === $item['action'] ) {
+					++$summary['unchanged'];
+					continue;
+				}
+				if ( 'converged' === $item['action'] ) {
+					$backups[ $item['post_id'] ] = array(
+						'data'            => $this->post_data( get_post( $item['post_id'] ) ),
+						'baseline'        => $item['baseline'],
+						'baseline_exists' => metadata_exists( 'post', $item['post_id'], self::BASELINE_META ),
+					);
+					update_post_meta( $item['post_id'], self::BASELINE_META, $item['incoming_hash'] );
+					if ( get_post_meta( $item['post_id'], self::BASELINE_META, true ) !== $item['incoming_hash'] ) {
+						throw new \RuntimeException( 'The converged portable content baseline could not be saved.' );
+					}
 					++$summary['unchanged'];
 					continue;
 				}
@@ -131,8 +151,9 @@ final class PortableSourceImporter {
 					throw new \RuntimeException( 'A mapped WordPress item disappeared after source preflight.' );
 				}
 				$backups[ $item['post_id'] ] = array(
-					'data'     => $this->post_data( $post ),
-					'baseline' => $baseline,
+					'data'            => $this->post_data( $post ),
+					'baseline'        => $baseline,
+					'baseline_exists' => true,
 				);
 				$updated_id                  = wp_update_post( wp_slash( array_merge( $item['data'], array( 'ID' => $item['post_id'] ) ) ), true );
 				if ( is_wp_error( $updated_id ) || ! is_int( $updated_id ) || $updated_id < 1 ) {
@@ -164,7 +185,17 @@ final class PortableSourceImporter {
 				if ( is_wp_error( $restored ) || ! is_int( $restored ) || $restored < 1 ) {
 					$rollback_failed = true;
 				}
-				update_post_meta( $post_id, self::BASELINE_META, $backup['baseline'] );
+				if ( $backup['baseline_exists'] ) {
+					update_post_meta( $post_id, self::BASELINE_META, $backup['baseline'] );
+					if ( get_post_meta( $post_id, self::BASELINE_META, true ) !== $backup['baseline'] ) {
+						$rollback_failed = true;
+					}
+				} else {
+					delete_post_meta( $post_id, self::BASELINE_META );
+					if ( metadata_exists( 'post', $post_id, self::BASELINE_META ) ) {
+						$rollback_failed = true;
+					}
+				}
 			}
 			if ( $rollback_failed ) {
 				throw new \RuntimeException( 'The source import failed and WordPress could not fully restore its previous content.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the import failure internally; the boundary displays a safe message.

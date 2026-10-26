@@ -19,6 +19,13 @@ final class PortableIdMapper {
 	private const META_KEY = '_staticberg_source_id';
 
 	/**
+	 * Explicit per-content opt-out from automatic source export.
+	 *
+	 * @var string
+	 */
+	private const EXCLUDED_META_KEY = '_staticberg_source_excluded';
+
+	/**
 	 * Returns an existing portable ID or assigns a UUID to a published page/post.
 	 *
 	 * @param int $post_id WordPress post ID.
@@ -81,6 +88,33 @@ final class PortableIdMapper {
 		}
 
 		$this->get_or_create( (int) $post->ID );
+	}
+
+	/**
+	 * Explicitly includes or excludes one post/page from workspace source export.
+	 *
+	 * @param int  $post_id WordPress post/page ID.
+	 * @param bool $excluded Whether to exclude the item from automatic source export.
+	 * @throws \InvalidArgumentException When the ID is not a post or page.
+	 * @throws \RuntimeException When the exclusion setting cannot be saved.
+	 */
+	public function set_export_excluded( int $post_id, bool $excluded ): void {
+		$post = get_post( $post_id );
+		if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+			throw new \InvalidArgumentException( 'Source export controls apply only to WordPress posts and pages.' );
+		}
+		if ( $excluded ) {
+			update_post_meta( $post_id, self::EXCLUDED_META_KEY, '1' );
+			if ( '1' !== get_post_meta( $post_id, self::EXCLUDED_META_KEY, true ) ) {
+				throw new \RuntimeException( 'The source export exclusion could not be saved.' );
+			}
+			return;
+		}
+
+		delete_post_meta( $post_id, self::EXCLUDED_META_KEY );
+		if ( metadata_exists( 'post', $post_id, self::EXCLUDED_META_KEY ) ) {
+			throw new \RuntimeException( 'The source export exclusion could not be removed.' );
+		}
 	}
 
 	/**

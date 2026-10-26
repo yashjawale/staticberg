@@ -34,6 +34,9 @@ Common local commands:
 | `npm run test:admin` | Run JavaScript unit tests. |
 | `npm run check:types` | Type-check the admin UI. |
 | `npm run test:export` | Run WordPress end-to-end export checks (requires wp-env). |
+| `npm run test:source` | Test stable portable post/page IDs (requires wp-env). |
+| `npm run test:source-archive` | Test source ZIP round-trip and unsafe-entry rejection (requires wp-env). |
+| `npm run test:source-import` | Test source import/export conflict and inclusion behavior (requires wp-env). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
 `npm run test:export` currently runs against an already-started wp-env and is not wired into CI yet.
@@ -74,6 +77,20 @@ Commit `composer.lock` whenever development dependencies are resolved; do not us
 ## Current scope
 
 The exporter renders discovered published pages and posts through WordPress's HTTP lifecycle, collects same-site resources, rewrites URLs for a destination base path, writes static output, and packages it as a ZIP. It also discovers populated/empty category and tag archives plus valid listing pagination, exports core site feeds and supported core sitemaps, and renders `404.html`. The admin download is capability- and nonce-protected; `wp staticberg build` invokes the same build service. Compatibility remains intentionally limited to the Twenty Twenty-Five fixture; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+
+### Portable source round-trip (in progress)
+
+The version-1 source format supports validated directories and bounded, path-safe ZIP archives. Import/export of the current published post/page subset is available through WP-CLI:
+
+```sh
+wp staticberg source import --source=./portable-source.zip
+wp staticberg source export --source=./portable-source --output=./portable-source-export.zip
+wp staticberg source adopt --ids=12,18
+wp staticberg source exclude --ids=18
+wp staticberg source include --ids=18
+```
+
+Import updates only records already linked by stable source UUID; unrelated slug collisions and divergent local/source edits are rejected. Source export produces a new directory or ZIP and does not modify the source checkout. Existing content is excluded until explicitly adopted; newly published posts/pages receive portable IDs automatically in a linked workspace. Taxonomies, media, global styles/templates/navigation, site settings, theme application, and dependency locking are not yet complete, and source removals do not delete WordPress content.
 
 The exporter supports category/tag archive pagination but does not support author/date archives, custom taxonomies/post types, search, independent Query Loop pagination, or multipage single-post content. It reports detected unsupported links and pagination features in the manifest warnings rather than claiming they work. Empty category/tag archives are emitted when WordPress renders them successfully; no pagination routes are added when the query contains no posts. Pagination routes are derived from bounded WordPress queries, not link crawling. Pretty and query-style permalinks are mapped to static paths.
 
