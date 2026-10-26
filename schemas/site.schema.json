@@ -63,6 +63,12 @@
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]*$",
           "description": "WordPress.org theme directory slug. This identifies a requested dependency; it does not authorize automatic installation."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.\\.?(/|$))(?!.*\\\\).+$",
+          "description": "Theme directory path relative to the portable source root; the theme files must be included in the source tree."
         }
       },
       "oneOf": [
@@ -72,8 +78,17 @@
             "ref"
           ],
           "not": {
-            "required": [
-              "slug"
+            "anyOf": [
+              {
+                "required": [
+                  "slug"
+                ]
+              },
+              {
+                "required": [
+                  "path"
+                ]
+              }
             ]
           }
         },
@@ -96,6 +111,40 @@
               {
                 "required": [
                   "subdirectory"
+                ]
+              },
+              {
+                "required": [
+                  "path"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "path"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "repository"
+                ]
+              },
+              {
+                "required": [
+                  "ref"
+                ]
+              },
+              {
+                "required": [
+                  "subdirectory"
+                ]
+              },
+              {
+                "required": [
+                  "slug"
                 ]
               }
             ]

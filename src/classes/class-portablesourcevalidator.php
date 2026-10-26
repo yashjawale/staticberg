@@ -39,12 +39,15 @@ final class PortableSourceValidator {
 		if ( ! is_array( $theme ) ) {
 			throw new \InvalidArgumentException( 'site.json must contain a theme object.' );
 		}
-		$this->assert_keys( $theme, array( 'repository', 'subdirectory', 'ref', 'slug' ), 'theme' );
+		$this->assert_keys( $theme, array( 'repository', 'subdirectory', 'ref', 'slug', 'path' ), 'theme' );
 		if ( isset( $theme['slug'] ) ) {
 			$this->assert_keys( $theme, array( 'slug' ), 'theme' );
 			if ( ! is_string( $theme['slug'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', $theme['slug'] ) ) {
 				throw new \InvalidArgumentException( 'theme.slug must be a valid WordPress.org theme directory slug.' );
 			}
+		} elseif ( isset( $theme['path'] ) ) {
+			$this->assert_keys( $theme, array( 'path' ), 'theme' );
+			$this->validate_theme_path( $theme['path'] );
 		} else {
 			foreach ( array( 'repository', 'ref' ) as $required ) {
 				if ( ! isset( $theme[ $required ] ) || ! is_string( $theme[ $required ] ) || '' === trim( $theme[ $required ] ) ) {
@@ -59,6 +62,25 @@ final class PortableSourceValidator {
 			}
 		}
 
+	}
+
+	/**
+	 * Validates a theme path relative to the portable source root.
+	 *
+	 * @param mixed $path Candidate relative path.
+	 * @throws \InvalidArgumentException When the path is absolute, malformed, or traverses its root.
+	 */
+	private function validate_theme_path( mixed $path ): void {
+		if ( ! is_string( $path ) || '' === trim( $path ) || $path !== trim( $path ) || str_starts_with( $path, '/' ) || preg_match( '/^[A-Za-z]:/', $path ) || str_contains( $path, '\\' ) || preg_match( '/[\x00-\x1F\x7F]/', $path ) ) {
+			throw new \InvalidArgumentException( 'theme.path must be a safe relative path from the portable source root.' );
+		}
+
+		$segments = explode( '/', $path );
+		foreach ( $segments as $segment ) {
+			if ( '' === $segment || '.' === $segment || '..' === $segment ) {
+				throw new \InvalidArgumentException( 'theme.path must not contain empty, dot, or parent-directory segments.' );
+			}
+		}
 	}
 
 	/**

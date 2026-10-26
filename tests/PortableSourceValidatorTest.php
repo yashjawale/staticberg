@@ -57,7 +57,8 @@ final class PortableSourceValidatorTest extends TestCase {
 		$this->assertSame( 'https://json-schema.org/draft/2020-12/schema', $schema['$schema'] );
 		$this->assertSame( array( 'formatVersion', 'site', 'theme' ), array_keys( $schema['properties'] ) );
 		$this->assertSame( array( 'title', 'language', 'timezone' ), array_keys( $schema['properties']['site']['properties'] ) );
-		$this->assertSame( array( 'repository', 'ref', 'subdirectory', 'slug' ), array_keys( $schema['properties']['theme']['properties'] ) );
+		$this->assertSame( array( 'repository', 'ref', 'subdirectory', 'slug', 'path' ), array_keys( $schema['properties']['theme']['properties'] ) );
+		$this->assertCount( 3, $schema['properties']['theme']['oneOf'] );
 	}
 
 	/**
@@ -105,6 +106,19 @@ final class PortableSourceValidatorTest extends TestCase {
 	}
 
 	/**
+	 * Accepts a theme directory included relative to the portable source root.
+	 */
+	public function test_accepts_a_relative_theme_directory(): void {
+		$configuration = array(
+			'formatVersion' => 1,
+			'site'          => array( 'title' => 'Example', 'language' => 'en-US', 'timezone' => 'UTC' ),
+			'theme'         => array( 'path' => 'themes/custom-theme' ),
+		);
+
+		$this->assertNull( ( new PortableSourceValidator() )->validate_site_configuration( $configuration ) );
+	}
+
+	/**
 	 * Rejects ambiguous or malformed WordPress.org theme requests.
 	 *
 	 * @dataProvider invalid_theme_configurations
@@ -132,6 +146,12 @@ final class PortableSourceValidatorTest extends TestCase {
 			'bad slug'               => array( 'theme' => array( 'slug' => '../theme' ) ),
 			'repository and slug'    => array( 'theme' => array( 'repository' => 'https://github.com/example/theme', 'ref' => 'v1', 'slug' => 'theme' ) ),
 			'subdirectory with slug' => array( 'theme' => array( 'slug' => 'theme', 'subdirectory' => 'theme' ) ),
+			'absolute path'          => array( 'theme' => array( 'path' => '/themes/theme' ) ),
+			'parent traversal'       => array( 'theme' => array( 'path' => 'themes/../theme' ) ),
+			'backslash path'         => array( 'theme' => array( 'path' => 'themes\\theme' ) ),
+			'path and slug'          => array( 'theme' => array( 'path' => 'themes/theme', 'slug' => 'theme' ) ),
+			'path and repository'    => array( 'theme' => array( 'path' => 'themes/theme', 'repository' => 'https://github.com/example/theme', 'ref' => 'v1' ) ),
+			'windows drive path'     => array( 'theme' => array( 'path' => 'C:/themes/theme' ) ),
 		);
 	}
 }
