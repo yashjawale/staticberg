@@ -40,6 +40,22 @@ final class RoutePlanner {
 			}
 
 			$relative = trim( rawurldecode( $path ), '/' );
+			$query    = array();
+			if ( isset( $parts['query'] ) ) {
+				parse_str( $parts['query'], $query );
+			}
+			$paged = isset( $query['paged'] ) && ctype_digit( (string) $query['paged'] ) && (int) $query['paged'] > 1
+				? (int) $query['paged']
+				: 0;
+			unset( $query['paged'] );
+			$query_path = ( new QueryRouteMapper() )->map( $query );
+			if ( null !== $query_path ) {
+				$relative = $query_path;
+			}
+			// Query-style URLs have no static-host routing semantics; serialize supported routes to stable paths.
+			if ( $paged > 1 ) {
+				$relative = ( '' === $relative ? '' : $relative . '/' ) . 'page/' . $paged;
+			}
 			$segments = '' === $relative ? array() : explode( '/', $relative );
 			if ( str_contains( $relative, '\\' ) || str_contains( $relative, "\0" ) || in_array( '.', $segments, true ) || in_array( '..', $segments, true ) ) {
 				throw new RenderException( 'A published route contains an unsafe output path.', 25 );

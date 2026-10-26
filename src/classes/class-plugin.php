@@ -20,5 +20,6 @@ final class Plugin {
 	 */
 	public function init(): void {
 		Admin::get_instance()->init();
+		CLI::get_instance()->init();
 	}
 }

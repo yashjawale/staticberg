@@ -68,6 +68,18 @@ final class RoutePlannerTest extends TestCase {
 	}
 
 	/**
+	 * Gives query-style pagination stable directory routes for static hosts.
+	 */
+	public function test_maps_query_style_pagination_to_static_page_routes(): void {
+		$routes = ( new RoutePlanner() )->plan(
+			'https://author.test/',
+			array( 'https://author.test/?paged=2', 'https://author.test/category/news/?paged=3' )
+		);
+
+		$this->assertSame( array( 'page/2/index.html', 'category/news/page/3/index.html' ), array_column( $routes, 'path' ) );
+	}
+
+	/**
 	 * Rejects routes that escape the output root.
 	 */
 	public function test_rejects_path_traversal_routes(): void {

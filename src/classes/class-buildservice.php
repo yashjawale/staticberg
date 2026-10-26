@@ -19,6 +19,13 @@ final class BuildService {
 	private const ROUTE_BATCH_SIZE = 100;
 
 	/**
+	 * Lazily initialized HTML-link diagnostic service.
+	 *
+	 * @var RouteLinkDiagnostics|null
+	 */
+	private ?RouteLinkDiagnostics $link_diagnostics = null;
+
+	/**
 	 * Builds published routes and their local assets into a new output directory.
 	 *
 	 * @param string      $destination_url Published destination URL, optionally with a path prefix.
@@ -29,7 +36,12 @@ final class BuildService {
 	 * @throws \Throwable When an unexpected build operation fails.
 	 */
 	public function build( string $destination_url, string $output_dir, ?string $request_url = null ): array {
-		if ( is_dir( $output_dir ) || file_exists( $output_dir ) || ! wp_mkdir_p( $output_dir ) ) {
+		if ( file_exists( $output_dir ) || ! wp_mkdir_p( dirname( $output_dir ) ) ) {
+			throw new RenderException( 'The build output path must be a new writable directory.', 14 );
+		}
+		// Exclusive directory creation prevents concurrent builds from sharing one output tree.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Atomic creation of a private build directory prevents concurrent output collisions.
+		if ( ! mkdir( $output_dir, 0755 ) ) {
 			throw new RenderException( 'The build output path must be a new writable directory.', 14 );
 		}
 
@@ -38,6 +50,11 @@ final class BuildService {
 			$request_url   = $renderer->get_request_url( $request_url );
 			$assets        = array();
 			$route_queue   = $this->discover_routes();
+			$route_queue[] = array(
+				'url'          => home_url( '/staticberg-static-export-404-' . wp_generate_uuid4() . '/' ),
+				'path'         => '404.html',
+				'expected_404' => true,
+			);
 			$route_index   = 0;
 			$routes        = array();
 			$warnings      = array();
@@ -70,7 +87,7 @@ final class BuildService {
 					continue;
 				}
 				try {
-					$document = $documents[ $route['url'] ] ?? $renderer->render_document( $route['url'], $request_url );
+					$document = $documents[ $route['url'] ] ?? $renderer->render_document( $route['url'], $request_url, ! empty( $route['expected_404'] ) );
 				} catch ( RenderException $exception ) {
 					if ( ! empty( $route['optional'] ) && '2' === $exception->get_error_code() ) {
 						$warnings[] = array(
@@ -83,11 +100,38 @@ final class BuildService {
 				}
 				$html = $document['body'];
 				if ( str_contains( $document['content_type'], 'html' ) ) {
+					$planned_paths = $this->get_planned_paths( $route_queue, $routes );
+					foreach ( $this->get_link_diagnostics()->inspect( $html, $route['path'], $planned_paths ) as $link_warning ) {
+						$warnings[] = $link_warning;
+					}
+					if ( preg_match( '/(?:\?|&|&amp;)query-[^=&#\s]+-page=/i', $html ) ) {
+						$warnings[] = array(
+							'code'  => 'unsupported_independent_pagination',
+							'route' => $route['path'],
+						);
+					}
+					if ( preg_match( '/class=["\'][^"\']*post-page-numbers/i', $html ) ) {
+						$warnings[] = array(
+							'code'  => 'unsupported_multipage_content',
+							'route' => $route['path'],
+						);
+					}
 					foreach ( AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) as $asset ) {
 						$assets[] = $asset;
 					}
 					$html = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases );
 				} else {
+					if ( isset( $route['feed_alias'] ) && str_contains( $document['content_type'], 'xml' ) ) {
+						$planned_paths = $this->get_planned_paths( $route_queue, $routes );
+						$feed          = ( new FeedDocumentProcessor() )->process( $html, home_url( '/' ), $planned_paths );
+						$html          = $feed['xml'];
+						if ( $feed['removed'] > 0 ) {
+							$warnings[] = array(
+								'code'  => 'unsupported_feed_entries_filtered',
+								'route' => $route['path'],
+							);
+						}
+					}
 					if ( isset( $route['feed_alias'] ) ) {
 						foreach ( AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) as $asset ) {
 							$assets[] = $asset;
@@ -97,6 +141,17 @@ final class BuildService {
 						// Sitemap indexes discover child routes at render time; enqueue them for the same build pass.
 						foreach ( $this->discover_sitemap_children( $html ) as $child_route ) {
 							$route_queue[] = $child_route;
+						}
+					}
+					if ( str_contains( $document['content_type'], 'xml' ) && preg_match( '#/wp-sitemap-posts-(?:post|page)-[0-9]+\.xml$#', $route['url'] ) ) {
+						$planned_paths = $this->get_planned_paths( $route_queue, $routes );
+						$sitemap       = ( new SitemapDocumentProcessor() )->process( $html, home_url( '/' ), $planned_paths );
+						$html          = $sitemap['xml'];
+						if ( $sitemap['removed'] > 0 ) {
+							$warnings[] = array(
+								'code'  => 'unsupported_sitemap_urls_filtered',
+								'route' => $route['path'],
+							);
 						}
 					}
 					$html = str_contains( $document['content_type'], 'xml' )
@@ -126,6 +181,7 @@ final class BuildService {
 					);
 				}
 				unset( $route['optional'] );
+				unset( $route['expected_404'] );
 				$routes[] = $route;
 			}
 
@@ -192,7 +248,12 @@ final class BuildService {
 		$posts_page = (int) get_option( 'page_for_posts' );
 		if ( $posts_page > 0 ) {
 			$urls[] = get_permalink( $posts_page );
+			$this->add_listing_routes( $urls, get_permalink( $posts_page ), array() );
+		} elseif ( 'posts' === get_option( 'show_on_front' ) ) {
+			$this->add_listing_routes( $urls, $site_url, array() );
 		}
+		$this->add_term_archive_routes( $urls, 'category' );
+		$this->add_term_archive_routes( $urls, 'post_tag' );
 		if ( function_exists( 'wp_sitemaps_get_server' ) && 1 === (int) get_option( 'blog_public' ) ) {
 			$sitemap_server = wp_sitemaps_get_server();
 			if ( is_object( $sitemap_server ) && method_exists( $sitemap_server, 'sitemaps_enabled' ) && $sitemap_server->sitemaps_enabled() ) {
@@ -228,6 +289,114 @@ final class BuildService {
 	}
 
 	/**
+	 * Adds valid pagination URLs for a supported posts listing.
+	 *
+	 * @param string[]             $urls       Route URL collection, updated in place.
+	 * @param string               $archive_url Listing URL.
+	 * @param array<string, mixed> $query_args Additional query arguments for the listing query.
+	 * @return bool Whether the listing has at least one published post.
+	 */
+	private function add_listing_routes( array &$urls, string $archive_url, array $query_args ): bool {
+		$per_page = (int) get_option( 'posts_per_page', 10 );
+		if ( $per_page <= 0 ) {
+			return false;
+		}
+		$query = new \WP_Query(
+			array_merge(
+				$query_args,
+				array(
+					'post_type'           => 'post',
+					'post_status'         => 'publish',
+					'posts_per_page'      => $per_page,
+					'fields'              => 'ids',
+					'no_found_rows'       => false,
+					'ignore_sticky_posts' => true,
+				)
+			)
+		);
+		if ( 0 === (int) $query->found_posts ) {
+			return false;
+		}
+
+		for ( $page = 2; $page <= (int) $query->max_num_pages; ++$page ) {
+			$urls[] = $this->get_pagination_url( $archive_url, $page );
+		}
+		return true;
+	}
+
+	/**
+	 * Discovers populated category or tag archives and their in-range pagination.
+	 *
+	 * @param string[] $urls     Route URL collection, updated in place.
+	 * @param string   $taxonomy Supported taxonomy: category or post_tag.
+	 */
+	private function add_term_archive_routes( array &$urls, string $taxonomy ): void {
+		$offset = 0;
+		do {
+			$terms = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'number'     => self::ROUTE_BATCH_SIZE,
+					'offset'     => $offset,
+					'orderby'    => 'term_id',
+					'order'      => 'ASC',
+				)
+			);
+			if ( is_wp_error( $terms ) ) {
+				return;
+			}
+
+			foreach ( $terms as $term ) {
+				$archive_url = get_term_link( $term );
+				if ( is_wp_error( $archive_url ) ) {
+					continue;
+				}
+				$this->add_listing_routes(
+					$urls,
+					$archive_url,
+					array(
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Taxonomy filters are needed to count valid archive pagination routes.
+						'tax_query' => array(
+							array(
+								'taxonomy'         => $taxonomy,
+								'field'            => 'term_id',
+								'terms'            => (int) $term->term_id,
+								'include_children' => 'category' === $taxonomy,
+								'operator'         => 'IN',
+							),
+						),
+					)
+				);
+				$urls[] = $archive_url;
+			}
+
+			$batch_count = count( $terms );
+			$offset     += $batch_count;
+			// Keep memory bounded while still discovering empty terms and every later batch.
+		} while ( self::ROUTE_BATCH_SIZE === $batch_count );
+	}
+
+	/**
+	 * Builds a pagination URL using the site's configured permalink style.
+	 *
+	 * @param string $archive_url Listing base URL.
+	 * @param int    $page        One-based page number.
+	 * @return string Pagination route URL.
+	 */
+	private function get_pagination_url( string $archive_url, int $page ): string {
+		if ( '' === (string) get_option( 'permalink_structure' ) ) {
+			return add_query_arg( 'paged', $page, $archive_url );
+		}
+
+		global $wp_rewrite;
+		$pagination_base = is_object( $wp_rewrite ) ? $wp_rewrite->pagination_base : 'page';
+		$path            = trailingslashit( untrailingslashit( $archive_url ) . '/' . $pagination_base . '/' . $page );
+
+		return $path;
+	}
+
+	/**
 	 * Creates routes for WordPress's public post feed formats.
 	 *
 	 * @return list<array{url: string, path: string, feed_alias: string}> WordPress feed routes and static XML aliases.
@@ -257,6 +426,28 @@ final class BuildService {
 		}
 
 		return $routes;
+	}
+
+	/**
+	 * Returns the planned output paths from queued and already-rendered routes.
+	 *
+	 * @param array<int, array{path: string}> $route_queue Routes still queued for rendering.
+	 * @param array<int, array{path: string}> $routes Routes already rendered.
+	 * @return string[] Unique output paths in stable order.
+	 */
+	private function get_planned_paths( array $route_queue, array $routes ): array {
+		return array_values( array_unique( array_merge( array_column( $route_queue, 'path' ), array_column( $routes, 'path' ) ) ) );
+	}
+
+	/**
+	 * Lazily creates the diagnostics helper so its rewrite-prefix cache spans all pages in this build.
+	 */
+	private function get_link_diagnostics(): RouteLinkDiagnostics {
+		if ( null === $this->link_diagnostics ) {
+			$this->link_diagnostics = new RouteLinkDiagnostics();
+		}
+
+		return $this->link_diagnostics;
 	}
 
 	/**

@@ -73,11 +73,13 @@ Commit `composer.lock` whenever development dependencies are resolved; do not us
 
 ## Current scope
 
-The exporter renders discovered published pages and posts through WordPress's HTTP lifecycle, collects same-site resources, rewrites URLs for a destination base path, writes static output, and packages it as a ZIP. The admin download is capability- and nonce-protected. Compatibility remains intentionally limited to this fixture environment; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for the accepted scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
+The exporter renders discovered published pages and posts through WordPress's HTTP lifecycle, collects same-site resources, rewrites URLs for a destination base path, writes static output, and packages it as a ZIP. It also discovers populated/empty category and tag archives plus valid listing pagination, exports core site feeds and supported core sitemaps, and renders `404.html`. The admin download is capability- and nonce-protected; `wp staticberg build` invokes the same build service. Compatibility remains intentionally limited to the Twenty Twenty-Five fixture; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
 
-The current exporter does not generate archive, taxonomy, author, search, or paginated routes. Links to those routes may therefore lead to missing pages in the static output. Per-post and comment-feed discovery links are removed because those feeds are not exported; only site-level feeds are supported. A missing optional feed or sitemap endpoint is skipped and recorded in `staticberg-manifest.json` warnings, while failures rendering published pages/posts still fail the build.
+The exporter supports category/tag archive pagination but does not support author/date archives, custom taxonomies/post types, search, independent Query Loop pagination, or multipage single-post content. It reports detected unsupported links and pagination features in the manifest warnings rather than claiming they work. Empty category/tag archives are emitted when WordPress renders them successfully; no pagination routes are added when the query contains no posts. Pagination routes are derived from bounded WordPress queries, not link crawling. Pretty and query-style permalinks are mapped to static paths.
 
-When WordPress core XML sitemaps are enabled, the export includes the sitemap index and its supported published-post and published-page sitemap files. Sitemap entries for taxonomies and author archives are omitted because those archive routes are not exported.
+Manifest warning codes distinguish unavailable optional endpoints (`optional_route_not_found`), filtered feed/sitemap entries (`unsupported_feed_entries_filtered`, `unsupported_sitemap_urls_filtered`), and unsupported or unexported navigation (`unsupported_search_link`, `unsupported_preview_link`, `unsupported_author_archive_link`, `unsupported_date_archive_link`, `unsupported_admin_link`, `unsupported_rest_link`, `unsupported_taxonomy_archive_link`, `unsupported_post_type_link`, `unsupported_internal_route_link`, `unexported_internal_route_link`). `unsupported_independent_pagination` and `unsupported_multipage_content` identify unsupported pagination/content features. Each warning includes the output route containing the finding.
+
+When WordPress core XML sitemaps are enabled, the export includes the sitemap index and supported published-post/page sitemap files. Unsupported sitemap types are removed from the index, and sitemap child locations are filtered against the final public route plan so private or otherwise unexported URLs are not advertised. Removed locations are reported in build warnings. A missing optional feed or sitemap endpoint is skipped and recorded in `staticberg-manifest.json`; required page/post render failures fail the build.
 
 The export renders WordPress's public post feeds in its RSS2, RSS, RDF, and Atom formats. Feed endpoints are available as directory-index documents (for example, `feed/index.html`) and as `.xml` files for static hosts that use file extensions to select the XML content type. Comment feeds are excluded.
 
@@ -105,7 +107,13 @@ Fixture content is stored separately from setup logic. Add a `<post-slug>.html` 
 4. Repeat with destination `http://localhost:8765/my-project/`, unpack the ZIP into a `my-project/` subdirectory under the server root, and open <http://localhost:8765/my-project/>.
 5. Stop `wp-env` and reload both static URLs. The page and copied local assets should remain available without the authoring WordPress server.
 
-The renderer can also be invoked directly with `wp eval`; the ZIP packaging and admin page are separate adapters around the shared build service.
+The renderer can also be invoked directly with `wp eval`. WP-CLI exposes the same build service without ZIP packaging:
+
+```sh
+npx wp-env run cli wp staticberg build --destination=https://example.org/project/ --output=/tmp/staticberg-site
+```
+
+The output directory must not already exist. Pass `--request-url=<reachable-wordpress-url>` when the configured homepage URL is not reachable from the CLI runtime. The ZIP packaging and admin page remain separate adapters around the shared build service.
 
 ## Manual scaffold smoke test
 
