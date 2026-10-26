@@ -89,6 +89,18 @@ final class PortableEntityDocumentTest extends TestCase {
 	}
 
 	/**
+	 * Keeps the checked-in media schema aligned with the runtime-supported fields.
+	 */
+	public function test_media_schema_matches_runtime_contract(): void {
+		$schema_json = file_get_contents( dirname( __DIR__ ) . '/schemas/entities.schema.json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the local checked-in schema, not a remote URL.
+		$schema      = json_decode( $schema_json, true, 512, JSON_THROW_ON_ERROR );
+
+		$this->assertSame( array( 'formatVersion', 'media', 'categories', 'tags' ), array_keys( $schema['properties'] ) );
+		$this->assertSame( array( 'id', 'path' ), $schema['$defs']['media']['required'] );
+		$this->assertSame( array( 'id', 'path', 'altText', 'caption', 'description' ), array_keys( $schema['$defs']['media']['properties'] ) );
+	}
+
+	/**
 	 * Supplies unsafe media entity documents.
 	 *
 	 * @return array<string, array{array<string, mixed>}> Invalid media documents.

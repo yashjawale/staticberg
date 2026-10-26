@@ -36,7 +36,7 @@
       "required": ["id", "path"],
       "properties": {
         "id": { "$ref": "#/$defs/uuid" },
-        "path": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9._/-]+$" },
+        "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))(?!.*\\\\)[A-Za-z0-9._/-]+$" },
         "altText": { "type": "string" },
         "caption": { "type": "string" },
         "description": { "type": "string" }
