@@ -63,6 +63,13 @@ $source['configuration']['site']['settings'] = array(
 	'frontPageId'        => $record_id,
 	'postsPerPage'       => 12,
 );
+$source['configuration']['theme']            = array( 'slug' => get_stylesheet() );
+$source['themeCustomizations']               = array(
+	'globalStyles' => array(
+		'version' => WP_Theme_JSON::LATEST_SCHEMA,
+		'styles'  => array( 'color' => array( 'text' => '#234567' ) ),
+	),
+);
 $source['pages']                             = array( $record );
 $media_id                                    = wp_generate_uuid4();
 $source['entities']['media'][]               = array(
@@ -98,6 +105,11 @@ foreach ( $site_option_names as $option_name ) {
 		'value'  => get_option( $option_name ),
 	);
 }
+$original_global_styles          = WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme(), false, array( 'publish', 'draft', 'private' ) );
+$original_global_post_id         = (int) ( $original_global_styles['ID'] ?? 0 );
+$original_global_post            = get_post( $original_global_post_id );
+$original_global_baseline_exists = 0 < $original_global_post_id && metadata_exists( 'post', $original_global_post_id, '_staticberg_source_global_styles_baseline' );
+$original_global_baseline        = 0 < $original_global_post_id ? get_post_meta( $original_global_post_id, '_staticberg_source_global_styles_baseline', true ) : null;
 wp_mkdir_p( $temporary_root );
 $media_source_root = $temporary_root . '/media-source';
 wp_mkdir_p( $media_source_root . '/public/images' );
@@ -106,15 +118,25 @@ file_put_contents( $media_source_root . '/public/images/import-fixture.png', $me
 
 try {
 	$unsupported_customization_source                        = $source;
-	$unsupported_customization_source['themeCustomizations'] = array( 'globalStyles' => array( 'version' => 3 ) );
+	$unsupported_customization_source['themeCustomizations'] = array( 'templates' => array( 'single' => '<!-- wp:paragraph /-->' ) );
 	$customization_rejected                                  = false;
 	try {
 		$importer->import( $unsupported_customization_source, $media_source_root );
 	} catch ( InvalidArgumentException $exception ) {
-		$customization_rejected = str_contains( $exception->getMessage(), 'Importing portable theme customizations is not supported' );
+		$customization_rejected = str_contains( $exception->getMessage(), 'supports global styles only' );
 	}
 	staticberg_source_import_test_assert( $customization_rejected, 'Unsupported portable theme customizations were silently ignored during import.' );
 	staticberg_source_import_test_assert( '' === get_option( 'staticberg_source_identity', '' ), 'A rejected theme customization import linked the workspace before preflight completed.' );
+	$missing_theme_source                           = $source;
+	$missing_theme_source['configuration']['theme'] = array( 'slug' => 'staticberg-not-installed-fixture' );
+	$missing_theme_rejected                         = false;
+	try {
+		$importer->import( $missing_theme_source, $media_source_root );
+	} catch ( InvalidArgumentException $exception ) {
+		$missing_theme_rejected = str_contains( $exception->getMessage(), 'theme that is not active' );
+	}
+	staticberg_source_import_test_assert( $missing_theme_rejected, 'A customization for an inactive theme was not rejected.' );
+	staticberg_source_import_test_assert( ! wp_get_theme( 'staticberg-not-installed-fixture' )->exists(), 'Import unexpectedly installed the theme declared by portable source.' );
 	$first = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $first['created'], 'The first source import did not create one page.' );
 	$imported_page_id = ( new PortableIdMapper() )->find_post_id( $record_id );
@@ -147,6 +169,36 @@ try {
 	staticberg_source_import_test_assert( 'page' === get_option( 'show_on_front' ), 'The imported front-page mode was not applied.' );
 	staticberg_source_import_test_assert( (int) get_option( 'page_on' ) === $imported_page_id, 'The portable front-page UUID was not resolved to its imported page.' );
 	staticberg_source_import_test_assert( 12 === (int) get_option( 'posts_per_page' ), 'The imported pagination setting was not applied.' );
+	$imported_global_styles = WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme(), false, array( 'publish', 'draft', 'private' ) );
+	$imported_global_config = json_decode( $imported_global_styles['post_content'] ?? '', true );
+	staticberg_source_import_test_assert( '#234567' === ( $imported_global_config['styles']['color']['text'] ?? '' ), 'Portable global styles were not applied to the active theme.' );
+	$global_style_post_id                          = (int) $imported_global_styles['ID'];
+	$original_imported_style_content               = get_post( $global_style_post_id )->post_content;
+	$local_style_config                            = $imported_global_config;
+	$local_style_config['styles']['color']['text'] = '#112233';
+	wp_update_post(
+		array(
+			'ID'           => $global_style_post_id,
+			'post_content' => wp_json_encode( $local_style_config ),
+		)
+	);
+	$conflicting_style_source = $source;
+	$conflicting_style_source['themeCustomizations']['globalStyles']['styles']['color']['text'] = '#445566';
+	$style_conflict_detected = false;
+	try {
+		$importer->import( $conflicting_style_source, $media_source_root );
+	} catch ( InvalidArgumentException $exception ) {
+		$style_conflict_detected = str_contains( $exception->getMessage(), 'global styles have conflicting' );
+	}
+	staticberg_source_import_test_assert( $style_conflict_detected, 'Divergent source and workspace global-style edits were not rejected.' );
+	$preserved_style_config = json_decode( get_post( $global_style_post_id )->post_content, true );
+	staticberg_source_import_test_assert( '#112233' === ( $preserved_style_config['styles']['color']['text'] ?? '' ), 'Rejecting a global-style conflict overwrote the local edit.' );
+	wp_update_post(
+		array(
+			'ID'           => $global_style_post_id,
+			'post_content' => $original_imported_style_content,
+		)
+	);
 	$source['configuration']['site']['title'] = 'Incoming title update';
 	$settings_update                          = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $settings_update['unchanged'], 'A settings-only source update unexpectedly changed page content.' );
@@ -204,7 +256,7 @@ try {
 
 	$source_checkout = $temporary_root . '/source';
 	$output_tree     = $temporary_root . '/exported';
-	( new PortableSourceWriter() )->write( $source_checkout, $source, '/var/www/html/wp-content/plugins/staticberg/fixtures/source/themes/reference-theme', $media_source_root . '/public' );
+	( new PortableSourceWriter() )->write( $source_checkout, $source, null, $media_source_root . '/public' );
 	$new_page_id = wp_insert_post(
 		array(
 			'post_content' => '<!-- wp:paragraph --><p>New linked content</p><!-- /wp:paragraph -->',
@@ -319,6 +371,21 @@ try {
 	}
 	delete_option( 'staticberg_source_identity' );
 	delete_option( 'staticberg_source_settings_baseline' );
+	if ( $original_global_post instanceof WP_Post ) {
+		wp_update_post(
+			array(
+				'ID'           => $original_global_post_id,
+				'post_content' => $original_global_post->post_content,
+			)
+		);
+		if ( $original_global_baseline_exists ) {
+			update_post_meta( $original_global_post_id, '_staticberg_source_global_styles_baseline', $original_global_baseline );
+		} else {
+			delete_post_meta( $original_global_post_id, '_staticberg_source_global_styles_baseline' );
+		}
+	} elseif ( 0 < $original_global_post_id ) {
+		wp_delete_post( $original_global_post_id, true );
+	}
 	if ( 0 < $imported_media_id ) {
 		wp_delete_attachment( $imported_media_id, true );
 	}
