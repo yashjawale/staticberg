@@ -26,6 +26,7 @@ final class PortableSourceExporter {
 			throw new \InvalidArgumentException( 'This WordPress workspace is not linked to the supplied portable source site.' );
 		}
 		( new PortableSiteSettingsSync() )->merge_export( $source['configuration'] );
+		( new PortableSiteIdentityAssetsSync() )->merge_export( $source['configuration'] );
 
 		$source_index = array(
 			'post' => array(),

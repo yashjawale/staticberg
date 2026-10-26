@@ -106,6 +106,12 @@ final class PortableSourceReader {
 				throw new \InvalidArgumentException( sprintf( 'Portable media file "%s" is missing or escapes public/.', $media['path'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The path is validated source metadata and diagnostic adapters escape output.
 			}
 		}
+		foreach ( array( 'logoMediaId', 'iconMediaId' ) as $field ) {
+			$identity_media_id = $source['configuration']['site'][ $field ] ?? null;
+			if ( null !== $identity_media_id && ! isset( $media_ids[ $identity_media_id ] ) ) {
+				throw new \InvalidArgumentException( sprintf( 'site.%s references a media ID missing from entities.json.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Site field name comes from a fixed allowlist.
+			}
+		}
 		foreach ( array( 'posts', 'pages' ) as $collection ) {
 			foreach ( $source[ $collection ] as $record ) {
 				foreach ( $record['metadata']['termIds'] ?? array() as $term_id ) {

@@ -44,6 +44,8 @@ final class PortableSourceImporter {
 		}
 		$settings_sync        = new PortableSiteSettingsSync();
 		$settings_plan        = $settings_sync->prepare_import( $source['configuration'] );
+		$identity_assets_sync = new PortableSiteIdentityAssetsSync();
+		$identity_assets_plan = $identity_assets_sync->prepare_import( $source['configuration'] );
 		$global_styles_sync   = new PortableGlobalStylesSync();
 		$global_styles_plan   = $global_styles_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
 		$block_templates_sync = new PortableBlockTemplatesSync();
@@ -145,6 +147,7 @@ final class PortableSourceImporter {
 			'unchanged' => 0,
 		);
 		$settings_backup          = $settings_sync->capture_backup();
+		$identity_assets_backup   = $identity_assets_sync->capture();
 		$global_styles_backup     = $global_styles_sync->capture( $global_styles_plan );
 		$global_styles_created_id = 0;
 		$block_templates_state    = $block_templates_sync->capture( $block_templates_plan );
@@ -239,6 +242,7 @@ final class PortableSourceImporter {
 				++$summary['updated'];
 			}
 			$settings_sync->apply_import( $settings_plan );
+			$identity_assets_sync->apply_import( $identity_assets_plan, $media_state['mappings'] );
 			$this->apply_page_relationships( $plan );
 			$global_styles_sync->apply( $global_styles_plan, $global_styles_created_id );
 			$block_templates_sync->apply( $block_templates_plan, $block_templates_state );
@@ -251,6 +255,9 @@ final class PortableSourceImporter {
 		} catch ( \Throwable $exception ) {
 			$rollback_failed = false;
 			if ( ! $settings_sync->rollback( $settings_backup ) ) {
+				$rollback_failed = true;
+			}
+			if ( ! $identity_assets_sync->rollback( $identity_assets_backup ) ) {
 				$rollback_failed = true;
 			}
 			if ( ! $global_styles_sync->rollback( $global_styles_backup, $global_styles_created_id ) ) {
@@ -402,6 +409,16 @@ final class PortableSourceImporter {
 			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );
 		}
 		( new PortableSourceValidator() )->validate_site_configuration( $source['configuration'] );
+		$media_ids = array();
+		foreach ( $source['entities']['media'] ?? array() as $media_record ) {
+			$media_ids[ $media_record['id'] ] = true;
+		}
+		foreach ( array( 'logoMediaId', 'iconMediaId' ) as $field ) {
+			$media_id = $source['configuration']['site'][ $field ] ?? null;
+			if ( null !== $media_id && ! isset( $media_ids[ $media_id ] ) ) {
+				throw new \InvalidArgumentException( sprintf( 'site.%s references a media ID missing from entities.json.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is fixed by the site schema.
+			}
+		}
 		$page_ids     = array();
 		$page_parents = array();
 		foreach ( array( 'posts', 'pages' ) as $collection ) {

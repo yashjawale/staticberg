@@ -59,7 +59,7 @@ final class PortableSourceValidatorTest extends TestCase {
 
 		$this->assertSame( 'https://json-schema.org/draft/2020-12/schema', $schema['$schema'] );
 		$this->assertSame( array( 'formatVersion', 'site', 'theme' ), array_keys( $schema['properties'] ) );
-		$this->assertSame( array( 'id', 'title', 'language', 'timezone', 'tagline', 'settings' ), array_keys( $schema['properties']['site']['properties'] ) );
+		$this->assertSame( array( 'id', 'title', 'language', 'timezone', 'tagline', 'logoMediaId', 'iconMediaId', 'settings' ), array_keys( $schema['properties']['site']['properties'] ) );
 		$this->assertSame( array( 'permalinkStructure', 'showOnFront', 'frontPageId', 'postsPageId', 'postsPerPage' ), array_keys( $schema['properties']['site']['properties']['settings']['properties'] ) );
 		$this->assertSame( array( 'repository', 'ref', 'subdirectory', 'slug', 'path' ), array_keys( $schema['properties']['theme']['properties'] ) );
 		$this->assertCount( 3, $schema['properties']['theme']['oneOf'] );

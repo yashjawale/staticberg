@@ -47,6 +47,8 @@
         "tagline": {
           "type": "string"
         },
+        "logoMediaId": { "$ref": "#/$defs/uuid" },
+        "iconMediaId": { "$ref": "#/$defs/uuid" },
         "settings": {
           "type": "object",
           "additionalProperties": false,

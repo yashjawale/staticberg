@@ -8,4 +8,6 @@ The current validators accept only `formatVersion: 1`, require a stable site UUI
 
 Pages can declare a `parentId` UUID referencing another page in the same source set and an active-theme `template` slug. Parent relationships are applied after all source pages are mapped; cycles and missing references are rejected. Non-empty author references remain unsupported.
 
+The optional `site.logoMediaId` and `site.iconMediaId` fields refer to records in the media entity collection. They synchronize WordPress's site logo/icon selections by portable media UUID and participate in conflict checks; no local attachment IDs are written into source.
+
 With a linked WordPress workspace, use `wp staticberg source import --source=./source.zip` to import, `wp staticberg source export --source=./source --output=./source-export.zip` to produce a new source archive, and `wp staticberg source adopt --ids=12,18` to explicitly include existing published posts/pages. Newly published posts/pages receive portable IDs automatically. Use `wp staticberg source exclude --ids=18` and `wp staticberg source include --ids=18` for explicit export inclusion choices. Export writes to a new path and never overwrites the source checkout.

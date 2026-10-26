@@ -76,7 +76,7 @@ final class PortableSourceValidator {
 		if ( ! is_array( $site ) ) {
 			throw new \InvalidArgumentException( 'site.json must contain a site object.' );
 		}
-		$this->assert_keys( $site, array( 'id', 'title', 'language', 'timezone', 'tagline', 'settings' ), 'site' );
+		$this->assert_keys( $site, array( 'id', 'title', 'language', 'timezone', 'tagline', 'logoMediaId', 'iconMediaId', 'settings' ), 'site' );
 		foreach ( array( 'id', 'title', 'language', 'timezone' ) as $required ) {
 			if ( ! isset( $site[ $required ] ) || ! is_string( $site[ $required ] ) || '' === trim( $site[ $required ] ) ) {
 				throw new \InvalidArgumentException( sprintf( 'site.%s must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The field name comes from a fixed allowlist; the diagnostic adapter escapes displayed messages.
@@ -92,6 +92,11 @@ final class PortableSourceValidator {
 		}
 		if ( isset( $site['tagline'] ) && ! is_string( $site['tagline'] ) ) {
 			throw new \InvalidArgumentException( 'site.tagline must be a string when provided.' );
+		}
+		foreach ( array( 'logoMediaId', 'iconMediaId' ) as $field ) {
+			if ( isset( $site[ $field ] ) && ( ! is_string( $site[ $field ] ) || ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $site[ $field ] ) ) ) {
+				throw new \InvalidArgumentException( sprintf( 'site.%s must be a portable UUID v4.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from the fixed schema allowlist.
+			}
 		}
 		if ( isset( $site['settings'] ) ) {
 			$this->validate_site_settings( $site['settings'] );
