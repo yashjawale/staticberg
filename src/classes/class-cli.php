@@ -28,6 +28,43 @@ final class CLI {
 			\WP_CLI::add_command( 'staticberg source exclude', array( $this, 'exclude_content' ) );
 			\WP_CLI::add_command( 'staticberg source include', array( $this, 'include_content' ) );
 			\WP_CLI::add_command( 'staticberg source author-map', array( $this, 'map_source_author' ) );
+			\WP_CLI::add_command( 'staticberg source resolve', array( $this, 'resolve_source_dependencies' ) );
+		}
+	}
+
+	/**
+	 * Prints an exact dependency lock resolved from the current installed environment.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --source=<path>
+	 * : Portable source directory.
+	 *
+	 * --build-environment=<id>
+	 * : Exact identifier for the build image/toolchain used by this workspace.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp staticberg source resolve --source=./site --build-environment=php-8.4-cli-v1 > dependencies.lock.json
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function resolve_source_dependencies( array $args, array $assoc_args ): void {
+		$source_path       = $assoc_args['source'] ?? '';
+		$build_environment = $assoc_args['build-environment'] ?? '';
+		try {
+			$source = ( new PortableSourceReader() )->read( $source_path );
+			$lock   = ( new PortableDependencyResolver() )->resolve( $source['configuration'], $build_environment );
+			\WP_CLI::line( ( new PortableDependencyLock() )->serialize( $lock ) );
+		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
+			\WP_CLI::error(
+				sprintf(
+					/* translators: %s: reason dependency lock resolution failed. */
+					__( 'Dependency lock resolution failed: %s', 'staticberg' ),
+					$exception->getMessage()
+				)
+			);
 		}
 	}
 

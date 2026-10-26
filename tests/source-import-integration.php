@@ -155,6 +155,8 @@ file_put_contents( $media_source_root . '/public/images/import-fixture.png', $me
 
 try {
 	( new PortableAuthorMapper() )->assign( $author_id, $test_author_user_id );
+	$resolved_lock = ( new \Staticberg\PortableDependencyResolver() )->resolve( $source['configuration'], 'wp-env-test' );
+	staticberg_source_import_test_assert( 'wp-env-test' === $resolved_lock['buildEnvironment'] && get_stylesheet() === $resolved_lock['theme']['slug'], 'Exact dependency lock resolution did not capture the active runtime.' );
 	$unsupported_customization_source                        = $source;
 	$unsupported_customization_source['themeCustomizations'] = array(
 		'navigation' => array(
