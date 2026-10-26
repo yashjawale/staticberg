@@ -76,11 +76,14 @@ final class PortableSourceValidator {
 		if ( ! is_array( $site ) ) {
 			throw new \InvalidArgumentException( 'site.json must contain a site object.' );
 		}
-		$this->assert_keys( $site, array( 'title', 'language', 'timezone' ), 'site' );
-		foreach ( array( 'title', 'language', 'timezone' ) as $required ) {
+		$this->assert_keys( $site, array( 'id', 'title', 'language', 'timezone' ), 'site' );
+		foreach ( array( 'id', 'title', 'language', 'timezone' ) as $required ) {
 			if ( ! isset( $site[ $required ] ) || ! is_string( $site[ $required ] ) || '' === trim( $site[ $required ] ) ) {
 				throw new \InvalidArgumentException( sprintf( 'site.%s must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The field name comes from a fixed allowlist; the diagnostic adapter escapes displayed messages.
 			}
+		}
+		if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $site['id'] ) ) {
+			throw new \InvalidArgumentException( 'site.id must be a stable UUID version 4 value.' );
 		}
 
 		$theme = $configuration['theme'] ?? null;

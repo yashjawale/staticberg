@@ -18,11 +18,17 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "id",
         "title",
         "language",
         "timezone"
       ],
       "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+          "description": "Stable UUID for this source site, unchanged across branch changes and imports."
+        },
         "title": {
           "type": "string",
           "minLength": 1,

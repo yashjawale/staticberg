@@ -25,6 +25,7 @@ final class PortableSourceValidatorTest extends TestCase {
 				array(
 					'formatVersion' => 1,
 					'site'          => array(
+						'id'       => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 						'title'    => 'Example documentation',
 						'language' => 'en-US',
 						'timezone' => 'UTC',
@@ -58,7 +59,7 @@ final class PortableSourceValidatorTest extends TestCase {
 
 		$this->assertSame( 'https://json-schema.org/draft/2020-12/schema', $schema['$schema'] );
 		$this->assertSame( array( 'formatVersion', 'site', 'theme' ), array_keys( $schema['properties'] ) );
-		$this->assertSame( array( 'title', 'language', 'timezone' ), array_keys( $schema['properties']['site']['properties'] ) );
+		$this->assertSame( array( 'id', 'title', 'language', 'timezone' ), array_keys( $schema['properties']['site']['properties'] ) );
 		$this->assertSame( array( 'repository', 'ref', 'subdirectory', 'slug', 'path' ), array_keys( $schema['properties']['theme']['properties'] ) );
 		$this->assertCount( 3, $schema['properties']['theme']['oneOf'] );
 	}
@@ -70,6 +71,7 @@ final class PortableSourceValidatorTest extends TestCase {
 		$configuration = array(
 			'formatVersion' => 1,
 			'site'          => array(
+				'id'       => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 				'title'    => 'Example',
 				'language' => 'en-US',
 				'timezone' => 'UTC',
@@ -92,12 +94,32 @@ final class PortableSourceValidatorTest extends TestCase {
 	public function test_rejects_unknown_format_versions(): void {
 		$configuration = array(
 			'formatVersion' => 2,
-			'site'          => array(),
+			'site'          => array( 'id' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' ),
 			'theme'         => array(),
 		);
 
 		$this->expectException( \InvalidArgumentException::class );
 		$this->expectExceptionMessage( 'formatVersion 1' );
+		( new PortableSourceValidator() )->validate_site_configuration( $configuration );
+	}
+
+	/**
+	 * Requires source identity to be a stable UUID version 4 value.
+	 */
+	public function test_rejects_invalid_source_identity(): void {
+		$configuration = array(
+			'formatVersion' => 1,
+			'site'          => array(
+				'id'       => 'wordpress-database-id',
+				'title'    => 'Example',
+				'language' => 'en-US',
+				'timezone' => 'UTC',
+			),
+			'theme'         => array( 'slug' => 'twentytwentyfive' ),
+		);
+
+		$this->expectException( \InvalidArgumentException::class );
+		$this->expectExceptionMessage( 'site.id must be a stable UUID version 4' );
 		( new PortableSourceValidator() )->validate_site_configuration( $configuration );
 	}
 
@@ -108,6 +130,7 @@ final class PortableSourceValidatorTest extends TestCase {
 		$configuration = array(
 			'formatVersion' => 1,
 			'site'          => array(
+				'id'       => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 				'title'    => 'Example',
 				'language' => 'en-US',
 				'timezone' => 'UTC',
@@ -125,6 +148,7 @@ final class PortableSourceValidatorTest extends TestCase {
 		$configuration = array(
 			'formatVersion' => 1,
 			'site'          => array(
+				'id'       => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 				'title'    => 'Example',
 				'language' => 'en-US',
 				'timezone' => 'UTC',
@@ -145,6 +169,7 @@ final class PortableSourceValidatorTest extends TestCase {
 		$configuration = array(
 			'formatVersion' => 1,
 			'site'          => array(
+				'id'       => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 				'title'    => 'Example',
 				'language' => 'en-US',
 				'timezone' => 'UTC',
