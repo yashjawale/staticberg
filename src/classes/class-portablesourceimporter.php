@@ -572,7 +572,7 @@ final class PortableSourceImporter {
 	private function post_data( \WP_Post $post ): array {
 		$author_id = ( new PortableAuthorMapper() )->portable_id( (int) $post->post_author );
 		return array(
-			'post_content'      => ( new PortableMediaReferences() )->to_portable( $post->post_content ),
+			'post_content'      => ( new PortableSiteUrlReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ),
 			'post_date'         => $post->post_date,
 			'post_excerpt'      => $post->post_excerpt,
 			'post_modified'     => $post->post_modified,

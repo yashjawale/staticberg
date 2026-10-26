@@ -345,7 +345,7 @@ final class PortableNavigationSync {
 	 * @throws \InvalidArgumentException When a referenced page is not mapped.
 	 */
 	private function to_wordpress_content( string $content ): string {
-		return $this->rewrite_navigation_link_attributes(
+		$portable = $this->rewrite_navigation_link_attributes(
 			$content,
 			static function ( array $attributes ): array {
 				$id = $attributes['id'] ?? null;
@@ -360,6 +360,7 @@ final class PortableNavigationSync {
 				return $attributes;
 			}
 		);
+		return $portable;
 	}
 
 	/**
@@ -369,7 +370,7 @@ final class PortableNavigationSync {
 	 * @return string Portable navigation markup.
 	 */
 	private function to_portable_content( string $content ): string {
-		return $this->rewrite_navigation_link_attributes(
+		$portable = $this->rewrite_navigation_link_attributes(
 			$content,
 			static function ( array $attributes ): array {
 				$id = $attributes['id'] ?? null;
@@ -383,6 +384,7 @@ final class PortableNavigationSync {
 				return $attributes;
 			}
 		);
+		return ( new PortableSiteUrlReferences() )->to_portable( $portable );
 	}
 
 	/**
@@ -401,7 +403,7 @@ final class PortableNavigationSync {
 					return $matched[0];
 				}
 				$attributes = $transform( $attributes );
-				return '<!-- wp:navigation-link ' . (string) wp_json_encode( $attributes ) . ' /-->';
+				return '<!-- wp:navigation-link ' . (string) wp_json_encode( $attributes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . ' /-->';
 			},
 			$content
 		);

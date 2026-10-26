@@ -391,7 +391,7 @@ try {
 	wp_update_post(
 		array(
 			'ID'           => $imported_page_id,
-			'post_content' => '<!-- wp:paragraph --><p>Workspace export edit</p><!-- /wp:paragraph --><img src="' . esc_url_raw( wp_get_attachment_url( $imported_media_id ) ) . '" />',
+			'post_content' => '<!-- wp:paragraph --><p>Workspace export edit</p><!-- /wp:paragraph --><a href="' . esc_url_raw( home_url( '/portable-route/?ref=workspace#section' ) ) . '">Internal</a><img src="' . esc_url_raw( wp_get_attachment_url( $imported_media_id ) ) . '" />',
 		)
 	);
 	wp_update_term(
@@ -445,6 +445,7 @@ try {
 	file_put_contents( $output_tree . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore source fixture bytes before round-trip coverage of the importer's deliberate media conflict policy.
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
 	staticberg_source_import_test_assert( str_contains( $exported_source['pages'][0]['content'], 'staticberg-media://' . $media_id ), 'A local attachment URL was not rewritten to a portable inline media token.' );
+	staticberg_source_import_test_assert( str_contains( $exported_source['pages'][0]['content'], '/portable-route/?ref=workspace#section' ) && ! str_contains( $exported_source['pages'][0]['content'], (string) wp_parse_url( home_url(), PHP_URL_HOST ) ), 'A workspace authoring host leaked into exported Gutenberg content.' );
 	staticberg_source_import_test_assert( $media_id === $exported_source['pages'][0]['metadata']['featuredMediaId'], 'The exported page lost its portable featured-media reference.' );
 	staticberg_source_import_test_assert( array( $author_id ) === ( $exported_source['pages'][0]['metadata']['authorIds'] ?? array() ), 'The mapped author UUID was not exported.' );
 	staticberg_source_import_test_assert( $media_id === $exported_source['configuration']['site']['logoMediaId'] && $media_id === $exported_source['configuration']['site']['iconMediaId'], 'Portable site logo/icon references were not preserved on export.' );

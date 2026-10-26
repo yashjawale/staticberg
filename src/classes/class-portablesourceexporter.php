@@ -487,7 +487,7 @@ final class PortableSourceExporter {
 		}
 		return array(
 			'metadata' => $metadata,
-			'content'  => ( new PortableMediaReferences() )->to_portable( $post->post_content ),
+			'content'  => ( new PortableSiteUrlReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ),
 		);
 	}
 
@@ -515,7 +515,7 @@ final class PortableSourceExporter {
 		$metadata = $record['metadata'];
 		$date     = new \DateTimeImmutable( $metadata['date'] );
 		return array(
-			'post_content'      => $record['content'],
+			'post_content'      => ( new PortableSiteUrlReferences() )->to_portable( $record['content'] ),
 			'post_date'         => $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' ),
 			'post_excerpt'      => $metadata['excerpt'] ?? '',
 			'post_name'         => $metadata['slug'],
@@ -537,7 +537,7 @@ final class PortableSourceExporter {
 	 */
 	private function wordpress_data_from_post( \WP_Post $post ): array {
 		return array(
-			'post_content'      => ( new PortableMediaReferences() )->to_portable( $post->post_content ),
+			'post_content'      => ( new PortableSiteUrlReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ),
 			'post_date'         => $post->post_date,
 			'post_excerpt'      => $post->post_excerpt,
 			'post_name'         => $post->post_name,
