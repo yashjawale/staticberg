@@ -89,9 +89,9 @@ final class PortableSourceWriterTest extends TestCase {
 	 * Writes and reads optional shared entity metadata without changing its meaning.
 	 */
 	public function test_round_trips_optional_shared_entities(): void {
-		$fixture_root       = dirname( __DIR__ ) . '/fixtures/source';
-		$source             = ( new PortableSourceReader() )->read( $fixture_root );
-		$source['entities'] = array(
+		$fixture_root                              = dirname( __DIR__ ) . '/fixtures/source';
+		$source                                    = ( new PortableSourceReader() )->read( $fixture_root );
+		$source['entities']                        = array(
 			'formatVersion' => 1,
 			'categories'    => array(
 				array(
@@ -101,11 +101,29 @@ final class PortableSourceWriterTest extends TestCase {
 				),
 			),
 		);
-		$source['entities'] = ( new \Staticberg\PortableEntityDocument() )->validate( $source['entities'] );
-		$destination        = $this->temporary_root . '/source-with-entities';
+		$source['entities']                        = ( new \Staticberg\PortableEntityDocument() )->validate( $source['entities'] );
+		$source['pages'][0]['metadata']['termIds'] = array( '22222222-2222-4222-8222-222222222222' );
+		$destination                               = $this->temporary_root . '/source-with-entities';
 
 		( new PortableSourceWriter() )->write( $destination, $source, $fixture_root . '/themes/reference-theme' );
 
 		$this->assertSame( $source, ( new PortableSourceReader() )->read( $destination ) );
+	}
+
+	/**
+	 * Rejects content that references a term absent from the shared entity document.
+	 */
+	public function test_rejects_dangling_content_term_references(): void {
+		$fixture_root                                = dirname( __DIR__ ) . '/fixtures/source';
+		$source                                      = ( new PortableSourceReader() )->read( $fixture_root );
+		$source['pages'][0]['metadata']['termIds'][] = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+		$destination                                 = $this->temporary_root . '/source-with-dangling-term';
+
+		$this->expectException( \InvalidArgumentException::class );
+		try {
+			( new PortableSourceWriter() )->write( $destination, $source, $fixture_root . '/themes/reference-theme' );
+		} finally {
+			$this->assertDirectoryDoesNotExist( $destination );
+		}
 	}
 }

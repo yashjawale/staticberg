@@ -54,8 +54,33 @@ final class PortableSourceReader {
 			}
 			$source['entities'] = ( new PortableEntityDocument() )->validate( $entities );
 		}
+		$this->validate_entity_references( $source );
 
 		return $source;
+	}
+
+	/**
+	 * Rejects dangling frontmatter term IDs instead of preserving unresolved references.
+	 *
+	 * @param array<string, mixed> $source Parsed source snapshot.
+	 * @throws \InvalidArgumentException When a content term reference has no shared entity.
+	 */
+	private function validate_entity_references( array $source ): void {
+		$term_ids = array();
+		foreach ( array( 'categories', 'tags' ) as $collection ) {
+			foreach ( $source['entities'][ $collection ] ?? array() as $entity ) {
+				$term_ids[ $entity['id'] ] = true;
+			}
+		}
+		foreach ( array( 'posts', 'pages' ) as $collection ) {
+			foreach ( $source[ $collection ] as $record ) {
+				foreach ( $record['metadata']['termIds'] ?? array() as $term_id ) {
+					if ( ! isset( $term_ids[ $term_id ] ) ) {
+						throw new \InvalidArgumentException( sprintf( 'Content "%s" references a term ID that is missing from entities.json.', $record['metadata']['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated source data and diagnostic adapters escape output.
+					}
+				}
+			}
+		}
 	}
 
 	/**
