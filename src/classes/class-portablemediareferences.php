@@ -21,7 +21,7 @@ final class PortableMediaReferences {
 	 * @throws \InvalidArgumentException When a token is malformed or dangling.
 	 */
 	public function validate( string $content, array $media_ids ): void {
-		preg_match_all( '#staticberg-media://([^\s"\'<>]+)#i', $content, $matches );
+		preg_match_all( '#staticberg-media://([^\s"\'<>),;]+)#i', $content, $matches );
 		foreach ( $matches[1] as $portable_id ) {
 			if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $portable_id ) || ! isset( $media_ids[ $portable_id ] ) ) {
 				throw new \InvalidArgumentException( 'Gutenberg markup contains an invalid or undeclared portable media reference.' );

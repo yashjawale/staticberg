@@ -383,7 +383,7 @@ try {
 	wp_update_post(
 		array(
 			'ID'           => $new_page_id,
-			'post_content' => '<a href="' . esc_url_raw( $generated_url ) . '">Download</a>',
+			'post_content' => '<div style="background-image:url(' . esc_url_raw( $generated_url ) . ')">Download</div><script>const portableAsset = "' . esc_url_raw( $generated_url ) . '";</script>',
 		)
 	);
 	$excluded_page_id = wp_insert_post(
