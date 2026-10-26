@@ -84,6 +84,8 @@ $record['metadata']['featuredMediaId']       = $media_id;
 $source['pages']                             = array( $record );
 $importer                                    = new PortableSourceImporter();
 $imported_media_id                           = 0;
+$local_media_path                            = '';
+$original_attachment_bytes                   = '';
 $imported_page_id                            = 0;
 $new_page_id                                 = 0;
 $excluded_page_id                            = 0;
@@ -160,6 +162,8 @@ try {
 	);
 	$imported_media_id = (int) ( $media_matches[0] ?? 0 );
 	staticberg_source_import_test_assert( 0 < $imported_media_id, 'The portable media entity was not imported as a mapped attachment.' );
+	$local_media_path          = (string) get_attached_file( $imported_media_id );
+	$original_attachment_bytes = (string) file_get_contents( $local_media_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned attachment for restoration after export coverage.
 	staticberg_source_import_test_assert( 'Imported media fixture' === get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ), 'Portable alt text was not applied to the attachment.' );
 	staticberg_source_import_test_assert( get_post( $imported_media_id )->post_excerpt === 'Portable caption', 'Portable caption was not applied to the attachment.' );
 	staticberg_source_import_test_assert( (int) get_post_thumbnail_id( $imported_page_id ) === $imported_media_id, 'Portable featured media was not assigned to the imported page.' );
@@ -342,11 +346,15 @@ try {
 			'post_content' => '<!-- wp:paragraph --><p>Workspace template edit</p><!-- /wp:paragraph -->',
 		)
 	);
+	file_put_contents( $local_media_path, 'Workspace media byte edit.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a local media edit for source export coverage.
 	$export = ( new PortableSourceExporter() )->export( $source_checkout, $output_tree );
 	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], 'Export did not include the workspace edit and newly published linked page.' );
 	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
 	staticberg_source_import_test_assert( '#998877' === ( $exported_source['themeCustomizations']['globalStyles']['styles']['color']['text'] ?? '' ), 'Workspace global-style edits were not exported.' );
 	staticberg_source_import_test_assert( str_contains( $exported_source['themeCustomizations']['templates']['staticberg-source-template'] ?? '', 'Workspace template edit' ), 'Workspace block-template edits were not exported.' );
+	staticberg_source_import_test_assert( 'Workspace media byte edit.' === file_get_contents( $output_tree . '/public/images/import-fixture.png' ), 'Workspace attachment-byte edits were not exported to portable public assets.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned output file, never a remote URL.
+	file_put_contents( $local_media_path, $original_attachment_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore the test attachment before import round-trip coverage.
+	file_put_contents( $output_tree . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore source fixture bytes before round-trip coverage of the importer's deliberate media conflict policy.
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
 	staticberg_source_import_test_assert( $media_id === $exported_source['pages'][0]['metadata']['featuredMediaId'], 'The exported page lost its portable featured-media reference.' );
 	staticberg_source_import_test_assert( 'Workspace title edit' === $exported_source['configuration']['site']['title'], 'The local-only site title was not merged into portable source.' );
@@ -446,6 +454,9 @@ try {
 		}
 	}
 	if ( 0 < $imported_media_id ) {
+		if ( '' !== $local_media_path && '' !== $original_attachment_bytes ) {
+			file_put_contents( $local_media_path, $original_attachment_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore the test-owned attachment before deletion.
+		}
 		wp_delete_attachment( $imported_media_id, true );
 	}
 	foreach ( $original_site_options as $option_name => $option ) {

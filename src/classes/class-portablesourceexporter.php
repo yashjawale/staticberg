@@ -96,8 +96,57 @@ final class PortableSourceExporter {
 			? rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
 			: null;
 		$public_directory = rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'public';
-		( new PortableSourceWriter() )->write( $destination, $source, $local_theme, is_dir( $public_directory ) ? $public_directory : null );
+		$public_overrides = $this->merge_local_media_bytes( $source, $source_directory );
+		( new PortableSourceWriter() )->write( $destination, $source, $local_theme, is_dir( $public_directory ) ? $public_directory : null, $public_overrides );
 		return $summary;
+	}
+
+	/**
+	 * Exports byte changes for media records already mapped to WordPress attachments.
+	 *
+	 * @param array<string, mixed> $source Portable snapshot.
+	 * @param string               $source_directory Source checkout root.
+	 * @return array<string, string> Safe public-relative paths mapped to local attachment files.
+	 * @throws \InvalidArgumentException When source and attachment bytes diverge.
+	 * @throws \RuntimeException When a mapped attachment cannot be fingerprinted.
+	 */
+	private function merge_local_media_bytes( array &$source, string $source_directory ): array {
+		$overrides = array();
+		foreach ( $source['entities']['media'] ?? array() as $media ) {
+			$matches = get_posts(
+				array(
+					'post_type'      => 'attachment',
+					'post_status'    => 'inherit',
+					'posts_per_page' => 2,
+					'fields'         => 'ids',
+					'meta_key'       => '_staticberg_source_media_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Resolve only explicit stable portable-media mappings.
+					'meta_value'     => $media['id'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Resolve only explicit stable portable-media mappings.
+				)
+			);
+			if ( 1 < count( $matches ) ) {
+				throw new \InvalidArgumentException( 'A portable media ID maps to multiple WordPress attachments.' );
+			}
+			if ( empty( $matches ) ) {
+				continue;
+			}
+			$attachment_id = (int) $matches[0];
+			$baseline      = get_post_meta( $attachment_id, '_staticberg_source_media_baseline', true );
+			$attachment    = get_attached_file( $attachment_id );
+			$source_path   = $source_directory . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $media['path'] );
+			$source_hash   = is_file( $source_path ) ? hash_file( 'sha256', $source_path ) : false;
+			$local_hash    = is_string( $attachment ) && is_file( $attachment ) ? hash_file( 'sha256', $attachment ) : false;
+			if ( ! is_string( $baseline ) || ! is_string( $source_hash ) || ! is_string( $local_hash ) ) {
+				throw new \RuntimeException( 'A mapped portable attachment or source baseline is missing.' );
+			}
+			if ( hash_equals( $baseline, $local_hash ) || hash_equals( $source_hash, $local_hash ) ) {
+				continue;
+			}
+			if ( ! hash_equals( $baseline, $source_hash ) ) {
+				throw new \InvalidArgumentException( 'Portable media has conflicting source and WordPress attachment changes.' );
+			}
+			$overrides[ $media['path'] ] = $attachment;
+		}
+		return $overrides;
 	}
 
 	/**

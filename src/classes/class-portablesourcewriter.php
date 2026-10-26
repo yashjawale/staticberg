@@ -14,14 +14,15 @@ final class PortableSourceWriter {
 	/**
 	 * Writes a validated source snapshot to a destination that does not exist.
 	 *
-	 * @param string               $destination           New source directory path.
-	 * @param array<string, mixed> $source                Validated portable source snapshot.
-	 * @param string|null          $local_theme_directory Directory containing the source-local theme, when configured.
-	 * @param string|null          $public_directory Directory containing the source's public assets.
+	 * @param string                $destination           New source directory path.
+	 * @param array<string, mixed>  $source                Validated portable source snapshot.
+	 * @param string|null           $local_theme_directory Directory containing the source-local theme, when configured.
+	 * @param string|null           $public_directory Directory containing the source's public assets.
+	 * @param array<string, string> $public_overrides Safe public-relative paths mapped to local override files.
 	 * @throws \InvalidArgumentException When source data, destination, or local theme is invalid.
 	 * @throws \RuntimeException When staging or publishing fails.
 	 */
-	public function write( string $destination, array $source, ?string $local_theme_directory = null, ?string $public_directory = null ): void {
+	public function write( string $destination, array $source, ?string $local_theme_directory = null, ?string $public_directory = null, array $public_overrides = array() ): void {
 		$this->assert_snapshot( $source );
 		$validator = new PortableSourceValidator();
 		$validator->validate_site_configuration( $source['configuration'] );
@@ -107,6 +108,9 @@ final class PortableSourceWriter {
 			if ( null !== $public_directory && is_dir( $public_directory ) ) {
 				$this->copy_public_directory( $public_directory, $staging . DIRECTORY_SEPARATOR . 'public' );
 			}
+			foreach ( $public_overrides as $relative_path => $override_path ) {
+				$this->copy_public_override( $relative_path, $override_path, $staging . DIRECTORY_SEPARATOR . 'public' );
+			}
 
 			( new PortableSourceReader() )->read( $staging );
 			if ( file_exists( $destination ) || is_link( $destination ) || ! rename( $staging, $destination ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Publish the validated staging tree atomically on the same filesystem.
@@ -117,6 +121,41 @@ final class PortableSourceWriter {
 			if ( ! $published ) {
 				$this->remove_tree( $staging );
 			}
+		}
+	}
+
+	/**
+	 * Writes one validated exported media byte override into the staged public tree.
+	 *
+	 * @param string $relative_path Safe source-relative asset path.
+	 * @param string $source_path Local WordPress attachment file.
+	 * @param string $public_root Staged public directory.
+	 * @throws \InvalidArgumentException When either path is unsafe.
+	 * @throws \RuntimeException When the file cannot be copied.
+	 */
+	private function copy_public_override( string $relative_path, string $source_path, string $public_root ): void {
+		( new PortableEntityDocument() )->validate(
+			array(
+				'formatVersion' => 1,
+				'media'         => array(
+					array(
+						'id'   => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+						'path' => $relative_path,
+					),
+				),
+			)
+		);
+		$real_source = realpath( $source_path );
+		if ( false === $real_source || ! is_file( $real_source ) || is_link( $source_path ) ) {
+			throw new \InvalidArgumentException( 'An exported WordPress attachment is missing or unsafe.' );
+		}
+		$target = $public_root . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $relative_path );
+		$parent = dirname( $target );
+		if ( ! is_dir( $parent ) && ! mkdir( $parent, 0755, true ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create a safe path under private staging.
+			throw new \RuntimeException( 'An exported public media directory could not be created.' );
+		}
+		if ( ! copy( $real_source, $target ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Copy validated local attachment bytes into private staging.
+			throw new \RuntimeException( 'A local attachment could not be exported to portable public assets.' );
 		}
 	}
 
