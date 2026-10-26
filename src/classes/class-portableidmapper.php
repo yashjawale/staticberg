@@ -34,6 +34,9 @@ final class PortableIdMapper {
 
 		$existing_id = get_post_meta( $post_id, self::META_KEY, true );
 		if ( '' !== $existing_id ) {
+			if ( ! is_string( $existing_id ) ) {
+				throw new \RuntimeException( 'The stored portable ID is not a string.' );
+			}
 			$this->assert_valid_id( $existing_id );
 			if ( $post_id !== $this->find_post_id( $existing_id ) ) {
 				throw new \RuntimeException( 'The portable ID is already assigned to a different WordPress item.' );
