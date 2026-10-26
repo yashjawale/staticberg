@@ -15,7 +15,7 @@ final class PortableSourceReader {
 	 * Validates a source tree and returns its configuration and portable content records.
 	 *
 	 * @param string $source_directory Directory containing `.staticberg/site.json`.
-	 * @return array{configuration: array<string, mixed>, posts: list<array{metadata: array<string, mixed>, content: string}>, pages: list<array{metadata: array<string, mixed>, content: string}>} Validated source snapshot.
+	 * @return array<string, mixed> Validated source snapshot with optional entities, dependencies, and theme customizations.
 	 * @throws \InvalidArgumentException When source files are malformed, unsafe, or ambiguous.
 	 */
 	public function read( string $source_directory ): array {
@@ -29,12 +29,16 @@ final class PortableSourceReader {
 		$this->validate_content_root( $root );
 		$this->validate_public_root( $root );
 		$this->validate_metadata_root( $root );
-		$seen_ids      = array();
-		$source        = array(
+		$seen_ids       = array();
+		$source         = array(
 			'configuration' => $config,
 			'posts'         => $this->read_collection( $root, 'posts', $seen_ids ),
 			'pages'         => $this->read_collection( $root, 'pages', $seen_ids ),
 		);
+		$customizations = ( new PortableThemeCustomizations() )->read( $root );
+		if ( null !== $customizations ) {
+			$source['themeCustomizations'] = $customizations;
+		}
 		$entities_path = $root . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'entities.json';
 		if ( file_exists( $entities_path ) || is_link( $entities_path ) ) {
 			if ( is_link( $entities_path ) || ! is_file( $entities_path ) || ! is_readable( $entities_path ) ) {
@@ -127,7 +131,7 @@ final class PortableSourceReader {
 		$metadata_directory = $source_root . DIRECTORY_SEPARATOR . '.staticberg';
 		try {
 			foreach ( new \DirectoryIterator( $metadata_directory ) as $entry ) {
-				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'entities.json', 'dependencies.lock.json' ), true ) ) {
+				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'entities.json', 'dependencies.lock.json', 'theme.json', 'navigation.json', 'templates', 'parts' ), true ) ) {
 					continue;
 				}
 				throw new \InvalidArgumentException( 'The source contains unsupported .staticberg metadata.' );

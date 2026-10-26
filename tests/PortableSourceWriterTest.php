@@ -181,4 +181,29 @@ final class PortableSourceWriterTest extends TestCase {
 
 		$this->assertSame( $source['dependencies'], ( new PortableSourceReader() )->read( $destination )['dependencies'] );
 	}
+
+	/**
+	 * Writes and reads the portable global-style/template/part/navigation files.
+	 */
+	public function test_round_trips_theme_customizations(): void {
+		$fixture_root                  = dirname( __DIR__ ) . '/fixtures/source';
+		$source                        = ( new PortableSourceReader() )->read( $fixture_root );
+		$source['themeCustomizations'] = array(
+			'globalStyles' => array(
+				'version' => 3,
+				'styles'  => array( 'color' => array( 'text' => '#123456' ) ),
+			),
+			'templates'    => array( 'single' => '<!-- wp:paragraph /-->' ),
+			'parts'        => array( 'header' => '<!-- wp:site-title /-->' ),
+			'navigation'   => array(
+				'formatVersion' => 1,
+				'menus'         => array(),
+			),
+		);
+		$destination                   = $this->temporary_root . '/source-with-customizations';
+
+		( new PortableSourceWriter() )->write( $destination, $source, $fixture_root . '/themes/reference-theme' );
+
+		$this->assertSame( $source['themeCustomizations'], ( new PortableSourceReader() )->read( $destination )['themeCustomizations'] );
+	}
 }

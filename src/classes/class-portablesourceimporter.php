@@ -360,6 +360,14 @@ final class PortableSourceImporter {
 			}
 			( new PortableEntityDocument() )->validate( $source['entities'] );
 		}
+		if ( isset( $source['themeCustomizations'] ) ) {
+			$expected_keys[] = 'themeCustomizations';
+			if ( ! is_array( $source['themeCustomizations'] ) ) {
+				throw new \InvalidArgumentException( 'Portable theme customizations must be structured data.' );
+			}
+			( new PortableThemeCustomizations() )->validate( $source['themeCustomizations'] );
+			throw new \InvalidArgumentException( 'Importing portable theme customizations is not supported yet; no theme files or settings were changed.' );
+		}
 		sort( $expected_keys, SORT_STRING );
 		if ( $expected_keys !== $this->sorted_keys( $source ) || ! is_array( $source['configuration'] ) ) {
 			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );

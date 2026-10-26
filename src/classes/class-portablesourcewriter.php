@@ -73,6 +73,20 @@ final class PortableSourceWriter {
 				$lock_json = ( new PortableDependencyLock() )->serialize( $source['dependencies'] );
 				$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'dependencies.lock.json', $lock_json );
 			}
+			if ( isset( $source['themeCustomizations'] ) ) {
+				$customizations = ( new PortableThemeCustomizations() )->validate( $source['themeCustomizations'] );
+				if ( isset( $customizations['globalStyles'] ) ) {
+					$this->write_json_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'theme.json', $customizations['globalStyles'] );
+				}
+				if ( isset( $customizations['navigation'] ) ) {
+					$this->write_json_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'navigation.json', $customizations['navigation'] );
+				}
+				foreach ( array( 'templates', 'parts' ) as $collection ) {
+					foreach ( $customizations[ $collection ] ?? array() as $slug => $markup ) {
+						$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . $collection . DIRECTORY_SEPARATOR . $slug . '.html', $markup );
+					}
+				}
+			}
 			$processor = new PortableContentDocument();
 			foreach ( array( 'posts', 'pages' ) as $collection ) {
 				foreach ( $source[ $collection ] as $record ) {
@@ -167,14 +181,21 @@ final class PortableSourceWriter {
 			}
 			( new PortableDependencyLock() )->validate( $source['dependencies'] );
 		}
+		if ( isset( $source['themeCustomizations'] ) ) {
+			$expected_keys[] = 'themeCustomizations';
+			if ( ! is_array( $source['themeCustomizations'] ) ) {
+				throw new \InvalidArgumentException( 'Portable theme customizations must be structured data.' );
+			}
+			( new PortableThemeCustomizations() )->validate( $source['themeCustomizations'] );
+		}
 		if ( isset( $source['entities'] ) ) {
 			$expected_keys[] = 'entities';
-			sort( $expected_keys );
 			if ( ! is_array( $source['entities'] ) ) {
 				throw new \InvalidArgumentException( 'Portable entities must be provided as a structured object.' );
 			}
 			( new PortableEntityDocument() )->validate( $source['entities'] );
 		}
+		sort( $expected_keys );
 		if ( $expected_keys !== $keys || ! is_array( $source['configuration'] ) ) {
 			throw new \InvalidArgumentException( 'A source snapshot must contain configuration, posts, and pages, with optional entities.' );
 		}
@@ -231,6 +252,22 @@ final class PortableSourceWriter {
 		if ( false === file_put_contents( $path, $contents, LOCK_EX ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write generated source files into the private staging tree.
 			throw new \RuntimeException( 'A portable source file could not be written.' );
 		}
+	}
+
+	/**
+	 * Writes deterministic JSON to a private staging path.
+	 *
+	 * @param string               $path Target file beneath staging.
+	 * @param array<string, mixed> $value JSON object.
+	 * @throws \InvalidArgumentException When JSON encoding fails.
+	 */
+	private function write_json_file( string $path, array $value ): void {
+		try {
+			$json = json_encode( $value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR ) . "\n"; // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Keep portable source encoding independent of WordPress bootstrap.
+		} catch ( \JsonException $exception ) {
+			throw new \InvalidArgumentException( 'Portable theme customization JSON could not be encoded.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve encoder details internally; diagnostics display the safe wrapper.
+		}
+		$this->write_file( $path, $json );
 	}
 
 	/**

@@ -286,7 +286,10 @@ final class PortableSourceArchive {
 		$theme_path = $configuration['theme']['path'] ?? '';
 		foreach ( $entries as $entry ) {
 			$name = $entry['name'];
-			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json', '.staticberg/dependencies.lock.json' ), true ) || ( ! $entry['directory'] && str_starts_with( $name, 'public/' ) ) ) {
+			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json', '.staticberg/dependencies.lock.json', '.staticberg/theme.json', '.staticberg/navigation.json' ), true ) || ( ! $entry['directory'] && str_starts_with( $name, 'public/' ) ) ) {
+				continue;
+			}
+			if ( ! $entry['directory'] && preg_match( '#^\.staticberg/(?:templates|parts)/[a-z0-9][a-z0-9_-]*\.html$#', $name ) ) {
 				continue;
 			}
 			if ( ! $entry['directory'] && preg_match( '#^content/(?:posts|pages)/[^/]+\.html$#', $name ) ) {
@@ -310,7 +313,7 @@ final class PortableSourceArchive {
 	 * @return bool Whether the directory is needed for supported source entries.
 	 */
 	private function is_parent_directory_of_supported_path( string $directory, string $theme_path ): bool {
-		$prefixes = array( '.staticberg', 'content', 'content/posts', 'content/pages', 'public' );
+		$prefixes = array( '.staticberg', '.staticberg/templates', '.staticberg/parts', 'content', 'content/posts', 'content/pages', 'public' );
 		if ( '' !== $theme_path ) {
 			$segments = explode( '/', $theme_path );
 			foreach ( $segments as $index => $segment ) {
