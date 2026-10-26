@@ -25,9 +25,6 @@ final class PortableBlockTemplatesSync {
 		if ( null === $customizations ) {
 			return array();
 		}
-		if ( isset( $customizations['navigation'] ) ) {
-			throw new \InvalidArgumentException( 'Portable navigation import is not supported yet; no navigation records were changed.' );
-		}
 		$templates = $customizations['templates'] ?? array();
 		$parts     = $customizations['parts'] ?? array();
 		if ( array() === $templates && array() === $parts ) {

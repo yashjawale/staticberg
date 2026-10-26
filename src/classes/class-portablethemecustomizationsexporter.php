@@ -26,6 +26,7 @@ final class PortableThemeCustomizationsExporter {
 		}
 		$this->merge_global_styles( $source['themeCustomizations'] );
 		$this->merge_templates( $source['themeCustomizations'] );
+		( new PortableNavigationSync() )->merge_export( $source['themeCustomizations'] );
 		$source['themeCustomizations'] = ( new PortableThemeCustomizations() )->validate( $source['themeCustomizations'] );
 		if ( array() === $source['themeCustomizations'] ) {
 			unset( $source['themeCustomizations'] );

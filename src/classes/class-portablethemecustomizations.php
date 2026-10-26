@@ -103,6 +103,21 @@ final class PortableThemeCustomizations {
 			if ( ! is_array( $navigation ) || array_is_list( $navigation ) || array_diff( array_keys( $navigation ), array( 'formatVersion', 'menus' ) ) || 1 !== ( $navigation['formatVersion'] ?? null ) || ! isset( $navigation['menus'] ) || ! is_array( $navigation['menus'] ) || ! array_is_list( $navigation['menus'] ) ) {
 				throw new \InvalidArgumentException( 'Portable navigation must contain formatVersion 1 and a menus list.' );
 			}
+			$ids   = array();
+			$slugs = array();
+			foreach ( $navigation['menus'] as $menu ) {
+				if ( ! is_array( $menu ) || array_is_list( $menu ) || array_diff( array_keys( $menu ), array( 'id', 'slug', 'title', 'content' ) ) || array_diff( array( 'id', 'slug', 'title', 'content' ), array_keys( $menu ) ) ) {
+					throw new \InvalidArgumentException( 'Each portable navigation menu must contain only id, slug, title, and content.' );
+				}
+				if ( ! is_string( $menu['id'] ) || ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $menu['id'] ) || ! is_string( $menu['slug'] ) || ! preg_match( '/^[a-z0-9][a-z0-9_-]*$/', $menu['slug'] ) || ! is_string( $menu['title'] ) || '' === trim( $menu['title'] ) || ! is_string( $menu['content'] ) || '' === trim( $menu['content'] ) || 2097152 < strlen( $menu['content'] ) ) {
+					throw new \InvalidArgumentException( 'Portable navigation menus require a UUID, safe slug, title, and non-empty block markup no larger than 2 MiB.' );
+				}
+				if ( isset( $ids[ $menu['id'] ] ) || isset( $slugs[ $menu['slug'] ] ) ) {
+					throw new \InvalidArgumentException( 'Portable navigation menu IDs and slugs must be unique.' );
+				}
+				$ids[ $menu['id'] ]     = true;
+				$slugs[ $menu['slug'] ] = true;
+			}
 			$result['navigation'] = $navigation;
 		}
 		return $result;

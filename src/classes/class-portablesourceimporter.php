@@ -50,6 +50,8 @@ final class PortableSourceImporter {
 		$global_styles_plan   = $global_styles_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
 		$block_templates_sync = new PortableBlockTemplatesSync();
 		$block_templates_plan = $block_templates_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
+		$navigation_sync      = new PortableNavigationSync();
+		$navigation_plan      = $navigation_sync->prepare( $source['themeCustomizations'] ?? null );
 		$taxonomy_importer    = new PortableTaxonomyImporter();
 		$taxonomy_plan        = $taxonomy_importer->prepare( $source['entities'] ?? array() );
 		$source_term_ids      = array();
@@ -151,6 +153,7 @@ final class PortableSourceImporter {
 		$global_styles_backup     = $global_styles_sync->capture( $global_styles_plan );
 		$global_styles_created_id = 0;
 		$block_templates_state    = $block_templates_sync->capture( $block_templates_plan );
+		$navigation_state         = $navigation_sync->capture( $navigation_plan );
 		$media_importer           = new PortableMediaImporter();
 		$media_state              = array(
 			'created'  => array(),
@@ -245,6 +248,7 @@ final class PortableSourceImporter {
 			$identity_assets_sync->apply_import( $identity_assets_plan, $media_state['mappings'] );
 			$this->apply_page_relationships( $plan );
 			$global_styles_sync->apply( $global_styles_plan, $global_styles_created_id );
+			$navigation_sync->apply( $navigation_plan, $navigation_state );
 			$block_templates_sync->apply( $block_templates_plan, $block_templates_state );
 			if ( '' === $identity && false === add_option( self::SOURCE_OPTION, $site_id, '', false ) ) {
 				$stored_identity = get_option( self::SOURCE_OPTION, '' );
@@ -264,6 +268,9 @@ final class PortableSourceImporter {
 				$rollback_failed = true;
 			}
 			if ( ! $block_templates_sync->rollback( $block_templates_state ) ) {
+				$rollback_failed = true;
+			}
+			if ( ! $navigation_sync->rollback( $navigation_state ) ) {
 				$rollback_failed = true;
 			}
 			foreach ( array_reverse( $created ) as $post_id ) {
