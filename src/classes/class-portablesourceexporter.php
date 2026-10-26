@@ -354,6 +354,17 @@ final class PortableSourceExporter {
 		if ( 0 !== (int) $post->menu_order ) {
 			$metadata['menuOrder'] = (int) $post->menu_order;
 		}
+		if ( 0 < (int) $post->post_parent ) {
+			$parent_id = get_post_meta( (int) $post->post_parent, '_staticberg_source_id', true );
+			if ( ! is_string( $parent_id ) || ! wp_is_uuid( $parent_id, 4 ) ) {
+				throw new \InvalidArgumentException( sprintf( 'Page "%s" has an unlinked parent and cannot be exported portably.', $post->post_name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is diagnostic context only.
+			}
+			$metadata['parentId'] = $parent_id;
+		}
+		$template = 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '';
+		if ( '' !== $template ) {
+			$metadata['template'] = $template;
+		}
 		$thumbnail_id = (int) get_post_thumbnail_id( $post->ID );
 		if ( 0 < $thumbnail_id ) {
 			$featured_media_id = get_post_meta( $thumbnail_id, '_staticberg_source_media_id', true );
@@ -364,7 +375,7 @@ final class PortableSourceExporter {
 		}
 		if ( null !== $source_record ) {
 			foreach ( $source_record['metadata'] as $field => $value ) {
-				if ( ! array_key_exists( $field, $metadata ) && ! in_array( $field, array( 'id', 'title', 'slug', 'date', 'modified', 'status', 'excerpt', 'menuOrder' ), true ) ) {
+				if ( ! array_key_exists( $field, $metadata ) && ! in_array( $field, array( 'id', 'title', 'slug', 'date', 'modified', 'status', 'excerpt', 'menuOrder', 'parentId', 'template', 'authorIds' ), true ) ) {
 					$metadata[ $field ] = $value;
 				}
 			}
@@ -407,6 +418,8 @@ final class PortableSourceExporter {
 			'post_title'        => $metadata['title'],
 			'menu_order'        => $metadata['menuOrder'] ?? 0,
 			'featured_media_id' => $metadata['featuredMediaId'] ?? '',
+			'parent_id'         => $metadata['parentId'] ?? '',
+			'page_template'     => $metadata['template'] ?? '',
 		);
 	}
 
@@ -426,6 +439,8 @@ final class PortableSourceExporter {
 			'post_title'        => $post->post_title,
 			'menu_order'        => (int) $post->menu_order,
 			'featured_media_id' => $this->portable_featured_media_id( $post->ID ),
+			'parent_id'         => $this->portable_parent_id( (int) $post->post_parent ),
+			'page_template'     => 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '',
 		);
 	}
 
@@ -448,6 +463,8 @@ final class PortableSourceExporter {
 			'menu_order'        => $data['menu_order'] ?? 0,
 			'term_ids'          => $term_ids,
 			'featured_media_id' => $data['featured_media_id'] ?? '',
+			'parent_id'         => $data['parent_id'] ?? '',
+			'page_template'     => $data['page_template'] ?? '',
 		);
 		sort( $fields['term_ids'], SORT_STRING );
 		$encoded = wp_json_encode( $fields );
@@ -470,6 +487,20 @@ final class PortableSourceExporter {
 		}
 		$portable_id = get_post_meta( $attachment_id, '_staticberg_source_media_id', true );
 		return is_string( $portable_id ) && '' !== $portable_id ? $portable_id : 'unmapped:' . $attachment_id;
+	}
+
+	/**
+	 * Resolves a page parent to its portable identifier for three-way comparison.
+	 *
+	 * @param int $parent_id WordPress parent page ID.
+	 * @return string Portable UUID or an unlinked-parent sentinel.
+	 */
+	private function portable_parent_id( int $parent_id ): string {
+		if ( 0 === $parent_id ) {
+			return '';
+		}
+		$portable_id = get_post_meta( $parent_id, '_staticberg_source_id', true );
+		return is_string( $portable_id ) && wp_is_uuid( $portable_id, 4 ) ? $portable_id : 'unmapped:' . $parent_id;
 	}
 
 	/**

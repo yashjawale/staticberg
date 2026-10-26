@@ -89,6 +89,7 @@ $original_attachment_bytes                   = '';
 $imported_page_id                            = 0;
 $new_page_id                                 = 0;
 $excluded_page_id                            = 0;
+$imported_parent_page_id                     = 0;
 $temporary_root                              = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
 $site_option_names                           = array(
 	'blogname',
@@ -384,6 +385,24 @@ try {
 	$removed_count   = $importer->remove_records( $exported_source, array( $removed_record_id ) );
 	staticberg_source_import_test_assert( 1 === $removed_count, 'The explicit source-removal operation did not delete one managed record.' );
 	staticberg_source_import_test_assert( null === get_post( $removed_post_id ), 'The explicit source-removal operation left its mapped WordPress record behind.' );
+	$parent_source                                     = $source;
+	$parent_record_id                                  = wp_generate_uuid4();
+	$parent_record                                     = $source['pages'][0];
+	$parent_record['metadata']['id']                   = $parent_record_id;
+	$parent_record['metadata']['slug']                 = 'staticberg-parent-' . strtolower( str_replace( '-', '', $parent_record_id ) );
+	$parent_record['metadata']['title']                = 'Portable parent page';
+	$parent_source['pages'][0]['metadata']['parentId'] = $parent_record_id;
+	$parent_source['pages'][]                          = $parent_record;
+	$page_templates                                    = get_page_templates();
+	if ( array() !== $page_templates ) {
+		$template_slug                                     = (string) reset( $page_templates );
+		$parent_source['pages'][0]['metadata']['template'] = $template_slug;
+	}
+	$importer->import( $parent_source, $media_source_root );
+	$imported_parent_page_id = ( new PortableIdMapper() )->find_post_id( $parent_record_id );
+	$relationship_child_id   = ( new PortableIdMapper() )->find_post_id( $record_id );
+	staticberg_source_import_test_assert( (int) get_post( $relationship_child_id )->post_parent === $imported_parent_page_id, 'Portable page parent UUID was not resolved after importing the complete page set.' );
+	staticberg_source_import_test_assert( get_page_template_slug( $relationship_child_id ) === ( $parent_source['pages'][0]['metadata']['template'] ?? '' ), 'Portable page template was not applied.' );
 
 	wp_update_post(
 		array(
@@ -414,6 +433,9 @@ try {
 	}
 	if ( is_int( $excluded_page_id ) && 0 < $excluded_page_id ) {
 		wp_delete_post( $excluded_page_id, true );
+	}
+	if ( 0 < $imported_parent_page_id ) {
+		wp_delete_post( $imported_parent_page_id, true );
 	}
 	$term_mapper = new PortableTermMapper();
 	foreach ( array(

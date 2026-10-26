@@ -58,6 +58,10 @@ final class PortableSourceImporter {
 		foreach ( $source['entities']['media'] ?? array() as $media ) {
 			$source_media_ids[ $media['id'] ] = true;
 		}
+		$source_page_ids = array();
+		foreach ( $source['pages'] as $page_record ) {
+			$source_page_ids[ $page_record['metadata']['id'] ] = true;
+		}
 
 		$mapper   = new PortableIdMapper();
 		$plan     = array();
@@ -71,7 +75,7 @@ final class PortableSourceImporter {
 					throw new \InvalidArgumentException( 'Portable content IDs must be unique across the source.' );
 				}
 				$seen_ids[ $id ] = true;
-				$this->assert_supported_record( $metadata, $source_media_ids );
+				$this->assert_supported_record( $metadata, $source_media_ids, $source_page_ids, $post_type );
 				$term_ids = $metadata['termIds'] ?? array();
 				foreach ( $term_ids as $term_id ) {
 					if ( ! isset( $source_term_ids[ $term_id ] ) ) {
@@ -156,7 +160,7 @@ final class PortableSourceImporter {
 				}
 				$media_importer->apply( $source['entities'], (string) realpath( $source_directory ), $media_state );
 			}
-			foreach ( $plan as $item ) {
+			foreach ( $plan as $plan_index => $item ) {
 				if ( 'local-only' === $item['action'] || 'unchanged' === $item['action'] ) {
 					++$summary['unchanged'];
 					continue;
@@ -184,13 +188,14 @@ final class PortableSourceImporter {
 							'post_type'  => $item['post_type'],
 						)
 					);
-					unset( $post_data['featured_media_id'] );
+					unset( $post_data['featured_media_id'], $post_data['parent_id'] );
 					$post_id = wp_insert_post( wp_slash( $post_data ), true );
 					if ( is_wp_error( $post_id ) || ! is_int( $post_id ) || $post_id < 1 ) {
 						$error = is_wp_error( $post_id ) ? ': ' . $post_id->get_error_message() : '.';
 						throw new \RuntimeException( 'WordPress could not create a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
 					}
-					$created[] = (int) $post_id;
+					$created[]                      = (int) $post_id;
+					$plan[ $plan_index ]['post_id'] = (int) $post_id;
 					( new PortableIdMapper() )->assign( (int) $post_id, $item['id'] );
 					( new PortableTermMapper() )->set_post_terms( (int) $post_id, $item['term_ids'], $taxonomy_state['term_map'] );
 					$this->set_featured_media( (int) $post_id, $item['featured_media_id'], $media_state['mappings'] );
@@ -215,7 +220,7 @@ final class PortableSourceImporter {
 					'thumbnail_id'    => (int) get_post_thumbnail_id( $item['post_id'] ),
 				);
 				$update_data                 = array_merge( $item['data'], array( 'ID' => $item['post_id'] ) );
-				unset( $update_data['featured_media_id'] );
+				unset( $update_data['featured_media_id'], $update_data['parent_id'] );
 				$updated_id = wp_update_post( wp_slash( $update_data ), true );
 				if ( is_wp_error( $updated_id ) || ! is_int( $updated_id ) || $updated_id < 1 ) {
 					$error = is_wp_error( $updated_id ) ? ': ' . $updated_id->get_error_message() : '.';
@@ -231,6 +236,7 @@ final class PortableSourceImporter {
 				++$summary['updated'];
 			}
 			$settings_sync->apply_import( $settings_plan );
+			$this->apply_page_relationships( $plan );
 			$global_styles_sync->apply( $global_styles_plan, $global_styles_created_id );
 			$block_templates_sync->apply( $block_templates_plan, $block_templates_state );
 			if ( '' === $identity && false === add_option( self::SOURCE_OPTION, $site_id, '', false ) ) {
@@ -257,8 +263,9 @@ final class PortableSourceImporter {
 			}
 			foreach ( $backups as $post_id => $backup ) {
 				$restore_data = array_merge( $backup['data'], array( 'ID' => $post_id ) );
-				unset( $restore_data['featured_media_id'] );
-				$restored = wp_update_post( wp_slash( $restore_data ), true );
+				unset( $restore_data['featured_media_id'], $restore_data['parent_id'] );
+				$restore_data['post_parent'] = $this->resolve_parent_id( $backup['data']['parent_id'] ?? '' );
+				$restored                    = wp_update_post( wp_slash( $restore_data ), true );
 				if ( is_wp_error( $restored ) || ! is_int( $restored ) || $restored < 1 ) {
 					$rollback_failed = true;
 				}
@@ -392,7 +399,8 @@ final class PortableSourceImporter {
 			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );
 		}
 		( new PortableSourceValidator() )->validate_site_configuration( $source['configuration'] );
-		$page_ids = array();
+		$page_ids     = array();
+		$page_parents = array();
 		foreach ( array( 'posts', 'pages' ) as $collection ) {
 			if ( ! isset( $source[ $collection ] ) || ! is_array( $source[ $collection ] ) || ! array_is_list( $source[ $collection ] ) ) {
 				throw new \InvalidArgumentException( 'A validated posts and pages collection is required for import.' );
@@ -404,7 +412,21 @@ final class PortableSourceImporter {
 				( new PortableContentDocument() )->serialize( $record['metadata'], $record['content'] );
 				if ( 'pages' === $collection ) {
 					$page_ids[ $record['metadata']['id'] ] = true;
+					if ( isset( $record['metadata']['parentId'] ) ) {
+						$page_parents[ $record['metadata']['id'] ] = $record['metadata']['parentId'];
+					}
 				}
+			}
+		}
+		foreach ( array_keys( $page_parents ) as $page_id ) {
+			$visited = array();
+			$current = $page_id;
+			while ( isset( $page_parents[ $current ] ) ) {
+				if ( isset( $visited[ $current ] ) ) {
+					throw new \InvalidArgumentException( 'Portable page parent references contain a cycle.' );
+				}
+				$visited[ $current ] = true;
+				$current             = $page_parents[ $current ];
 			}
 		}
 		foreach ( array( 'frontPageId', 'postsPageId' ) as $field ) {
@@ -432,19 +454,24 @@ final class PortableSourceImporter {
 	 *
 	 * @param array<string, mixed> $metadata Portable content metadata.
 	 * @param array<string, true>  $source_media_ids Stable IDs declared in the portable media collection.
+	 * @param array<string, true>  $source_page_ids Stable IDs declared by portable pages.
+	 * @param string               $post_type Current WordPress content type.
 	 * @throws \InvalidArgumentException When a source field is not yet supported by the adapter.
 	 */
-	private function assert_supported_record( array $metadata, array $source_media_ids ): void {
+	private function assert_supported_record( array $metadata, array $source_media_ids, array $source_page_ids, string $post_type ): void {
 		if ( sanitize_title( $metadata['slug'] ) !== $metadata['slug'] ) {
 			throw new \InvalidArgumentException( 'Import requires slugs that WordPress can preserve without normalization.' );
 		}
-		foreach ( array( 'parentId', 'template', 'authorIds' ) as $field ) {
-			if ( isset( $metadata[ $field ] ) && ! in_array( $field, array( 'authorIds', 'termIds' ), true ) ) {
-				throw new \InvalidArgumentException( sprintf( 'Import does not yet support content field "%s".', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed allowlist and is escaped by presentation adapters.
+		if ( isset( $metadata['parentId'] ) && ( 'page' !== $post_type || ! isset( $source_page_ids[ $metadata['parentId'] ] ) || $metadata['parentId'] === $metadata['id'] ) ) {
+			throw new \InvalidArgumentException( 'Page parentId must reference a different page in the portable source.' );
+		}
+		if ( isset( $metadata['template'] ) ) {
+			if ( 'page' !== $post_type || ! in_array( $metadata['template'], array_values( get_page_templates() ), true ) ) {
+				throw new \InvalidArgumentException( 'A portable page template must be available in the active WordPress theme.' );
 			}
-			if ( isset( $metadata[ $field ] ) && 'authorIds' === $field && array() !== $metadata[ $field ] ) {
-				throw new \InvalidArgumentException( sprintf( 'Import does not yet support non-empty content field "%s".', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed allowlist and is escaped by presentation adapters.
-			}
+		}
+		if ( isset( $metadata['authorIds'] ) && array() !== $metadata['authorIds'] ) {
+			throw new \InvalidArgumentException( 'Import does not yet support non-empty content field "authorIds".' );
 		}
 		if ( isset( $metadata['featuredMediaId'] ) && ! isset( $source_media_ids[ $metadata['featuredMediaId'] ] ) ) {
 			throw new \InvalidArgumentException( 'A content featuredMediaId reference is missing from portable media entities.' );
@@ -491,6 +518,8 @@ final class PortableSourceImporter {
 			'post_status'       => 'publish',
 			'post_title'        => $metadata['title'],
 			'featured_media_id' => $metadata['featuredMediaId'] ?? '',
+			'parent_id'         => $metadata['parentId'] ?? '',
+			'page_template'     => $metadata['template'] ?? '',
 		);
 		if ( isset( $metadata['modified'] ) ) {
 			$modified              = new \DateTimeImmutable( $metadata['modified'] );
@@ -520,6 +549,8 @@ final class PortableSourceImporter {
 			'post_title'        => $post->post_title,
 			'menu_order'        => (int) $post->menu_order,
 			'featured_media_id' => $this->portable_featured_media_id( $post->ID ),
+			'parent_id'         => $this->portable_parent_id( (int) $post->post_parent ),
+			'page_template'     => 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '',
 		);
 	}
 
@@ -542,6 +573,8 @@ final class PortableSourceImporter {
 			'menu_order'        => 0,
 			'term_ids'          => array(),
 			'featured_media_id' => '',
+			'parent_id'         => '',
+			'page_template'     => '',
 		);
 		foreach ( $fields as $field => $default ) {
 			$fields[ $field ] = $data[ $field ] ?? $default;
@@ -591,5 +624,70 @@ final class PortableSourceImporter {
 		}
 		$portable_id = get_post_meta( $attachment_id, '_staticberg_source_media_id', true );
 		return is_string( $portable_id ) && '' !== $portable_id ? $portable_id : 'unmapped:' . $attachment_id;
+	}
+
+	/**
+	 * Resolves a page's WordPress parent to its stable portable UUID.
+	 *
+	 * @param int $parent_id WordPress page ID.
+	 * @return string Portable parent UUID or empty when the page is top-level.
+	 */
+	private function portable_parent_id( int $parent_id ): string {
+		if ( 0 === $parent_id ) {
+			return '';
+		}
+		$portable_id = get_post_meta( $parent_id, '_staticberg_source_id', true );
+		return is_string( $portable_id ) && wp_is_uuid( $portable_id, 4 ) ? $portable_id : 'unmapped:' . $parent_id;
+	}
+
+	/**
+	 * Applies portable page-parent UUIDs after every source page has been mapped.
+	 *
+	 * @param list<array<string, mixed>> $plan Preflighted content import plan, including resolved post IDs.
+	 * @throws \RuntimeException When a parent mapping or WordPress update is unavailable.
+	 */
+	private function apply_page_relationships( array $plan ): void {
+		$mapper = new PortableIdMapper();
+		foreach ( $plan as $item ) {
+			if ( 'page' !== $item['post_type'] ) {
+				continue;
+			}
+			$parent_id = $this->resolve_parent_id( $item['data']['parent_id'] ?? '' );
+			if ( '' !== ( $item['data']['parent_id'] ?? '' ) && 0 === $parent_id ) {
+				throw new \RuntimeException( 'A portable page parent could not be mapped to WordPress.' );
+			}
+			$updated = wp_update_post(
+				array(
+					'ID'          => $item['post_id'],
+					'post_parent' => $parent_id,
+				),
+				true
+			);
+			if ( is_wp_error( $updated ) || (int) $updated !== $item['post_id'] ) {
+				throw new \RuntimeException( 'A portable page parent could not be applied.' );
+			}
+			$template = $item['data']['page_template'] ?? '';
+			if ( '' === $template ) {
+				delete_post_meta( $item['post_id'], '_wp_page_template' );
+			} else {
+				update_post_meta( $item['post_id'], '_wp_page_template', $template );
+			}
+		}
+	}
+
+	/**
+	 * Resolves one portable parent ID to a WordPress page ID.
+	 *
+	 * @param string $portable_id Parent UUID or empty string.
+	 * @return int WordPress page ID, or zero when no mapping exists.
+	 */
+	private function resolve_parent_id( string $portable_id ): int {
+		if ( '' === $portable_id ) {
+			return 0;
+		}
+		if ( ! wp_is_uuid( $portable_id, 4 ) ) {
+			return 0;
+		}
+		return ( new PortableIdMapper() )->find_post_id( $portable_id );
 	}
 }
