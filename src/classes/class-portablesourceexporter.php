@@ -20,10 +20,7 @@ final class PortableSourceExporter {
 	 * @throws \InvalidArgumentException When source identity, paths, or edit baselines conflict.
 	 */
 	public function export( string $source_directory, string $destination ): array {
-		$source = ( new PortableSourceReader() )->read( $source_directory );
-		if ( isset( $source['configuration']['site']['tagline'] ) || ! empty( $source['configuration']['site']['settings'] ) ) {
-			throw new \InvalidArgumentException( 'Export does not yet support optional tagline, routing, or pagination settings.' );
-		}
+		$source  = ( new PortableSourceReader() )->read( $source_directory );
 		$site_id = $source['configuration']['site']['id'];
 		if ( get_option( 'staticberg_source_identity', '' ) !== $site_id ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is not linked to the supplied portable source site.' );

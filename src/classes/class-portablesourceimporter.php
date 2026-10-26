@@ -300,9 +300,7 @@ final class PortableSourceImporter {
 			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );
 		}
 		( new PortableSourceValidator() )->validate_site_configuration( $source['configuration'] );
-		if ( isset( $source['configuration']['site']['tagline'] ) || ! empty( $source['configuration']['site']['settings'] ) ) {
-			throw new \InvalidArgumentException( 'Import does not yet support optional tagline, routing, or pagination settings.' );
-		}
+		$page_ids = array();
 		foreach ( array( 'posts', 'pages' ) as $collection ) {
 			if ( ! isset( $source[ $collection ] ) || ! is_array( $source[ $collection ] ) || ! array_is_list( $source[ $collection ] ) ) {
 				throw new \InvalidArgumentException( 'A validated posts and pages collection is required for import.' );
@@ -312,6 +310,15 @@ final class PortableSourceImporter {
 					throw new \InvalidArgumentException( 'Every imported content record must contain metadata and content only.' );
 				}
 				( new PortableContentDocument() )->serialize( $record['metadata'], $record['content'] );
+				if ( 'pages' === $collection ) {
+					$page_ids[ $record['metadata']['id'] ] = true;
+				}
+			}
+		}
+		foreach ( array( 'frontPageId', 'postsPageId' ) as $field ) {
+			$page_id = $source['configuration']['site']['settings'][ $field ] ?? null;
+			if ( null !== $page_id && ! isset( $page_ids[ $page_id ] ) ) {
+				throw new \InvalidArgumentException( sprintf( 'site.settings.%s references a page missing from the source.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is from a fixed schema allowlist.
 			}
 		}
 	}

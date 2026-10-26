@@ -48,35 +48,56 @@ function staticberg_source_import_test_remove_tree( string $path ): void {
 	rmdir( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove this test's isolated temporary root.
 }
 
-$source                                = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
-$source_id                             = wp_generate_uuid4();
-$record_id                             = wp_generate_uuid4();
-$record                                = $source['pages'][0];
-$record['metadata']['id']              = $record_id;
-$record['metadata']['slug']            = 'staticberg-import-' . strtolower( str_replace( '-', '', $record_id ) );
-$record['metadata']['title']           = 'Staticberg Import Integration';
-$source['configuration']['site']['id'] = $source_id;
-$source['pages']                       = array( $record );
-$media_id                              = wp_generate_uuid4();
-$source['entities']['media'][]         = array(
+$source                                      = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
+$source_id                                   = wp_generate_uuid4();
+$record_id                                   = wp_generate_uuid4();
+$record                                      = $source['pages'][0];
+$record['metadata']['id']                    = $record_id;
+$record['metadata']['slug']                  = 'staticberg-import-' . strtolower( str_replace( '-', '', $record_id ) );
+$record['metadata']['title']                 = 'Staticberg Import Integration';
+$source['configuration']['site']['id']       = $source_id;
+$source['configuration']['site']['tagline']  = 'Portable fixture tagline';
+$source['configuration']['site']['settings'] = array(
+	'permalinkStructure' => '/%postname%/',
+	'showOnFront'        => 'page',
+	'frontPageId'        => $record_id,
+	'postsPerPage'       => 12,
+);
+$source['pages']                             = array( $record );
+$media_id                                    = wp_generate_uuid4();
+$source['entities']['media'][]               = array(
 	'id'      => $media_id,
 	'path'    => 'images/import-fixture.png',
 	'altText' => 'Imported media fixture',
 	'caption' => 'Portable caption',
 );
-$record['metadata']['featuredMediaId'] = $media_id;
-$source['pages']                       = array( $record );
-$importer                              = new PortableSourceImporter();
-$imported_media_id                     = 0;
-$imported_page_id                      = 0;
-$new_page_id                           = 0;
-$excluded_page_id                      = 0;
-$temporary_root                        = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
-$original_site_options                 = array(
-	'blogname'        => get_option( 'blogname', '' ),
-	'WPLANG'          => get_option( 'WPLANG', '' ),
-	'timezone_string' => get_option( 'timezone_string', '' ),
+$record['metadata']['featuredMediaId']       = $media_id;
+$source['pages']                             = array( $record );
+$importer                                    = new PortableSourceImporter();
+$imported_media_id                           = 0;
+$imported_page_id                            = 0;
+$new_page_id                                 = 0;
+$excluded_page_id                            = 0;
+$temporary_root                              = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
+$site_option_names                           = array(
+	'blogname',
+	'WPLANG',
+	'timezone_string',
+	'blogdescription',
+	'permalink_structure',
+	'show_on_front',
+	'page_on',
+	'page_for_posts',
+	'posts_per_page',
 );
+
+$original_site_options = array();
+foreach ( $site_option_names as $option_name ) {
+	$original_site_options[ $option_name ] = array(
+		'exists' => null !== get_option( $option_name, null ),
+		'value'  => get_option( $option_name ),
+	);
+}
 wp_mkdir_p( $temporary_root );
 $media_source_root = $temporary_root . '/media-source';
 wp_mkdir_p( $media_source_root . '/public/images' );
@@ -111,6 +132,11 @@ try {
 	staticberg_source_import_test_assert( 'Staticberg portable fixture' === get_option( 'blogname' ), 'The imported portable site title was not applied.' );
 	staticberg_source_import_test_assert( 'en_US' === get_locale(), 'The imported portable language was not normalized to WordPress locale format.' );
 	staticberg_source_import_test_assert( 'UTC' === get_option( 'timezone_string' ), 'The imported portable timezone was not applied.' );
+	staticberg_source_import_test_assert( 'Portable fixture tagline' === get_option( 'blogdescription' ), 'The imported portable tagline was not applied.' );
+	staticberg_source_import_test_assert( '/%postname%/' === get_option( 'permalink_structure' ), 'The imported permalink structure was not applied.' );
+	staticberg_source_import_test_assert( 'page' === get_option( 'show_on_front' ), 'The imported front-page mode was not applied.' );
+	staticberg_source_import_test_assert( (int) get_option( 'page_on' ) === $imported_page_id, 'The portable front-page UUID was not resolved to its imported page.' );
+	staticberg_source_import_test_assert( 12 === (int) get_option( 'posts_per_page' ), 'The imported pagination setting was not applied.' );
 	$source['configuration']['site']['title'] = 'Incoming title update';
 	$settings_update                          = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $settings_update['unchanged'], 'A settings-only source update unexpectedly changed page content.' );
@@ -130,8 +156,18 @@ try {
 	);
 	staticberg_source_import_test_assert( array( $imported_media_id ) === array_map( 'intval', $reimported_media_ids ), 'Repeated source imports duplicated the portable media attachment.' );
 	update_option( 'blogname', 'Workspace title edit' );
+	update_option( 'permalink_structure', '/%category%/%postname%/' );
 	$local_settings = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $local_settings['unchanged'], 'A local-only site setting edit unexpectedly changed content.' );
+	$conflicting_settings                                   = $source;
+	$conflicting_settings['configuration']['site']['title'] = 'Conflicting source title';
+	$settings_conflict_detected                             = false;
+	try {
+		$importer->import( $conflicting_settings, $media_source_root );
+	} catch ( InvalidArgumentException $exception ) {
+		$settings_conflict_detected = str_contains( $exception->getMessage(), 'site settings have conflicting' );
+	}
+	staticberg_source_import_test_assert( $settings_conflict_detected, 'Divergent local and incoming site setting edits were not rejected.' );
 
 	$source['pages'][0]['metadata']['title'] = 'Updated by portable source';
 	$updated                                 = $importer->import( $source, $media_source_root );
@@ -202,6 +238,8 @@ try {
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
 	staticberg_source_import_test_assert( $media_id === $exported_source['pages'][0]['metadata']['featuredMediaId'], 'The exported page lost its portable featured-media reference.' );
 	staticberg_source_import_test_assert( 'Workspace title edit' === $exported_source['configuration']['site']['title'], 'The local-only site title was not merged into portable source.' );
+	staticberg_source_import_test_assert( '/%category%/%postname%/' === $exported_source['configuration']['site']['settings']['permalinkStructure'], 'The local permalink edit was not merged into portable source.' );
+	staticberg_source_import_test_assert( $record_id === $exported_source['configuration']['site']['settings']['frontPageId'], 'The exported front-page setting used a WordPress database ID instead of the portable page UUID.' );
 	staticberg_source_import_test_assert(
 		'Workspace category edit.' === $exported_source['entities']['categories'][0]['description'],
 		'An incoming taxonomy edit was not retained or a local taxonomy edit was not exported.'
@@ -257,8 +295,12 @@ try {
 	if ( 0 < $imported_media_id ) {
 		wp_delete_attachment( $imported_media_id, true );
 	}
-	foreach ( $original_site_options as $option_name => $option_value ) {
-		update_option( $option_name, $option_value );
+	foreach ( $original_site_options as $option_name => $option ) {
+		if ( $option['exists'] ) {
+			update_option( $option_name, $option['value'] );
+		} else {
+			delete_option( $option_name );
+		}
 	}
 	staticberg_source_import_test_remove_tree( $temporary_root );
 }
