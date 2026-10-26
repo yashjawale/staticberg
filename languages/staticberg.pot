@@ -8,14 +8,14 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-25T14:56:29+00:00\n"
+"POT-Creation-Date: 2026-10-26T17:52:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: staticberg\n"
 
 #. Plugin Name of the plugin
 #: staticberg.php
-#: src/classes/class-admin.php:33
+#: src/Admin/class-admin.php:37
 msgid "Staticberg"
 msgstr ""
 
@@ -24,59 +24,198 @@ msgstr ""
 msgid "Build static sites from WordPress."
 msgstr ""
 
-#: src/classes/class-admin.php:32
+#: src/Admin/class-admin.php:36
 #: build/admin/index.js:91
 msgid "Staticberg Export"
 msgstr ""
 
-#: src/classes/class-admin.php:100
-#: src/classes/class-admin.php:112
+#: src/Admin/class-admin.php:104
+#: src/Admin/class-admin.php:116
 msgid "You are not allowed to export this site."
 msgstr ""
 
-#: src/classes/class-admin.php:120
+#: src/Admin/class-admin.php:124
 msgid "Your security token has expired. Refresh the page and try again."
 msgstr ""
 
-#: src/classes/class-admin.php:238
+#: src/Admin/class-admin.php:242
 #: build/admin/index.js:44
 msgid "Enter a valid HTTP or HTTPS destination URL."
 msgstr ""
 
-#: src/classes/class-admin.php:239
+#: src/Admin/class-admin.php:243
 msgid "A temporary build location could not be created. Please try again."
 msgstr ""
 
-#: src/classes/class-admin.php:240
+#: src/Admin/class-admin.php:244
 msgid "The static export could not be built. Check that the homepage can be rendered, then try again."
 msgstr ""
 
-#: src/classes/class-admin.php:241
+#: src/Admin/class-admin.php:245
 msgid "A published route could not be rendered. Check that its URL loads successfully without authentication or redirects."
 msgstr ""
 
-#: src/classes/class-admin.php:242
+#: src/Admin/class-admin.php:246
 msgid "A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text."
 msgstr ""
 
-#: src/classes/class-admin.php:243
+#: src/Admin/class-admin.php:247
 msgid "A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible."
 msgstr ""
 
-#: src/classes/class-admin.php:244
+#: src/Admin/class-admin.php:248
 msgid "A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again."
 msgstr ""
 
-#: src/classes/class-admin.php:245
+#: src/Admin/class-admin.php:249
 msgid "A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again."
 msgstr ""
 
-#: src/classes/class-cli.php:53
+#: src/Cli/class-cli.php:79
+msgid "Install missing packages from this exact lock? Existing packages will not be replaced or activated; source-local themes are never installed."
+msgstr ""
+
+#. translators: %s: reason dependency installation failed.
+#: src/Cli/class-cli.php:85
+#, php-format
+msgid "Dependency installation failed: %s"
+msgstr ""
+
+#: src/Cli/class-cli.php:91
+msgid "All locked WordPress.org packages are already installed at the exact versions."
+msgstr ""
+
+#. translators: %s: comma-separated list of installed package identifiers.
+#: src/Cli/class-cli.php:95
+#, php-format
+msgid "Installed locked packages: %s"
+msgstr ""
+
+#. translators: %s: reason dependency lock resolution failed.
+#: src/Cli/class-cli.php:127
+#, php-format
+msgid "Dependency lock resolution failed: %s"
+msgstr ""
+
+#. translators: %s: details about why portable author mapping failed.
+#: src/Cli/class-cli.php:161
+#, php-format
+msgid "Portable author mapping failed: %s"
+msgstr ""
+
+#: src/Cli/class-cli.php:166
+msgid "Portable author mapped to the existing WordPress user."
+msgstr ""
+
+#: src/Cli/class-cli.php:192
+msgid "Both --source and one or more --ids are required."
+msgstr ""
+
+#: src/Cli/class-cli.php:195
+msgid "This permanently deletes selected managed WordPress content. Continue?"
+msgstr ""
+
+#. translators: %s: source removal error details.
+#: src/Cli/class-cli.php:212
+#, php-format
+msgid "Portable source removal failed: %s"
+msgstr ""
+
+#. translators: %d: number of removed records.
+#: src/Cli/class-cli.php:226
+#, php-format
+msgid "Permanently removed %d managed record."
+msgid_plural "Permanently removed %d managed records."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Cli/class-cli.php:255
+msgid "The --source path is required."
+msgstr ""
+
+#: src/Cli/class-cli.php:259
+msgid "This replaces locally edited content only where a stable portable ID is already mapped. Unrelated content is never replaced. Continue?"
+msgstr ""
+
+#. translators: %s: source import error details.
+#: src/Cli/class-cli.php:280
+#, php-format
+msgid "Portable source import failed: %s"
+msgstr ""
+
+#. translators: 1: created count, 2: updated count, 3: unchanged count.
+#: src/Cli/class-cli.php:294
+#, php-format
+msgid "Source import complete: %1$d created, %2$d updated, %3$d unchanged."
+msgstr ""
+
+#: src/Cli/class-cli.php:325
+msgid "Both --source and --output are required."
+msgstr ""
+
+#. translators: %s: source export error details.
+#: src/Cli/class-cli.php:345
+#, php-format
+msgid "Portable source export failed: %s"
+msgstr ""
+
+#. translators: 1: created count, 2: updated count, 3: unchanged count.
+#: src/Cli/class-cli.php:359
+#, php-format
+msgid "Source export complete: %1$d added, %2$d updated, %3$d unchanged."
+msgstr ""
+
+#: src/Cli/class-cli.php:385
+#: src/Cli/class-cli.php:456
+msgid "Provide one or more comma-separated post IDs using --ids."
+msgstr ""
+
+#: src/Cli/class-cli.php:389
+msgid "Import a portable source before adopting existing content."
+msgstr ""
+
+#. translators: %s: adoption error details.
+#: src/Cli/class-cli.php:401
+#, php-format
+msgid "Content adoption failed: %s"
+msgstr ""
+
+#. translators: %d: number of adopted posts/pages.
+#: src/Cli/class-cli.php:411
+#, php-format
+msgid "Adopted %d published item."
+msgid_plural "Adopted %d published items."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: content export-control error details.
+#: src/Cli/class-cli.php:468
+#, php-format
+msgid "The source export setting could not be changed: %s"
+msgstr ""
+
+#. translators: %d: number of posts/pages excluded from source export.
+#: src/Cli/class-cli.php:477
+#, php-format
+msgid "Excluded %d item from source export."
+msgid_plural "Excluded %d items from source export."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of posts/pages included in source export.
+#: src/Cli/class-cli.php:480
+#, php-format
+msgid "Included %d item in source export."
+msgid_plural "Included %d items in source export."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Cli/class-cli.php:534
 msgid "Both --destination and --output are required."
 msgstr ""
 
 #. translators: 1: number of routes, 2: output directory.
-#: src/classes/class-cli.php:66
+#: src/Cli/class-cli.php:547
 #, php-format
 msgid "Exported %1$d routes to %2$s."
 msgstr ""
