@@ -15,11 +15,11 @@ final class PortableEntityDocument {
 	 * Validates version-one shared categories and tags.
 	 *
 	 * @param array<string, mixed> $entities Decoded entities document.
-	 * @return array{formatVersion: int, categories: list<array<string, mixed>>, tags: list<array<string, mixed>>} Normalized entity data.
+	 * @return array{formatVersion: int, categories: list<array<string, mixed>>, tags: list<array<string, mixed>>, media: list<array<string, mixed>>} Normalized entity data.
 	 * @throws \InvalidArgumentException When fields, IDs, references, or slugs are invalid.
 	 */
 	public function validate( array $entities ): array {
-		$this->assert_keys( $entities, array( 'formatVersion', 'categories', 'tags' ), 'entities.json' );
+		$this->assert_keys( $entities, array( 'formatVersion', 'categories', 'tags', 'media' ), 'entities.json' );
 		if ( 1 !== ( $entities['formatVersion'] ?? null ) ) {
 			throw new \InvalidArgumentException( 'entities.json must declare formatVersion 1.' );
 		}
@@ -28,6 +28,7 @@ final class PortableEntityDocument {
 			'formatVersion' => 1,
 			'categories'    => array(),
 			'tags'          => array(),
+			'media'         => array(),
 		);
 		$ids        = array();
 		$slugs      = array(
@@ -85,12 +86,70 @@ final class PortableEntityDocument {
 			);
 		}
 
+		$media = $entities['media'] ?? array();
+		if ( ! is_array( $media ) || ! array_is_list( $media ) ) {
+			throw new \InvalidArgumentException( 'The media entity collection must be a list.' );
+		}
+		$media_paths = array();
+		foreach ( $media as $record ) {
+			if ( ! is_array( $record ) || array_is_list( $record ) ) {
+				throw new \InvalidArgumentException( 'Each portable media entity must be a JSON object.' );
+			}
+			$this->assert_keys( $record, array( 'id', 'path', 'altText', 'caption', 'description' ), 'media entity' );
+			foreach ( array( 'id', 'path' ) as $required ) {
+				if ( ! isset( $record[ $required ] ) || ! is_string( $record[ $required ] ) || '' === trim( $record[ $required ] ) ) {
+					throw new \InvalidArgumentException( sprintf( 'Media field "%s" must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is fixed by the media schema.
+				}
+			}
+			if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $record['id'] ) ) {
+				throw new \InvalidArgumentException( 'Portable media IDs must be UUID version 4 values.' );
+			}
+			$this->assert_public_path( $record['path'] );
+			$path_key = strtolower( $record['path'] );
+			if ( isset( $ids[ $record['id'] ] ) || isset( $media_paths[ $path_key ] ) ) {
+				throw new \InvalidArgumentException( 'Portable entity IDs and media paths must be unique.' );
+			}
+			$ids[ $record['id'] ]     = 'media';
+			$media_paths[ $path_key ] = true;
+			$normalized_record        = array(
+				'id'   => $record['id'],
+				'path' => $record['path'],
+			);
+			foreach ( array( 'altText', 'caption', 'description' ) as $field ) {
+				if ( isset( $record[ $field ] ) ) {
+					if ( ! is_string( $record[ $field ] ) ) {
+						throw new \InvalidArgumentException( sprintf( 'Media field "%s" must be a string.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is fixed by the media schema.
+					}
+					$normalized_record[ $field ] = $record[ $field ];
+				}
+			}
+			$normalized['media'][] = $normalized_record;
+		}
+		usort( $normalized['media'], static fn( array $left, array $right ): int => strcmp( $left['path'], $right['path'] ) );
+
 		$this->validate_category_hierarchy( $normalized['categories'] );
-		if ( array() === $normalized['categories'] && array() === $normalized['tags'] ) {
+		if ( array() === $normalized['categories'] && array() === $normalized['tags'] && array() === $normalized['media'] ) {
 			throw new \InvalidArgumentException( 'entities.json must contain at least one supported entity.' );
 		}
 
 		return $normalized;
+	}
+
+	/**
+	 * Ensures media paths remain beneath the source public directory.
+	 *
+	 * @param string $path Relative path beneath public/.
+	 * @throws \InvalidArgumentException When path components are unsafe.
+	 */
+	private function assert_public_path( string $path ): void {
+		if ( str_starts_with( $path, '/' ) || str_contains( $path, '\\' ) || preg_match( '#[^A-Za-z0-9._/-]#', $path ) ) {
+			throw new \InvalidArgumentException( 'Portable media paths must be safe relative paths beneath public/.' );
+		}
+		foreach ( explode( '/', $path ) as $segment ) {
+			if ( '' === $segment || '.' === $segment || '..' === $segment ) {
+				throw new \InvalidArgumentException( 'Portable media paths cannot contain empty or traversal segments.' );
+			}
+		}
 	}
 
 	/**
@@ -101,9 +160,15 @@ final class PortableEntityDocument {
 	 * @throws \InvalidArgumentException When entity records are invalid.
 	 */
 	public function serialize( array $entities ): string {
-		$validated = $this->validate( $entities );
+		$validated  = $this->validate( $entities );
+		$serialized = array( 'formatVersion' => 1 );
+		foreach ( array( 'categories', 'tags', 'media' ) as $collection ) {
+			if ( array() !== $validated[ $collection ] ) {
+				$serialized[ $collection ] = $validated[ $collection ];
+			}
+		}
 		try {
-			$encoded = json_encode( $validated, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Use native JSON serialization so source parsing tests run without bootstrapping WordPress.
+			$encoded = json_encode( $serialized, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Use native JSON serialization so source parsing tests run without bootstrapping WordPress.
 		} catch ( \JsonException $exception ) {
 			throw new \InvalidArgumentException( 'Portable entities could not be encoded as JSON.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve JSON encoding details internally; source diagnostics escape messages at presentation boundaries.
 		}

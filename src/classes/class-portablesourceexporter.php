@@ -90,10 +90,11 @@ final class PortableSourceExporter {
 		}
 		$this->merge_local_term_edits( $source );
 
-		$local_theme = isset( $source['configuration']['theme']['path'] )
+		$local_theme      = isset( $source['configuration']['theme']['path'] )
 			? rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
 			: null;
-		( new PortableSourceWriter() )->write( $destination, $source, $local_theme );
+		$public_directory = rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'public';
+		( new PortableSourceWriter() )->write( $destination, $source, $local_theme, is_dir( $public_directory ) ? $public_directory : null );
 		return $summary;
 	}
 

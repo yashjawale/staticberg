@@ -126,4 +126,33 @@ final class PortableSourceWriterTest extends TestCase {
 			$this->assertDirectoryDoesNotExist( $destination );
 		}
 	}
+
+	/**
+	 * Copies referenced public media files and validates their stable metadata references.
+	 */
+	public function test_round_trips_public_media_and_metadata(): void {
+		$fixture_root = dirname( __DIR__ ) . '/fixtures/source';
+		$source       = ( new PortableSourceReader() )->read( $fixture_root );
+		$public_root  = $this->temporary_root . '/input-public';
+		mkdir( $public_root . '/images', 0755, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create test-owned public fixture files.
+		file_put_contents( $public_root . '/images/portable.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a small local fixture asset for source round-trip tests.
+		$media_id                    = '44444444-4444-4444-8444-444444444444';
+		$source['entities']['media'] = array(
+			array(
+				'id'      => $media_id,
+				'path'    => 'images/portable.svg',
+				'altText' => 'Portable image',
+				'caption' => 'A source-local SVG.',
+			),
+		);
+		$source['pages'][0]['metadata']['featuredMediaId'] = $media_id;
+		$destination                                       = $this->temporary_root . '/source-with-media';
+
+		( new PortableSourceWriter() )->write( $destination, $source, $fixture_root . '/themes/reference-theme', $public_root );
+
+		$round_trip = ( new PortableSourceReader() )->read( $destination );
+		$this->assertSame( $source['entities']['media'][0], $round_trip['entities']['media'][0] );
+		$this->assertSame( $media_id, $round_trip['pages'][0]['metadata']['featuredMediaId'] );
+		$this->assertSame( '<svg xmlns="http://www.w3.org/2000/svg"></svg>', file_get_contents( $destination . '/public/images/portable.svg' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned local source fixture, not a remote URL.
+	}
 }

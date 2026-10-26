@@ -52,19 +52,20 @@ final class PortableSourceArchive {
 			throw new \InvalidArgumentException( 'The portable source archive parent must be a writable directory.' );
 		}
 
-		$archive_path = $parent . DIRECTORY_SEPARATOR . basename( $archive_path );
-		$source_copy  = $parent . DIRECTORY_SEPARATOR . '.staticberg-archive-tree-' . bin2hex( random_bytes( 12 ) );
-		$archive_temp = $parent . DIRECTORY_SEPARATOR . '.staticberg-archive-' . bin2hex( random_bytes( 12 ) ) . '.zip';
-		$source       = ( new PortableSourceReader() )->read( $source_directory );
-		$local_theme  = isset( $source['configuration']['theme']['path'] )
+		$archive_path     = $parent . DIRECTORY_SEPARATOR . basename( $archive_path );
+		$source_copy      = $parent . DIRECTORY_SEPARATOR . '.staticberg-archive-tree-' . bin2hex( random_bytes( 12 ) );
+		$archive_temp     = $parent . DIRECTORY_SEPARATOR . '.staticberg-archive-' . bin2hex( random_bytes( 12 ) ) . '.zip';
+		$source           = ( new PortableSourceReader() )->read( $source_directory );
+		$local_theme      = isset( $source['configuration']['theme']['path'] )
 			? rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
 			: null;
-		$published    = false;
-		$archive      = null;
-		$archive_open = false;
+		$public_directory = rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'public';
+		$published        = false;
+		$archive          = null;
+		$archive_open     = false;
 
 		try {
-			( new PortableSourceWriter() )->write( $source_copy, $source, $local_theme );
+			( new PortableSourceWriter() )->write( $source_copy, $source, $local_theme, is_dir( $public_directory ) ? $public_directory : null );
 			$archive = new \ZipArchive();
 			if ( true !== $archive->open( $archive_temp, \ZipArchive::CREATE | \ZipArchive::EXCL ) ) {
 				throw new \RuntimeException( 'A temporary portable source ZIP could not be opened.' );
@@ -285,7 +286,7 @@ final class PortableSourceArchive {
 		$theme_path = $configuration['theme']['path'] ?? '';
 		foreach ( $entries as $entry ) {
 			$name = $entry['name'];
-			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json' ), true ) ) {
+			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json' ), true ) || ( ! $entry['directory'] && str_starts_with( $name, 'public/' ) ) ) {
 				continue;
 			}
 			if ( ! $entry['directory'] && preg_match( '#^content/(?:posts|pages)/[^/]+\.html$#', $name ) ) {
@@ -309,7 +310,7 @@ final class PortableSourceArchive {
 	 * @return bool Whether the directory is needed for supported source entries.
 	 */
 	private function is_parent_directory_of_supported_path( string $directory, string $theme_path ): bool {
-		$prefixes = array( '.staticberg', 'content', 'content/posts', 'content/pages' );
+		$prefixes = array( '.staticberg', 'content', 'content/posts', 'content/pages', 'public' );
 		if ( '' !== $theme_path ) {
 			$segments = explode( '/', $theme_path );
 			foreach ( $segments as $index => $segment ) {

@@ -54,7 +54,7 @@ final class PortableSourceReader {
 			}
 			$source['entities'] = ( new PortableEntityDocument() )->validate( $entities );
 		}
-		$this->validate_entity_references( $source );
+		$this->validate_entity_references( $root, $source );
 
 		return $source;
 	}
@@ -62,14 +62,25 @@ final class PortableSourceReader {
 	/**
 	 * Rejects dangling frontmatter term IDs instead of preserving unresolved references.
 	 *
+	 * @param string               $source_root Canonical source directory.
 	 * @param array<string, mixed> $source Parsed source snapshot.
 	 * @throws \InvalidArgumentException When a content term reference has no shared entity.
 	 */
-	private function validate_entity_references( array $source ): void {
+	private function validate_entity_references( string $source_root, array $source ): void {
 		$term_ids = array();
 		foreach ( array( 'categories', 'tags' ) as $collection ) {
 			foreach ( $source['entities'][ $collection ] ?? array() as $entity ) {
 				$term_ids[ $entity['id'] ] = true;
+			}
+		}
+		$media_ids = array();
+		foreach ( $source['entities']['media'] ?? array() as $media ) {
+			$media_ids[ $media['id'] ] = true;
+			$media_path                = $source_root . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $media['path'] );
+			$real_path                 = realpath( $media_path );
+			$public_root               = realpath( $source_root . DIRECTORY_SEPARATOR . 'public' );
+			if ( false === $public_root || false === $real_path || ! is_file( $real_path ) || ! str_starts_with( $real_path, rtrim( $public_root, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR ) ) {
+				throw new \InvalidArgumentException( sprintf( 'Portable media file "%s" is missing or escapes public/.', $media['path'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The path is validated source metadata and diagnostic adapters escape output.
 			}
 		}
 		foreach ( array( 'posts', 'pages' ) as $collection ) {
@@ -78,6 +89,10 @@ final class PortableSourceReader {
 					if ( ! isset( $term_ids[ $term_id ] ) ) {
 						throw new \InvalidArgumentException( sprintf( 'Content "%s" references a term ID that is missing from entities.json.', $record['metadata']['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated source data and diagnostic adapters escape output.
 					}
+				}
+				$featured_media_id = $record['metadata']['featuredMediaId'] ?? null;
+				if ( null !== $featured_media_id && ! isset( $media_ids[ $featured_media_id ] ) ) {
+					throw new \InvalidArgumentException( sprintf( 'Content "%s" references a featured media ID that is missing from entities.json.', $record['metadata']['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated source data; diagnostic adapters escape output.
 				}
 			}
 		}
@@ -133,10 +148,10 @@ final class PortableSourceReader {
 	}
 
 	/**
-	 * Prevents unsupported public assets from being silently dropped during source export.
+	 * Validates all public assets and refuses links or special files.
 	 *
 	 * @param string $source_root Canonical portable source root.
-	 * @throws \InvalidArgumentException When public assets are present before media support is implemented.
+	 * @throws \InvalidArgumentException When public paths contain links or special files.
 	 */
 	private function validate_public_root( string $source_root ): void {
 		$public_directory = $source_root . DIRECTORY_SEPARATOR . 'public';
@@ -147,9 +162,14 @@ final class PortableSourceReader {
 			throw new \InvalidArgumentException( 'public must be a readable directory without symlinks.' );
 		}
 		try {
-			$entries = new \FilesystemIterator( $public_directory, \FilesystemIterator::SKIP_DOTS );
-			if ( $entries->valid() ) {
-				throw new \InvalidArgumentException( 'Public assets are not supported by this source reader yet.' );
+			$entries = new \RecursiveIteratorIterator(
+				new \RecursiveDirectoryIterator( $public_directory, \FilesystemIterator::SKIP_DOTS ),
+				\RecursiveIteratorIterator::SELF_FIRST
+			);
+			foreach ( $entries as $entry ) {
+				if ( $entry->isLink() || ( ! $entry->isDir() && ! $entry->isFile() ) ) {
+					throw new \InvalidArgumentException( 'The public directory cannot contain symlinks or special files.' );
+				}
 			}
 		} catch ( \UnexpectedValueException $exception ) {
 			throw new \InvalidArgumentException( 'The public directory could not be enumerated.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve filesystem failure internally; source diagnostics escape messages at presentation boundaries.

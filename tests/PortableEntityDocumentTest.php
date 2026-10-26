@@ -71,7 +71,50 @@ final class PortableEntityDocumentTest extends TestCase {
 		$document = new PortableEntityDocument();
 		$encoded  = $document->serialize( $entities );
 		$this->assertLessThan( strpos( $encoded, 'zulu' ), strpos( $encoded, 'alpha' ) );
+		$this->assertStringNotContainsString( '"categories"', $encoded );
+		$this->assertStringNotContainsString( '"media"', $encoded );
 		$this->assertSame( 'Alpha', $document->validate( json_decode( $encoded, true, 512, JSON_THROW_ON_ERROR ) )['tags'][0]['name'] );
+	}
+
+	/**
+	 * Rejects unsafe public paths and duplicate media file references.
+	 *
+	 * @dataProvider invalid_media_entities
+	 * @param array<string, mixed> $entities Invalid media entity document.
+	 */
+	#[DataProvider( 'invalid_media_entities' )]
+	public function test_rejects_unsafe_media_records( array $entities ): void {
+		$this->expectException( \InvalidArgumentException::class );
+		( new PortableEntityDocument() )->validate( $entities );
+	}
+
+	/**
+	 * Supplies unsafe media entity documents.
+	 *
+	 * @return array<string, array{array<string, mixed>}> Invalid media documents.
+	 */
+	public static function invalid_media_entities(): array {
+		$media = array(
+			'id'   => '11111111-1111-4111-8111-111111111111',
+			'path' => 'images/photo.webp',
+		);
+		return array(
+			'parent traversal' => array(
+				array(
+					'formatVersion' => 1,
+					'media'         => array( array_merge( $media, array( 'path' => '../private.jpg' ) ) ),
+				),
+			),
+			'duplicate paths'  => array(
+				array(
+					'formatVersion' => 1,
+					'media'         => array(
+						$media,
+						array_merge( $media, array( 'id' => '22222222-2222-4222-8222-222222222222' ) ),
+					),
+				),
+			),
+		);
 	}
 
 	/**

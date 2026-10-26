@@ -17,10 +17,11 @@ final class PortableSourceWriter {
 	 * @param string               $destination           New source directory path.
 	 * @param array<string, mixed> $source                Validated portable source snapshot.
 	 * @param string|null          $local_theme_directory Directory containing the source-local theme, when configured.
+	 * @param string|null          $public_directory Directory containing the source's public assets.
 	 * @throws \InvalidArgumentException When source data, destination, or local theme is invalid.
 	 * @throws \RuntimeException When staging or publishing fails.
 	 */
-	public function write( string $destination, array $source, ?string $local_theme_directory = null ): void {
+	public function write( string $destination, array $source, ?string $local_theme_directory = null, ?string $public_directory = null ): void {
 		$this->assert_snapshot( $source );
 		$validator = new PortableSourceValidator();
 		$validator->validate_site_configuration( $source['configuration'] );
@@ -31,6 +32,13 @@ final class PortableSourceWriter {
 		}
 		if ( ! $has_local_theme && null !== $local_theme_directory ) {
 			throw new \InvalidArgumentException( 'A local theme directory must be provided exactly when theme.path is configured.' );
+		}
+		$has_media = isset( $source['entities']['media'] ) && array() !== $source['entities']['media'];
+		if ( $has_media && null === $public_directory ) {
+			throw new \InvalidArgumentException( 'A public asset directory is required when portable media is configured.' );
+		}
+		if ( ! $has_media && null !== $public_directory && ! is_dir( $public_directory ) ) {
+			throw new \InvalidArgumentException( 'The public asset directory does not exist.' );
 		}
 		if ( file_exists( $destination ) || is_link( $destination ) || '' === basename( $destination ) ) {
 			throw new \InvalidArgumentException( 'The portable source destination must be a new directory.' );
@@ -78,6 +86,9 @@ final class PortableSourceWriter {
 					$staging . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
 				);
 			}
+			if ( null !== $public_directory && is_dir( $public_directory ) ) {
+				$this->copy_public_directory( $public_directory, $staging . DIRECTORY_SEPARATOR . 'public' );
+			}
 
 			( new PortableSourceReader() )->read( $staging );
 			if ( file_exists( $destination ) || is_link( $destination ) || ! rename( $staging, $destination ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Publish the validated staging tree atomically on the same filesystem.
@@ -87,6 +98,49 @@ final class PortableSourceWriter {
 		} finally {
 			if ( ! $published ) {
 				$this->remove_tree( $staging );
+			}
+		}
+	}
+
+	/**
+	 * Copies public source assets while refusing links and special files.
+	 *
+	 * @param string $source_directory Existing public directory.
+	 * @param string $destination_directory Public directory beneath staging.
+	 * @throws \InvalidArgumentException When the public tree contains unsafe entries.
+	 * @throws \RuntimeException When a public asset cannot be copied.
+	 */
+	private function copy_public_directory( string $source_directory, string $destination_directory ): void {
+		$source_root = realpath( $source_directory );
+		if ( false === $source_root || ! is_dir( $source_root ) || is_link( $source_directory ) ) {
+			throw new \InvalidArgumentException( 'The public asset directory is missing or is a symlink.' );
+		}
+		if ( ! mkdir( $destination_directory, 0755, true ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Create public assets beneath the writer's private staging tree.
+			throw new \RuntimeException( 'The public asset destination could not be created.' );
+		}
+		$prefix   = rtrim( $source_root, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR;
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $source_root, \FilesystemIterator::SKIP_DOTS ),
+			\RecursiveIteratorIterator::SELF_FIRST
+		);
+		foreach ( $iterator as $entry ) {
+			if ( $entry->isLink() || ( ! $entry->isDir() && ! $entry->isFile() ) ) {
+				throw new \InvalidArgumentException( 'The public asset tree cannot contain symlinks or special files.' );
+			}
+			$source_path = $entry->getRealPath();
+			if ( false === $source_path || ! str_starts_with( $source_path, $prefix ) ) {
+				throw new \InvalidArgumentException( 'A public asset escapes its source directory.' );
+			}
+			$relative_path = substr( $source_path, strlen( $prefix ) );
+			$target_path   = $destination_directory . DIRECTORY_SEPARATOR . $relative_path;
+			if ( $entry->isDir() ) {
+				if ( ! mkdir( $target_path, 0755, true ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Recreate safe public asset directories beneath private staging.
+					throw new \RuntimeException( 'A public asset subdirectory could not be created.' );
+				}
+				continue;
+			}
+			if ( ! copy( $source_path, $target_path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Copy only user-selected local public source assets into staging.
+				throw new \RuntimeException( 'A public asset file could not be copied.' );
 			}
 		}
 	}
