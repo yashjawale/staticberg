@@ -26,10 +26,10 @@ final class PortableDependencyResolver {
 		}
 		$theme_config = $configuration['theme'] ?? array();
 		$theme        = wp_get_theme();
+		$git_commit   = null;
 		if ( isset( $theme_config['repository'] ) ) {
-			throw new \InvalidArgumentException( 'Git theme dependencies require an externally resolved commit lock; this command does not guess a Git commit.' );
-		}
-		if ( isset( $theme_config['slug'] ) && $theme->get_stylesheet() !== $theme_config['slug'] ) {
+			$git_commit = ( new GitHubThemeDependency() )->resolve_commit( $theme_config['repository'], $theme_config['ref'] );
+		} elseif ( isset( $theme_config['slug'] ) && $theme->get_stylesheet() !== $theme_config['slug'] ) {
 			throw new \InvalidArgumentException( 'Activate the declared WordPress.org theme before resolving the dependency lock.' );
 		}
 		if ( ! $theme->exists() || '' === (string) $theme->get( 'Version' ) ) {
@@ -71,6 +71,9 @@ final class PortableDependencyResolver {
 			),
 			'plugins'           => $locked_plugins,
 		);
+		if ( null !== $git_commit ) {
+			$lock['theme']['commit'] = $git_commit;
+		}
 		return ( new PortableDependencyLock() )->validate( $lock );
 	}
 

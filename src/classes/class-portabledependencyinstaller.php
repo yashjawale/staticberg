@@ -24,14 +24,15 @@ final class PortableDependencyInstaller {
 	public function install_missing( array $configuration, array $lock, string $build_environment ): array {
 		$lock = ( new PortableDependencyLock() )->validate( $lock );
 		$this->assert_environment( $lock, $build_environment );
-		$theme_request = $configuration['theme'] ?? array();
-		if ( isset( $theme_request['repository'] ) ) {
-			throw new \InvalidArgumentException( 'Git theme installation is not automated; install the locked commit with the repository-specific workflow.' );
+		$theme_request   = $configuration['theme'] ?? array();
+		$is_github_theme = isset( $theme_request['repository'] );
+		if ( $is_github_theme && ( ! isset( $lock['theme']['commit'] ) || ! preg_match( '/^[0-9a-f]{40}$/', $lock['theme']['commit'] ) ) ) {
+			throw new \InvalidArgumentException( 'A GitHub theme requires a full locked commit SHA; run source resolve before installing.' );
 		}
-		if ( isset( $theme_request['slug'] ) && ! isset( $lock['theme'] ) ) {
+		if ( ! $is_github_theme && isset( $theme_request['slug'] ) && ! isset( $lock['theme'] ) ) {
 			throw new \InvalidArgumentException( 'The WordPress.org theme is missing from dependencies.lock.json.' );
 		}
-		if ( isset( $theme_request['slug'], $lock['theme']['slug'] ) && $theme_request['slug'] !== $lock['theme']['slug'] ) {
+		if ( ! $is_github_theme && isset( $theme_request['slug'], $lock['theme']['slug'] ) && $theme_request['slug'] !== $lock['theme']['slug'] ) {
 			throw new \InvalidArgumentException( 'The locked theme does not match the source theme declaration.' );
 		}
 		if ( ! function_exists( 'get_plugins' ) ) {
@@ -58,7 +59,25 @@ final class PortableDependencyInstaller {
 				'url'     => $this->package_url( 'plugin', $plugin['slug'], $plugin['version'] ),
 			);
 		}
-		if ( isset( $theme_request['slug'] ) ) {
+		if ( $is_github_theme ) {
+			$theme_lock = $lock['theme'] ?? array();
+			if ( ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', (string) ( $theme_lock['slug'] ?? '' ) ) || ! isset( $theme_lock['version'] ) ) {
+				throw new \InvalidArgumentException( 'The GitHub theme lock requires the installed theme slug and exact version.' );
+			}
+			$themes = wp_get_themes();
+			if ( isset( $themes[ $theme_lock['slug'] ] ) ) {
+				if ( $theme_lock['version'] !== (string) $themes[ $theme_lock['slug'] ]->get( 'Version' ) ) {
+					throw new \InvalidArgumentException( 'The GitHub theme slug is already installed at a different version; it will not be replaced.' );
+				}
+			} else {
+				$packages[] = array(
+					'type'    => 'github-theme',
+					'slug'    => $theme_lock['slug'],
+					'version' => $theme_lock['version'],
+					'commit'  => $theme_lock['commit'],
+				);
+			}
+		} elseif ( isset( $theme_request['slug'] ) ) {
 			$theme_lock = $lock['theme'];
 			$themes     = wp_get_themes();
 			if ( isset( $themes[ $theme_lock['slug'] ] ) ) {
@@ -83,6 +102,9 @@ final class PortableDependencyInstaller {
 		$downloads = array();
 		try {
 			foreach ( $packages as $package ) {
+				if ( 'github-theme' === $package['type'] ) {
+					continue;
+				}
 				$download = download_url( $package['url'], 60 );
 				if ( is_wp_error( $download ) ) {
 					throw new \RuntimeException( 'A locked WordPress.org package could not be downloaded: ' . $download->get_error_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Internal download diagnostic is escaped at WP-CLI boundary.
@@ -114,6 +136,13 @@ final class PortableDependencyInstaller {
 				}
 				$installed[] = $download['type'] . ':' . $download['slug'] . '@' . $download['version'];
 			}
+			foreach ( $packages as $package ) {
+				if ( 'github-theme' !== $package['type'] ) {
+					continue;
+				}
+				$this->install_github_theme( $theme_request, $package );
+				$installed[] = 'github-theme:' . $package['slug'] . '@' . $package['commit'];
+			}
 		} finally {
 			foreach ( $downloads as $download ) {
 				if ( is_file( $download['file'] ) ) {
@@ -122,6 +151,164 @@ final class PortableDependencyInstaller {
 			}
 		}
 		return $installed;
+	}
+
+	/**
+	 * Stages a locked GitHub theme commit into a new, validated theme directory.
+	 *
+	 * @param array<string, mixed>  $request Portable theme declaration.
+	 * @param array<string, string> $package Resolved theme lock entry.
+	 * @throws \RuntimeException When archive or filesystem processing fails.
+	 * @throws \Throwable When an unexpected processing exception is rethrown after cleanup.
+	 */
+	private function install_github_theme( array $request, array $package ): void {
+		$github = new GitHubThemeDependency();
+		$file   = download_url( $github->archive_url( (string) $request['repository'], $package['commit'] ), 120 );
+		if ( is_wp_error( $file ) ) {
+			throw new \RuntimeException( 'The locked GitHub theme archive could not be downloaded.' );
+		}
+		$temporary = wp_tempnam( 'staticberg-github-theme-' );
+		if ( ! is_string( $temporary ) ) {
+			wp_delete_file( $file );
+			throw new \RuntimeException( 'A temporary location for GitHub theme validation could not be created.' );
+		}
+		wp_delete_file( $temporary );
+		if ( ! wp_mkdir_p( $temporary ) ) {
+			wp_delete_file( $file );
+			throw new \RuntimeException( 'A temporary directory for GitHub theme validation could not be created.' );
+		}
+		$destination = trailingslashit( get_theme_root() ) . $package['slug'];
+		$created     = false;
+		try {
+			$this->extract_github_theme( $file, $temporary, (string) ( $request['subdirectory'] ?? '' ) );
+			$style_file = trailingslashit( $temporary ) . 'style.css';
+			$headers    = get_file_data( $style_file, array( 'Version' => 'Version' ), 'theme' );
+			if ( ! is_string( $headers['Version'] ?? null ) || $headers['Version'] !== $package['version'] ) {
+				throw new \RuntimeException( 'GitHub theme style.css version does not match dependencies.lock.json.' );
+			}
+			if ( file_exists( $destination ) || is_link( $destination ) ) {
+				throw new \RuntimeException( 'The locked GitHub theme destination exists and will not be replaced.' );
+			}
+			if ( ! wp_mkdir_p( $destination ) ) {
+				throw new \RuntimeException( 'The locked GitHub theme directory could not be created.' );
+			}
+			$created     = true;
+			$copy_result = copy_dir( $temporary, $destination );
+			if ( is_wp_error( $copy_result ) || ! $copy_result ) {
+				throw new \RuntimeException( 'The locked GitHub theme files could not be copied into WordPress.' );
+			}
+			wp_clean_themes_cache();
+			$themes = wp_get_themes();
+			if ( ! isset( $themes[ $package['slug'] ] ) || (string) $themes[ $package['slug'] ]->get( 'Version' ) !== $package['version'] ) {
+				throw new \RuntimeException( 'The installed GitHub theme did not match its locked slug and version.' );
+			}
+		} catch ( \Throwable $exception ) {
+			if ( $created && is_dir( $destination ) && ! is_link( $destination ) ) {
+				$this->remove_tree( $destination );
+			}
+			throw $exception;
+		} finally {
+			wp_delete_file( $file );
+			$this->remove_tree( $temporary );
+		}
+	}
+
+	/**
+	 * Safely copies regular files beneath the requested theme subdirectory from a ZIP.
+	 *
+	 * @param string $archive GitHub ZIP file.
+	 * @param string $destination Fresh private staging directory.
+	 * @param string $subdirectory Declared theme root within the repository.
+	 * @throws \RuntimeException When a path, link, or root layout is unsafe.
+	 */
+	private function extract_github_theme( string $archive, string $destination, string $subdirectory ): void {
+		if ( '' !== $subdirectory && ( str_starts_with( $subdirectory, '/' ) || preg_match( '#(?:^|/)\.\.?(/|$)|//|[\\\\:]#', $subdirectory ) ) ) {
+			throw new \RuntimeException( 'The declared GitHub theme subdirectory is unsafe.' );
+		}
+		$zip = new \ZipArchive();
+		if ( true !== $zip->open( $archive ) ) {
+			throw new \RuntimeException( 'The GitHub theme archive is not a valid ZIP file.' );
+		}
+		$root               = null;
+		$total_uncompressed = 0;
+		if ( 0 === $zip->numFiles || 10000 < $zip->numFiles ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- ZipArchive exposes numFiles as a PHP extension property.
+			$zip->close();
+			throw new \RuntimeException( 'The GitHub theme archive has an unsupported number of entries.' );
+		}
+		try {
+			for ( $index = 0; $index < $zip->numFiles; $index++ ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- ZipArchive exposes numFiles as a PHP extension property.
+				$name = $zip->getNameIndex( $index );
+				if ( ! is_string( $name ) || str_starts_with( $name, '/' ) || preg_match( '#(?:^|/)\.\.?(/|$)|//|[\\\\:]|[\x00-\x1f]#', $name ) ) {
+					throw new \RuntimeException( 'The GitHub theme archive contains an unsafe path.' );
+				}
+				$os         = 0;
+				$attributes = 0;
+				if ( $zip->getExternalAttributesIndex( $index, $os, $attributes ) && 3 === $os && 0120000 === ( ( $attributes >> 16 ) & 0170000 ) ) {
+					throw new \RuntimeException( 'The GitHub theme archive contains a symbolic link.' );
+				}
+				if ( str_ends_with( $name, '/' ) ) {
+					continue;
+				}
+				$total_uncompressed += (int) ( $zip->statIndex( $index )['size'] ?? 0 );
+				if ( 250 * 1024 * 1024 < $total_uncompressed ) {
+					throw new \RuntimeException( 'The GitHub theme archive exceeds the supported uncompressed size.' );
+				}
+				$segments   = explode( '/', $name );
+				$entry_root = array_shift( $segments );
+				if ( null === $root ) {
+					$root = $entry_root;
+				} elseif ( $root !== $entry_root ) {
+					throw new \RuntimeException( 'The GitHub theme archive has multiple top-level roots.' );
+				}
+				$relative = implode( '/', $segments );
+				$prefix   = '' === $subdirectory ? '' : trim( $subdirectory, '/' ) . '/';
+				if ( ! str_starts_with( $relative, $prefix ) ) {
+					continue;
+				}
+				$relative = substr( $relative, strlen( $prefix ) );
+				if ( '' === $relative ) {
+					continue;
+				}
+				$target = trailingslashit( $destination ) . $relative;
+				if ( ! wp_mkdir_p( dirname( $target ) ) ) {
+					throw new \RuntimeException( 'A GitHub theme directory could not be staged.' );
+				}
+				$contents = $zip->getFromIndex( $index );
+				if ( ! is_string( $contents ) || false === file_put_contents( $target, $contents, LOCK_EX ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Stage only validated regular ZIP entries in a private temporary directory.
+					throw new \RuntimeException( 'A GitHub theme file could not be staged.' );
+				}
+			}
+		} finally {
+			$zip->close();
+		}
+		if ( ! is_file( trailingslashit( $destination ) . 'style.css' ) ) {
+			throw new \RuntimeException( 'The declared GitHub theme subdirectory does not contain a root style.css.' );
+		}
+	}
+
+	/**
+	 * Removes a private tree created by this installer, without following symlinks.
+	 *
+	 * @param string $path Tree path.
+	 */
+	private function remove_tree( string $path ): void {
+		if ( is_link( $path ) || is_file( $path ) ) {
+			wp_delete_file( $path );
+			return;
+		}
+		if ( ! is_dir( $path ) ) {
+			return;
+		}
+		$entries = scandir( $path );
+		if ( ! is_array( $entries ) ) {
+			return;
+		}
+		foreach ( $entries as $entry ) {
+			if ( '.' !== $entry && '..' !== $entry ) {
+				$this->remove_tree( trailingslashit( $path ) . $entry );
+			}
+		}
+		rmdir( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove only the private temporary tree created by this installer.
 	}
 
 	/**

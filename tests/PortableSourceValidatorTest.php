@@ -40,6 +40,28 @@ final class PortableSourceValidatorTest extends TestCase {
 	}
 
 	/**
+	 * Rejects non-GitHub Git repositories now that the supported Git host is explicit.
+	 */
+	public function test_rejects_unsupported_git_hosts(): void {
+		$configuration = array(
+			'formatVersion' => 1,
+			'site'          => array(
+				'id'       => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+				'title'    => 'Example',
+				'language' => 'en-US',
+				'timezone' => 'UTC',
+			),
+			'theme'         => array(
+				'repository' => 'https://gitlab.com/example/theme',
+				'ref'        => 'main',
+			),
+		);
+		$this->expectException( \InvalidArgumentException::class );
+		$this->expectExceptionMessage( 'github.com' );
+		( new PortableSourceValidator() )->validate_site_configuration( $configuration );
+	}
+
+	/**
 	 * Validates the checked-in source tree and its local block theme.
 	 */
 	public function test_validates_the_portable_source_fixture(): void {

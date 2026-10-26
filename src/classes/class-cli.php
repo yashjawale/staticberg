@@ -34,7 +34,7 @@ final class CLI {
 	}
 
 	/**
-	 * Explicitly installs missing locked WordPress.org plugins and themes without activation.
+	 * Explicitly installs missing locked WordPress.org packages and GitHub themes without activation.
 	 *
 	 * ## OPTIONS
 	 *
@@ -63,7 +63,7 @@ final class CLI {
 			if ( ! isset( $source['dependencies'] ) ) {
 				throw new \InvalidArgumentException( 'The source has no dependencies.lock.json file.' );
 			}
-			\WP_CLI::confirm( __( 'Install missing exact WordPress.org packages from this lock? Existing packages will not be replaced or activated; local and Git themes are not installed.', 'staticberg' ), $assoc_args );
+			\WP_CLI::confirm( __( 'Install missing packages from this exact lock? Existing packages will not be replaced or activated; source-local themes are never installed.', 'staticberg' ), $assoc_args );
 			$installed = ( new PortableDependencyInstaller() )->install_missing( $source['configuration'], $source['dependencies'], $build_environment );
 		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
 			\WP_CLI::error(

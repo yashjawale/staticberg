@@ -128,9 +128,12 @@ final class PortableSourceValidator {
 			) {
 				throw new \InvalidArgumentException( 'theme.repository must be an HTTP or HTTPS URL.' );
 			}
+			if ( 'github.com' !== strtolower( (string) UrlParser::parse( $theme['repository'], PHP_URL_HOST ) ) || 'https' !== strtolower( (string) $repository_scheme ) ) {
+				throw new \InvalidArgumentException( 'Git theme repositories must use HTTPS on github.com.' );
+			}
 			if (
 				isset( $theme['subdirectory'] ) &&
-				( ! is_string( $theme['subdirectory'] ) || '' === trim( $theme['subdirectory'] ) )
+				( ! is_string( $theme['subdirectory'] ) || '' === trim( $theme['subdirectory'] ) || str_starts_with( $theme['subdirectory'], '/' ) || preg_match( '#(?:^|/)\.\.?(/|$)|[\\\\:]#', $theme['subdirectory'] ) )
 			) {
 				throw new \InvalidArgumentException( 'theme.subdirectory must be a non-empty string when provided.' );
 			}

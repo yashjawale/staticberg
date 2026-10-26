@@ -157,6 +157,62 @@ try {
 	( new PortableAuthorMapper() )->assign( $author_id, $test_author_user_id );
 	$resolved_lock = ( new \Staticberg\PortableDependencyResolver() )->resolve( $source['configuration'], 'wp-env-test' );
 	staticberg_source_import_test_assert( 'wp-env-test' === $resolved_lock['buildEnvironment'] && get_stylesheet() === $resolved_lock['theme']['slug'], 'Exact dependency lock resolution did not capture the active runtime.' );
+	$github_configuration          = $source['configuration'];
+	$github_configuration['theme'] = array(
+		'repository'   => 'https://github.com/staticberg/example-theme.git',
+		'ref'          => 'main',
+		'subdirectory' => 'theme',
+	);
+	$github_commit                 = str_repeat( 'a', 40 );
+	$github_api_mock               = static function ( $preempt, $arguments, $url ) use ( $github_commit ) {
+		if ( str_contains( $url, 'api.github.com/repos/staticberg/example-theme/commits/main' ) ) {
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'sha' => $github_commit ) ),
+				'response' => array(
+					'code'    => 200,
+					'message' => 'OK',
+				),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+		return $preempt;
+	};
+	add_filter( 'pre_http_request', $github_api_mock, 10, 3 );
+	try {
+		$github_lock = ( new \Staticberg\PortableDependencyResolver() )->resolve( $github_configuration, 'wp-env-test' );
+	} finally {
+		remove_filter( 'pre_http_request', $github_api_mock, 10 );
+	}
+	staticberg_source_import_test_assert( $github_commit === $github_lock['theme']['commit'], 'GitHub branch resolution did not lock the full immutable commit SHA.' );
+	$github_install_requires_full_sha = false;
+	try {
+		$incomplete_github_lock                    = $github_lock;
+		$incomplete_github_lock['theme']['commit'] = substr( $github_commit, 0, 12 );
+		( new \Staticberg\PortableDependencyInstaller() )->install_missing( $github_configuration, $incomplete_github_lock, 'wp-env-test' );
+	} catch ( InvalidArgumentException $exception ) {
+		$github_install_requires_full_sha = str_contains( $exception->getMessage(), 'full locked commit SHA' );
+	}
+	staticberg_source_import_test_assert( $github_install_requires_full_sha, 'GitHub theme installation accepted an abbreviated rather than full commit SHA.' );
+	$unsupported_git_rejected = false;
+	try {
+		( new \Staticberg\PortableDependencyResolver() )->resolve(
+			array_replace(
+				$github_configuration,
+				array(
+					'theme' => array(
+						'repository' => 'https://gitlab.com/acme/theme.git',
+						'ref'        => 'main',
+					),
+				)
+			),
+			'wp-env-test'
+		);
+	} catch ( InvalidArgumentException $exception ) {
+		$unsupported_git_rejected = str_contains( $exception->getMessage(), 'GitHub' );
+	}
+	staticberg_source_import_test_assert( $unsupported_git_rejected, 'Git dependency resolution accepted an unsupported host.' );
 	$dependency_mismatch_rejected = false;
 	try {
 		( new \Staticberg\PortableDependencyInstaller() )->install_missing( $source['configuration'], $resolved_lock, 'different-build' );
