@@ -6,6 +6,6 @@
     "timezone": "UTC"
   },
   "theme": {
-    "slug": "twentytwentyfive"
+    "path": "themes/reference-theme"
   }
 }

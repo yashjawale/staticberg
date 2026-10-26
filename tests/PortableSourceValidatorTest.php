@@ -38,13 +38,13 @@ final class PortableSourceValidatorTest extends TestCase {
 	}
 
 	/**
-	 * Keeps the checked-in example source valid under the PHP import validator.
+	 * Validates the checked-in source tree and its local block theme.
 	 */
 	public function test_validates_the_portable_source_fixture(): void {
-		$fixture_path = dirname( __DIR__ ) . '/fixtures/source/.staticberg/site.json';
-		$configuration = json_decode( file_get_contents( $fixture_path ), true, 512, JSON_THROW_ON_ERROR );
+		$source_path = dirname( __DIR__ ) . '/fixtures/source';
+		$configuration = ( new PortableSourceValidator() )->validate_directory( $source_path );
 
-		$this->assertNull( ( new PortableSourceValidator() )->validate_site_configuration( $configuration ) );
+		$this->assertSame( 'themes/reference-theme', $configuration['theme']['path'] );
 	}
 
 	/**

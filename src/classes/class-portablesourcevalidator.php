@@ -12,6 +12,54 @@ namespace Staticberg;
  */
 final class PortableSourceValidator {
 	/**
+	 * Validates a portable source directory and returns its normalized site configuration.
+	 *
+	 * @param string $source_directory Directory containing `.staticberg/site.json`.
+	 * @return array<string, mixed> Validated site configuration.
+	 * @throws \InvalidArgumentException When configuration or source paths are invalid.
+	 */
+	public function validate_directory( string $source_directory ): array {
+		$source_root = realpath( $source_directory );
+		if ( false === $source_root || ! is_dir( $source_root ) ) {
+			throw new \InvalidArgumentException( 'The portable source directory does not exist.' );
+		}
+
+		$metadata_directory = $source_root . DIRECTORY_SEPARATOR . '.staticberg';
+		$config_path        = $metadata_directory . DIRECTORY_SEPARATOR . 'site.json';
+		if (
+			is_link( $metadata_directory ) ||
+			! is_dir( $metadata_directory ) ||
+			is_link( $config_path ) ||
+			! is_file( $config_path ) ||
+			! is_readable( $config_path )
+		) {
+			throw new \InvalidArgumentException(
+				'The source must contain a readable .staticberg/site.json file without symlinks.'
+			);
+		}
+
+		$config_json = file_get_contents( $config_path );
+		if ( false === $config_json ) {
+			throw new \InvalidArgumentException( 'The portable site configuration could not be read.' );
+		}
+		try {
+			$configuration = json_decode( $config_json, true, 512, JSON_THROW_ON_ERROR );
+		} catch ( \JsonException $exception ) {
+			throw new \InvalidArgumentException( 'The portable site configuration is not valid JSON.', 0, $exception );
+		}
+		if ( ! is_array( $configuration ) ) {
+			throw new \InvalidArgumentException( 'The portable site configuration must be a JSON object.' );
+		}
+
+		$this->validate_site_configuration( $configuration );
+		if ( isset( $configuration['theme']['path'] ) ) {
+			$this->validate_local_theme( $source_root, $configuration['theme']['path'] );
+		}
+
+		return $configuration;
+	}
+
+	/**
 	 * Validates the core site configuration before import or export writes.
 	 *
 	 * @param array<string, mixed> $configuration Decoded `.staticberg/site.json` data.
@@ -54,14 +102,20 @@ final class PortableSourceValidator {
 					throw new \InvalidArgumentException( sprintf( 'theme.%s must be a non-empty string.', $required ) );
 				}
 			}
-			if ( false === filter_var( $theme['repository'], FILTER_VALIDATE_URL ) || ! in_array( parse_url( $theme['repository'], PHP_URL_SCHEME ), array( 'https', 'http' ), true ) ) {
+			$repository_scheme = parse_url( $theme['repository'], PHP_URL_SCHEME );
+			if (
+				false === filter_var( $theme['repository'], FILTER_VALIDATE_URL ) ||
+				! in_array( $repository_scheme, array( 'https', 'http' ), true )
+			) {
 				throw new \InvalidArgumentException( 'theme.repository must be an HTTP or HTTPS URL.' );
 			}
-			if ( isset( $theme['subdirectory'] ) && ( ! is_string( $theme['subdirectory'] ) || '' === trim( $theme['subdirectory'] ) ) ) {
+			if (
+				isset( $theme['subdirectory'] ) &&
+				( ! is_string( $theme['subdirectory'] ) || '' === trim( $theme['subdirectory'] ) )
+			) {
 				throw new \InvalidArgumentException( 'theme.subdirectory must be a non-empty string when provided.' );
 			}
 		}
-
 	}
 
 	/**
@@ -71,14 +125,67 @@ final class PortableSourceValidator {
 	 * @throws \InvalidArgumentException When the path is absolute, malformed, or traverses its root.
 	 */
 	private function validate_theme_path( mixed $path ): void {
-		if ( ! is_string( $path ) || '' === trim( $path ) || $path !== trim( $path ) || str_starts_with( $path, '/' ) || preg_match( '/^[A-Za-z]:/', $path ) || str_contains( $path, '\\' ) || preg_match( '/[\x00-\x1F\x7F]/', $path ) ) {
-			throw new \InvalidArgumentException( 'theme.path must be a safe relative path from the portable source root.' );
+		if (
+			! is_string( $path ) ||
+			'' === trim( $path ) ||
+			$path !== trim( $path ) ||
+			str_starts_with( $path, '/' ) ||
+			preg_match( '/^[A-Za-z]:/', $path ) ||
+			str_contains( $path, '\\' ) ||
+			preg_match( '/[\x00-\x1F\x7F]/', $path )
+		) {
+			throw new \InvalidArgumentException(
+				'theme.path must be a safe relative path from the portable source root.'
+			);
 		}
 
 		$segments = explode( '/', $path );
 		foreach ( $segments as $segment ) {
 			if ( '' === $segment || '.' === $segment || '..' === $segment ) {
-				throw new \InvalidArgumentException( 'theme.path must not contain empty, dot, or parent-directory segments.' );
+				throw new \InvalidArgumentException(
+					'theme.path must not contain empty, dot, or parent-directory segments.'
+				);
+			}
+		}
+	}
+
+	/**
+	 * Ensures a source-local theme is a complete, symlink-free block theme directory.
+	 *
+	 * @param string $source_root Canonical portable source root.
+	 * @param string $relative_path Validated path relative to the source root.
+	 * @throws \InvalidArgumentException When the theme directory escapes the source or is incomplete.
+	 */
+	private function validate_local_theme( string $source_root, string $relative_path ): void {
+		$theme_directory = $source_root;
+		foreach ( explode( '/', $relative_path ) as $segment ) {
+			$theme_directory .= DIRECTORY_SEPARATOR . $segment;
+			if ( is_link( $theme_directory ) || ! is_dir( $theme_directory ) ) {
+				throw new \InvalidArgumentException(
+					'theme.path must resolve to a theme directory inside the portable source.'
+				);
+			}
+		}
+
+		try {
+			$iterator = new \RecursiveIteratorIterator(
+				new \RecursiveDirectoryIterator( $theme_directory, \FilesystemIterator::SKIP_DOTS )
+			);
+			foreach ( $iterator as $entry ) {
+				if ( $entry->isLink() || ( ! $entry->isDir() && ! $entry->isFile() ) ) {
+					throw new \InvalidArgumentException( 'A local theme cannot contain symlinks or special files.' );
+				}
+			}
+		} catch ( \UnexpectedValueException $exception ) {
+			throw new \InvalidArgumentException( 'The local theme directory could not be read.', 0, $exception );
+		}
+
+		foreach ( array( 'style.css', 'templates/index.html' ) as $required_file ) {
+			$file_path = $theme_directory . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $required_file );
+			if ( is_link( $file_path ) || ! is_file( $file_path ) || ! is_readable( $file_path ) ) {
+				throw new \InvalidArgumentException(
+					sprintf( 'The local block theme is missing required file "%s".', $required_file )
+				);
 			}
 		}
 	}
@@ -94,7 +201,9 @@ final class PortableSourceValidator {
 	private function assert_keys( array $value, array $allowed, string $name ): void {
 		$unknown = array_diff( array_keys( $value ), $allowed );
 		if ( array() !== $unknown ) {
-			throw new \InvalidArgumentException( sprintf( '%s contains unsupported key "%s".', $name, (string) reset( $unknown ) ) );
+			throw new \InvalidArgumentException(
+				sprintf( '%s contains unsupported key "%s".', $name, (string) reset( $unknown ) )
+			);
 		}
 	}
 }
