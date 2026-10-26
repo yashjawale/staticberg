@@ -7,6 +7,7 @@
 
 use Staticberg\PortableIdMapper;
 use Staticberg\PortableMediaReferences;
+use Staticberg\PortableAuthorMapper;
 use Staticberg\PortableSourceImporter;
 use Staticberg\PortableSourceExporter;
 use Staticberg\PortableSourceReader;
@@ -95,6 +96,8 @@ $source['entities']['media'][]               = array(
 );
 $source['configuration']['site']['logoMediaId'] = $media_id;
 $source['configuration']['site']['iconMediaId'] = $media_id;
+$author_id                                      = wp_generate_uuid4();
+$record['metadata']['authorIds']                = array( $author_id );
 $record['metadata']['featuredMediaId']          = $media_id;
 $record['content']                             .= "\n<!-- wp:image {\"url\":\"staticberg-media://" . $media_id . '"} /-->';
 $source['pages']                                = array( $record );
@@ -123,6 +126,14 @@ $site_option_names                              = array(
 );
 $original_identity_assets_baseline_exists       = false !== get_option( 'staticberg_source_identity_assets_baseline', false );
 $original_identity_assets_baseline              = get_option( 'staticberg_source_identity_assets_baseline', null );
+$test_author_user_id                            = wp_insert_user(
+	array(
+		'user_login' => 'staticberg-author-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ),
+		'user_pass'  => wp_generate_password(),
+		'user_email' => 'staticberg-author-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ) . '@example.test',
+		'role'       => 'author',
+	)
+);
 
 $original_site_options = array();
 foreach ( $site_option_names as $option_name ) {
@@ -143,6 +154,7 @@ $media_bytes = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
 file_put_contents( $media_source_root . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a test-owned local image fixture.
 
 try {
+	( new PortableAuthorMapper() )->assign( $author_id, $test_author_user_id );
 	$unsupported_customization_source                        = $source;
 	$unsupported_customization_source['themeCustomizations'] = array(
 		'navigation' => array(
@@ -190,6 +202,7 @@ try {
 	staticberg_source_import_test_assert( 'Imported media fixture' === get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ), 'Portable alt text was not applied to the attachment.' );
 	staticberg_source_import_test_assert( get_post( $imported_media_id )->post_excerpt === 'Portable caption', 'Portable caption was not applied to the attachment.' );
 	staticberg_source_import_test_assert( (int) get_post_thumbnail_id( $imported_page_id ) === $imported_media_id, 'Portable featured media was not assigned to the imported page.' );
+	staticberg_source_import_test_assert( (int) get_post( $imported_page_id )->post_author === $test_author_user_id, 'Portable author UUID was not resolved to its explicitly mapped WordPress user.' );
 	staticberg_source_import_test_assert( (int) get_option( 'site_logo' ) === $imported_media_id && (int) get_option( 'site_icon' ) === $imported_media_id, 'Portable site logo and icon media references were not applied.' );
 	$imported_term_ids = ( new PortableTermMapper() )->portable_ids_for_post( $imported_page_id );
 	staticberg_source_import_test_assert(
@@ -431,6 +444,7 @@ try {
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
 	staticberg_source_import_test_assert( str_contains( $exported_source['pages'][0]['content'], 'staticberg-media://' . $media_id ), 'A local attachment URL was not rewritten to a portable inline media token.' );
 	staticberg_source_import_test_assert( $media_id === $exported_source['pages'][0]['metadata']['featuredMediaId'], 'The exported page lost its portable featured-media reference.' );
+	staticberg_source_import_test_assert( array( $author_id ) === ( $exported_source['pages'][0]['metadata']['authorIds'] ?? array() ), 'The mapped author UUID was not exported.' );
 	staticberg_source_import_test_assert( $media_id === $exported_source['configuration']['site']['logoMediaId'] && $media_id === $exported_source['configuration']['site']['iconMediaId'], 'Portable site logo/icon references were not preserved on export.' );
 	staticberg_source_import_test_assert( 'Workspace title edit' === $exported_source['configuration']['site']['title'], 'The local-only site title was not merged into portable source.' );
 	staticberg_source_import_test_assert( '/%category%/%postname%/' === $exported_source['configuration']['site']['settings']['permalinkStructure'], 'The local permalink edit was not merged into portable source.' );
@@ -531,6 +545,9 @@ try {
 	}
 	delete_option( 'staticberg_source_identity' );
 	delete_option( 'staticberg_source_settings_baseline' );
+	if ( is_int( $test_author_user_id ) && 0 < $test_author_user_id ) {
+		wp_delete_user( $test_author_user_id );
+	}
 	if ( $original_identity_assets_baseline_exists ) {
 		update_option( 'staticberg_source_identity_assets_baseline', $original_identity_assets_baseline, false );
 	} else {

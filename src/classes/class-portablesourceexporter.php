@@ -466,6 +466,10 @@ final class PortableSourceExporter {
 		if ( '' !== $template ) {
 			$metadata['template'] = $template;
 		}
+		$author_id = ( new PortableAuthorMapper() )->portable_id( (int) $post->post_author );
+		if ( null !== $author_id ) {
+			$metadata['authorIds'] = array( $author_id );
+		}
 		$thumbnail_id = (int) get_post_thumbnail_id( $post->ID );
 		if ( 0 < $thumbnail_id ) {
 			$featured_media_id = get_post_meta( $thumbnail_id, '_staticberg_source_media_id', true );
@@ -521,6 +525,7 @@ final class PortableSourceExporter {
 			'featured_media_id' => $metadata['featuredMediaId'] ?? '',
 			'parent_id'         => $metadata['parentId'] ?? '',
 			'page_template'     => $metadata['template'] ?? '',
+			'author_ids'        => $metadata['authorIds'] ?? array(),
 		);
 	}
 
@@ -542,6 +547,7 @@ final class PortableSourceExporter {
 			'featured_media_id' => $this->portable_featured_media_id( $post->ID ),
 			'parent_id'         => $this->portable_parent_id( (int) $post->post_parent ),
 			'page_template'     => 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '',
+			'author_ids'        => $this->portable_author_ids( (int) $post->post_author ),
 		);
 	}
 
@@ -566,6 +572,7 @@ final class PortableSourceExporter {
 			'featured_media_id' => $data['featured_media_id'] ?? '',
 			'parent_id'         => $data['parent_id'] ?? '',
 			'page_template'     => $data['page_template'] ?? '',
+			'author_ids'        => $data['author_ids'] ?? array(),
 		);
 		sort( $fields['term_ids'], SORT_STRING );
 		$encoded = wp_json_encode( $fields );
@@ -602,6 +609,17 @@ final class PortableSourceExporter {
 		}
 		$portable_id = get_post_meta( $parent_id, '_staticberg_source_id', true );
 		return is_string( $portable_id ) && wp_is_uuid( $portable_id, 4 ) ? $portable_id : 'unmapped:' . $parent_id;
+	}
+
+	/**
+	 * Returns the portable identity for a mapped WordPress author.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return list<string> Portable author UUIDs.
+	 */
+	private function portable_author_ids( int $user_id ): array {
+		$portable_id = ( new PortableAuthorMapper() )->portable_id( $user_id );
+		return null === $portable_id ? array() : array( $portable_id );
 	}
 
 	/**

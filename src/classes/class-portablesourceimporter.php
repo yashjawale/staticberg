@@ -195,7 +195,7 @@ final class PortableSourceImporter {
 							'post_type'  => $item['post_type'],
 						)
 					);
-					unset( $post_data['featured_media_id'], $post_data['parent_id'] );
+					unset( $post_data['featured_media_id'], $post_data['parent_id'], $post_data['author_ids'] );
 					$post_data['post_content'] = ( new PortableMediaReferences() )->to_wordpress( $post_data['post_content'], $media_state['mappings'] );
 					$post_id                   = wp_insert_post( wp_slash( $post_data ), true );
 					if ( is_wp_error( $post_id ) || ! is_int( $post_id ) || $post_id < 1 ) {
@@ -228,7 +228,7 @@ final class PortableSourceImporter {
 					'thumbnail_id'    => (int) get_post_thumbnail_id( $item['post_id'] ),
 				);
 				$update_data                 = array_merge( $item['data'], array( 'ID' => $item['post_id'] ) );
-				unset( $update_data['featured_media_id'], $update_data['parent_id'] );
+				unset( $update_data['featured_media_id'], $update_data['parent_id'], $update_data['author_ids'] );
 				$update_data['post_content'] = ( new PortableMediaReferences() )->to_wordpress( $update_data['post_content'], $media_state['mappings'] );
 				$updated_id                  = wp_update_post( wp_slash( $update_data ), true );
 				if ( is_wp_error( $updated_id ) || ! is_int( $updated_id ) || $updated_id < 1 ) {
@@ -280,7 +280,7 @@ final class PortableSourceImporter {
 			}
 			foreach ( $backups as $post_id => $backup ) {
 				$restore_data = array_merge( $backup['data'], array( 'ID' => $post_id ) );
-				unset( $restore_data['featured_media_id'], $restore_data['parent_id'] );
+				unset( $restore_data['featured_media_id'], $restore_data['parent_id'], $restore_data['author_ids'] );
 				$restore_data['post_parent'] = $this->resolve_parent_id( $backup['data']['parent_id'] ?? '' );
 				$restored                    = wp_update_post( wp_slash( $restore_data ), true );
 				if ( is_wp_error( $restored ) || ! is_int( $restored ) || $restored < 1 ) {
@@ -497,8 +497,8 @@ final class PortableSourceImporter {
 				throw new \InvalidArgumentException( 'A portable page template must be available in the active WordPress theme.' );
 			}
 		}
-		if ( isset( $metadata['authorIds'] ) && array() !== $metadata['authorIds'] ) {
-			throw new \InvalidArgumentException( 'Import does not yet support non-empty content field "authorIds".' );
+		if ( isset( $metadata['authorIds'] ) ) {
+			( new PortableAuthorMapper() )->resolve( $metadata['authorIds'] );
 		}
 		if ( isset( $metadata['featuredMediaId'] ) && ! isset( $source_media_ids[ $metadata['featuredMediaId'] ] ) ) {
 			throw new \InvalidArgumentException( 'A content featuredMediaId reference is missing from portable media entities.' );
@@ -547,7 +547,11 @@ final class PortableSourceImporter {
 			'featured_media_id' => $metadata['featuredMediaId'] ?? '',
 			'parent_id'         => $metadata['parentId'] ?? '',
 			'page_template'     => $metadata['template'] ?? '',
+			'author_ids'        => $metadata['authorIds'] ?? array(),
 		);
+		if ( isset( $metadata['authorIds'][0] ) ) {
+			$data['post_author'] = ( new PortableAuthorMapper() )->resolve( $metadata['authorIds'] )[0];
+		}
 		if ( isset( $metadata['modified'] ) ) {
 			$modified              = new \DateTimeImmutable( $metadata['modified'] );
 			$data['post_modified'] = $modified->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
@@ -566,6 +570,7 @@ final class PortableSourceImporter {
 	 * @return array<string, mixed> Normalized portable content fields.
 	 */
 	private function post_data( \WP_Post $post ): array {
+		$author_id = ( new PortableAuthorMapper() )->portable_id( (int) $post->post_author );
 		return array(
 			'post_content'      => ( new PortableMediaReferences() )->to_portable( $post->post_content ),
 			'post_date'         => $post->post_date,
@@ -578,6 +583,8 @@ final class PortableSourceImporter {
 			'featured_media_id' => $this->portable_featured_media_id( $post->ID ),
 			'parent_id'         => $this->portable_parent_id( (int) $post->post_parent ),
 			'page_template'     => 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '',
+			'author_ids'        => null === $author_id ? array() : array( $author_id ),
+			'post_author'       => (int) $post->post_author,
 		);
 	}
 
@@ -602,6 +609,7 @@ final class PortableSourceImporter {
 			'featured_media_id' => '',
 			'parent_id'         => '',
 			'page_template'     => '',
+			'author_ids'        => array(),
 		);
 		foreach ( $fields as $field => $default ) {
 			$fields[ $field ] = $data[ $field ] ?? $default;

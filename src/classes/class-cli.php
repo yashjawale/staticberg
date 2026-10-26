@@ -27,7 +27,43 @@ final class CLI {
 			\WP_CLI::add_command( 'staticberg source adopt', array( $this, 'adopt_content' ) );
 			\WP_CLI::add_command( 'staticberg source exclude', array( $this, 'exclude_content' ) );
 			\WP_CLI::add_command( 'staticberg source include', array( $this, 'include_content' ) );
+			\WP_CLI::add_command( 'staticberg source author-map', array( $this, 'map_source_author' ) );
 		}
+	}
+
+	/**
+	 * Explicitly maps a portable author UUID to an existing WordPress user.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --author=<uuid>
+	 * : Stable author UUID used by source content.
+	 *
+	 * --user=<id>
+	 * : Existing WordPress user ID.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp staticberg source author-map --author=UUID --user=2
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function map_source_author( array $args, array $assoc_args ): void {
+		$author_id = $assoc_args['author'] ?? '';
+		$user_id   = isset( $assoc_args['user'] ) ? absint( $assoc_args['user'] ) : 0;
+		try {
+			( new PortableAuthorMapper() )->assign( $author_id, $user_id );
+		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
+			\WP_CLI::error(
+				sprintf(
+					/* translators: %s: details about why portable author mapping failed. */
+					__( 'Portable author mapping failed: %s', 'staticberg' ),
+					$exception->getMessage()
+				)
+			);
+		}
+		\WP_CLI::success( __( 'Portable author mapped to the existing WordPress user.', 'staticberg' ) );
 	}
 
 	/**
