@@ -40,11 +40,12 @@ final class PortableSourceExporter {
 			}
 		}
 
-		$summary = array(
+		$summary                    = array(
 			'created'   => 0,
 			'updated'   => 0,
 			'unchanged' => 0,
 		);
+		$referenced_media_overrides = array();
 		foreach ( array(
 			'post' => 'posts',
 			'page' => 'pages',
@@ -59,6 +60,7 @@ final class PortableSourceExporter {
 				}
 				( new PortableIdMapper() )->find_post_id( $portable_id );
 				$this->include_assigned_terms( $post, $source );
+				$this->include_referenced_media( $post, $source, $referenced_media_overrides );
 				$source_record = $source_index[ $post_type ][ $portable_id ] ?? null;
 				$local_record  = $this->record_from_post( $post, $portable_id, $source_record );
 				if ( ! isset( $source_index[ $post_type ][ $portable_id ] ) ) {
@@ -96,9 +98,100 @@ final class PortableSourceExporter {
 			? rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
 			: null;
 		$public_directory = rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'public';
-		$public_overrides = $this->merge_local_media_bytes( $source, $source_directory );
+		$public_overrides = array_merge( $this->merge_local_media_bytes( $source, $source_directory ), $referenced_media_overrides );
 		( new PortableSourceWriter() )->write( $destination, $source, $local_theme, is_dir( $public_directory ) ? $public_directory : null, $public_overrides );
 		return $summary;
+	}
+
+	/**
+	 * Adds source identities for attachments referenced by linked content and exports their bytes.
+	 *
+	 * @param \WP_Post              $post Linked post or page being exported.
+	 * @param array<string, mixed>  $source Portable snapshot updated with media entities.
+	 * @param array<string, string> $overrides Public-relative path to local attachment path.
+	 * @throws \InvalidArgumentException When a referenced attachment cannot be represented safely.
+	 * @throws \RuntimeException When media identity or baseline metadata cannot be saved.
+	 */
+	private function include_referenced_media( \WP_Post $post, array &$source, array &$overrides ): void {
+		$attachment_ids = get_posts(
+			array(
+				'post_type'              => 'attachment',
+				'post_status'            => 'inherit',
+				'posts_per_page'         => -1,
+				'fields'                 => 'ids',
+				'update_post_meta_cache' => true,
+				'no_found_rows'          => true,
+			)
+		);
+		$referenced     = array();
+		$markup         = $post->post_content;
+		$thumbnail      = (int) get_post_thumbnail_id( $post->ID );
+		if ( 0 < $thumbnail ) {
+			$referenced[ $thumbnail ] = true;
+		}
+		foreach ( $attachment_ids as $attachment_id ) {
+			$url = wp_get_attachment_url( $attachment_id );
+			if ( is_string( $url ) && '' !== $url && str_contains( $markup, $url ) ) {
+				$referenced[ (int) $attachment_id ] = true;
+			}
+		}
+		foreach ( array_keys( $referenced ) as $attachment_id ) {
+			$file = get_attached_file( $attachment_id );
+			if ( ! is_string( $file ) || ! is_file( $file ) || is_link( $file ) ) {
+				throw new \InvalidArgumentException( 'A referenced WordPress attachment is missing or unsafe.' );
+			}
+			$portable_id = get_post_meta( $attachment_id, '_staticberg_source_media_id', true );
+			if ( ! is_string( $portable_id ) || ! wp_is_uuid( $portable_id, 4 ) ) {
+				$portable_id = wp_generate_uuid4();
+				update_post_meta( $attachment_id, '_staticberg_source_media_id', $portable_id );
+			}
+			$path = get_post_meta( $attachment_id, '_staticberg_source_media_path', true );
+			if ( ! is_string( $path ) || '' === $path ) {
+				$extension = strtolower( (string) pathinfo( $file, PATHINFO_EXTENSION ) );
+				if ( '' !== $extension && ! preg_match( '/^[a-z0-9]{1,10}$/', $extension ) ) {
+					throw new \InvalidArgumentException( 'A referenced attachment has an unsafe file extension.' );
+				}
+				$path = 'media/' . $portable_id . ( '' !== $extension ? '.' . $extension : '' );
+				update_post_meta( $attachment_id, '_staticberg_source_media_path', $path );
+			}
+			$hash = hash_file( 'sha256', $file );
+			if ( ! is_string( $hash ) ) {
+				throw new \RuntimeException( 'A referenced attachment could not be fingerprinted.' );
+			}
+			$baseline = get_post_meta( $attachment_id, '_staticberg_source_media_baseline', true );
+			if ( ! is_string( $baseline ) || '' === $baseline ) {
+				update_post_meta( $attachment_id, '_staticberg_source_media_baseline', $hash );
+			}
+			$media_records = $source['entities']['media'] ?? array();
+			$known         = false;
+			foreach ( $media_records as $record ) {
+				if ( $portable_id === $record['id'] ) {
+					$known = true;
+					break;
+				}
+			}
+			if ( ! $known ) {
+				if ( ! isset( $source['entities'] ) ) {
+					$source['entities'] = array(
+						'formatVersion' => 1,
+						'categories'    => array(),
+						'tags'          => array(),
+						'media'         => array(),
+					);
+				}
+				$source['entities']['media'][] = array(
+					'id'          => $portable_id,
+					'path'        => $path,
+					'altText'     => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
+					'caption'     => get_post( $attachment_id )->post_excerpt,
+					'description' => get_post( $attachment_id )->post_content,
+				);
+			}
+			$overrides[ $path ] = $file;
+		}
+		if ( isset( $source['entities'] ) ) {
+			$source['entities'] = ( new PortableEntityDocument() )->validate( $source['entities'] );
+		}
 	}
 
 	/**
@@ -135,8 +228,15 @@ final class PortableSourceExporter {
 			$source_path   = $source_directory . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $media['path'] );
 			$source_hash   = is_file( $source_path ) ? hash_file( 'sha256', $source_path ) : false;
 			$local_hash    = is_string( $attachment ) && is_file( $attachment ) ? hash_file( 'sha256', $attachment ) : false;
-			if ( ! is_string( $baseline ) || ! is_string( $source_hash ) || ! is_string( $local_hash ) ) {
+			if ( ! is_string( $baseline ) || ! is_string( $local_hash ) ) {
 				throw new \RuntimeException( 'A mapped portable attachment or source baseline is missing.' );
+			}
+			if ( ! is_string( $source_hash ) ) {
+				if ( hash_equals( $baseline, $local_hash ) ) {
+					$overrides[ $media['path'] ] = $attachment;
+					continue; // Newly adopted media has no file in the original checkout yet.
+				}
+				throw new \RuntimeException( 'A mapped portable source media file is missing.' );
 			}
 			if ( hash_equals( $baseline, $local_hash ) || hash_equals( $source_hash, $local_hash ) ) {
 				continue;

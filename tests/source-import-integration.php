@@ -92,6 +92,7 @@ $imported_page_id                            = 0;
 $new_page_id                                 = 0;
 $excluded_page_id                            = 0;
 $imported_parent_page_id                     = 0;
+$new_media_id                                = 0;
 $temporary_root                              = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
 $site_option_names                           = array(
 	'blogname',
@@ -312,6 +313,23 @@ try {
 	staticberg_source_import_test_assert( is_int( $new_page_id ) && $new_page_id > 0, 'A new linked page could not be created.' );
 	$new_page_source_id = get_post_meta( $new_page_id, '_staticberg_source_id', true );
 	staticberg_source_import_test_assert( is_string( $new_page_source_id ) && wp_is_uuid( $new_page_source_id, 4 ), 'Newly published linked content did not receive a portable ID.' );
+	$new_upload = wp_upload_bits( 'source-linked-media.txt', null, 'New linked attachment bytes.' );
+	staticberg_source_import_test_assert( empty( $new_upload['error'] ) && ! empty( $new_upload['file'] ), 'A new source-media fixture could not be uploaded.' );
+	$new_media_id = wp_insert_attachment(
+		array(
+			'post_mime_type' => 'text/plain',
+			'post_title'     => 'Source linked media',
+			'post_status'    => 'inherit',
+		),
+		$new_upload['file']
+	);
+	staticberg_source_import_test_assert( is_int( $new_media_id ) && 0 < $new_media_id, 'A newly uploaded source-media fixture could not be registered.' );
+	wp_update_post(
+		array(
+			'ID'           => $new_page_id,
+			'post_content' => '<a href="' . esc_url_raw( wp_get_attachment_url( $new_media_id ) ) . '">Download</a>',
+		)
+	);
 	$excluded_page_id = wp_insert_post(
 		array(
 			'post_content' => 'Explicitly excluded content.',
@@ -353,7 +371,10 @@ try {
 	file_put_contents( $local_media_path, 'Workspace media byte edit.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a local media edit for source export coverage.
 	$export = ( new PortableSourceExporter() )->export( $source_checkout, $output_tree );
 	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], 'Export did not include the workspace edit and newly published linked page.' );
-	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
+	$exported_source     = ( new PortableSourceReader() )->read( $output_tree );
+	$new_media_source_id = get_post_meta( $new_media_id, '_staticberg_source_media_id', true );
+	staticberg_source_import_test_assert( is_string( $new_media_source_id ) && wp_is_uuid( $new_media_source_id, 4 ), 'Export did not assign a stable portable identity to newly uploaded referenced media.' );
+	staticberg_source_import_test_assert( 'New linked attachment bytes.' === file_get_contents( $output_tree . '/public/media/' . $new_media_source_id . '.txt' ), 'Export omitted the bytes of newly uploaded referenced media.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned source output file.
 	staticberg_source_import_test_assert( '#998877' === ( $exported_source['themeCustomizations']['globalStyles']['styles']['color']['text'] ?? '' ), 'Workspace global-style edits were not exported.' );
 	staticberg_source_import_test_assert( str_contains( $exported_source['themeCustomizations']['templates']['staticberg-source-template'] ?? '', 'Workspace template edit' ), 'Workspace block-template edits were not exported.' );
 	staticberg_source_import_test_assert( 'Workspace media byte edit.' === file_get_contents( $output_tree . '/public/images/import-fixture.png' ), 'Workspace attachment-byte edits were not exported to portable public assets.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned output file, never a remote URL.
@@ -437,6 +458,9 @@ try {
 	}
 	if ( is_int( $excluded_page_id ) && 0 < $excluded_page_id ) {
 		wp_delete_post( $excluded_page_id, true );
+	}
+	if ( is_int( $new_media_id ) && 0 < $new_media_id ) {
+		wp_delete_attachment( $new_media_id, true );
 	}
 	if ( 0 < $imported_parent_page_id ) {
 		wp_delete_post( $imported_parent_page_id, true );
