@@ -35,6 +35,12 @@ final class PortableSourceImporter {
 	 */
 	public function import( array $source ): array {
 		$this->assert_supported_snapshot( $source );
+		$taxonomy_importer = new PortableTaxonomyImporter();
+		$taxonomy_plan     = $taxonomy_importer->prepare( $source['entities'] ?? array() );
+		$source_term_ids   = array();
+		foreach ( $taxonomy_plan as $term ) {
+			$source_term_ids[ $term['id'] ] = true;
+		}
 		$site_id  = $source['configuration']['site']['id'];
 		$identity = get_option( self::SOURCE_OPTION, '' );
 		if ( '' !== $identity && $site_id !== $identity ) {
@@ -54,10 +60,16 @@ final class PortableSourceImporter {
 				}
 				$seen_ids[ $id ] = true;
 				$this->assert_supported_record( $metadata );
+				$term_ids = $metadata['termIds'] ?? array();
+				foreach ( $term_ids as $term_id ) {
+					if ( ! isset( $source_term_ids[ $term_id ] ) ) {
+						throw new \InvalidArgumentException( 'A content term reference is missing from the portable entity document.' );
+					}
+				}
 				$post_id       = $mapper->find_post_id( $id );
 				$baseline      = '';
 				$data          = $this->wordpress_data( $metadata, $record['content'] );
-				$incoming_hash = $this->content_hash( $data );
+				$incoming_hash = $this->content_hash( $data, $term_ids );
 				if ( 0 === $post_id ) {
 					$this->assert_slug_available( $post_type, $metadata['slug'] );
 					$action = 'create';
@@ -66,8 +78,9 @@ final class PortableSourceImporter {
 					if ( ! $post instanceof \WP_Post || $post_type !== $post->post_type ) {
 						throw new \InvalidArgumentException( 'A portable ID is mapped to a different WordPress content type.' );
 					}
-					$baseline     = get_post_meta( $post_id, self::BASELINE_META, true );
-					$current_hash = $this->content_hash( $this->post_data( $post ) );
+					$baseline      = get_post_meta( $post_id, self::BASELINE_META, true );
+					$current_terms = ( new PortableTermMapper() )->portable_ids_for_post( $post_id );
+					$current_hash  = $this->content_hash( $this->post_data( $post ), $current_terms );
 					if ( ! is_string( $baseline ) || '' === $baseline ) {
 						if ( hash_equals( $current_hash, $incoming_hash ) ) {
 							$action = 'converged';
@@ -90,20 +103,27 @@ final class PortableSourceImporter {
 					'data'          => $data,
 					'id'            => $id,
 					'incoming_hash' => $incoming_hash,
+					'term_ids'      => $term_ids,
 					'post_id'       => $post_id,
 					'post_type'     => $post_type,
 				);
 			}
 		}
 
-		$created = array();
-		$backups = array();
-		$summary = array(
+		$created        = array();
+		$backups        = array();
+		$taxonomy_state = array(
+			'term_map' => array(),
+			'created'  => array(),
+			'backups'  => array(),
+		);
+		$summary        = array(
 			'created'   => 0,
 			'updated'   => 0,
 			'unchanged' => 0,
 		);
 		try {
+			$taxonomy_importer->apply( $taxonomy_plan, $taxonomy_state );
 			foreach ( $plan as $item ) {
 				if ( 'local-only' === $item['action'] || 'unchanged' === $item['action'] ) {
 					++$summary['unchanged'];
@@ -114,6 +134,7 @@ final class PortableSourceImporter {
 						'data'            => $this->post_data( get_post( $item['post_id'] ) ),
 						'baseline'        => $item['baseline'],
 						'baseline_exists' => metadata_exists( 'post', $item['post_id'], self::BASELINE_META ),
+						'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
 					);
 					update_post_meta( $item['post_id'], self::BASELINE_META, $item['incoming_hash'] );
 					if ( get_post_meta( $item['post_id'], self::BASELINE_META, true ) !== $item['incoming_hash'] ) {
@@ -137,7 +158,8 @@ final class PortableSourceImporter {
 					}
 					$created[] = (int) $post_id;
 					( new PortableIdMapper() )->assign( (int) $post_id, $item['id'] );
-					$baseline = $this->content_hash( $item['data'] );
+					( new PortableTermMapper() )->set_post_terms( (int) $post_id, $item['term_ids'], $taxonomy_state['term_map'] );
+					$baseline = $this->content_hash( $item['data'], $item['term_ids'] );
 					update_post_meta( (int) $post_id, self::BASELINE_META, $baseline );
 					if ( get_post_meta( (int) $post_id, self::BASELINE_META, true ) !== $baseline ) {
 						throw new \RuntimeException( 'The portable content import baseline could not be saved.' );
@@ -152,15 +174,17 @@ final class PortableSourceImporter {
 				}
 				$backups[ $item['post_id'] ] = array(
 					'data'            => $this->post_data( $post ),
-					'baseline'        => $baseline,
+					'baseline'        => $item['baseline'],
 					'baseline_exists' => true,
+					'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
 				);
 				$updated_id                  = wp_update_post( wp_slash( array_merge( $item['data'], array( 'ID' => $item['post_id'] ) ) ), true );
 				if ( is_wp_error( $updated_id ) || ! is_int( $updated_id ) || $updated_id < 1 ) {
 					$error = is_wp_error( $updated_id ) ? ': ' . $updated_id->get_error_message() : '.';
 					throw new \RuntimeException( 'WordPress could not update a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
 				}
-				$new_baseline = $this->content_hash( $item['data'] );
+				( new PortableTermMapper() )->set_post_terms( $item['post_id'], $item['term_ids'], $taxonomy_state['term_map'] );
+				$new_baseline = $this->content_hash( $item['data'], $item['term_ids'] );
 				update_post_meta( $item['post_id'], self::BASELINE_META, $new_baseline );
 				if ( get_post_meta( $item['post_id'], self::BASELINE_META, true ) !== $new_baseline ) {
 					throw new \RuntimeException( 'The portable content import baseline could not be updated.' );
@@ -196,6 +220,12 @@ final class PortableSourceImporter {
 						$rollback_failed = true;
 					}
 				}
+				if ( ! ( new PortableTermMapper() )->restore_assignments( $post_id, $backup['terms'] ) ) {
+					$rollback_failed = true;
+				}
+			}
+			if ( ! $taxonomy_importer->rollback( $taxonomy_state ) ) {
+				$rollback_failed = true;
 			}
 			if ( $rollback_failed ) {
 				throw new \RuntimeException( 'The source import failed and WordPress could not fully restore its previous content.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the import failure internally; the boundary displays a safe message.
@@ -224,9 +254,6 @@ final class PortableSourceImporter {
 				throw new \InvalidArgumentException( 'Portable entities must be a structured object.' );
 			}
 			( new PortableEntityDocument() )->validate( $source['entities'] );
-			if ( array() !== $source['entities']['categories'] || array() !== $source['entities']['tags'] ) {
-				throw new \InvalidArgumentException( 'Import does not yet support portable taxonomy entities.' );
-			}
 		}
 		if ( $expected_keys !== $this->sorted_keys( $source ) || ! is_array( $source['configuration'] ) ) {
 			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );
@@ -267,11 +294,11 @@ final class PortableSourceImporter {
 		if ( sanitize_title( $metadata['slug'] ) !== $metadata['slug'] ) {
 			throw new \InvalidArgumentException( 'Import requires slugs that WordPress can preserve without normalization.' );
 		}
-		foreach ( array( 'parentId', 'template', 'authorIds', 'termIds', 'featuredMediaId' ) as $field ) {
+		foreach ( array( 'parentId', 'template', 'authorIds', 'featuredMediaId' ) as $field ) {
 			if ( isset( $metadata[ $field ] ) && ! in_array( $field, array( 'authorIds', 'termIds' ), true ) ) {
 				throw new \InvalidArgumentException( sprintf( 'Import does not yet support content field "%s".', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed allowlist and is escaped by presentation adapters.
 			}
-			if ( isset( $metadata[ $field ] ) && in_array( $field, array( 'authorIds', 'termIds' ), true ) && array() !== $metadata[ $field ] ) {
+			if ( isset( $metadata[ $field ] ) && 'authorIds' === $field && array() !== $metadata[ $field ] ) {
 				throw new \InvalidArgumentException( sprintf( 'Import does not yet support non-empty content field "%s".', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed allowlist and is escaped by presentation adapters.
 			}
 		}
@@ -351,10 +378,11 @@ final class PortableSourceImporter {
 	 * Hashes normalized WordPress fields into a deterministic import baseline.
 	 *
 	 * @param array<string, mixed> $data Post fields to hash.
+	 * @param string[]             $term_ids Portable category/tag IDs assigned to the content.
 	 * @return string SHA-256 hash.
 	 * @throws \RuntimeException When the normalized fields cannot be encoded.
 	 */
-	private function content_hash( array $data ): string {
+	private function content_hash( array $data, array $term_ids = array() ): string {
 		$fields = array(
 			'post_content' => '',
 			'post_date'    => '',
@@ -363,11 +391,14 @@ final class PortableSourceImporter {
 			'post_status'  => '',
 			'post_title'   => '',
 			'menu_order'   => 0,
+			'term_ids'     => array(),
 		);
 		foreach ( $fields as $field => $default ) {
 			$fields[ $field ] = $data[ $field ] ?? $default;
 		}
-		$encoded = wp_json_encode( $fields );
+		sort( $term_ids, SORT_STRING );
+		$fields['term_ids'] = $term_ids;
+		$encoded            = wp_json_encode( $fields );
 		if ( ! is_string( $encoded ) ) {
 			throw new \RuntimeException( 'Portable content fields could not be encoded for conflict detection.' );
 		}

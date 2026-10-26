@@ -10,6 +10,7 @@ use Staticberg\PortableSourceImporter;
 use Staticberg\PortableSourceExporter;
 use Staticberg\PortableSourceReader;
 use Staticberg\PortableSourceWriter;
+use Staticberg\PortableTermMapper;
 
 /**
  * Asserts a portable source import integration condition.
@@ -47,9 +48,7 @@ function staticberg_source_import_test_remove_tree( string $path ): void {
 	rmdir( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove this test's isolated temporary root.
 }
 
-$source                                    = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
-$source['pages'][0]['metadata']['termIds'] = array();
-unset( $source['entities'] ); // This integration covers the current content-only importer; taxonomy adaptation is still pending.
+$source                                = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
 $source_id                             = wp_generate_uuid4();
 $record_id                             = wp_generate_uuid4();
 $record                                = $source['pages'][0];
@@ -70,6 +69,11 @@ try {
 	staticberg_source_import_test_assert( 1 === $first['created'], 'The first source import did not create one page.' );
 	$imported_page_id = ( new PortableIdMapper() )->find_post_id( $record_id );
 	staticberg_source_import_test_assert( 0 !== $imported_page_id, 'The imported page was not mapped to its portable ID.' );
+	$imported_term_ids = ( new PortableTermMapper() )->portable_ids_for_post( $imported_page_id );
+	staticberg_source_import_test_assert(
+		$imported_term_ids === $record['metadata']['termIds'],
+		'The imported page did not retain its portable category/tag assignments.'
+	);
 
 	$second = $importer->import( $source );
 	staticberg_source_import_test_assert( 1 === $second['unchanged'], 'Importing an unchanged source was not idempotent.' );
@@ -78,6 +82,14 @@ try {
 	$updated                                 = $importer->import( $source );
 	staticberg_source_import_test_assert( 1 === $updated['updated'], 'An incoming-only change did not update the managed page.' );
 	staticberg_source_import_test_assert( 'Updated by portable source' === get_post( $imported_page_id )->post_title, 'The incoming title was not applied.' );
+	$source['entities']['categories'][0]['name'] = 'Guides from source';
+	$taxonomy_update                             = $importer->import( $source );
+	staticberg_source_import_test_assert( 1 === $taxonomy_update['unchanged'], 'A taxonomy-only source update unexpectedly changed content.' );
+	$category_mapping = ( new PortableTermMapper() )->find( $source['entities']['categories'][0]['id'] );
+	staticberg_source_import_test_assert(
+		null !== $category_mapping && 'Guides from source' === get_term( $category_mapping['term_id'] )->name,
+		'The incoming category edit was not applied to WordPress.'
+	);
 
 	$source_checkout = $temporary_root . '/source';
 	$output_tree     = $temporary_root . '/exported';
@@ -114,10 +126,19 @@ try {
 			'post_content' => '<!-- wp:paragraph --><p>Workspace export edit</p><!-- /wp:paragraph -->',
 		)
 	);
+	wp_update_term(
+		$category_mapping['term_id'],
+		'category',
+		array( 'description' => 'Workspace category edit.' )
+	);
 	$export = ( new PortableSourceExporter() )->export( $source_checkout, $output_tree );
 	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], 'Export did not include the workspace edit and newly published linked page.' );
 	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
+	staticberg_source_import_test_assert(
+		'Workspace category edit.' === $exported_source['entities']['categories'][0]['description'],
+		'An incoming taxonomy edit was not retained or a local taxonomy edit was not exported.'
+	);
 	( new PortableIdMapper() )->set_export_excluded( $excluded_page_id, false );
 	$included_tree = $temporary_root . '/included-export';
 	( new PortableSourceExporter() )->export( $source_checkout, $included_tree );
@@ -151,6 +172,18 @@ try {
 	}
 	if ( is_int( $excluded_page_id ) && 0 < $excluded_page_id ) {
 		wp_delete_post( $excluded_page_id, true );
+	}
+	$term_mapper = new PortableTermMapper();
+	foreach ( array(
+		'categories' => 'category',
+		'tags'       => 'post_tag',
+	) as $collection => $taxonomy_name ) {
+		foreach ( $source['entities'][ $collection ] as $entity ) {
+			$mapping = $term_mapper->find( $entity['id'] );
+			if ( null !== $mapping ) {
+				wp_delete_term( $mapping['term_id'], $taxonomy_name );
+			}
+		}
 	}
 	delete_option( 'staticberg_source_identity' );
 	staticberg_source_import_test_remove_tree( $temporary_root );

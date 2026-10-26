@@ -57,6 +57,7 @@ final class PortableSourceExporter {
 					continue; // Existing content is included only after explicit adoption.
 				}
 				( new PortableIdMapper() )->find_post_id( $portable_id );
+				$this->include_assigned_terms( $post, $source );
 				$source_record = $source_index[ $post_type ][ $portable_id ] ?? null;
 				$local_record  = $this->record_from_post( $post, $portable_id, $source_record );
 				if ( ! isset( $source_index[ $post_type ][ $portable_id ] ) ) {
@@ -72,8 +73,9 @@ final class PortableSourceExporter {
 				if ( ! is_string( $baseline ) || '' === $baseline ) {
 					throw new \InvalidArgumentException( sprintf( 'Adopted content "%s" already exists in source but has no safe comparison baseline.', $post->post_name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress slug is used only in a diagnostic; CLI output escapes it.
 				}
-				$source_hash = $this->content_hash( $this->wordpress_data_from_record( $source_record ) );
-				$local_hash  = $this->content_hash( $this->wordpress_data_from_post( $post ) );
+				$source_hash = $this->content_hash( $this->wordpress_data_from_record( $source_record ), $source_record['metadata']['termIds'] ?? array() );
+				$local_terms = ( new PortableTermMapper() )->portable_ids_for_post( $post->ID );
+				$local_hash  = $this->content_hash( $this->wordpress_data_from_post( $post ), $local_terms );
 				if ( hash_equals( $baseline, $local_hash ) || hash_equals( $source_hash, $local_hash ) ) {
 					++$summary['unchanged'];
 					continue;
@@ -86,12 +88,155 @@ final class PortableSourceExporter {
 				++$summary['updated'];
 			}
 		}
+		$this->merge_local_term_edits( $source );
 
 		$local_theme = isset( $source['configuration']['theme']['path'] )
 			? rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
 			: null;
 		( new PortableSourceWriter() )->write( $destination, $source, $local_theme );
 		return $summary;
+	}
+
+	/**
+	 * Includes assigned public terms and category ancestors in the portable entity file.
+	 *
+	 * @param \WP_Post             $post Managed published content.
+	 * @param array<string, mixed> $source Source snapshot updated with referenced terms.
+	 * @throws \InvalidArgumentException|\RuntimeException When taxonomy data cannot be read or normalized.
+	 */
+	private function include_assigned_terms( \WP_Post $post, array &$source ): void {
+		$terms = wp_get_object_terms( $post->ID, array( 'category', 'post_tag' ) );
+		if ( is_wp_error( $terms ) ) {
+			throw new \RuntimeException( 'WordPress could not read taxonomy terms for source export.' );
+		}
+		if ( array() === $terms ) {
+			return;
+		}
+		if ( ! isset( $source['entities'] ) ) {
+			$source['entities'] = array(
+				'formatVersion' => 1,
+				'categories'    => array(),
+				'tags'          => array(),
+			);
+		}
+		$mapper = new PortableTermMapper();
+		foreach ( $terms as $term ) {
+			$this->append_term_and_parents( (int) $term->term_id, $source['entities'], $mapper, array() );
+		}
+		$source['entities'] = ( new PortableEntityDocument() )->validate( $source['entities'] );
+	}
+
+	/**
+	 * Adds a portable term and any parent categories not already present in source.
+	 *
+	 * @param int                  $term_id WordPress term ID.
+	 * @param array<string, mixed> $entities Mutable portable entity data.
+	 * @param PortableTermMapper   $mapper Term UUID mapper.
+	 * @param array<int, true>     $visited Term IDs in the current parent chain.
+	 * @throws \InvalidArgumentException When the parent chain is invalid.
+	 */
+	private function append_term_and_parents( int $term_id, array &$entities, PortableTermMapper $mapper, array $visited ): void {
+		if ( isset( $visited[ $term_id ] ) ) {
+			throw new \InvalidArgumentException( 'The WordPress category hierarchy contains a cycle.' );
+		}
+		$visited[ $term_id ] = true;
+		$term                = get_term( $term_id );
+		if ( ! $term instanceof \WP_Term || ! in_array( $term->taxonomy, array( 'category', 'post_tag' ), true ) ) {
+			throw new \InvalidArgumentException( 'A content assignment references an unsupported taxonomy term.' );
+		}
+		$portable_id = $mapper->get_or_create( $term_id );
+		$collection  = 'category' === $term->taxonomy ? 'categories' : 'tags';
+		foreach ( $entities[ $collection ] as $existing ) {
+			if ( $portable_id === $existing['id'] ) {
+				return;
+			}
+		}
+
+		$record = array(
+			'id'          => $portable_id,
+			'name'        => $term->name,
+			'slug'        => $term->slug,
+			'description' => $term->description,
+		);
+		if ( 'category' === $term->taxonomy && 0 < (int) $term->parent ) {
+			$this->append_term_and_parents( (int) $term->parent, $entities, $mapper, $visited );
+			$record['parentId'] = $mapper->get_or_create( (int) $term->parent );
+		}
+		$entities[ $collection ][] = $record;
+	}
+
+	/**
+	 * Merges local term edits against the last import baseline and the current source record.
+	 *
+	 * @param array<string, mixed> $source Source snapshot updated with local-only term changes.
+	 * @throws \InvalidArgumentException When source and workspace term edits conflict.
+	 */
+	private function merge_local_term_edits( array &$source ): void {
+		if ( ! isset( $source['entities'] ) ) {
+			return;
+		}
+		$mapper = new PortableTermMapper();
+		foreach ( array(
+			'categories' => 'category',
+			'tags'       => 'post_tag',
+		) as $collection => $taxonomy ) {
+			foreach ( $source['entities'][ $collection ] as $index => $source_record ) {
+				$mapping = $mapper->find( $source_record['id'] );
+				if ( null === $mapping ) {
+					continue; // Source-owned entities are preserved when absent from this workspace.
+				}
+				if ( $taxonomy !== $mapping['taxonomy'] ) {
+					throw new \InvalidArgumentException( 'A portable entity is mapped to a different WordPress taxonomy.' );
+				}
+				$term     = get_term( $mapping['term_id'], $taxonomy );
+				$baseline = get_term_meta( $mapping['term_id'], '_staticberg_source_baseline', true );
+				if ( ! $term instanceof \WP_Term ) {
+					continue;
+				}
+				$local_record = array(
+					'id'          => $source_record['id'],
+					'name'        => $term->name,
+					'slug'        => $term->slug,
+					'description' => $term->description,
+				);
+				if ( 'category' === $taxonomy && 0 < (int) $term->parent ) {
+					$parent_id = get_term_meta( (int) $term->parent, '_staticberg_source_id', true );
+					if ( ! is_string( $parent_id ) || ! wp_is_uuid( $parent_id, 4 ) ) {
+						throw new \InvalidArgumentException( 'An exported category has an unlinked parent category.' );
+					}
+					$local_record['parentId'] = $parent_id;
+				}
+				$source_hash = $this->term_hash( $source_record );
+				$local_hash  = $this->term_hash( $local_record );
+				if ( hash_equals( $source_hash, $local_hash ) ) {
+					continue;
+				}
+				if ( is_string( $baseline ) && '' !== $baseline && hash_equals( $baseline, $local_hash ) ) {
+					continue; // Preserve a source-only taxonomy change until the workspace imports it.
+				}
+				if ( ! is_string( $baseline ) || '' === $baseline || ! hash_equals( $baseline, $source_hash ) ) {
+					throw new \InvalidArgumentException( sprintf( 'Portable taxonomy term "%s" has conflicting source and workspace edits.', $source_record['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug comes from validated source data; CLI adapters escape diagnostics.
+				}
+				$source['entities'][ $collection ][ $index ] = $local_record;
+			}
+		}
+		$source['entities'] = ( new PortableEntityDocument() )->validate( $source['entities'] );
+	}
+
+	/**
+	 * Hashes shared portable taxonomy fields for source/workspace comparison.
+	 *
+	 * @param array<string, mixed> $record Portable taxonomy record.
+	 * @return string SHA-256 digest.
+	 */
+	private function term_hash( array $record ): string {
+		$fields = array(
+			'name'        => $record['name'],
+			'slug'        => $record['slug'],
+			'description' => $record['description'] ?? '',
+			'parentId'    => $record['parentId'] ?? null,
+		);
+		return hash( 'sha256', (string) wp_json_encode( $fields ) );
 	}
 
 	/**
@@ -143,6 +288,10 @@ final class PortableSourceExporter {
 			'date'   => $this->format_post_date( $post->post_date_gmt, $post->post_date ),
 			'status' => 'published',
 		);
+		$term_ids = ( new PortableTermMapper() )->portable_ids_for_post( $post->ID );
+		if ( array() !== $term_ids ) {
+			$metadata['termIds'] = $term_ids;
+		}
 		if ( '' !== $post->post_excerpt ) {
 			$metadata['excerpt'] = $post->post_excerpt;
 		}
@@ -221,11 +370,12 @@ final class PortableSourceExporter {
 	 * Produces the same deterministic hash used by source import baselines.
 	 *
 	 * @param array<string, mixed> $data WordPress content fields.
+	 * @param string[]             $term_ids Portable category/tag IDs assigned to the content.
 	 * @return string SHA-256 digest.
 	 * @throws \RuntimeException When fields cannot be encoded for comparison.
 	 */
-	private function content_hash( array $data ): string {
-		$fields  = array(
+	private function content_hash( array $data, array $term_ids = array() ): string {
+		$fields = array(
 			'post_content' => $data['post_content'] ?? '',
 			'post_date'    => $data['post_date'] ?? '',
 			'post_excerpt' => $data['post_excerpt'] ?? '',
@@ -233,7 +383,9 @@ final class PortableSourceExporter {
 			'post_status'  => $data['post_status'] ?? '',
 			'post_title'   => $data['post_title'] ?? '',
 			'menu_order'   => $data['menu_order'] ?? 0,
+			'term_ids'     => $term_ids,
 		);
+		sort( $fields['term_ids'], SORT_STRING );
 		$encoded = wp_json_encode( $fields );
 		if ( ! is_string( $encoded ) ) {
 			throw new \RuntimeException( 'Portable content fields could not be encoded for conflict detection.' );
