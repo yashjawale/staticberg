@@ -80,7 +80,7 @@ $source['themeCustomizations']               = array(
 				'id'      => $navigation_id,
 				'slug'    => 'staticberg-portable-menu',
 				'title'   => 'Portable menu',
-				'content' => '<!-- wp:navigation-link {"label":"Home","url":"/"} /-->',
+				'content' => '<!-- wp:navigation-link {"id":"staticberg-content://' . $record['metadata']['id'] . '","label":"Home","url":"/"} /-->',
 			),
 		),
 	),
@@ -216,7 +216,7 @@ try {
 			'meta_value'     => $navigation_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Resolve the test menu by its stable portable ID.
 		)
 	);
-	staticberg_source_import_test_assert( 1 === count( $navigation_posts ) && $navigation_posts[0]->post_content === $source['themeCustomizations']['navigation']['menus'][0]['content'], 'Portable navigation menu content was not imported.' );
+	staticberg_source_import_test_assert( 1 === count( $navigation_posts ) && str_contains( $navigation_posts[0]->post_content, '"id":' . $imported_page_id ), 'Portable navigation menu content or page-ID mapping was not imported.' );
 	$navigation_post_id = $navigation_posts[0]->ID;
 	$imported_template  = get_block_template( get_stylesheet() . '//staticberg-source-template', 'wp_template' );
 	staticberg_source_import_test_assert( $imported_template instanceof WP_Block_Template && str_contains( $imported_template->content, 'Portable template' ), 'Portable block template markup was not applied to WordPress.' );
@@ -401,7 +401,7 @@ try {
 	wp_update_post(
 		array(
 			'ID'           => $navigation_post_id,
-			'post_content' => '<!-- wp:navigation-link {"label":"Local","url":"/local"} /-->',
+			'post_content' => '<!-- wp:navigation-link {"id":' . $imported_page_id . ',"label":"Local","url":"/local"} /-->',
 		)
 	);
 	$conflicting_navigation_source = $source;
@@ -424,6 +424,7 @@ try {
 	staticberg_source_import_test_assert( '#998877' === ( $exported_source['themeCustomizations']['globalStyles']['styles']['color']['text'] ?? '' ), 'Workspace global-style edits were not exported.' );
 	staticberg_source_import_test_assert( str_contains( $exported_source['themeCustomizations']['templates']['staticberg-source-template'] ?? '', 'Workspace template edit' ), 'Workspace block-template edits were not exported.' );
 	staticberg_source_import_test_assert( str_contains( $exported_source['themeCustomizations']['navigation']['menus'][0]['content'] ?? '', 'Local' ), 'Workspace navigation edits were not exported.' );
+	staticberg_source_import_test_assert( str_contains( $exported_source['themeCustomizations']['navigation']['menus'][0]['content'] ?? '', $record['metadata']['id'] ), 'A navigation page ID was not rewritten to its portable content UUID.' );
 	staticberg_source_import_test_assert( 'Workspace media byte edit.' === file_get_contents( $output_tree . '/public/images/import-fixture.png' ), 'Workspace attachment-byte edits were not exported to portable public assets.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned output file, never a remote URL.
 	file_put_contents( $local_media_path, $original_attachment_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore the test attachment before import round-trip coverage.
 	file_put_contents( $output_tree . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore source fixture bytes before round-trip coverage of the importer's deliberate media conflict policy.

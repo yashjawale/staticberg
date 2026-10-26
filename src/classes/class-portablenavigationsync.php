@@ -18,13 +18,15 @@ final class PortableNavigationSync {
 	 * Preflights source navigation changes before any WordPress writes.
 	 *
 	 * @param array<string, mixed>|null $customizations Portable customizations.
+	 * @param array<string, true>       $source_page_ids Stable IDs declared by portable pages.
 	 * @return list<array<string, mixed>> Navigation import plan.
 	 * @throws \InvalidArgumentException When a local menu conflicts with source.
 	 */
-	public function prepare( ?array $customizations ): array {
+	public function prepare( ?array $customizations, array $source_page_ids = array() ): array {
 		$menus = $customizations['navigation']['menus'] ?? array();
 		$plan  = array();
 		foreach ( $menus as $menu ) {
+			$this->validate_page_references( $menu['content'], $source_page_ids );
 			$post    = $this->find_by_id( $menu['id'] );
 			$post_id = $post instanceof \WP_Post ? $post->ID : 0;
 			if ( 0 === $post_id ) {
@@ -43,7 +45,7 @@ final class PortableNavigationSync {
 				}
 			}
 			$baseline = 0 < $post_id ? get_post_meta( $post_id, self::BASELINE_META, true ) : null;
-			$current  = $post instanceof \WP_Post ? $this->hash_data( $post->post_name, $post->post_title, $post->post_content ) : $this->hash_data( '', '', '' );
+			$current  = $post instanceof \WP_Post ? $this->hash_data( $post->post_name, $post->post_title, $this->to_portable_content( $post->post_content ) ) : $this->hash_data( '', '', '' );
 			$incoming = $this->hash_data( $menu['slug'], $menu['title'], $menu['content'] );
 			$action   = $this->compare( $baseline, $current, $incoming );
 			$plan[]   = array(
@@ -102,7 +104,7 @@ final class PortableNavigationSync {
 			$post_id = $item['post_id'];
 			if ( 'apply' === $item['action'] ) {
 				$data = array(
-					'post_content' => $menu['content'],
+					'post_content' => $this->to_wordpress_content( $menu['content'] ),
 					'post_name'    => $menu['slug'],
 					'post_status'  => 'publish',
 					'post_title'   => $menu['title'],
@@ -194,7 +196,7 @@ final class PortableNavigationSync {
 				'id'      => $portable_id,
 				'slug'    => $post->post_name,
 				'title'   => $post->post_title,
-				'content' => $post->post_content,
+				'content' => $this->to_portable_content( $post->post_content ),
 			);
 			if ( ! isset( $source_by_id[ $portable_id ] ) ) {
 				if ( '' !== get_post_meta( $post->ID, self::BASELINE_META, true ) ) {
@@ -317,5 +319,91 @@ final class PortableNavigationSync {
 		} else {
 			delete_post_meta( $post_id, $key );
 		}
+	}
+
+	/**
+	 * Rejects portable page tokens that do not resolve to source pages.
+	 *
+	 * @param string              $content Navigation block markup.
+	 * @param array<string, true> $source_page_ids Stable page IDs declared by the source.
+	 * @throws \InvalidArgumentException When a token is malformed or dangling.
+	 */
+	private function validate_page_references( string $content, array $source_page_ids ): void {
+		preg_match_all( '#staticberg-content://([^"\\s]+)#i', $content, $matches );
+		foreach ( $matches[1] as $portable_id ) {
+			if ( ! wp_is_uuid( $portable_id, 4 ) || ! isset( $source_page_ids[ $portable_id ] ) ) {
+				throw new \InvalidArgumentException( 'A navigation menu references an undeclared portable page ID.' );
+			}
+		}
+	}
+
+	/**
+	 * Rewrites navigation-link IDs from portable UUID tokens to local WordPress IDs.
+	 *
+	 * @param string $content Portable navigation markup.
+	 * @return string WordPress navigation markup.
+	 * @throws \InvalidArgumentException When a referenced page is not mapped.
+	 */
+	private function to_wordpress_content( string $content ): string {
+		return $this->rewrite_navigation_link_attributes(
+			$content,
+			static function ( array $attributes ): array {
+				$id = $attributes['id'] ?? null;
+				if ( ! is_string( $id ) || ! str_starts_with( $id, 'staticberg-content://' ) ) {
+					return $attributes;
+				}
+				$post_id = ( new PortableIdMapper() )->find_post_id( substr( $id, strlen( 'staticberg-content://' ) ) );
+				if ( 0 === $post_id ) {
+					throw new \InvalidArgumentException( 'A navigation page reference has no WordPress mapping.' );
+				}
+				$attributes['id'] = $post_id;
+				return $attributes;
+			}
+		);
+	}
+
+	/**
+	 * Rewrites mapped WordPress navigation-link IDs to stable portable page UUID tokens.
+	 *
+	 * @param string $content WordPress navigation markup.
+	 * @return string Portable navigation markup.
+	 */
+	private function to_portable_content( string $content ): string {
+		return $this->rewrite_navigation_link_attributes(
+			$content,
+			static function ( array $attributes ): array {
+				$id = $attributes['id'] ?? null;
+				if ( ! is_int( $id ) && ! ( is_string( $id ) && ctype_digit( $id ) ) ) {
+					return $attributes;
+				}
+				$portable_id = get_post_meta( (int) $id, '_staticberg_source_id', true );
+				if ( is_string( $portable_id ) && wp_is_uuid( $portable_id, 4 ) ) {
+					$attributes['id'] = 'staticberg-content://' . $portable_id;
+				}
+				return $attributes;
+			}
+		);
+	}
+
+	/**
+	 * Transforms serialized attributes only on navigation-link block delimiters.
+	 *
+	 * @param string   $content Navigation markup.
+	 * @param callable $transform Attribute transformer.
+	 * @return string Rewritten navigation markup.
+	 */
+	private function rewrite_navigation_link_attributes( string $content, callable $transform ): string {
+		return (string) preg_replace_callback(
+			'/<!--\\s*wp:navigation-link\\s+(\\{.*?\\})\\s*\\/?-->/s',
+			static function ( array $matched ) use ( $transform ): string {
+				$attributes = json_decode( $matched[1], true );
+				if ( ! is_array( $attributes ) || array_is_list( $attributes ) ) {
+					return $matched[0];
+				}
+				$attributes = $transform( $attributes );
+				return '<!-- wp:navigation-link ' . (string) wp_json_encode( $attributes ) . ' /-->';
+			},
+			$content
+		);
 	}
 }

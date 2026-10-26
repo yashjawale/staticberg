@@ -51,7 +51,6 @@ final class PortableSourceImporter {
 		$block_templates_sync = new PortableBlockTemplatesSync();
 		$block_templates_plan = $block_templates_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
 		$navigation_sync      = new PortableNavigationSync();
-		$navigation_plan      = $navigation_sync->prepare( $source['themeCustomizations'] ?? null );
 		$taxonomy_importer    = new PortableTaxonomyImporter();
 		$taxonomy_plan        = $taxonomy_importer->prepare( $source['entities'] ?? array() );
 		$source_term_ids      = array();
@@ -66,6 +65,7 @@ final class PortableSourceImporter {
 		foreach ( $source['pages'] as $page_record ) {
 			$source_page_ids[ $page_record['metadata']['id'] ] = true;
 		}
+		$navigation_plan = $navigation_sync->prepare( $source['themeCustomizations'] ?? null, $source_page_ids );
 
 		$mapper   = new PortableIdMapper();
 		$plan     = array();
