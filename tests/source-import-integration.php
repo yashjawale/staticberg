@@ -251,6 +251,19 @@ try {
 	staticberg_source_import_test_assert( 3 === count( $included_source['pages'] ), 'Removing an explicit exclusion did not include the adopted page on the next export.' );
 	$round_trip = $importer->import( $exported_source, $output_tree );
 	staticberg_source_import_test_assert( 2 === $round_trip['unchanged'], 'Reimporting the exported workspace snapshot changed or duplicated managed content.' );
+	$removed_record_id                   = wp_generate_uuid4();
+	$expanded_source                     = $exported_source;
+	$removed_record                      = $exported_source['pages'][0];
+	$removed_record['metadata']['id']    = $removed_record_id;
+	$removed_record['metadata']['slug']  = 'staticberg-explicit-remove-' . strtolower( str_replace( '-', '', $removed_record_id ) );
+	$removed_record['metadata']['title'] = 'Explicit removal fixture';
+	$expanded_source['pages'][]          = $removed_record;
+	$added_for_removal                   = $importer->import( $expanded_source, $output_tree );
+	staticberg_source_import_test_assert( 1 === $added_for_removal['created'], 'The explicit-removal fixture was not imported.' );
+	$removed_post_id = ( new PortableIdMapper() )->find_post_id( $removed_record_id );
+	$removed_count   = $importer->remove_records( $exported_source, array( $removed_record_id ) );
+	staticberg_source_import_test_assert( 1 === $removed_count, 'The explicit source-removal operation did not delete one managed record.' );
+	staticberg_source_import_test_assert( null === get_post( $removed_post_id ), 'The explicit source-removal operation left its mapped WordPress record behind.' );
 
 	wp_update_post(
 		array(

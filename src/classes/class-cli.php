@@ -22,11 +22,75 @@ final class CLI {
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'staticberg build', array( $this, 'build' ) );
 			\WP_CLI::add_command( 'staticberg source import', array( $this, 'import_source' ) );
+			\WP_CLI::add_command( 'staticberg source remove', array( $this, 'remove_source_records' ) );
 			\WP_CLI::add_command( 'staticberg source export', array( $this, 'export_source' ) );
 			\WP_CLI::add_command( 'staticberg source adopt', array( $this, 'adopt_content' ) );
 			\WP_CLI::add_command( 'staticberg source exclude', array( $this, 'exclude_content' ) );
 			\WP_CLI::add_command( 'staticberg source include', array( $this, 'include_content' ) );
 		}
+	}
+
+	/**
+	 * Permanently removes explicitly selected managed records absent from a linked source.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --source=<path>
+	 * : Portable source directory or ZIP archive after the record has been removed.
+	 *
+	 * --ids=<ids>
+	 * : Comma-separated portable UUIDs to permanently remove from WordPress.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp staticberg source remove --source=/path/to/source --ids=UUID --yes
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 * @throws \RuntimeException When filesystem or WordPress removal fails.
+	 */
+	public function remove_source_records( array $args, array $assoc_args ): void {
+		$source_path = $assoc_args['source'] ?? '';
+		$ids         = isset( $assoc_args['ids'] ) ? array_map( 'trim', explode( ',', $assoc_args['ids'] ) ) : array();
+		if ( '' === $source_path || array() === $ids || in_array( '', $ids, true ) ) {
+			\WP_CLI::error( __( 'Both --source and one or more --ids are required.', 'staticberg' ) );
+		}
+
+		\WP_CLI::confirm( __( 'This permanently deletes selected managed WordPress content. Continue?', 'staticberg' ) );
+		$temporary_root = '';
+		try {
+			if ( is_file( $source_path ) && 'zip' === strtolower( pathinfo( $source_path, PATHINFO_EXTENSION ) ) ) {
+				$temporary_root = trailingslashit( sys_get_temp_dir() ) . 'staticberg-remove-' . wp_generate_uuid4();
+				if ( ! wp_mkdir_p( $temporary_root ) ) {
+					throw new \RuntimeException( 'A private source validation directory could not be created.' );
+				}
+				$source_path = $temporary_root . DIRECTORY_SEPARATOR . 'source';
+				( new PortableSourceArchive() )->extract( $assoc_args['source'], $source_path );
+			}
+			$source = ( new PortableSourceReader() )->read( $source_path );
+			$count  = ( new PortableSourceImporter() )->remove_records( $source, $ids );
+		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
+			\WP_CLI::error(
+				sprintf(
+					/* translators: %s: source removal error details. */
+					__( 'Portable source removal failed: %s', 'staticberg' ),
+					$exception->getMessage()
+				)
+			);
+			return;
+		} finally {
+			if ( '' !== $temporary_root ) {
+				$this->remove_temporary_tree( $temporary_root );
+			}
+		}
+
+		\WP_CLI::success(
+			sprintf(
+				/* translators: %d: number of removed records. */
+				_n( 'Permanently removed %d managed record.', 'Permanently removed %d managed records.', $count, 'staticberg' ),
+				$count
+			)
+		);
 	}
 
 	/**

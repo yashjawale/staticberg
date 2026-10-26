@@ -278,6 +278,64 @@ final class PortableSourceImporter {
 	}
 
 	/**
+	 * Permanently removes explicitly selected managed records absent from a source snapshot.
+	 *
+	 * @param array<string, mixed> $source Validated source snapshot without the selected IDs.
+	 * @param string[]             $portable_ids Stable IDs explicitly selected for removal.
+	 * @return int Number of removed WordPress records.
+	 * @throws \InvalidArgumentException When identity, source membership, mapping, or local baseline is unsafe.
+	 * @throws \RuntimeException When WordPress cannot delete a preflighted record.
+	 */
+	public function remove_records( array $source, array $portable_ids ): int {
+		$this->assert_supported_snapshot( $source );
+		if ( get_option( self::SOURCE_OPTION, '' ) !== $source['configuration']['site']['id'] ) {
+			throw new \InvalidArgumentException( 'This WordPress workspace is not linked to the supplied portable source site.' );
+		}
+		if ( array() === $portable_ids || count( array_unique( $portable_ids ) ) !== count( $portable_ids ) ) {
+			throw new \InvalidArgumentException( 'At least one unique portable ID must be selected for removal.' );
+		}
+		$source_ids = array();
+		foreach ( array( 'posts', 'pages' ) as $collection ) {
+			foreach ( $source[ $collection ] as $record ) {
+				$source_ids[ $record['metadata']['id'] ] = true;
+			}
+		}
+		$settings = $source['configuration']['site']['settings'] ?? array();
+		$plan     = array();
+		$mapper   = new PortableIdMapper();
+		foreach ( $portable_ids as $portable_id ) {
+			if ( ! is_string( $portable_id ) || ! wp_is_uuid( $portable_id, 4 ) || isset( $source_ids[ $portable_id ] ) ) {
+				throw new \InvalidArgumentException( 'A selected portable ID is invalid or still present in the source.' );
+			}
+			if ( in_array( $portable_id, array( $settings['frontPageId'] ?? '', $settings['postsPageId'] ?? '' ), true ) ) {
+				throw new \InvalidArgumentException( 'A selected page is still referenced by portable homepage or posts-page settings.' );
+			}
+			$post_id = $mapper->find_post_id( $portable_id );
+			$post    = get_post( $post_id );
+			if ( 0 === $post_id || ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
+				throw new \InvalidArgumentException( 'A selected portable ID does not map to a managed WordPress post or page.' );
+			}
+			if ( 'page' === $post->post_type && in_array( $post_id, array( (int) get_option( 'page_on', 0 ), (int) get_option( 'page_for_posts', 0 ) ), true ) ) {
+				throw new \InvalidArgumentException( 'A selected page is still active as the WordPress homepage or posts page; import updated site settings first.' );
+			}
+			$baseline      = get_post_meta( $post_id, self::BASELINE_META, true );
+			$current_terms = ( new PortableTermMapper() )->portable_ids_for_post( $post_id );
+			$current_hash  = $this->content_hash( $this->post_data( $post ), $current_terms );
+			if ( ! is_string( $baseline ) || '' === $baseline || ! hash_equals( $baseline, $current_hash ) ) {
+				throw new \InvalidArgumentException( sprintf( 'Managed content "%s" has local edits; refusing explicit removal.', $post->post_name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Validated WordPress slug is diagnostic context and CLI output escapes it.
+			}
+			$plan[] = $post_id;
+		}
+
+		foreach ( $plan as $post_id ) {
+			if ( false === wp_delete_post( $post_id, true ) ) {
+				throw new \RuntimeException( 'WordPress could not permanently remove a selected managed record.' );
+			}
+		}
+		return count( $plan );
+	}
+
+	/**
 	 * Ensures source records do not request entities this importer cannot preserve yet.
 	 *
 	 * @param array<string, mixed> $source Validated source snapshot.
