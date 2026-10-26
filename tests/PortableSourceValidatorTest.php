@@ -38,6 +38,29 @@ final class PortableSourceValidatorTest extends TestCase {
 	}
 
 	/**
+	 * Keeps the checked-in example source valid under the PHP import validator.
+	 */
+	public function test_validates_the_portable_source_fixture(): void {
+		$fixture_path = dirname( __DIR__ ) . '/fixtures/source/.staticberg/site.json';
+		$configuration = json_decode( file_get_contents( $fixture_path ), true, 512, JSON_THROW_ON_ERROR );
+
+		$this->assertNull( ( new PortableSourceValidator() )->validate_site_configuration( $configuration ) );
+	}
+
+	/**
+	 * Keeps the runtime validator's accepted keys synchronized with the JSON Schema.
+	 */
+	public function test_schema_keys_match_the_supported_runtime_contract(): void {
+		$schema_path = dirname( __DIR__ ) . '/schemas/site.schema.json';
+		$schema = json_decode( file_get_contents( $schema_path ), true, 512, JSON_THROW_ON_ERROR );
+
+		$this->assertSame( 'https://json-schema.org/draft/2020-12/schema', $schema['$schema'] );
+		$this->assertSame( array( 'formatVersion', 'site', 'theme' ), array_keys( $schema['properties'] ) );
+		$this->assertSame( array( 'title', 'language', 'timezone' ), array_keys( $schema['properties']['site']['properties'] ) );
+		$this->assertSame( array( 'repository', 'ref', 'subdirectory' ), array_keys( $schema['properties']['theme']['properties'] ) );
+	}
+
+	/**
 	 * Rejects unsupported keys instead of allowing an import to discard data silently.
 	 */
 	public function test_rejects_unknown_configuration_keys(): void {

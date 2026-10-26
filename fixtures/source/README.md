@@ -1,6 +1,6 @@
 # Portable source fixture
 
-This is the initial Milestone 2 source-format fixture. It demonstrates the versioned configuration contract; it is not yet a complete export/import fixture.
+This is the initial Milestone 2 source-format fixture. It demonstrates the versioned configuration contract in [`schemas/site.schema.json`](../../schemas/site.schema.json); it is not yet a complete export/import fixture.
 
 `.staticberg/site.json` declares the format version, public site settings, and a theme dependency. Dependency resolution must record an exact commit in the lock file before a source package is considered reproducible. Do not put WordPress database IDs, authoring URLs, secrets, or generated HTML in this source tree.
 

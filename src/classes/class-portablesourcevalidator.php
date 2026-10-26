@@ -18,7 +18,7 @@ final class PortableSourceValidator {
 	 * @throws \InvalidArgumentException When the configuration is invalid or uses unsupported keys.
 	 */
 	public function validate_site_configuration( array $configuration ): void {
-		$this->assert_keys( $configuration, array( 'formatVersion', 'site', 'theme', 'plugins', 'docs' ), 'site.json' );
+		$this->assert_keys( $configuration, array( 'formatVersion', 'site', 'theme' ), 'site.json' );
 
 		if ( 1 !== ( $configuration['formatVersion'] ?? null ) ) {
 			throw new \InvalidArgumentException( 'site.json must declare formatVersion 1.' );
@@ -28,7 +28,7 @@ final class PortableSourceValidator {
 		if ( ! is_array( $site ) ) {
 			throw new \InvalidArgumentException( 'site.json must contain a site object.' );
 		}
-		$this->assert_keys( $site, array( 'title', 'language', 'timezone', 'permalink', 'homepage', 'postsPage', 'postsPerPage', 'identity' ), 'site' );
+		$this->assert_keys( $site, array( 'title', 'language', 'timezone' ), 'site' );
 		foreach ( array( 'title', 'language', 'timezone' ) as $required ) {
 			if ( ! isset( $site[ $required ] ) || ! is_string( $site[ $required ] ) || '' === trim( $site[ $required ] ) ) {
 				throw new \InvalidArgumentException( sprintf( 'site.%s must be a non-empty string.', $required ) );
@@ -48,12 +48,10 @@ final class PortableSourceValidator {
 		if ( false === filter_var( $theme['repository'], FILTER_VALIDATE_URL ) || ! in_array( parse_url( $theme['repository'], PHP_URL_SCHEME ), array( 'https', 'http' ), true ) ) {
 			throw new \InvalidArgumentException( 'theme.repository must be an HTTP or HTTPS URL.' );
 		}
-
-		foreach ( array( 'plugins', 'docs' ) as $optional ) {
-			if ( isset( $configuration[ $optional ] ) && ! is_array( $configuration[ $optional ] ) ) {
-				throw new \InvalidArgumentException( sprintf( '%s must be an array when provided.', $optional ) );
-			}
+		if ( isset( $theme['subdirectory'] ) && ( ! is_string( $theme['subdirectory'] ) || '' === trim( $theme['subdirectory'] ) ) ) {
+			throw new \InvalidArgumentException( 'theme.subdirectory must be a non-empty string when provided.' );
 		}
+
 	}
 
 	/**
