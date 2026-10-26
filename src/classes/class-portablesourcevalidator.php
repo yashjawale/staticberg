@@ -140,6 +140,9 @@ final class PortableSourceValidator {
 		}
 
 		$segments = explode( '/', $path );
+		if ( in_array( $segments[0], array( '.staticberg', 'content', 'public' ), true ) ) {
+			throw new \InvalidArgumentException( 'theme.path cannot replace a reserved portable source directory.' );
+		}
 		foreach ( $segments as $segment ) {
 			if ( '' === $segment || '.' === $segment || '..' === $segment ) {
 				throw new \InvalidArgumentException(
