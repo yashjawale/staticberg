@@ -29,7 +29,57 @@ final class CLI {
 			\WP_CLI::add_command( 'staticberg source include', array( $this, 'include_content' ) );
 			\WP_CLI::add_command( 'staticberg source author-map', array( $this, 'map_source_author' ) );
 			\WP_CLI::add_command( 'staticberg source resolve', array( $this, 'resolve_source_dependencies' ) );
+			\WP_CLI::add_command( 'staticberg source install', array( $this, 'install_source_dependencies' ) );
 		}
+	}
+
+	/**
+	 * Explicitly installs missing locked WordPress.org plugins and themes without activation.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --source=<path>
+	 * : Portable source directory containing site.json and dependencies.lock.json.
+	 *
+	 * --build-environment=<id>
+	 * : Exact build environment identifier that must match the lock.
+	 *
+	 * [--yes]
+	 * : Confirm installation of missing packages. Existing packages are never replaced.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp staticberg source install --source=./site --build-environment=php-8.4-cli-v1 --yes
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 * @throws \InvalidArgumentException When source validation or exact lock checks fail.
+	 */
+	public function install_source_dependencies( array $args, array $assoc_args ): void {
+		$source_path       = $assoc_args['source'] ?? '';
+		$build_environment = $assoc_args['build-environment'] ?? '';
+		try {
+			$source = ( new PortableSourceReader() )->read( $source_path );
+			if ( ! isset( $source['dependencies'] ) ) {
+				throw new \InvalidArgumentException( 'The source has no dependencies.lock.json file.' );
+			}
+			\WP_CLI::confirm( __( 'Install missing exact WordPress.org packages from this lock? Existing packages will not be replaced or activated; local and Git themes are not installed.', 'staticberg' ), $assoc_args );
+			$installed = ( new PortableDependencyInstaller() )->install_missing( $source['configuration'], $source['dependencies'], $build_environment );
+		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
+			\WP_CLI::error(
+				sprintf(
+					/* translators: %s: reason dependency installation failed. */
+					__( 'Dependency installation failed: %s', 'staticberg' ),
+					$exception->getMessage()
+				)
+			);
+		}
+		if ( array() === $installed ) {
+			\WP_CLI::success( __( 'All locked WordPress.org packages are already installed at the exact versions.', 'staticberg' ) );
+			return;
+		}
+		/* translators: %s: comma-separated list of installed package identifiers. */
+		\WP_CLI::success( sprintf( __( 'Installed locked packages: %s', 'staticberg' ), implode( ', ', $installed ) ) );
 	}
 
 	/**

@@ -157,6 +157,15 @@ try {
 	( new PortableAuthorMapper() )->assign( $author_id, $test_author_user_id );
 	$resolved_lock = ( new \Staticberg\PortableDependencyResolver() )->resolve( $source['configuration'], 'wp-env-test' );
 	staticberg_source_import_test_assert( 'wp-env-test' === $resolved_lock['buildEnvironment'] && get_stylesheet() === $resolved_lock['theme']['slug'], 'Exact dependency lock resolution did not capture the active runtime.' );
+	$dependency_mismatch_rejected = false;
+	try {
+		( new \Staticberg\PortableDependencyInstaller() )->install_missing( $source['configuration'], $resolved_lock, 'different-build' );
+	} catch ( InvalidArgumentException $exception ) {
+		$dependency_mismatch_rejected = str_contains( $exception->getMessage(), 'does not match the exact dependency lock' );
+	}
+	staticberg_source_import_test_assert( $dependency_mismatch_rejected, 'Dependency installation did not reject a mismatched build environment before package writes.' );
+	$already_installed = ( new \Staticberg\PortableDependencyInstaller() )->install_missing( $source['configuration'], $resolved_lock, 'wp-env-test' );
+	staticberg_source_import_test_assert( array() === $already_installed, 'The explicit dependency installer reported already-matching packages as newly installed.' );
 	$unsupported_customization_source                        = $source;
 	$unsupported_customization_source['themeCustomizations'] = array(
 		'navigation' => array(
