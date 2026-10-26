@@ -76,7 +76,7 @@ final class PortableSourceValidator {
 		if ( ! is_array( $site ) ) {
 			throw new \InvalidArgumentException( 'site.json must contain a site object.' );
 		}
-		$this->assert_keys( $site, array( 'id', 'title', 'language', 'timezone' ), 'site' );
+		$this->assert_keys( $site, array( 'id', 'title', 'language', 'timezone', 'tagline', 'settings' ), 'site' );
 		foreach ( array( 'id', 'title', 'language', 'timezone' ) as $required ) {
 			if ( ! isset( $site[ $required ] ) || ! is_string( $site[ $required ] ) || '' === trim( $site[ $required ] ) ) {
 				throw new \InvalidArgumentException( sprintf( 'site.%s must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The field name comes from a fixed allowlist; the diagnostic adapter escapes displayed messages.
@@ -84,6 +84,12 @@ final class PortableSourceValidator {
 		}
 		if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $site['id'] ) ) {
 			throw new \InvalidArgumentException( 'site.id must be a stable UUID version 4 value.' );
+		}
+		if ( isset( $site['tagline'] ) && ! is_string( $site['tagline'] ) ) {
+			throw new \InvalidArgumentException( 'site.tagline must be a string when provided.' );
+		}
+		if ( isset( $site['settings'] ) ) {
+			$this->validate_site_settings( $site['settings'] );
 		}
 
 		$theme = $configuration['theme'] ?? null;
@@ -118,6 +124,36 @@ final class PortableSourceValidator {
 			) {
 				throw new \InvalidArgumentException( 'theme.subdirectory must be a non-empty string when provided.' );
 			}
+		}
+	}
+
+	/**
+	 * Validates the explicit, portable subset of core WordPress site settings.
+	 *
+	 * @param mixed $settings Candidate settings map.
+	 * @throws \InvalidArgumentException When a setting is unsupported or malformed.
+	 */
+	private function validate_site_settings( mixed $settings ): void {
+		if ( ! is_array( $settings ) || array_is_list( $settings ) ) {
+			throw new \InvalidArgumentException( 'site.settings must be an object.' );
+		}
+		$this->assert_keys( $settings, array( 'permalinkStructure', 'showOnFront', 'frontPageId', 'postsPageId', 'postsPerPage' ), 'site.settings' );
+		if ( isset( $settings['permalinkStructure'] ) && ! is_string( $settings['permalinkStructure'] ) ) {
+			throw new \InvalidArgumentException( 'site.settings.permalinkStructure must be a string.' );
+		}
+		if ( isset( $settings['showOnFront'] ) && ! in_array( $settings['showOnFront'], array( 'posts', 'page' ), true ) ) {
+			throw new \InvalidArgumentException( 'site.settings.showOnFront must be "posts" or "page".' );
+		}
+		foreach ( array( 'frontPageId', 'postsPageId' ) as $field ) {
+			if ( isset( $settings[ $field ] ) && ( ! is_string( $settings[ $field ] ) || ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $settings[ $field ] ) ) ) {
+				throw new \InvalidArgumentException( sprintf( 'site.settings.%s must be a portable UUID v4.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is from a fixed setting allowlist.
+			}
+		}
+		if ( isset( $settings['postsPerPage'] ) && ( ! is_int( $settings['postsPerPage'] ) || $settings['postsPerPage'] < 1 || $settings['postsPerPage'] > 100 ) ) {
+			throw new \InvalidArgumentException( 'site.settings.postsPerPage must be an integer from 1 through 100.' );
+		}
+		if ( isset( $settings['frontPageId'] ) && 'page' !== ( $settings['showOnFront'] ?? 'page' ) ) {
+			throw new \InvalidArgumentException( 'site.settings.frontPageId requires showOnFront to be "page".' );
 		}
 	}
 

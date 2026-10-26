@@ -59,9 +59,57 @@ final class PortableSourceValidatorTest extends TestCase {
 
 		$this->assertSame( 'https://json-schema.org/draft/2020-12/schema', $schema['$schema'] );
 		$this->assertSame( array( 'formatVersion', 'site', 'theme' ), array_keys( $schema['properties'] ) );
-		$this->assertSame( array( 'id', 'title', 'language', 'timezone' ), array_keys( $schema['properties']['site']['properties'] ) );
+		$this->assertSame( array( 'id', 'title', 'language', 'timezone', 'tagline', 'settings' ), array_keys( $schema['properties']['site']['properties'] ) );
+		$this->assertSame( array( 'permalinkStructure', 'showOnFront', 'frontPageId', 'postsPageId', 'postsPerPage' ), array_keys( $schema['properties']['site']['properties']['settings']['properties'] ) );
 		$this->assertSame( array( 'repository', 'ref', 'subdirectory', 'slug', 'path' ), array_keys( $schema['properties']['theme']['properties'] ) );
 		$this->assertCount( 3, $schema['properties']['theme']['oneOf'] );
+	}
+
+	/**
+	 * Accepts only the documented portable routing and pagination setting shapes.
+	 */
+	public function test_accepts_portable_site_settings(): void {
+		$configuration = array(
+			'formatVersion' => 1,
+			'site'          => array(
+				'id'       => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+				'title'    => 'Example',
+				'language' => 'en-US',
+				'timezone' => 'UTC',
+				'tagline'  => 'Portable docs',
+				'settings' => array(
+					'permalinkStructure' => '/%postname%/',
+					'showOnFront'        => 'page',
+					'frontPageId'        => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+					'postsPageId'        => 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+					'postsPerPage'       => 12,
+				),
+			),
+			'theme'         => array( 'slug' => 'twentytwentyfive' ),
+		);
+
+		$this->assertNull( ( new PortableSourceValidator() )->validate_site_configuration( $configuration ) );
+	}
+
+	/**
+	 * Rejects an invalid static front-page mode before source use.
+	 */
+	public function test_rejects_invalid_site_routing_setting(): void {
+		$configuration = array(
+			'formatVersion' => 1,
+			'site'          => array(
+				'id'       => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+				'title'    => 'Example',
+				'language' => 'en-US',
+				'timezone' => 'UTC',
+				'settings' => array( 'showOnFront' => 'attachment' ),
+			),
+			'theme'         => array( 'slug' => 'twentytwentyfive' ),
+		);
+
+		$this->expectException( \InvalidArgumentException::class );
+		$this->expectExceptionMessage( 'site.settings.showOnFront' );
+		( new PortableSourceValidator() )->validate_site_configuration( $configuration );
 	}
 
 	/**

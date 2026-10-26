@@ -43,6 +43,20 @@
           "type": "string",
           "minLength": 1,
           "pattern": "\\S"
+        },
+        "tagline": {
+          "type": "string"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "permalinkStructure": { "type": "string" },
+            "showOnFront": { "enum": ["posts", "page"] },
+            "frontPageId": { "$ref": "#/$defs/uuid" },
+            "postsPageId": { "$ref": "#/$defs/uuid" },
+            "postsPerPage": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
         }
       }
     },
@@ -157,6 +171,12 @@
           }
         }
       ]
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
     }
   }
 }

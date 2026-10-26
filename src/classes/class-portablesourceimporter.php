@@ -259,6 +259,9 @@ final class PortableSourceImporter {
 			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );
 		}
 		( new PortableSourceValidator() )->validate_site_configuration( $source['configuration'] );
+		if ( isset( $source['configuration']['site']['tagline'] ) || ! empty( $source['configuration']['site']['settings'] ) ) {
+			throw new \InvalidArgumentException( 'Import does not yet support optional tagline, routing, or pagination settings.' );
+		}
 		foreach ( array( 'posts', 'pages' ) as $collection ) {
 			if ( ! isset( $source[ $collection ] ) || ! is_array( $source[ $collection ] ) || ! array_is_list( $source[ $collection ] ) ) {
 				throw new \InvalidArgumentException( 'A validated posts and pages collection is required for import.' );
