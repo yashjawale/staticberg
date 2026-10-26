@@ -155,6 +155,41 @@ file_put_contents( $media_source_root . '/public/images/import-fixture.png', $me
 
 try {
 	( new PortableAuthorMapper() )->assign( $author_id, $test_author_user_id );
+	$font_directory = wp_font_dir();
+	$font_relative  = 'staticberg-font-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ) . '.woff2';
+	$font_file      = trailingslashit( $font_directory['basedir'] ) . $font_relative;
+	wp_mkdir_p( dirname( $font_file ) );
+	file_put_contents( $font_file, 'portable local font fixture' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a synthetic local font asset for round-trip coverage.
+	$font_styles    = array(
+		'settings' => array(
+			'typography' => array(
+				'fontFamilies' => array(
+					'custom' => array(
+						array(
+							'name'       => 'Portable Fixture Font',
+							'fontFamily' => 'Portable Fixture Font',
+							'fontFace'   => array( array( 'src' => array( trailingslashit( $font_directory['url'] ) . $font_relative ) ) ),
+						),
+					),
+				),
+			),
+		),
+	);
+	$font_source    = array( 'themeCustomizations' => array( 'globalStyles' => $font_styles ) );
+	$font_overrides = ( new \Staticberg\PortableDesignAssetsSync() )->merge_export( $font_source );
+	$font_token     = 'staticberg-public://fonts/' . $font_relative;
+	staticberg_source_import_test_assert( $font_token === $font_source['themeCustomizations']['globalStyles']['settings']['typography']['fontFamilies']['custom'][0]['fontFace'][0]['src'][0], 'A local Font Library URL was not normalized to a portable token.' );
+	staticberg_source_import_test_assert( isset( $font_overrides[ 'design/fonts/' . $font_relative ] ), 'A referenced local font was not selected for portable export.' );
+	$font_source_root = $temporary_root . '/font-roundtrip';
+	wp_mkdir_p( $font_source_root . '/public/design/fonts' );
+	copy( $font_file, $font_source_root . '/public/design/fonts/' . $font_relative ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Copy a test-owned local font into the isolated portable source fixture.
+	wp_delete_file( $font_file );
+	$font_import_plan = ( new \Staticberg\PortableDesignAssetsSync() )->prepare_import( $font_source['themeCustomizations'], $font_source_root );
+	staticberg_source_import_test_assert( str_starts_with( $font_import_plan['customizations']['globalStyles']['settings']['typography']['fontFamilies']['custom'][0]['fontFace'][0]['src'][0], trailingslashit( $font_directory['url'] ) ), 'A portable font token was not rewritten for the target WordPress font directory.' );
+	$font_imported_files = array();
+	( new \Staticberg\PortableDesignAssetsSync() )->apply_import( $font_import_plan, $font_imported_files );
+	staticberg_source_import_test_assert( is_file( $font_file ) && 'portable local font fixture' === file_get_contents( $font_file ), 'A portable font was not restored into the target WordPress font directory.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned local font fixture.
+	staticberg_source_import_test_assert( ( new \Staticberg\PortableDesignAssetsSync() )->rollback( $font_imported_files ) && ! file_exists( $font_file ), 'Portable font files were not removed during import rollback.' );
 	$resolved_lock = ( new \Staticberg\PortableDependencyResolver() )->resolve( $source['configuration'], 'wp-env-test' );
 	staticberg_source_import_test_assert( 'wp-env-test' === $resolved_lock['buildEnvironment'] && get_stylesheet() === $resolved_lock['theme']['slug'], 'Exact dependency lock resolution did not capture the active runtime.' );
 	$github_configuration          = $source['configuration'];
@@ -195,6 +230,72 @@ try {
 		$github_install_requires_full_sha = str_contains( $exception->getMessage(), 'full locked commit SHA' );
 	}
 	staticberg_source_import_test_assert( $github_install_requires_full_sha, 'GitHub theme installation accepted an abbreviated rather than full commit SHA.' );
+	$rollback_plugin_slug = 'staticberg-rollback-probe';
+	$rollback_plugin_dir  = WP_PLUGIN_DIR . '/' . $rollback_plugin_slug;
+	$plugin_archive_path  = wp_tempnam( 'staticberg-plugin-package-' );
+	$theme_archive_path   = wp_tempnam( 'staticberg-theme-package-' );
+	$plugin_zip           = new ZipArchive();
+	$theme_zip            = new ZipArchive();
+	staticberg_source_import_test_assert( true === $plugin_zip->open( $plugin_archive_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ), 'The rollback plugin archive could not be created.' );
+	$plugin_zip->addFromString( $rollback_plugin_slug . '/' . $rollback_plugin_slug . '.php', "<?php\n/*\nPlugin Name: Staticberg rollback probe\nVersion: 1.0.0\n*/\n" );
+	$plugin_zip->close();
+	staticberg_source_import_test_assert( true === $theme_zip->open( $theme_archive_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ), 'The rollback theme archive could not be created.' );
+	$theme_zip->addFromString( 'github-root/theme/style.css', "/*\nTheme Name: Rollback Probe\nVersion: 0.0.1\n*/\n" );
+	$theme_zip->close();
+	$plugin_archive_bytes       = file_get_contents( $plugin_archive_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a locally generated ZIP fixture for the HTTP mock.
+	$theme_archive_bytes        = file_get_contents( $theme_archive_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a locally generated ZIP fixture for the HTTP mock.
+	$rollback_lock              = $github_lock;
+	$rollback_lock['theme']     = array(
+		'slug'    => 'staticberg-rollback-theme',
+		'version' => '9.9.9',
+		'commit'  => $github_commit,
+	);
+	$rollback_lock['plugins'][] = array(
+		'slug'    => $rollback_plugin_slug,
+		'version' => '1.0.0',
+	);
+	$rollback_http_mock         = static function ( $preempt, $arguments, $url ) use ( $plugin_archive_bytes, $theme_archive_bytes, $github_commit, $rollback_plugin_slug ) {
+		$body = null;
+		if ( str_contains( $url, 'downloads.wordpress.org/plugin/' . $rollback_plugin_slug . '.1.0.0.zip' ) ) {
+			$body = $plugin_archive_bytes;
+		} elseif ( str_contains( $url, 'api.github.com/repos/staticberg/example-theme/zipball/' . $github_commit ) ) {
+			$body = $theme_archive_bytes;
+		}
+		if ( null === $body ) {
+			return $preempt;
+		}
+		if ( ! empty( $arguments['stream'] ) && ! empty( $arguments['filename'] ) ) {
+			file_put_contents( $arguments['filename'], $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Populate a temporary download file for a pre_http_request test mock.
+			$body = '';
+		}
+		return array(
+			'headers'  => array(),
+			'body'     => $body,
+			'response' => array(
+				'code'    => 200,
+				'message' => 'OK',
+			),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	add_filter( 'pre_http_request', $rollback_http_mock, 10, 3 );
+	$dependency_rollback_observed = false;
+	try {
+		( new \Staticberg\PortableDependencyInstaller() )->install_missing( $github_configuration, $rollback_lock, 'wp-env-test' );
+	} catch ( RuntimeException $exception ) {
+		$dependency_rollback_observed = str_contains( $exception->getMessage(), 'style.css version' ) && ! file_exists( $rollback_plugin_dir );
+	} finally {
+		remove_filter( 'pre_http_request', $rollback_http_mock, 10 );
+		wp_delete_file( $plugin_archive_path );
+		wp_delete_file( $theme_archive_path );
+		if ( file_exists( $rollback_plugin_dir ) ) {
+			WP_Filesystem();
+			global $wp_filesystem;
+			$wp_filesystem->delete( $rollback_plugin_dir, true );
+		}
+	}
+	staticberg_source_import_test_assert( $dependency_rollback_observed, 'A failed later GitHub theme install did not roll back the plugin installed earlier in the same operation.' );
 	$unsupported_git_rejected = false;
 	try {
 		( new \Staticberg\PortableDependencyResolver() )->resolve(

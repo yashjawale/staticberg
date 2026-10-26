@@ -94,12 +94,16 @@ final class PortableSourceExporter {
 		}
 		$this->merge_local_term_edits( $source );
 		( new PortableThemeCustomizationsExporter() )->merge( $source );
+		$design_asset_overrides = ( new PortableDesignAssetsSync() )->merge_export( $source, $source_directory );
+		if ( isset( $source['themeCustomizations'] ) ) {
+			$source['themeCustomizations'] = ( new PortableThemeCustomizations() )->validate( $source['themeCustomizations'] );
+		}
 
 		$local_theme      = isset( $source['configuration']['theme']['path'] )
 			? rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
 			: null;
 		$public_directory = rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'public';
-		$public_overrides = array_merge( $this->merge_local_media_bytes( $source, $source_directory ), $referenced_media_overrides );
+		$public_overrides = array_merge( $this->merge_local_media_bytes( $source, $source_directory ), $referenced_media_overrides, $design_asset_overrides );
 		( new PortableSourceWriter() )->write( $destination, $source, $local_theme, is_dir( $public_directory ) ? $public_directory : null, $public_overrides );
 		return $summary;
 	}

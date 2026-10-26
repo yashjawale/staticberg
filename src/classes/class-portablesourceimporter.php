@@ -42,18 +42,21 @@ final class PortableSourceImporter {
 		if ( '' !== $identity && $site_id !== $identity ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is linked to a different portable source site.' );
 		}
-		$settings_sync        = new PortableSiteSettingsSync();
-		$settings_plan        = $settings_sync->prepare_import( $source['configuration'] );
-		$identity_assets_sync = new PortableSiteIdentityAssetsSync();
-		$identity_assets_plan = $identity_assets_sync->prepare_import( $source['configuration'] );
-		$global_styles_sync   = new PortableGlobalStylesSync();
-		$global_styles_plan   = $global_styles_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
-		$block_templates_sync = new PortableBlockTemplatesSync();
-		$block_templates_plan = $block_templates_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
-		$navigation_sync      = new PortableNavigationSync();
-		$taxonomy_importer    = new PortableTaxonomyImporter();
-		$taxonomy_plan        = $taxonomy_importer->prepare( $source['entities'] ?? array() );
-		$source_term_ids      = array();
+		$settings_sync           = new PortableSiteSettingsSync();
+		$settings_plan           = $settings_sync->prepare_import( $source['configuration'] );
+		$identity_assets_sync    = new PortableSiteIdentityAssetsSync();
+		$identity_assets_plan    = $identity_assets_sync->prepare_import( $source['configuration'] );
+		$design_assets_sync      = new PortableDesignAssetsSync();
+		$design_assets_plan      = $design_assets_sync->prepare_import( $source['themeCustomizations'] ?? null, $source_directory );
+		$resolved_customizations = $design_assets_plan['customizations'];
+		$global_styles_sync      = new PortableGlobalStylesSync();
+		$global_styles_plan      = $global_styles_sync->prepare( $source['configuration'], $resolved_customizations );
+		$block_templates_sync    = new PortableBlockTemplatesSync();
+		$block_templates_plan    = $block_templates_sync->prepare( $source['configuration'], $resolved_customizations );
+		$navigation_sync         = new PortableNavigationSync();
+		$taxonomy_importer       = new PortableTaxonomyImporter();
+		$taxonomy_plan           = $taxonomy_importer->prepare( $source['entities'] ?? array() );
+		$source_term_ids         = array();
 		foreach ( $taxonomy_plan as $term ) {
 			$source_term_ids[ $term['id'] ] = true;
 		}
@@ -65,7 +68,7 @@ final class PortableSourceImporter {
 		foreach ( $source['pages'] as $page_record ) {
 			$source_page_ids[ $page_record['metadata']['id'] ] = true;
 		}
-		$navigation_plan = $navigation_sync->prepare( $source['themeCustomizations'] ?? null, $source_page_ids );
+		$navigation_plan = $navigation_sync->prepare( $resolved_customizations, $source_page_ids );
 
 		$mapper   = new PortableIdMapper();
 		$plan     = array();
@@ -159,6 +162,7 @@ final class PortableSourceImporter {
 			'created'  => array(),
 			'mappings' => array(),
 		);
+		$design_assets_state      = array();
 		try {
 			$taxonomy_importer->apply( $taxonomy_plan, $taxonomy_state );
 			if ( ! empty( $source['entities']['media'] ) ) {
@@ -247,6 +251,7 @@ final class PortableSourceImporter {
 			$settings_sync->apply_import( $settings_plan );
 			$identity_assets_sync->apply_import( $identity_assets_plan, $media_state['mappings'] );
 			$this->apply_page_relationships( $plan );
+			$design_assets_sync->apply_import( $design_assets_plan, $design_assets_state );
 			$global_styles_sync->apply( $global_styles_plan, $global_styles_created_id );
 			$navigation_sync->apply( $navigation_plan, $navigation_state );
 			$block_templates_sync->apply( $block_templates_plan, $block_templates_state );
@@ -258,6 +263,9 @@ final class PortableSourceImporter {
 			}
 		} catch ( \Throwable $exception ) {
 			$rollback_failed = false;
+			if ( ! $design_assets_sync->rollback( $design_assets_state ) ) {
+				$rollback_failed = true;
+			}
 			if ( ! $settings_sync->rollback( $settings_backup ) ) {
 				$rollback_failed = true;
 			}

@@ -20,6 +20,7 @@ final class PortableDependencyInstaller {
 	 * @return list<string> Installed dependency identifiers.
 	 * @throws \InvalidArgumentException When the environment, source, or lock is incompatible.
 	 * @throws \RuntimeException When an exact package cannot be downloaded or installed.
+	 * @throws \Throwable When a failed package operation triggers rollback.
 	 */
 	public function install_missing( array $configuration, array $lock, string $build_environment ): array {
 		$lock = ( new PortableDependencyLock() )->validate( $lock );
@@ -99,7 +100,8 @@ final class PortableDependencyInstaller {
 		if ( ! WP_Filesystem() ) {
 			throw new \RuntimeException( 'WordPress could not initialize its filesystem for dependency installation.' );
 		}
-		$downloads = array();
+		$downloads     = array();
+		$created_paths = array();
 		try {
 			foreach ( $packages as $package ) {
 				if ( 'github-theme' === $package['type'] ) {
@@ -112,7 +114,13 @@ final class PortableDependencyInstaller {
 				$downloads[] = array_merge( $package, array( 'file' => $download ) );
 			}
 			foreach ( $downloads as $download ) {
-				$skin = new \Automatic_Upgrader_Skin();
+				$package_root = 'plugin' === $download['type'] ? WP_PLUGIN_DIR : get_theme_root();
+				$target_path  = trailingslashit( $package_root ) . $download['slug'];
+				if ( file_exists( $target_path ) || is_link( $target_path ) ) {
+					throw new \InvalidArgumentException( sprintf( 'The destination for %s "%s" already exists and will not be replaced.', $download['type'], $download['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Type and slug are constrained lock values.
+				}
+				$created_paths[] = $target_path;
+				$skin            = new \Automatic_Upgrader_Skin();
 				if ( 'plugin' === $download['type'] ) {
 					$upgrader = new \Plugin_Upgrader( $skin );
 				} else {
@@ -143,6 +151,11 @@ final class PortableDependencyInstaller {
 				$this->install_github_theme( $theme_request, $package );
 				$installed[] = 'github-theme:' . $package['slug'] . '@' . $package['commit'];
 			}
+		} catch ( \Throwable $exception ) {
+			if ( ! $this->rollback_created_packages( $created_paths ) ) {
+				throw new \RuntimeException( 'Dependency installation failed and one or more newly created package directories could not be rolled back.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the underlying installer failure for internal diagnostics.
+			}
+			throw $exception;
 		} finally {
 			foreach ( $downloads as $download ) {
 				if ( is_file( $download['file'] ) ) {
@@ -151,6 +164,30 @@ final class PortableDependencyInstaller {
 			}
 		}
 		return $installed;
+	}
+
+	/**
+	 * Removes only dependency directories absent before this install operation.
+	 *
+	 * @param string[] $paths Package paths reserved by the current install attempt.
+	 * @return bool Whether every created directory was removed.
+	 */
+	private function rollback_created_packages( array $paths ): bool {
+		global $wp_filesystem;
+		if ( ! is_object( $wp_filesystem ) || ! method_exists( $wp_filesystem, 'delete' ) ) {
+			return array() === $paths;
+		}
+		$success = true;
+		foreach ( array_reverse( $paths ) as $path ) {
+			if ( is_link( $path ) || ( is_dir( $path ) && ! str_contains( $path, '..' ) ) ) {
+				if ( ! $wp_filesystem->delete( $path, true ) && ( file_exists( $path ) || is_link( $path ) ) ) {
+					$success = false;
+				}
+			}
+		}
+		wp_clean_plugins_cache( true );
+		wp_clean_themes_cache();
+		return $success;
 	}
 
 	/**
