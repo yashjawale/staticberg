@@ -85,6 +85,11 @@ final class PortableSourceValidator {
 		if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $site['id'] ) ) {
 			throw new \InvalidArgumentException( 'site.id must be a stable UUID version 4 value.' );
 		}
+		try {
+			new \DateTimeZone( $site['timezone'] );
+		} catch ( \Exception $exception ) {
+			throw new \InvalidArgumentException( 'site.timezone must be a recognized IANA timezone.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve timezone parsing detail internally; source diagnostics use the safe wrapper message.
+		}
 		if ( isset( $site['tagline'] ) && ! is_string( $site['tagline'] ) ) {
 			throw new \InvalidArgumentException( 'site.tagline must be a string when provided.' );
 		}

@@ -28,6 +28,7 @@ final class PortableSourceExporter {
 		if ( get_option( 'staticberg_source_identity', '' ) !== $site_id ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is not linked to the supplied portable source site.' );
 		}
+		( new PortableSiteSettingsSync() )->merge_export( $source['configuration'] );
 
 		$source_index = array(
 			'post' => array(),

@@ -62,6 +62,11 @@ $imported_page_id                      = 0;
 $new_page_id                           = 0;
 $excluded_page_id                      = 0;
 $temporary_root                        = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
+$original_site_options                 = array(
+	'blogname'        => get_option( 'blogname', '' ),
+	'WPLANG'          => get_option( 'WPLANG', '' ),
+	'timezone_string' => get_option( 'timezone_string', '' ),
+);
 wp_mkdir_p( $temporary_root );
 
 try {
@@ -74,9 +79,19 @@ try {
 		$imported_term_ids === $record['metadata']['termIds'],
 		'The imported page did not retain its portable category/tag assignments.'
 	);
+	staticberg_source_import_test_assert( 'Staticberg portable fixture' === get_option( 'blogname' ), 'The imported portable site title was not applied.' );
+	staticberg_source_import_test_assert( 'en_US' === get_locale(), 'The imported portable language was not normalized to WordPress locale format.' );
+	staticberg_source_import_test_assert( 'UTC' === get_option( 'timezone_string' ), 'The imported portable timezone was not applied.' );
+	$source['configuration']['site']['title'] = 'Incoming title update';
+	$settings_update                          = $importer->import( $source );
+	staticberg_source_import_test_assert( 1 === $settings_update['unchanged'], 'A settings-only source update unexpectedly changed page content.' );
+	staticberg_source_import_test_assert( 'Incoming title update' === get_option( 'blogname' ), 'An incoming-only site title update was not applied.' );
 
 	$second = $importer->import( $source );
 	staticberg_source_import_test_assert( 1 === $second['unchanged'], 'Importing an unchanged source was not idempotent.' );
+	update_option( 'blogname', 'Workspace title edit' );
+	$local_settings = $importer->import( $source );
+	staticberg_source_import_test_assert( 1 === $local_settings['unchanged'], 'A local-only site setting edit unexpectedly changed content.' );
 
 	$source['pages'][0]['metadata']['title'] = 'Updated by portable source';
 	$updated                                 = $importer->import( $source );
@@ -135,6 +150,7 @@ try {
 	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], 'Export did not include the workspace edit and newly published linked page.' );
 	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
+	staticberg_source_import_test_assert( 'Workspace title edit' === $exported_source['configuration']['site']['title'], 'The local-only site title was not merged into portable source.' );
 	staticberg_source_import_test_assert(
 		'Workspace category edit.' === $exported_source['entities']['categories'][0]['description'],
 		'An incoming taxonomy edit was not retained or a local taxonomy edit was not exported.'
@@ -186,5 +202,9 @@ try {
 		}
 	}
 	delete_option( 'staticberg_source_identity' );
+	delete_option( 'staticberg_source_settings_baseline' );
+	foreach ( $original_site_options as $option_name => $option_value ) {
+		update_option( $option_name, $option_value );
+	}
 	staticberg_source_import_test_remove_tree( $temporary_root );
 }

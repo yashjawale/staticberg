@@ -35,16 +35,18 @@ final class PortableSourceImporter {
 	 */
 	public function import( array $source ): array {
 		$this->assert_supported_snapshot( $source );
+		$site_id  = $source['configuration']['site']['id'];
+		$identity = get_option( self::SOURCE_OPTION, '' );
+		if ( '' !== $identity && $site_id !== $identity ) {
+			throw new \InvalidArgumentException( 'This WordPress workspace is linked to a different portable source site.' );
+		}
+		$settings_sync     = new PortableSiteSettingsSync();
+		$settings_plan     = $settings_sync->prepare_import( $source['configuration'] );
 		$taxonomy_importer = new PortableTaxonomyImporter();
 		$taxonomy_plan     = $taxonomy_importer->prepare( $source['entities'] ?? array() );
 		$source_term_ids   = array();
 		foreach ( $taxonomy_plan as $term ) {
 			$source_term_ids[ $term['id'] ] = true;
-		}
-		$site_id  = $source['configuration']['site']['id'];
-		$identity = get_option( self::SOURCE_OPTION, '' );
-		if ( '' !== $identity && $site_id !== $identity ) {
-			throw new \InvalidArgumentException( 'This WordPress workspace is linked to a different portable source site.' );
 		}
 
 		$mapper   = new PortableIdMapper();
@@ -110,18 +112,19 @@ final class PortableSourceImporter {
 			}
 		}
 
-		$created        = array();
-		$backups        = array();
-		$taxonomy_state = array(
+		$created         = array();
+		$backups         = array();
+		$taxonomy_state  = array(
 			'term_map' => array(),
 			'created'  => array(),
 			'backups'  => array(),
 		);
-		$summary        = array(
+		$summary         = array(
 			'created'   => 0,
 			'updated'   => 0,
 			'unchanged' => 0,
 		);
+		$settings_backup = $settings_sync->capture_backup();
 		try {
 			$taxonomy_importer->apply( $taxonomy_plan, $taxonomy_state );
 			foreach ( $plan as $item ) {
@@ -191,6 +194,7 @@ final class PortableSourceImporter {
 				}
 				++$summary['updated'];
 			}
+			$settings_sync->apply_import( $settings_plan );
 			if ( '' === $identity && false === add_option( self::SOURCE_OPTION, $site_id, '', false ) ) {
 				$stored_identity = get_option( self::SOURCE_OPTION, '' );
 				if ( $stored_identity !== $site_id ) {
@@ -199,6 +203,9 @@ final class PortableSourceImporter {
 			}
 		} catch ( \Throwable $exception ) {
 			$rollback_failed = false;
+			if ( ! $settings_sync->rollback( $settings_backup ) ) {
+				$rollback_failed = true;
+			}
 			foreach ( array_reverse( $created ) as $post_id ) {
 				if ( false === wp_delete_post( $post_id, true ) ) {
 					$rollback_failed = true;
