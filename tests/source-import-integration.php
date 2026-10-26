@@ -369,10 +369,21 @@ try {
 		$new_upload['file']
 	);
 	staticberg_source_import_test_assert( is_int( $new_media_id ) && 0 < $new_media_id, 'A newly uploaded source-media fixture could not be registered.' );
+	$upload_relative    = (string) get_post_meta( $new_media_id, '_wp_attached_file', true );
+	$upload_directory   = dirname( $upload_relative );
+	$generated_filename = 'source-linked-media-150x150.txt';
+	wp_update_attachment_metadata(
+		$new_media_id,
+		array(
+			'file'  => $upload_relative,
+			'sizes' => array( 'portable-test' => array( 'file' => $generated_filename ) ),
+		)
+	);
+	$generated_url = trailingslashit( wp_upload_dir()['baseurl'] ) . ( '.' === $upload_directory ? '' : $upload_directory . '/' ) . $generated_filename;
 	wp_update_post(
 		array(
 			'ID'           => $new_page_id,
-			'post_content' => '<a href="' . esc_url_raw( wp_get_attachment_url( $new_media_id ) ) . '">Download</a>',
+			'post_content' => '<a href="' . esc_url_raw( $generated_url ) . '">Download</a>',
 		)
 	);
 	$excluded_page_id = wp_insert_post(

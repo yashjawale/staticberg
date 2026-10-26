@@ -78,27 +78,53 @@ final class PortableMediaReferences {
 			if ( ! is_string( $portable_id ) || ! wp_is_uuid( $portable_id, 4 ) ) {
 				continue;
 			}
-			$urls = array();
-			$full = wp_get_attachment_url( $attachment_id );
-			if ( is_string( $full ) && '' !== $full ) {
-				$urls[] = $full;
-			}
-			$metadata = wp_get_attachment_metadata( $attachment_id );
-			$uploads  = wp_upload_dir();
-			if ( is_array( $metadata ) && isset( $metadata['file'] ) && is_array( $metadata['sizes'] ?? null ) ) {
-				$directory = dirname( $metadata['file'] );
-				foreach ( $metadata['sizes'] as $size ) {
-					if ( ! isset( $size['file'] ) ) {
-						continue;
-					}
-					$relative = '.' === $directory ? $size['file'] : $directory . '/' . $size['file'];
-					$urls[]   = trailingslashit( $uploads['baseurl'] ) . ltrim( $relative, '/' );
-				}
-			}
-			foreach ( array_unique( $urls ) as $url ) {
+			foreach ( $this->attachment_urls( (int) $attachment_id ) as $url ) {
 				$content = str_replace( array( $url, str_replace( '/', '\/', $url ) ), 'staticberg-media://' . $portable_id, $content );
 			}
 		}
 		return $content;
+	}
+
+	/**
+	 * Checks whether markup references an attachment's original or generated image URL.
+	 *
+	 * @param string $content Markup, CSS, or serialized block data.
+	 * @param int    $attachment_id WordPress attachment ID.
+	 * @return bool Whether any known URL is referenced.
+	 */
+	public function references_attachment( string $content, int $attachment_id ): bool {
+		foreach ( $this->attachment_urls( $attachment_id ) as $url ) {
+			if ( str_contains( $content, $url ) || str_contains( $content, str_replace( '/', '\/', $url ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Returns the original and registered image-size URLs for one attachment.
+	 *
+	 * @param int $attachment_id WordPress attachment ID.
+	 * @return list<string> Attachment URLs.
+	 */
+	private function attachment_urls( int $attachment_id ): array {
+		$urls = array();
+		$full = wp_get_attachment_url( $attachment_id );
+		if ( is_string( $full ) && '' !== $full ) {
+			$urls[] = $full;
+		}
+		$metadata = wp_get_attachment_metadata( $attachment_id );
+		$uploads  = wp_upload_dir();
+		if ( is_array( $metadata ) && isset( $metadata['file'] ) && is_array( $metadata['sizes'] ?? null ) ) {
+			$directory = dirname( $metadata['file'] );
+			foreach ( $metadata['sizes'] as $size ) {
+				if ( ! isset( $size['file'] ) ) {
+					continue;
+				}
+				$relative = '.' === $directory ? $size['file'] : $directory . '/' . $size['file'];
+				$urls[]   = trailingslashit( $uploads['baseurl'] ) . ltrim( $relative, '/' );
+			}
+		}
+		return array_values( array_unique( $urls ) );
 	}
 }

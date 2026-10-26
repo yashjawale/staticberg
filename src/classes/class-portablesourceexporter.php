@@ -130,9 +130,9 @@ final class PortableSourceExporter {
 		if ( 0 < $thumbnail ) {
 			$referenced[ $thumbnail ] = true;
 		}
+		$media_references = new PortableMediaReferences();
 		foreach ( $attachment_ids as $attachment_id ) {
-			$url = wp_get_attachment_url( $attachment_id );
-			if ( is_string( $url ) && '' !== $url && str_contains( $markup, $url ) ) {
+			if ( $media_references->references_attachment( $markup, (int) $attachment_id ) ) {
 				$referenced[ (int) $attachment_id ] = true;
 			}
 		}
