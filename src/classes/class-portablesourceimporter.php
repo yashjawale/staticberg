@@ -1,0 +1,326 @@
+<?php
+/**
+ * Imports the supported published post and page subset from portable source.
+ *
+ * @package Staticberg
+ */
+
+namespace Staticberg;
+
+/**
+ * Preflights source identity and local conflicts before changing WordPress content.
+ */
+final class PortableSourceImporter {
+	/**
+	 * Site option that records which portable source owns the managed workspace.
+	 *
+	 * @var string
+	 */
+	private const SOURCE_OPTION = 'staticberg_source_identity';
+
+	/**
+	 * Post meta key containing the last imported content baseline.
+	 *
+	 * @var string
+	 */
+	private const BASELINE_META = '_staticberg_source_baseline';
+
+	/**
+	 * Imports a validated snapshot, updating only records already mapped to its stable IDs.
+	 *
+	 * @param array{configuration: array<string, mixed>, posts: list<array{metadata: array<string, mixed>, content: string}>, pages: list<array{metadata: array<string, mixed>, content: string}>} $source Validated source snapshot.
+	 * @return array{created: int, updated: int, unchanged: int} Import summary.
+	 * @throws \InvalidArgumentException When the source contains unsupported entities or conflicts.
+	 * @throws \RuntimeException When a WordPress write fails or rollback is incomplete.
+	 */
+	public function import( array $source ): array {
+		$this->assert_supported_snapshot( $source );
+		$site_id  = $source['configuration']['site']['id'];
+		$identity = get_option( self::SOURCE_OPTION, '' );
+		if ( '' !== $identity && $site_id !== $identity ) {
+			throw new \InvalidArgumentException( 'This WordPress workspace is linked to a different portable source site.' );
+		}
+
+		$mapper   = new PortableIdMapper();
+		$plan     = array();
+		$seen_ids = array();
+		foreach ( array( 'posts', 'pages' ) as $collection ) {
+			$post_type = 'posts' === $collection ? 'post' : 'page';
+			foreach ( $source[ $collection ] as $record ) {
+				$metadata = $record['metadata'];
+				$id       = $metadata['id'];
+				if ( isset( $seen_ids[ $id ] ) ) {
+					throw new \InvalidArgumentException( 'Portable content IDs must be unique across the source.' );
+				}
+				$seen_ids[ $id ] = true;
+				$this->assert_supported_record( $metadata );
+				$post_id  = $mapper->find_post_id( $id );
+				$baseline = '';
+				if ( 0 === $post_id ) {
+					$this->assert_slug_available( $post_type, $metadata['slug'] );
+					$action = 'create';
+				} else {
+					$post = get_post( $post_id );
+					if ( ! $post instanceof \WP_Post || $post_type !== $post->post_type ) {
+						throw new \InvalidArgumentException( 'A portable ID is mapped to a different WordPress content type.' );
+					}
+					$baseline = get_post_meta( $post_id, self::BASELINE_META, true );
+					if ( ! is_string( $baseline ) || '' === $baseline ) {
+						throw new \InvalidArgumentException( 'A managed WordPress item has no import baseline; refusing an unsafe replacement.' );
+					}
+					$current_hash  = $this->content_hash( $this->post_data( $post ) );
+					$incoming_hash = $this->content_hash( $this->wordpress_data( $metadata, $record['content'] ) );
+					if ( hash_equals( $baseline, $current_hash ) ) {
+						$action = hash_equals( $baseline, $incoming_hash ) ? 'unchanged' : 'update';
+					} elseif ( hash_equals( $baseline, $incoming_hash ) ) {
+						$action = 'local-only';
+					} else {
+						throw new \InvalidArgumentException( sprintf( 'Portable content "%s" has conflicting local and incoming edits.', $metadata['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slugs are validated source path segments; user-facing adapters escape diagnostics.
+					}
+				}
+				$plan[] = array(
+					'action'    => $action,
+					'baseline'  => $baseline,
+					'data'      => $this->wordpress_data( $metadata, $record['content'] ),
+					'id'        => $id,
+					'post_id'   => $post_id,
+					'post_type' => $post_type,
+				);
+			}
+		}
+
+		$created = array();
+		$backups = array();
+		$summary = array(
+			'created'   => 0,
+			'updated'   => 0,
+			'unchanged' => 0,
+		);
+		try {
+			foreach ( $plan as $item ) {
+				if ( 'local-only' === $item['action'] || 'unchanged' === $item['action'] ) {
+					++$summary['unchanged'];
+					continue;
+				}
+				if ( 'create' === $item['action'] ) {
+					$post_id = wp_insert_post( wp_slash( array_merge( $item['data'], array( 'post_type' => $item['post_type'] ) ) ), true );
+					if ( is_wp_error( $post_id ) || ! is_int( $post_id ) || $post_id < 1 ) {
+						$error = is_wp_error( $post_id ) ? ': ' . $post_id->get_error_message() : '.';
+						throw new \RuntimeException( 'WordPress could not create a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
+					}
+					$created[] = (int) $post_id;
+					( new PortableIdMapper() )->assign( (int) $post_id, $item['id'] );
+					$baseline = $this->content_hash( $item['data'] );
+					update_post_meta( (int) $post_id, self::BASELINE_META, $baseline );
+					if ( get_post_meta( (int) $post_id, self::BASELINE_META, true ) !== $baseline ) {
+						throw new \RuntimeException( 'The portable content import baseline could not be saved.' );
+					}
+					++$summary['created'];
+					continue;
+				}
+
+				$post = get_post( $item['post_id'] );
+				if ( ! $post instanceof \WP_Post ) {
+					throw new \RuntimeException( 'A mapped WordPress item disappeared after source preflight.' );
+				}
+				$backups[ $item['post_id'] ] = array(
+					'data'     => $this->post_data( $post ),
+					'baseline' => $baseline,
+				);
+				$updated_id                  = wp_update_post( wp_slash( array_merge( $item['data'], array( 'ID' => $item['post_id'] ) ) ), true );
+				if ( is_wp_error( $updated_id ) || ! is_int( $updated_id ) || $updated_id < 1 ) {
+					$error = is_wp_error( $updated_id ) ? ': ' . $updated_id->get_error_message() : '.';
+					throw new \RuntimeException( 'WordPress could not update a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
+				}
+				$new_baseline = $this->content_hash( $item['data'] );
+				update_post_meta( $item['post_id'], self::BASELINE_META, $new_baseline );
+				if ( get_post_meta( $item['post_id'], self::BASELINE_META, true ) !== $new_baseline ) {
+					throw new \RuntimeException( 'The portable content import baseline could not be updated.' );
+				}
+				++$summary['updated'];
+			}
+			if ( '' === $identity && false === add_option( self::SOURCE_OPTION, $site_id, '', false ) ) {
+				$stored_identity = get_option( self::SOURCE_OPTION, '' );
+				if ( $stored_identity !== $site_id ) {
+					throw new \RuntimeException( 'The portable source identity could not be linked to this WordPress workspace.' );
+				}
+			}
+		} catch ( \Throwable $exception ) {
+			$rollback_failed = false;
+			foreach ( array_reverse( $created ) as $post_id ) {
+				if ( false === wp_delete_post( $post_id, true ) ) {
+					$rollback_failed = true;
+				}
+			}
+			foreach ( $backups as $post_id => $backup ) {
+				$restored = wp_update_post( wp_slash( array_merge( $backup['data'], array( 'ID' => $post_id ) ) ), true );
+				if ( is_wp_error( $restored ) || ! is_int( $restored ) || $restored < 1 ) {
+					$rollback_failed = true;
+				}
+				update_post_meta( $post_id, self::BASELINE_META, $backup['baseline'] );
+			}
+			if ( $rollback_failed ) {
+				throw new \RuntimeException( 'The source import failed and WordPress could not fully restore its previous content.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the import failure internally; the boundary displays a safe message.
+			}
+			throw new \RuntimeException( 'The source import failed; changes made by this import were rolled back.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the import failure internally; the boundary displays a safe message.
+		}
+
+		return $summary;
+	}
+
+	/**
+	 * Ensures source records do not request entities this importer cannot preserve yet.
+	 *
+	 * @param array<string, mixed> $source Validated source snapshot.
+	 * @throws \InvalidArgumentException When source shape or records are invalid.
+	 */
+	private function assert_supported_snapshot( array $source ): void {
+		if ( ! isset( $source['configuration']['site']['id'] ) || ! wp_is_uuid( $source['configuration']['site']['id'], 4 ) ) {
+			throw new \InvalidArgumentException( 'A validated source site UUID is required for import.' );
+		}
+		if ( array( 'configuration', 'pages', 'posts' ) !== $this->sorted_keys( $source ) || ! is_array( $source['configuration'] ) ) {
+			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );
+		}
+		( new PortableSourceValidator() )->validate_site_configuration( $source['configuration'] );
+		foreach ( array( 'posts', 'pages' ) as $collection ) {
+			if ( ! isset( $source[ $collection ] ) || ! is_array( $source[ $collection ] ) || ! array_is_list( $source[ $collection ] ) ) {
+				throw new \InvalidArgumentException( 'A validated posts and pages collection is required for import.' );
+			}
+			foreach ( $source[ $collection ] as $record ) {
+				if ( ! is_array( $record ) || array( 'content', 'metadata' ) !== $this->sorted_keys( $record ) || ! is_array( $record['metadata'] ) || ! is_string( $record['content'] ) ) {
+					throw new \InvalidArgumentException( 'Every imported content record must contain metadata and content only.' );
+				}
+				( new PortableContentDocument() )->serialize( $record['metadata'], $record['content'] );
+			}
+		}
+	}
+
+	/**
+	 * Returns sorted keys for exact snapshot-shape checks.
+	 *
+	 * @param array<string, mixed> $value Candidate structured value.
+	 * @return string[] Sorted keys.
+	 */
+	private function sorted_keys( array $value ): array {
+		$keys = array_keys( $value );
+		sort( $keys, SORT_STRING );
+		return $keys;
+	}
+
+	/**
+	 * Rejects nonempty portable entity references before any WordPress writes occur.
+	 *
+	 * @param array<string, mixed> $metadata Portable content metadata.
+	 * @throws \InvalidArgumentException When a source field is not yet supported by the adapter.
+	 */
+	private function assert_supported_record( array $metadata ): void {
+		if ( sanitize_title( $metadata['slug'] ) !== $metadata['slug'] ) {
+			throw new \InvalidArgumentException( 'Import requires slugs that WordPress can preserve without normalization.' );
+		}
+		foreach ( array( 'parentId', 'template', 'authorIds', 'termIds', 'featuredMediaId' ) as $field ) {
+			if ( isset( $metadata[ $field ] ) && ! in_array( $field, array( 'authorIds', 'termIds' ), true ) ) {
+				throw new \InvalidArgumentException( sprintf( 'Import does not yet support content field "%s".', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed allowlist and is escaped by presentation adapters.
+			}
+			if ( isset( $metadata[ $field ] ) && in_array( $field, array( 'authorIds', 'termIds' ), true ) && array() !== $metadata[ $field ] ) {
+				throw new \InvalidArgumentException( sprintf( 'Import does not yet support non-empty content field "%s".', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed allowlist and is escaped by presentation adapters.
+			}
+		}
+	}
+
+	/**
+	 * Ensures creating an item cannot claim an existing, unrelated slug.
+	 *
+	 * @param string $post_type WordPress content type.
+	 * @param string $slug Portable slug.
+	 * @throws \InvalidArgumentException When an unrelated item already owns the slug.
+	 */
+	private function assert_slug_available( string $post_type, string $slug ): void {
+		$matches = get_posts(
+			array(
+				'name'           => $slug,
+				'post_type'      => $post_type,
+				'post_status'    => 'any',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		if ( ! empty( $matches ) ) {
+			throw new \InvalidArgumentException( sprintf( 'The %s slug "%s" is already used by unrelated WordPress content.', $post_type, $slug ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Post type is fixed and slug is validated; adapters escape diagnostic output.
+		}
+	}
+
+	/**
+	 * Maps portable frontmatter to supported WordPress post fields.
+	 *
+	 * @param array<string, mixed> $metadata Portable content metadata.
+	 * @param string               $content Native Gutenberg block markup.
+	 * @return array<string, mixed> WordPress fields for one post/page.
+	 */
+	private function wordpress_data( array $metadata, string $content ): array {
+		$date = new \DateTimeImmutable( $metadata['date'] );
+		$data = array(
+			'post_content' => $content,
+			'post_date'    => $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' ),
+			'post_excerpt' => $metadata['excerpt'] ?? '',
+			'post_name'    => $metadata['slug'],
+			'post_status'  => 'publish',
+			'post_title'   => $metadata['title'],
+		);
+		if ( isset( $metadata['modified'] ) ) {
+			$modified              = new \DateTimeImmutable( $metadata['modified'] );
+			$data['post_modified'] = $modified->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
+		}
+		if ( isset( $metadata['menuOrder'] ) ) {
+			$data['menu_order'] = $metadata['menuOrder'];
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Captures the fields used for three-way conflict detection and rollback.
+	 *
+	 * @param \WP_Post $post Existing WordPress post.
+	 * @return array<string, mixed> Normalized portable content fields.
+	 */
+	private function post_data( \WP_Post $post ): array {
+		return array(
+			'post_content'  => $post->post_content,
+			'post_date'     => $post->post_date,
+			'post_excerpt'  => $post->post_excerpt,
+			'post_modified' => $post->post_modified,
+			'post_name'     => $post->post_name,
+			'post_status'   => $post->post_status,
+			'post_title'    => $post->post_title,
+			'menu_order'    => (int) $post->menu_order,
+		);
+	}
+
+	/**
+	 * Hashes normalized WordPress fields into a deterministic import baseline.
+	 *
+	 * @param array<string, mixed> $data Post fields to hash.
+	 * @return string SHA-256 hash.
+	 * @throws \RuntimeException When the normalized fields cannot be encoded.
+	 */
+	private function content_hash( array $data ): string {
+		$fields = array(
+			'post_content' => '',
+			'post_date'    => '',
+			'post_excerpt' => '',
+			'post_name'    => '',
+			'post_status'  => '',
+			'post_title'   => '',
+			'menu_order'   => 0,
+		);
+		foreach ( $fields as $field => $default ) {
+			$fields[ $field ] = $data[ $field ] ?? $default;
+		}
+		$encoded = wp_json_encode( $fields );
+		if ( ! is_string( $encoded ) ) {
+			throw new \RuntimeException( 'Portable content fields could not be encoded for conflict detection.' );
+		}
+		return hash( 'sha256', $encoded );
+	}
+}
