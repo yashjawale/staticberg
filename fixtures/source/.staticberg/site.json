@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "site": {
+    "title": "Staticberg portable fixture",
+    "language": "en-US",
+    "timezone": "UTC"
+  },
+  "theme": {
+    "repository": "https://github.com/WordPress/twentytwentyfive",
+    "ref": "trunk"
+  }
+}
