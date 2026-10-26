@@ -678,11 +678,18 @@ try {
 	staticberg_export_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, 'href="' . rtrim( $destination_urls[1], '/' ) . '/' . $plain_page_relative . '/"' ), 'A page shortlink was not rewritten to the query-style page route.' );
 	staticberg_export_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, 'href="' . rtrim( $destination_urls[1], '/' ) . '/' . $plain_post_relative . '/"' ), 'A relative query-only post shortlink was not rewritten to its static route.' );
 	staticberg_export_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, rtrim( $destination_urls[1], '/' ) . '/' . $plain_category . '/' ), 'A query-style category link was not rewritten to its static archive route.' );
+	$last_tag_id = 0;
+	for ( $term_number = 1; $term_number <= 101; ++$term_number ) {
+		$last_tag_id                    = staticberg_export_test_create_term( 'Staticberg batch tag ' . $term_number, 'post_tag' );
+		$fixture_term_ids['post_tag'][] = $last_tag_id;
+	}
 	update_option( 'posts_per_page', -1 );
 	$unlimited_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-unlimited-' . wp_generate_password( 12, false );
 	$output_dirs[]    = $unlimited_output;
 	$unlimited_result = \Staticberg\BuildService::get_instance()->build( $destination_urls[0], $unlimited_output );
 	staticberg_export_test_assert( ! in_array( 'page/2/index.html', $unlimited_result['routes'], true ), 'A non-positive posts-per-page setting generated unnecessary homepage pagination.' );
+	$last_tag_route = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $last_tag_id, 'post_tag' ) ) )[0]['path'];
+	staticberg_export_test_assert( in_array( $last_tag_route, $unlimited_result['routes'], true ), 'A taxonomy archive beyond the first term batch was not exported.' );
 	$parity_archive  = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-parity-' . wp_generate_password( 12, false ) . '.zip';
 	$archive_paths[] = $parity_archive;
 	\Staticberg\OutputPackager::get_instance()->create_zip( $unlimited_output, $parity_archive );

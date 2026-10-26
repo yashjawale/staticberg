@@ -331,39 +331,50 @@ final class BuildService {
 	 * @param string   $taxonomy Supported taxonomy: category or post_tag.
 	 */
 	private function add_term_archive_routes( array &$urls, string $taxonomy ): void {
-		$terms = get_terms(
-			array(
-				'taxonomy'   => $taxonomy,
-				'hide_empty' => false,
-			)
-		);
-		if ( is_wp_error( $terms ) ) {
-			return;
-		}
-
-		foreach ( $terms as $term ) {
-			$archive_url = get_term_link( $term );
-			if ( is_wp_error( $archive_url ) ) {
-				continue;
-			}
-			$this->add_listing_routes(
-				$urls,
-				$archive_url,
+		$offset = 0;
+		do {
+			$terms = get_terms(
 				array(
-					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Taxonomy filters are needed to count valid archive pagination routes.
-					'tax_query' => array(
-						array(
-							'taxonomy'         => $taxonomy,
-							'field'            => 'term_id',
-							'terms'            => (int) $term->term_id,
-							'include_children' => 'category' === $taxonomy,
-							'operator'         => 'IN',
-						),
-					),
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'number'     => self::ROUTE_BATCH_SIZE,
+					'offset'     => $offset,
+					'orderby'    => 'term_id',
+					'order'      => 'ASC',
 				)
 			);
-			$urls[] = $archive_url;
-		}
+			if ( is_wp_error( $terms ) ) {
+				return;
+			}
+
+			foreach ( $terms as $term ) {
+				$archive_url = get_term_link( $term );
+				if ( is_wp_error( $archive_url ) ) {
+					continue;
+				}
+				$this->add_listing_routes(
+					$urls,
+					$archive_url,
+					array(
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Taxonomy filters are needed to count valid archive pagination routes.
+						'tax_query' => array(
+							array(
+								'taxonomy'         => $taxonomy,
+								'field'            => 'term_id',
+								'terms'            => (int) $term->term_id,
+								'include_children' => 'category' === $taxonomy,
+								'operator'         => 'IN',
+							),
+						),
+					)
+				);
+				$urls[] = $archive_url;
+			}
+
+			$batch_count = count( $terms );
+			$offset     += $batch_count;
+			// Keep memory bounded while still discovering empty terms and every later batch.
+		} while ( self::ROUTE_BATCH_SIZE === $batch_count );
 	}
 
 	/**
