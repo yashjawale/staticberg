@@ -29,11 +29,12 @@ final class PortableSourceImporter {
 	 * Imports a validated snapshot, updating only records already mapped to its stable IDs.
 	 *
 	 * @param array{configuration: array<string, mixed>, posts: list<array{metadata: array<string, mixed>, content: string}>, pages: list<array{metadata: array<string, mixed>, content: string}>} $source Validated source snapshot.
+	 * @param string|null                                                                                                                                                                          $source_directory Source root required when importing media entities.
 	 * @return array{created: int, updated: int, unchanged: int} Import summary.
 	 * @throws \InvalidArgumentException When the source contains unsupported entities or conflicts.
 	 * @throws \RuntimeException When a WordPress write fails or rollback is incomplete.
 	 */
-	public function import( array $source ): array {
+	public function import( array $source, ?string $source_directory = null ): array {
 		$this->assert_supported_snapshot( $source );
 		$site_id  = $source['configuration']['site']['id'];
 		$identity = get_option( self::SOURCE_OPTION, '' );
@@ -125,8 +126,19 @@ final class PortableSourceImporter {
 			'unchanged' => 0,
 		);
 		$settings_backup = $settings_sync->capture_backup();
+		$media_importer  = new PortableMediaImporter();
+		$media_state     = array(
+			'created'  => array(),
+			'mappings' => array(),
+		);
 		try {
 			$taxonomy_importer->apply( $taxonomy_plan, $taxonomy_state );
+			if ( ! empty( $source['entities']['media'] ) ) {
+				if ( null === $source_directory || false === realpath( $source_directory ) ) {
+					throw new \InvalidArgumentException( 'A source directory is required to import portable media files.' );
+				}
+				$media_importer->apply( $source['entities'], (string) realpath( $source_directory ), $media_state );
+			}
 			foreach ( $plan as $item ) {
 				if ( 'local-only' === $item['action'] || 'unchanged' === $item['action'] ) {
 					++$summary['unchanged'];
@@ -232,6 +244,9 @@ final class PortableSourceImporter {
 				}
 			}
 			if ( ! $taxonomy_importer->rollback( $taxonomy_state ) ) {
+				$rollback_failed = true;
+			}
+			if ( ! $media_importer->rollback( $media_state ) ) {
 				$rollback_failed = true;
 			}
 			if ( $rollback_failed ) {

@@ -64,7 +64,7 @@ final class CLI {
 			}
 
 			$source = ( new PortableSourceReader() )->read( $source_path );
-			$result = ( new PortableSourceImporter() )->import( $source );
+			$result = ( new PortableSourceImporter() )->import( $source, $source_path );
 		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
 			\WP_CLI::error(
 				sprintf(

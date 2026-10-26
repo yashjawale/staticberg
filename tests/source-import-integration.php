@@ -57,7 +57,15 @@ $record['metadata']['slug']            = 'staticberg-import-' . strtolower( str_
 $record['metadata']['title']           = 'Staticberg Import Integration';
 $source['configuration']['site']['id'] = $source_id;
 $source['pages']                       = array( $record );
+$media_id                              = wp_generate_uuid4();
+$source['entities']['media'][]         = array(
+	'id'      => $media_id,
+	'path'    => 'images/import-fixture.txt',
+	'altText' => 'Imported media fixture',
+	'caption' => 'Portable caption',
+);
 $importer                              = new PortableSourceImporter();
+$imported_media_id                     = 0;
 $imported_page_id                      = 0;
 $new_page_id                           = 0;
 $excluded_page_id                      = 0;
@@ -68,12 +76,29 @@ $original_site_options                 = array(
 	'timezone_string' => get_option( 'timezone_string', '' ),
 );
 wp_mkdir_p( $temporary_root );
+$media_source_root = $temporary_root . '/media-source';
+wp_mkdir_p( $media_source_root . '/public/images' );
+file_put_contents( $media_source_root . '/public/images/import-fixture.txt', 'Portable media fixture.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a test-owned local source asset.
 
 try {
-	$first = $importer->import( $source );
+	$first = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $first['created'], 'The first source import did not create one page.' );
 	$imported_page_id = ( new PortableIdMapper() )->find_post_id( $record_id );
 	staticberg_source_import_test_assert( 0 !== $imported_page_id, 'The imported page was not mapped to its portable ID.' );
+	$media_matches     = get_posts(
+		array(
+			'post_type'      => 'attachment',
+			'post_status'    => 'inherit',
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'meta_key'       => '_staticberg_source_media_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Verify the portable media mapping created by this integration test.
+			'meta_value'     => $media_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Verify the portable media mapping created by this integration test.
+		)
+	);
+	$imported_media_id = (int) ( $media_matches[0] ?? 0 );
+	staticberg_source_import_test_assert( 0 < $imported_media_id, 'The portable media entity was not imported as a mapped attachment.' );
+	staticberg_source_import_test_assert( 'Imported media fixture' === get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ), 'Portable alt text was not applied to the attachment.' );
+	staticberg_source_import_test_assert( 'Portable caption' === get_post( $imported_media_id )->post_excerpt, 'Portable caption was not applied to the attachment.' );
 	$imported_term_ids = ( new PortableTermMapper() )->portable_ids_for_post( $imported_page_id );
 	staticberg_source_import_test_assert(
 		$imported_term_ids === $record['metadata']['termIds'],
@@ -83,32 +108,53 @@ try {
 	staticberg_source_import_test_assert( 'en_US' === get_locale(), 'The imported portable language was not normalized to WordPress locale format.' );
 	staticberg_source_import_test_assert( 'UTC' === get_option( 'timezone_string' ), 'The imported portable timezone was not applied.' );
 	$source['configuration']['site']['title'] = 'Incoming title update';
-	$settings_update                          = $importer->import( $source );
+	$settings_update                          = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $settings_update['unchanged'], 'A settings-only source update unexpectedly changed page content.' );
 	staticberg_source_import_test_assert( 'Incoming title update' === get_option( 'blogname' ), 'An incoming-only site title update was not applied.' );
 
-	$second = $importer->import( $source );
+	$second = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $second['unchanged'], 'Importing an unchanged source was not idempotent.' );
+	$reimported_media_ids = get_posts(
+		array(
+			'post_type'      => 'attachment',
+			'post_status'    => 'inherit',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'meta_key'       => '_staticberg_source_media_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Verify repeated imports retain a single stable media mapping.
+			'meta_value'     => $media_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Verify repeated imports retain a single stable media mapping.
+		)
+	);
+	staticberg_source_import_test_assert( array( $imported_media_id ) === array_map( 'intval', $reimported_media_ids ), 'Repeated source imports duplicated the portable media attachment.' );
 	update_option( 'blogname', 'Workspace title edit' );
-	$local_settings = $importer->import( $source );
+	$local_settings = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $local_settings['unchanged'], 'A local-only site setting edit unexpectedly changed content.' );
 
 	$source['pages'][0]['metadata']['title'] = 'Updated by portable source';
-	$updated                                 = $importer->import( $source );
+	$updated                                 = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $updated['updated'], 'An incoming-only change did not update the managed page.' );
 	staticberg_source_import_test_assert( 'Updated by portable source' === get_post( $imported_page_id )->post_title, 'The incoming title was not applied.' );
 	$source['entities']['categories'][0]['name'] = 'Guides from source';
-	$taxonomy_update                             = $importer->import( $source );
+	$taxonomy_update                             = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $taxonomy_update['unchanged'], 'A taxonomy-only source update unexpectedly changed content.' );
 	$category_mapping = ( new PortableTermMapper() )->find( $source['entities']['categories'][0]['id'] );
 	staticberg_source_import_test_assert(
 		null !== $category_mapping && 'Guides from source' === get_term( $category_mapping['term_id'] )->name,
 		'The incoming category edit was not applied to WordPress.'
 	);
+	$media_path = $media_source_root . '/public/images/import-fixture.txt';
+	file_put_contents( $media_path, 'Divergent source media edit.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a source-side media conflict in this isolated fixture.
+	$media_conflict_detected = false;
+	try {
+		$importer->import( $source, $media_source_root );
+	} catch ( RuntimeException $exception ) {
+		$media_conflict_detected = str_contains( (string) $exception->getPrevious()?->getMessage(), 'Portable media has conflicting' );
+	}
+	staticberg_source_import_test_assert( $media_conflict_detected, 'A changed media file was silently accepted over the imported attachment baseline.' );
+	file_put_contents( $media_path, 'Portable media fixture.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore the test-owned source media bytes after conflict coverage.
 
 	$source_checkout = $temporary_root . '/source';
 	$output_tree     = $temporary_root . '/exported';
-	( new PortableSourceWriter() )->write( $source_checkout, $source, '/var/www/html/wp-content/plugins/staticberg/fixtures/source/themes/reference-theme' );
+	( new PortableSourceWriter() )->write( $source_checkout, $source, '/var/www/html/wp-content/plugins/staticberg/fixtures/source/themes/reference-theme', $media_source_root . '/public' );
 	$new_page_id = wp_insert_post(
 		array(
 			'post_content' => '<!-- wp:paragraph --><p>New linked content</p><!-- /wp:paragraph -->',
@@ -160,7 +206,7 @@ try {
 	( new PortableSourceExporter() )->export( $source_checkout, $included_tree );
 	$included_source = ( new PortableSourceReader() )->read( $included_tree );
 	staticberg_source_import_test_assert( 3 === count( $included_source['pages'] ), 'Removing an explicit exclusion did not include the adopted page on the next export.' );
-	$round_trip = $importer->import( $exported_source );
+	$round_trip = $importer->import( $exported_source, $output_tree );
 	staticberg_source_import_test_assert( 2 === $round_trip['unchanged'], 'Reimporting the exported workspace snapshot changed or duplicated managed content.' );
 
 	wp_update_post(
@@ -172,7 +218,7 @@ try {
 	$source['pages'][0]['metadata']['title'] = 'Updated again in source';
 	$conflict_detected                       = false;
 	try {
-		$importer->import( $source );
+		$importer->import( $source, $media_source_root );
 	} catch ( InvalidArgumentException $exception ) {
 		$conflict_detected = str_contains( $exception->getMessage(), 'conflicting local and incoming edits' );
 	}
@@ -203,6 +249,9 @@ try {
 	}
 	delete_option( 'staticberg_source_identity' );
 	delete_option( 'staticberg_source_settings_baseline' );
+	if ( 0 < $imported_media_id ) {
+		wp_delete_attachment( $imported_media_id, true );
+	}
 	foreach ( $original_site_options as $option_name => $option_value ) {
 		update_option( $option_name, $option_value );
 	}
