@@ -57,7 +57,7 @@ final class PortableSourceValidatorTest extends TestCase {
 		$this->assertSame( 'https://json-schema.org/draft/2020-12/schema', $schema['$schema'] );
 		$this->assertSame( array( 'formatVersion', 'site', 'theme' ), array_keys( $schema['properties'] ) );
 		$this->assertSame( array( 'title', 'language', 'timezone' ), array_keys( $schema['properties']['site']['properties'] ) );
-		$this->assertSame( array( 'repository', 'ref', 'subdirectory' ), array_keys( $schema['properties']['theme']['properties'] ) );
+		$this->assertSame( array( 'repository', 'ref', 'subdirectory', 'slug' ), array_keys( $schema['properties']['theme']['properties'] ) );
 	}
 
 	/**
@@ -89,5 +89,49 @@ final class PortableSourceValidatorTest extends TestCase {
 		$this->expectException( \InvalidArgumentException::class );
 		$this->expectExceptionMessage( 'formatVersion 1' );
 		( new PortableSourceValidator() )->validate_site_configuration( $configuration );
+	}
+
+	/**
+	 * Accepts a theme requested by its WordPress.org directory slug.
+	 */
+	public function test_accepts_a_wordpress_org_theme_slug(): void {
+		$configuration = array(
+			'formatVersion' => 1,
+			'site'          => array( 'title' => 'Example', 'language' => 'en-US', 'timezone' => 'UTC' ),
+			'theme'         => array( 'slug' => 'twentytwentyfive' ),
+		);
+
+		$this->assertNull( ( new PortableSourceValidator() )->validate_site_configuration( $configuration ) );
+	}
+
+	/**
+	 * Rejects ambiguous or malformed WordPress.org theme requests.
+	 *
+	 * @dataProvider invalid_theme_configurations
+	 * @param array<string, mixed> $theme Invalid theme declaration.
+	 */
+	public function test_rejects_invalid_theme_declarations( array $theme ): void {
+		$configuration = array(
+			'formatVersion' => 1,
+			'site'          => array( 'title' => 'Example', 'language' => 'en-US', 'timezone' => 'UTC' ),
+			'theme'         => $theme,
+		);
+
+		$this->expectException( \InvalidArgumentException::class );
+		( new PortableSourceValidator() )->validate_site_configuration( $configuration );
+	}
+
+	/**
+	 * Supplies malformed or mutually exclusive theme declarations.
+	 *
+	 * @return array<string, array{theme: array<string, mixed>}> Invalid theme configurations.
+	 */
+	public static function invalid_theme_configurations(): array {
+		return array(
+			'empty'                  => array( 'theme' => array() ),
+			'bad slug'               => array( 'theme' => array( 'slug' => '../theme' ) ),
+			'repository and slug'    => array( 'theme' => array( 'repository' => 'https://github.com/example/theme', 'ref' => 'v1', 'slug' => 'theme' ) ),
+			'subdirectory with slug' => array( 'theme' => array( 'slug' => 'theme', 'subdirectory' => 'theme' ) ),
+		);
 	}
 }

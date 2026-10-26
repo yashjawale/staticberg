@@ -6,7 +6,6 @@
     "timezone": "UTC"
   },
   "theme": {
-    "repository": "https://github.com/WordPress/twentytwentyfive",
-    "ref": "trunk"
+    "slug": "twentytwentyfive"
   }
 }

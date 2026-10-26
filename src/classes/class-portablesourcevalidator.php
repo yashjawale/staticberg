@@ -39,17 +39,24 @@ final class PortableSourceValidator {
 		if ( ! is_array( $theme ) ) {
 			throw new \InvalidArgumentException( 'site.json must contain a theme object.' );
 		}
-		$this->assert_keys( $theme, array( 'repository', 'subdirectory', 'ref' ), 'theme' );
-		foreach ( array( 'repository', 'ref' ) as $required ) {
-			if ( ! isset( $theme[ $required ] ) || ! is_string( $theme[ $required ] ) || '' === trim( $theme[ $required ] ) ) {
-				throw new \InvalidArgumentException( sprintf( 'theme.%s must be a non-empty string.', $required ) );
+		$this->assert_keys( $theme, array( 'repository', 'subdirectory', 'ref', 'slug' ), 'theme' );
+		if ( isset( $theme['slug'] ) ) {
+			$this->assert_keys( $theme, array( 'slug' ), 'theme' );
+			if ( ! is_string( $theme['slug'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', $theme['slug'] ) ) {
+				throw new \InvalidArgumentException( 'theme.slug must be a valid WordPress.org theme directory slug.' );
 			}
-		}
-		if ( false === filter_var( $theme['repository'], FILTER_VALIDATE_URL ) || ! in_array( parse_url( $theme['repository'], PHP_URL_SCHEME ), array( 'https', 'http' ), true ) ) {
-			throw new \InvalidArgumentException( 'theme.repository must be an HTTP or HTTPS URL.' );
-		}
-		if ( isset( $theme['subdirectory'] ) && ( ! is_string( $theme['subdirectory'] ) || '' === trim( $theme['subdirectory'] ) ) ) {
-			throw new \InvalidArgumentException( 'theme.subdirectory must be a non-empty string when provided.' );
+		} else {
+			foreach ( array( 'repository', 'ref' ) as $required ) {
+				if ( ! isset( $theme[ $required ] ) || ! is_string( $theme[ $required ] ) || '' === trim( $theme[ $required ] ) ) {
+					throw new \InvalidArgumentException( sprintf( 'theme.%s must be a non-empty string.', $required ) );
+				}
+			}
+			if ( false === filter_var( $theme['repository'], FILTER_VALIDATE_URL ) || ! in_array( parse_url( $theme['repository'], PHP_URL_SCHEME ), array( 'https', 'http' ), true ) ) {
+				throw new \InvalidArgumentException( 'theme.repository must be an HTTP or HTTPS URL.' );
+			}
+			if ( isset( $theme['subdirectory'] ) && ( ! is_string( $theme['subdirectory'] ) || '' === trim( $theme['subdirectory'] ) ) ) {
+				throw new \InvalidArgumentException( 'theme.subdirectory must be a non-empty string when provided.' );
+			}
 		}
 
 	}
