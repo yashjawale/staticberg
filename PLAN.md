@@ -619,4 +619,5 @@ These rules apply from milestone 0. Add the corresponding tooling as part of sca
 ### Implementation record
 
 - Began the portable-source contract with `.staticberg/site.json` format version 1 validation and a minimal documented fixture under `fixtures/source/`. The validator requires site identity settings and an HTTP(S) theme repository/reference, and rejects unknown keys to prevent silent data loss. This is a foundational slice only; no source ZIP, content/entity schema, dependency lock generation, WordPress adapter, or import/export flow is implemented yet.
-- Validation: `composer lint` passed. `composer test` and `composer cs` could not run because the local PHP CLI lacks DOM/XMLWriter (and PHPCS also reports missing SimpleXML) extensions.
+- Added a site-local UUID mapper for published WordPress posts/pages, including stable repeated lookup, reverse lookup, and collision rejection; added a wp-env integration script as `npm run test:source`.
+- Validation: `composer lint` passed. The wp-env integration, `composer test`, and `composer cs` could not run in this environment (`npm` is unavailable; local PHP lacks DOM/XMLWriter and PHPCS also requires SimpleXML).
