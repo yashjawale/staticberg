@@ -57,6 +57,10 @@ final class PortableSourceWriter {
 				$staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'site.json',
 				$config_json
 			);
+			if ( isset( $source['entities'] ) ) {
+				$entities_json = ( new PortableEntityDocument() )->serialize( $source['entities'] );
+				$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'entities.json', $entities_json );
+			}
 			$processor = new PortableContentDocument();
 			foreach ( array( 'posts', 'pages' ) as $collection ) {
 				foreach ( $source[ $collection ] as $record ) {
@@ -96,8 +100,17 @@ final class PortableSourceWriter {
 	private function assert_snapshot( array $source ): void {
 		$keys = array_keys( $source );
 		sort( $keys );
-		if ( array( 'configuration', 'pages', 'posts' ) !== $keys || ! is_array( $source['configuration'] ) ) {
-			throw new \InvalidArgumentException( 'A source snapshot must contain configuration, posts, and pages only.' );
+		$expected_keys = array( 'configuration', 'pages', 'posts' );
+		if ( isset( $source['entities'] ) ) {
+			$expected_keys[] = 'entities';
+			sort( $expected_keys );
+			if ( ! is_array( $source['entities'] ) ) {
+				throw new \InvalidArgumentException( 'Portable entities must be provided as a structured object.' );
+			}
+			( new PortableEntityDocument() )->validate( $source['entities'] );
+		}
+		if ( $expected_keys !== $keys || ! is_array( $source['configuration'] ) ) {
+			throw new \InvalidArgumentException( 'A source snapshot must contain configuration, posts, and pages, with optional entities.' );
 		}
 		foreach ( array( 'posts', 'pages' ) as $collection ) {
 			if ( ! is_array( $source[ $collection ] ) || ! array_is_list( $source[ $collection ] ) ) {

@@ -28,12 +28,54 @@ final class PortableSourceReader {
 
 		$this->validate_content_root( $root );
 		$this->validate_public_root( $root );
-		$seen_ids = array();
-		return array(
+		$this->validate_metadata_root( $root );
+		$seen_ids      = array();
+		$source        = array(
 			'configuration' => $config,
 			'posts'         => $this->read_collection( $root, 'posts', $seen_ids ),
 			'pages'         => $this->read_collection( $root, 'pages', $seen_ids ),
 		);
+		$entities_path = $root . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'entities.json';
+		if ( file_exists( $entities_path ) || is_link( $entities_path ) ) {
+			if ( is_link( $entities_path ) || ! is_file( $entities_path ) || ! is_readable( $entities_path ) ) {
+				throw new \InvalidArgumentException( '.staticberg/entities.json must be a readable regular file without symlinks.' );
+			}
+			$entities_json = file_get_contents( $entities_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the local shared-entity manifest, not a remote URL.
+			if ( false === $entities_json ) {
+				throw new \InvalidArgumentException( 'The portable entities manifest could not be read.' );
+			}
+			try {
+				$entities = json_decode( $entities_json, true, 512, JSON_THROW_ON_ERROR );
+			} catch ( \JsonException $exception ) {
+				throw new \InvalidArgumentException( 'The portable entities manifest is not valid JSON.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve parser details internally; source diagnostics escape messages at presentation boundaries.
+			}
+			if ( ! is_array( $entities ) ) {
+				throw new \InvalidArgumentException( 'The portable entities manifest must be a JSON object.' );
+			}
+			$source['entities'] = ( new PortableEntityDocument() )->validate( $entities );
+		}
+
+		return $source;
+	}
+
+	/**
+	 * Rejects unsupported metadata files so source reading never silently drops them.
+	 *
+	 * @param string $source_root Canonical portable source root.
+	 * @throws \InvalidArgumentException When unimplemented metadata is present.
+	 */
+	private function validate_metadata_root( string $source_root ): void {
+		$metadata_directory = $source_root . DIRECTORY_SEPARATOR . '.staticberg';
+		try {
+			foreach ( new \DirectoryIterator( $metadata_directory ) as $entry ) {
+				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'entities.json' ), true ) ) {
+					continue;
+				}
+				throw new \InvalidArgumentException( 'The source contains unsupported .staticberg metadata.' );
+			}
+		} catch ( \UnexpectedValueException $exception ) {
+			throw new \InvalidArgumentException( 'The .staticberg directory could not be enumerated.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve filesystem failure internally; source diagnostics escape messages at presentation boundaries.
+		}
 	}
 
 	/**

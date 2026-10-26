@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "categories": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab",
+      "name": "Guides",
+      "slug": "guides",
+      "description": "Portable documentation guides."
+    }
+  ],
+  "tags": [
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "name": "Portable source",
+      "slug": "portable-source"
+    }
+  ]
+}

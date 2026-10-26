@@ -216,7 +216,19 @@ final class PortableSourceImporter {
 		if ( ! isset( $source['configuration']['site']['id'] ) || ! wp_is_uuid( $source['configuration']['site']['id'], 4 ) ) {
 			throw new \InvalidArgumentException( 'A validated source site UUID is required for import.' );
 		}
-		if ( array( 'configuration', 'pages', 'posts' ) !== $this->sorted_keys( $source ) || ! is_array( $source['configuration'] ) ) {
+		$expected_keys = array( 'configuration', 'pages', 'posts' );
+		if ( isset( $source['entities'] ) ) {
+			$expected_keys[] = 'entities';
+			sort( $expected_keys, SORT_STRING );
+			if ( ! is_array( $source['entities'] ) ) {
+				throw new \InvalidArgumentException( 'Portable entities must be a structured object.' );
+			}
+			( new PortableEntityDocument() )->validate( $source['entities'] );
+			if ( array() !== $source['entities']['categories'] || array() !== $source['entities']['tags'] ) {
+				throw new \InvalidArgumentException( 'Import does not yet support portable taxonomy entities.' );
+			}
+		}
+		if ( $expected_keys !== $this->sorted_keys( $source ) || ! is_array( $source['configuration'] ) ) {
 			throw new \InvalidArgumentException( 'The import snapshot must contain configuration, posts, and pages only.' );
 		}
 		( new PortableSourceValidator() )->validate_site_configuration( $source['configuration'] );

@@ -285,7 +285,7 @@ final class PortableSourceArchive {
 		$theme_path = $configuration['theme']['path'] ?? '';
 		foreach ( $entries as $entry ) {
 			$name = $entry['name'];
-			if ( '.staticberg/site.json' === $name ) {
+			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json' ), true ) ) {
 				continue;
 			}
 			if ( ! $entry['directory'] && preg_match( '#^content/(?:posts|pages)/[^/]+\.html$#', $name ) ) {

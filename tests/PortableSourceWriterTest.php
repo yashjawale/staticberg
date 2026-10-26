@@ -84,4 +84,28 @@ final class PortableSourceWriterTest extends TestCase {
 			$this->assertDirectoryDoesNotExist( $destination );
 		}
 	}
+
+	/**
+	 * Writes and reads optional shared entity metadata without changing its meaning.
+	 */
+	public function test_round_trips_optional_shared_entities(): void {
+		$fixture_root       = dirname( __DIR__ ) . '/fixtures/source';
+		$source             = ( new PortableSourceReader() )->read( $fixture_root );
+		$source['entities'] = array(
+			'formatVersion' => 1,
+			'categories'    => array(
+				array(
+					'id'   => '22222222-2222-4222-8222-222222222222',
+					'name' => 'Documentation',
+					'slug' => 'documentation',
+				),
+			),
+		);
+		$source['entities'] = ( new \Staticberg\PortableEntityDocument() )->validate( $source['entities'] );
+		$destination        = $this->temporary_root . '/source-with-entities';
+
+		( new PortableSourceWriter() )->write( $destination, $source, $fixture_root . '/themes/reference-theme' );
+
+		$this->assertSame( $source, ( new PortableSourceReader() )->read( $destination ) );
+	}
 }
