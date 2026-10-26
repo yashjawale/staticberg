@@ -62,6 +62,28 @@ final class PortableIdMapper {
 	}
 
 	/**
+	 * Assigns a portable ID to new content first published in a linked workspace.
+	 *
+	 * @param string   $new_status New WordPress status.
+	 * @param string   $old_status Previous WordPress status.
+	 * @param \WP_Post $post       Content whose status changed.
+	 */
+	public function assign_newly_published( string $new_status, string $old_status, \WP_Post $post ): void {
+		$source_identity = get_option( 'staticberg_source_identity', '' );
+		if (
+			'publish' !== $new_status ||
+			'publish' === $old_status ||
+			! in_array( $post->post_type, array( 'post', 'page' ), true ) ||
+			! is_string( $source_identity ) ||
+			! wp_is_uuid( $source_identity, 4 )
+		) {
+			return;
+		}
+
+		$this->get_or_create( (int) $post->ID );
+	}
+
+	/**
 	 * Looks up the WordPress item currently mapped to a portable UUID.
 	 *
 	 * @param string $portable_id Portable UUID.

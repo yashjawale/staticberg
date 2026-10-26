@@ -7,7 +7,9 @@
 
 use Staticberg\PortableIdMapper;
 use Staticberg\PortableSourceImporter;
+use Staticberg\PortableSourceExporter;
 use Staticberg\PortableSourceReader;
+use Staticberg\PortableSourceWriter;
 
 /**
  * Asserts a portable source import integration condition.
@@ -22,6 +24,29 @@ function staticberg_source_import_test_assert( bool $condition, string $message 
 	}
 }
 
+/**
+ * Removes an integration test's isolated temporary directory tree.
+ *
+ * @param string $path Unique test-owned temporary directory.
+ */
+function staticberg_source_import_test_remove_tree( string $path ): void {
+	if ( ! is_dir( $path ) || is_link( $path ) ) {
+		return;
+	}
+	$iterator = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator( $path, FilesystemIterator::SKIP_DOTS ),
+		RecursiveIteratorIterator::CHILD_FIRST
+	);
+	foreach ( $iterator as $entry ) {
+		if ( $entry->isDir() && ! $entry->isLink() ) {
+			rmdir( $entry->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove directories from this test's unique temporary tree.
+		} else {
+			wp_delete_file( $entry->getPathname() );
+		}
+	}
+	rmdir( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove this test's isolated temporary root.
+}
+
 $source                                = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
 $source_id                             = wp_generate_uuid4();
 $record_id                             = wp_generate_uuid4();
@@ -33,6 +58,9 @@ $source['configuration']['site']['id'] = $source_id;
 $source['pages']                       = array( $record );
 $importer                              = new PortableSourceImporter();
 $imported_page_id                      = 0;
+$new_page_id                           = 0;
+$temporary_root                        = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
+wp_mkdir_p( $temporary_root );
 
 try {
 	$first = $importer->import( $source );
@@ -47,6 +75,34 @@ try {
 	$updated                                 = $importer->import( $source );
 	staticberg_source_import_test_assert( 1 === $updated['updated'], 'An incoming-only change did not update the managed page.' );
 	staticberg_source_import_test_assert( 'Updated by portable source' === get_post( $imported_page_id )->post_title, 'The incoming title was not applied.' );
+
+	$source_checkout = $temporary_root . '/source';
+	$output_tree     = $temporary_root . '/exported';
+	( new PortableSourceWriter() )->write( $source_checkout, $source, '/var/www/html/wp-content/plugins/staticberg/fixtures/source/themes/reference-theme' );
+	$new_page_id = wp_insert_post(
+		array(
+			'post_content' => '<!-- wp:paragraph --><p>New linked content</p><!-- /wp:paragraph -->',
+			'post_name'    => 'staticberg-new-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ),
+			'post_status'  => 'publish',
+			'post_title'   => 'New Linked Page',
+			'post_type'    => 'page',
+		),
+		true
+	);
+	staticberg_source_import_test_assert( is_int( $new_page_id ) && $new_page_id > 0, 'A new linked page could not be created.' );
+	$new_page_source_id = get_post_meta( $new_page_id, '_staticberg_source_id', true );
+	staticberg_source_import_test_assert( is_string( $new_page_source_id ) && wp_is_uuid( $new_page_source_id, 4 ), 'Newly published linked content did not receive a portable ID.' );
+
+	wp_update_post(
+		array(
+			'ID'           => $imported_page_id,
+			'post_content' => '<!-- wp:paragraph --><p>Workspace export edit</p><!-- /wp:paragraph -->',
+		)
+	);
+	$export = ( new PortableSourceExporter() )->export( $source_checkout, $output_tree );
+	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], 'Export did not include the workspace edit and newly published linked page.' );
+	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
+	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
 
 	wp_update_post(
 		array(
@@ -68,5 +124,9 @@ try {
 	if ( 0 !== $imported_page_id ) {
 		wp_delete_post( $imported_page_id, true );
 	}
+	if ( is_int( $new_page_id ) && 0 < $new_page_id ) {
+		wp_delete_post( $new_page_id, true );
+	}
 	delete_option( 'staticberg_source_identity' );
+	staticberg_source_import_test_remove_tree( $temporary_root );
 }

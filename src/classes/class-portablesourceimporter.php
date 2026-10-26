@@ -103,7 +103,14 @@ final class PortableSourceImporter {
 					continue;
 				}
 				if ( 'create' === $item['action'] ) {
-					$post_id = wp_insert_post( wp_slash( array_merge( $item['data'], array( 'post_type' => $item['post_type'] ) ) ), true );
+					$post_data = array_merge(
+						$item['data'],
+						array(
+							'meta_input' => array( '_staticberg_source_id' => $item['id'] ),
+							'post_type'  => $item['post_type'],
+						)
+					);
+					$post_id   = wp_insert_post( wp_slash( $post_data ), true );
 					if ( is_wp_error( $post_id ) || ! is_int( $post_id ) || $post_id < 1 ) {
 						$error = is_wp_error( $post_id ) ? ': ' . $post_id->get_error_message() : '.';
 						throw new \RuntimeException( 'WordPress could not create a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
