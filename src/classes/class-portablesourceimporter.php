@@ -42,13 +42,15 @@ final class PortableSourceImporter {
 		if ( '' !== $identity && $site_id !== $identity ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is linked to a different portable source site.' );
 		}
-		$settings_sync      = new PortableSiteSettingsSync();
-		$settings_plan      = $settings_sync->prepare_import( $source['configuration'] );
-		$global_styles_sync = new PortableGlobalStylesSync();
-		$global_styles_plan = $global_styles_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
-		$taxonomy_importer  = new PortableTaxonomyImporter();
-		$taxonomy_plan      = $taxonomy_importer->prepare( $source['entities'] ?? array() );
-		$source_term_ids    = array();
+		$settings_sync        = new PortableSiteSettingsSync();
+		$settings_plan        = $settings_sync->prepare_import( $source['configuration'] );
+		$global_styles_sync   = new PortableGlobalStylesSync();
+		$global_styles_plan   = $global_styles_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
+		$block_templates_sync = new PortableBlockTemplatesSync();
+		$block_templates_plan = $block_templates_sync->prepare( $source['configuration'], $source['themeCustomizations'] ?? null );
+		$taxonomy_importer    = new PortableTaxonomyImporter();
+		$taxonomy_plan        = $taxonomy_importer->prepare( $source['entities'] ?? array() );
+		$source_term_ids      = array();
 		foreach ( $taxonomy_plan as $term ) {
 			$source_term_ids[ $term['id'] ] = true;
 		}
@@ -140,6 +142,7 @@ final class PortableSourceImporter {
 		$settings_backup          = $settings_sync->capture_backup();
 		$global_styles_backup     = $global_styles_sync->capture( $global_styles_plan );
 		$global_styles_created_id = 0;
+		$block_templates_state    = $block_templates_sync->capture( $block_templates_plan );
 		$media_importer           = new PortableMediaImporter();
 		$media_state              = array(
 			'created'  => array(),
@@ -229,6 +232,7 @@ final class PortableSourceImporter {
 			}
 			$settings_sync->apply_import( $settings_plan );
 			$global_styles_sync->apply( $global_styles_plan, $global_styles_created_id );
+			$block_templates_sync->apply( $block_templates_plan, $block_templates_state );
 			if ( '' === $identity && false === add_option( self::SOURCE_OPTION, $site_id, '', false ) ) {
 				$stored_identity = get_option( self::SOURCE_OPTION, '' );
 				if ( $stored_identity !== $site_id ) {
@@ -241,6 +245,9 @@ final class PortableSourceImporter {
 				$rollback_failed = true;
 			}
 			if ( ! $global_styles_sync->rollback( $global_styles_backup, $global_styles_created_id ) ) {
+				$rollback_failed = true;
+			}
+			if ( ! $block_templates_sync->rollback( $block_templates_state ) ) {
 				$rollback_failed = true;
 			}
 			foreach ( array_reverse( $created ) as $post_id ) {

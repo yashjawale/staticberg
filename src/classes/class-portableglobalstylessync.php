@@ -25,9 +25,6 @@ final class PortableGlobalStylesSync {
 		if ( null === $customizations ) {
 			return null;
 		}
-		if ( array_diff( array_keys( $customizations ), array( 'globalStyles' ) ) ) {
-			throw new \InvalidArgumentException( 'This importer currently supports global styles only; templates, parts, and navigation were not applied.' );
-		}
 		if ( ! isset( $customizations['globalStyles'] ) ) {
 			return null;
 		}

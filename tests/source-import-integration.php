@@ -69,6 +69,8 @@ $source['themeCustomizations']               = array(
 		'version' => WP_Theme_JSON::LATEST_SCHEMA,
 		'styles'  => array( 'color' => array( 'text' => '#234567' ) ),
 	),
+	'templates'    => array( 'staticberg-source-template' => '<!-- wp:paragraph --><p>Portable template</p><!-- /wp:paragraph -->' ),
+	'parts'        => array( 'staticberg-source-part' => '<!-- wp:site-title /-->' ),
 );
 $source['pages']                             = array( $record );
 $media_id                                    = wp_generate_uuid4();
@@ -118,12 +120,17 @@ file_put_contents( $media_source_root . '/public/images/import-fixture.png', $me
 
 try {
 	$unsupported_customization_source                        = $source;
-	$unsupported_customization_source['themeCustomizations'] = array( 'templates' => array( 'single' => '<!-- wp:paragraph /-->' ) );
+	$unsupported_customization_source['themeCustomizations'] = array(
+		'navigation' => array(
+			'formatVersion' => 1,
+			'menus'         => array(),
+		),
+	);
 	$customization_rejected                                  = false;
 	try {
 		$importer->import( $unsupported_customization_source, $media_source_root );
 	} catch ( InvalidArgumentException $exception ) {
-		$customization_rejected = str_contains( $exception->getMessage(), 'supports global styles only' );
+		$customization_rejected = str_contains( $exception->getMessage(), 'navigation import is not supported' );
 	}
 	staticberg_source_import_test_assert( $customization_rejected, 'Unsupported portable theme customizations were silently ignored during import.' );
 	staticberg_source_import_test_assert( '' === get_option( 'staticberg_source_identity', '' ), 'A rejected theme customization import linked the workspace before preflight completed.' );
@@ -172,6 +179,33 @@ try {
 	$imported_global_styles = WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme(), false, array( 'publish', 'draft', 'private' ) );
 	$imported_global_config = json_decode( $imported_global_styles['post_content'] ?? '', true );
 	staticberg_source_import_test_assert( '#234567' === ( $imported_global_config['styles']['color']['text'] ?? '' ), 'Portable global styles were not applied to the active theme.' );
+	$imported_template = get_block_template( get_stylesheet() . '//staticberg-source-template', 'wp_template' );
+	staticberg_source_import_test_assert( $imported_template instanceof WP_Block_Template && str_contains( $imported_template->content, 'Portable template' ), 'Portable block template markup was not applied to WordPress.' );
+	$template_post_id = (int) $imported_template->wp_id;
+	wp_update_post(
+		array(
+			'ID'           => $template_post_id,
+			'post_content' => '<!-- wp:paragraph --><p>Local template edit</p><!-- /wp:paragraph -->',
+		)
+	);
+	$conflicting_template_source = $source;
+	$conflicting_template_source['themeCustomizations']['templates']['staticberg-source-template'] = '<!-- wp:paragraph --><p>Source template edit</p><!-- /wp:paragraph -->';
+	$template_conflict_detected = false;
+	try {
+		$importer->import( $conflicting_template_source, $media_source_root );
+	} catch ( InvalidArgumentException $exception ) {
+		$template_conflict_detected = str_contains( $exception->getMessage(), 'block templates have conflicting' );
+	}
+	staticberg_source_import_test_assert( $template_conflict_detected, 'Divergent source and workspace block-template edits were not rejected.' );
+	staticberg_source_import_test_assert( str_contains( get_post( $template_post_id )->post_content, 'Local template edit' ), 'Rejecting a template conflict overwrote the local template.' );
+	wp_update_post(
+		array(
+			'ID'           => $template_post_id,
+			'post_content' => $imported_template->content,
+		)
+	);
+	$imported_part = get_block_template( get_stylesheet() . '//staticberg-source-part', 'wp_template_part' );
+	staticberg_source_import_test_assert( $imported_part instanceof WP_Block_Template && str_contains( $imported_part->content, 'wp:site-title' ), 'Portable template-part markup was not applied to WordPress.' );
 	$global_style_post_id                          = (int) $imported_global_styles['ID'];
 	$original_imported_style_content               = get_post( $global_style_post_id )->post_content;
 	$local_style_config                            = $imported_global_config;
@@ -385,6 +419,15 @@ try {
 		}
 	} elseif ( 0 < $original_global_post_id ) {
 		wp_delete_post( $original_global_post_id, true );
+	}
+	foreach ( array(
+		'staticberg-source-template' => 'wp_template',
+		'staticberg-source-part'     => 'wp_template_part',
+	) as $portable_template_slug => $portable_template_type ) {
+		$portable_template = get_block_template( get_stylesheet() . '//' . $portable_template_slug, $portable_template_type );
+		if ( $portable_template instanceof WP_Block_Template && 0 < (int) $portable_template->wp_id ) {
+			wp_delete_post( (int) $portable_template->wp_id, true );
+		}
 	}
 	if ( 0 < $imported_media_id ) {
 		wp_delete_attachment( $imported_media_id, true );
