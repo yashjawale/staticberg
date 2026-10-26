@@ -30,6 +30,7 @@
 		"env:fixture": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/fixtures/seed.php",
 		"test:export": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/export-integration.php",
 		"test:source": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/source-id-integration.php",
+		"test:source-archive": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/source-archive-integration.php",
 		"env:stop": "wp-env stop",
 		"env:logs": "wp-env logs"
 	}

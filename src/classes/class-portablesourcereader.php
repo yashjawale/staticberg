@@ -27,6 +27,7 @@ final class PortableSourceReader {
 		}
 
 		$this->validate_content_root( $root );
+		$this->validate_public_root( $root );
 		$seen_ids = array();
 		return array(
 			'configuration' => $config,
@@ -61,6 +62,30 @@ final class PortableSourceReader {
 			}
 		} catch ( \UnexpectedValueException $exception ) {
 			throw new \InvalidArgumentException( 'The content directory could not be enumerated.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve filesystem failure internally; source diagnostics escape messages at presentation boundaries.
+		}
+	}
+
+	/**
+	 * Prevents unsupported public assets from being silently dropped during source export.
+	 *
+	 * @param string $source_root Canonical portable source root.
+	 * @throws \InvalidArgumentException When public assets are present before media support is implemented.
+	 */
+	private function validate_public_root( string $source_root ): void {
+		$public_directory = $source_root . DIRECTORY_SEPARATOR . 'public';
+		if ( ! file_exists( $public_directory ) && ! is_link( $public_directory ) ) {
+			return;
+		}
+		if ( is_link( $public_directory ) || ! is_dir( $public_directory ) || ! is_readable( $public_directory ) ) {
+			throw new \InvalidArgumentException( 'public must be a readable directory without symlinks.' );
+		}
+		try {
+			$entries = new \FilesystemIterator( $public_directory, \FilesystemIterator::SKIP_DOTS );
+			if ( $entries->valid() ) {
+				throw new \InvalidArgumentException( 'Public assets are not supported by this source reader yet.' );
+			}
+		} catch ( \UnexpectedValueException $exception ) {
+			throw new \InvalidArgumentException( 'The public directory could not be enumerated.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve filesystem failure internally; source diagnostics escape messages at presentation boundaries.
 		}
 	}
 
