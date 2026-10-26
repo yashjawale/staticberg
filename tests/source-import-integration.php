@@ -105,6 +105,16 @@ $media_bytes = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
 file_put_contents( $media_source_root . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a test-owned local image fixture.
 
 try {
+	$unsupported_customization_source                        = $source;
+	$unsupported_customization_source['themeCustomizations'] = array( 'globalStyles' => array( 'version' => 3 ) );
+	$customization_rejected                                  = false;
+	try {
+		$importer->import( $unsupported_customization_source, $media_source_root );
+	} catch ( InvalidArgumentException $exception ) {
+		$customization_rejected = str_contains( $exception->getMessage(), 'Importing portable theme customizations is not supported' );
+	}
+	staticberg_source_import_test_assert( $customization_rejected, 'Unsupported portable theme customizations were silently ignored during import.' );
+	staticberg_source_import_test_assert( '' === get_option( 'staticberg_source_identity', '' ), 'A rejected theme customization import linked the workspace before preflight completed.' );
 	$first = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 1 === $first['created'], 'The first source import did not create one page.' );
 	$imported_page_id = ( new PortableIdMapper() )->find_post_id( $record_id );
