@@ -9,7 +9,7 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Staticberg\PortableDependencyLock;
+use Staticberg\PortableSource\PortableDependencyLock;
 
 /**
  * Verifies exact dependency resolution records without bootstrapping WordPress.

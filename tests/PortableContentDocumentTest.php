@@ -9,7 +9,7 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Staticberg\PortableContentDocument;
+use Staticberg\PortableSource\PortableContentDocument;
 
 /**
  * Verifies version-1 frontmatter validation and verbatim content preservation.

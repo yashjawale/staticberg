@@ -5,7 +5,7 @@
  * @package Staticberg\Tests
  */
 
-use Staticberg\PortableIdMapper;
+use Staticberg\PortableSource\PortableIdMapper;
 
 /**
  * Asserts a source-ID integration condition with an actionable message.

@@ -17,4 +17,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/vendor/autoload.php';
 
-\Staticberg\Plugin::get_instance()->init();
+\Staticberg\Plugin\Plugin::get_instance()->init();

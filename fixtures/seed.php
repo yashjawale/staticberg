@@ -7,6 +7,8 @@
  * @package Staticberg\Fixtures
  */
 
+use Staticberg\Cli\CLI;
+
 /**
  * Activates Twenty Twenty-Five and restores WordPress's default homepage mode.
  */

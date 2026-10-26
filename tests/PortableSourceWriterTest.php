@@ -8,8 +8,8 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\PortableSourceReader;
-use Staticberg\PortableSourceWriter;
+use Staticberg\PortableSource\PortableSourceReader;
+use Staticberg\PortableSource\PortableSourceWriter;
 
 /**
  * Verifies writer output can be read back without changing source data.
@@ -101,7 +101,7 @@ final class PortableSourceWriterTest extends TestCase {
 				),
 			),
 		);
-		$source['entities']                        = ( new \Staticberg\PortableEntityDocument() )->validate( $source['entities'] );
+		$source['entities']                        = ( new \Staticberg\PortableSource\PortableEntityDocument() )->validate( $source['entities'] );
 		$source['pages'][0]['metadata']['termIds'] = array( '22222222-2222-4222-8222-222222222222' );
 		$destination                               = $this->temporary_root . '/source-with-entities';
 

@@ -9,7 +9,7 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Staticberg\PortableSourceValidator;
+use Staticberg\PortableSource\PortableSourceValidator;
 
 /**
  * Verifies supported source metadata is accepted and unsafe ambiguity rejected.

@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\AssetReferenceExtractor;
+use Staticberg\Assets\AssetReferenceExtractor;
 
 /**
  * Verifies metadata, icon, manifest, and ordinary resource extraction.

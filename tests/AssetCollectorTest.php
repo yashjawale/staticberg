@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\AssetCollector;
+use Staticberg\Assets\AssetCollector;
 
 /**
  * Verifies copied paths match rewritten URLs for WordPress subdirectory installs.

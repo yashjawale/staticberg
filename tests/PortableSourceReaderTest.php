@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\PortableSourceReader;
+use Staticberg\PortableSource\PortableSourceReader;
 
 /**
  * Verifies source content is loaded deterministically from the documented tree.

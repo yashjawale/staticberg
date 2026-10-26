@@ -9,7 +9,7 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Staticberg\PortableEntityDocument;
+use Staticberg\PortableSource\PortableEntityDocument;
 
 /**
  * Verifies portable taxonomy identity and hierarchy rules.

@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\RenderException;
+use Staticberg\Build\RenderException;
 
 /**
  * Verifies renderer failures retain stable codes.

@@ -5,14 +5,14 @@
  * @package Staticberg\Tests
  */
 
-use Staticberg\PortableIdMapper;
-use Staticberg\PortableMediaReferences;
-use Staticberg\PortableAuthorMapper;
-use Staticberg\PortableSourceImporter;
-use Staticberg\PortableSourceExporter;
-use Staticberg\PortableSourceReader;
-use Staticberg\PortableSourceWriter;
-use Staticberg\PortableTermMapper;
+use Staticberg\PortableSource\PortableIdMapper;
+use Staticberg\PortableSource\PortableMediaReferences;
+use Staticberg\PortableSource\PortableAuthorMapper;
+use Staticberg\PortableSource\PortableSourceImporter;
+use Staticberg\PortableSource\PortableSourceExporter;
+use Staticberg\PortableSource\PortableSourceReader;
+use Staticberg\PortableSource\PortableSourceWriter;
+use Staticberg\PortableSource\PortableTermMapper;
 
 /**
  * Asserts a portable source import integration condition.
@@ -176,7 +176,7 @@ try {
 		),
 	);
 	$font_source    = array( 'themeCustomizations' => array( 'globalStyles' => $font_styles ) );
-	$font_overrides = ( new \Staticberg\PortableDesignAssetsSync() )->merge_export( $font_source );
+	$font_overrides = ( new \Staticberg\PortableSource\PortableDesignAssetsSync() )->merge_export( $font_source );
 	$font_token     = 'staticberg-public://fonts/' . $font_relative;
 	staticberg_source_import_test_assert( $font_token === $font_source['themeCustomizations']['globalStyles']['settings']['typography']['fontFamilies']['custom'][0]['fontFace'][0]['src'][0], 'A local Font Library URL was not normalized to a portable token.' );
 	staticberg_source_import_test_assert( isset( $font_overrides[ 'design/fonts/' . $font_relative ] ), 'A referenced local font was not selected for portable export.' );
@@ -184,13 +184,13 @@ try {
 	wp_mkdir_p( $font_source_root . '/public/design/fonts' );
 	copy( $font_file, $font_source_root . '/public/design/fonts/' . $font_relative ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Copy a test-owned local font into the isolated portable source fixture.
 	wp_delete_file( $font_file );
-	$font_import_plan = ( new \Staticberg\PortableDesignAssetsSync() )->prepare_import( $font_source['themeCustomizations'], $font_source_root );
+	$font_import_plan = ( new \Staticberg\PortableSource\PortableDesignAssetsSync() )->prepare_import( $font_source['themeCustomizations'], $font_source_root );
 	staticberg_source_import_test_assert( str_starts_with( $font_import_plan['customizations']['globalStyles']['settings']['typography']['fontFamilies']['custom'][0]['fontFace'][0]['src'][0], trailingslashit( $font_directory['url'] ) ), 'A portable font token was not rewritten for the target WordPress font directory.' );
 	$font_imported_files = array();
-	( new \Staticberg\PortableDesignAssetsSync() )->apply_import( $font_import_plan, $font_imported_files );
+	( new \Staticberg\PortableSource\PortableDesignAssetsSync() )->apply_import( $font_import_plan, $font_imported_files );
 	staticberg_source_import_test_assert( is_file( $font_file ) && 'portable local font fixture' === file_get_contents( $font_file ), 'A portable font was not restored into the target WordPress font directory.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned local font fixture.
-	staticberg_source_import_test_assert( ( new \Staticberg\PortableDesignAssetsSync() )->rollback( $font_imported_files ) && ! file_exists( $font_file ), 'Portable font files were not removed during import rollback.' );
-	$resolved_lock = ( new \Staticberg\PortableDependencyResolver() )->resolve( $source['configuration'], 'wp-env-test' );
+	staticberg_source_import_test_assert( ( new \Staticberg\PortableSource\PortableDesignAssetsSync() )->rollback( $font_imported_files ) && ! file_exists( $font_file ), 'Portable font files were not removed during import rollback.' );
+	$resolved_lock = ( new \Staticberg\PortableSource\PortableDependencyResolver() )->resolve( $source['configuration'], 'wp-env-test' );
 	staticberg_source_import_test_assert( 'wp-env-test' === $resolved_lock['buildEnvironment'] && get_stylesheet() === $resolved_lock['theme']['slug'], 'Exact dependency lock resolution did not capture the active runtime.' );
 	$github_configuration          = $source['configuration'];
 	$github_configuration['theme'] = array(
@@ -216,7 +216,7 @@ try {
 	};
 	add_filter( 'pre_http_request', $github_api_mock, 10, 3 );
 	try {
-		$github_lock = ( new \Staticberg\PortableDependencyResolver() )->resolve( $github_configuration, 'wp-env-test' );
+		$github_lock = ( new \Staticberg\PortableSource\PortableDependencyResolver() )->resolve( $github_configuration, 'wp-env-test' );
 	} finally {
 		remove_filter( 'pre_http_request', $github_api_mock, 10 );
 	}
@@ -225,7 +225,7 @@ try {
 	try {
 		$incomplete_github_lock                    = $github_lock;
 		$incomplete_github_lock['theme']['commit'] = substr( $github_commit, 0, 12 );
-		( new \Staticberg\PortableDependencyInstaller() )->install_missing( $github_configuration, $incomplete_github_lock, 'wp-env-test' );
+		( new \Staticberg\PortableSource\PortableDependencyInstaller() )->install_missing( $github_configuration, $incomplete_github_lock, 'wp-env-test' );
 	} catch ( InvalidArgumentException $exception ) {
 		$github_install_requires_full_sha = str_contains( $exception->getMessage(), 'full locked commit SHA' );
 	}
@@ -282,7 +282,7 @@ try {
 	add_filter( 'pre_http_request', $rollback_http_mock, 10, 3 );
 	$dependency_rollback_observed = false;
 	try {
-		( new \Staticberg\PortableDependencyInstaller() )->install_missing( $github_configuration, $rollback_lock, 'wp-env-test' );
+		( new \Staticberg\PortableSource\PortableDependencyInstaller() )->install_missing( $github_configuration, $rollback_lock, 'wp-env-test' );
 	} catch ( RuntimeException $exception ) {
 		$dependency_rollback_observed = str_contains( $exception->getMessage(), 'style.css version' ) && ! file_exists( $rollback_plugin_dir );
 	} finally {
@@ -298,7 +298,7 @@ try {
 	staticberg_source_import_test_assert( $dependency_rollback_observed, 'A failed later GitHub theme install did not roll back the plugin installed earlier in the same operation.' );
 	$unsupported_git_rejected = false;
 	try {
-		( new \Staticberg\PortableDependencyResolver() )->resolve(
+		( new \Staticberg\PortableSource\PortableDependencyResolver() )->resolve(
 			array_replace(
 				$github_configuration,
 				array(
@@ -316,12 +316,12 @@ try {
 	staticberg_source_import_test_assert( $unsupported_git_rejected, 'Git dependency resolution accepted an unsupported host.' );
 	$dependency_mismatch_rejected = false;
 	try {
-		( new \Staticberg\PortableDependencyInstaller() )->install_missing( $source['configuration'], $resolved_lock, 'different-build' );
+		( new \Staticberg\PortableSource\PortableDependencyInstaller() )->install_missing( $source['configuration'], $resolved_lock, 'different-build' );
 	} catch ( InvalidArgumentException $exception ) {
 		$dependency_mismatch_rejected = str_contains( $exception->getMessage(), 'does not match the exact dependency lock' );
 	}
 	staticberg_source_import_test_assert( $dependency_mismatch_rejected, 'Dependency installation did not reject a mismatched build environment before package writes.' );
-	$already_installed = ( new \Staticberg\PortableDependencyInstaller() )->install_missing( $source['configuration'], $resolved_lock, 'wp-env-test' );
+	$already_installed = ( new \Staticberg\PortableSource\PortableDependencyInstaller() )->install_missing( $source['configuration'], $resolved_lock, 'wp-env-test' );
 	staticberg_source_import_test_assert( array() === $already_installed, 'The explicit dependency installer reported already-matching packages as newly installed.' );
 	$unsupported_customization_source                        = $source;
 	$unsupported_customization_source['themeCustomizations'] = array(

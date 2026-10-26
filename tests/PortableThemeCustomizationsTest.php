@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\PortableThemeCustomizations;
+use Staticberg\PortableSource\PortableThemeCustomizations;
 
 /**
  * Verifies safe source parsing of global styles, templates, parts, and navigation.

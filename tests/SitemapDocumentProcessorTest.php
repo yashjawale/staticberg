@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\SitemapDocumentProcessor;
+use Staticberg\Build\SitemapDocumentProcessor;
 
 /**
  * Verifies private and unsupported sitemap URLs are removed while exported URLs remain.

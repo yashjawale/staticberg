@@ -9,7 +9,7 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Staticberg\GitHubThemeDependency;
+use Staticberg\PortableSource\GitHubThemeDependency;
 
 /**
  * Verifies GitHub-only parsing and rejects alternate hosts and URL tricks.

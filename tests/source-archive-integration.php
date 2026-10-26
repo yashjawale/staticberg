@@ -5,9 +5,9 @@
  * @package Staticberg\Tests
  */
 
-use Staticberg\PortableSourceArchive;
-use Staticberg\PortableSourceReader;
-use Staticberg\PortableSourceWriter;
+use Staticberg\PortableSource\PortableSourceArchive;
+use Staticberg\PortableSource\PortableSourceReader;
+use Staticberg\PortableSource\PortableSourceWriter;
 
 /**
  * Asserts a source archive integration condition with an actionable message.
