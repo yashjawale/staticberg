@@ -49,6 +49,10 @@ final class PortableSourceImporter {
 		foreach ( $taxonomy_plan as $term ) {
 			$source_term_ids[ $term['id'] ] = true;
 		}
+		$source_media_ids = array();
+		foreach ( $source['entities']['media'] ?? array() as $media ) {
+			$source_media_ids[ $media['id'] ] = true;
+		}
 
 		$mapper   = new PortableIdMapper();
 		$plan     = array();
@@ -62,7 +66,7 @@ final class PortableSourceImporter {
 					throw new \InvalidArgumentException( 'Portable content IDs must be unique across the source.' );
 				}
 				$seen_ids[ $id ] = true;
-				$this->assert_supported_record( $metadata );
+				$this->assert_supported_record( $metadata, $source_media_ids );
 				$term_ids = $metadata['termIds'] ?? array();
 				foreach ( $term_ids as $term_id ) {
 					if ( ! isset( $source_term_ids[ $term_id ] ) ) {
@@ -101,14 +105,15 @@ final class PortableSourceImporter {
 					}
 				}
 				$plan[] = array(
-					'action'        => $action,
-					'baseline'      => $baseline,
-					'data'          => $data,
-					'id'            => $id,
-					'incoming_hash' => $incoming_hash,
-					'term_ids'      => $term_ids,
-					'post_id'       => $post_id,
-					'post_type'     => $post_type,
+					'action'            => $action,
+					'baseline'          => $baseline,
+					'data'              => $data,
+					'id'                => $id,
+					'incoming_hash'     => $incoming_hash,
+					'term_ids'          => $term_ids,
+					'post_id'           => $post_id,
+					'post_type'         => $post_type,
+					'featured_media_id' => $metadata['featuredMediaId'] ?? '',
 				);
 			}
 		}
@@ -150,6 +155,7 @@ final class PortableSourceImporter {
 						'baseline'        => $item['baseline'],
 						'baseline_exists' => metadata_exists( 'post', $item['post_id'], self::BASELINE_META ),
 						'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
+						'thumbnail_id'    => (int) get_post_thumbnail_id( $item['post_id'] ),
 					);
 					update_post_meta( $item['post_id'], self::BASELINE_META, $item['incoming_hash'] );
 					if ( get_post_meta( $item['post_id'], self::BASELINE_META, true ) !== $item['incoming_hash'] ) {
@@ -166,7 +172,8 @@ final class PortableSourceImporter {
 							'post_type'  => $item['post_type'],
 						)
 					);
-					$post_id   = wp_insert_post( wp_slash( $post_data ), true );
+					unset( $post_data['featured_media_id'] );
+					$post_id = wp_insert_post( wp_slash( $post_data ), true );
 					if ( is_wp_error( $post_id ) || ! is_int( $post_id ) || $post_id < 1 ) {
 						$error = is_wp_error( $post_id ) ? ': ' . $post_id->get_error_message() : '.';
 						throw new \RuntimeException( 'WordPress could not create a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
@@ -174,6 +181,7 @@ final class PortableSourceImporter {
 					$created[] = (int) $post_id;
 					( new PortableIdMapper() )->assign( (int) $post_id, $item['id'] );
 					( new PortableTermMapper() )->set_post_terms( (int) $post_id, $item['term_ids'], $taxonomy_state['term_map'] );
+					$this->set_featured_media( (int) $post_id, $item['featured_media_id'], $media_state['mappings'] );
 					$baseline = $this->content_hash( $item['data'], $item['term_ids'] );
 					update_post_meta( (int) $post_id, self::BASELINE_META, $baseline );
 					if ( get_post_meta( (int) $post_id, self::BASELINE_META, true ) !== $baseline ) {
@@ -192,13 +200,17 @@ final class PortableSourceImporter {
 					'baseline'        => $item['baseline'],
 					'baseline_exists' => true,
 					'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
+					'thumbnail_id'    => (int) get_post_thumbnail_id( $item['post_id'] ),
 				);
-				$updated_id                  = wp_update_post( wp_slash( array_merge( $item['data'], array( 'ID' => $item['post_id'] ) ) ), true );
+				$update_data                 = array_merge( $item['data'], array( 'ID' => $item['post_id'] ) );
+				unset( $update_data['featured_media_id'] );
+				$updated_id = wp_update_post( wp_slash( $update_data ), true );
 				if ( is_wp_error( $updated_id ) || ! is_int( $updated_id ) || $updated_id < 1 ) {
 					$error = is_wp_error( $updated_id ) ? ': ' . $updated_id->get_error_message() : '.';
 					throw new \RuntimeException( 'WordPress could not update a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
 				}
 				( new PortableTermMapper() )->set_post_terms( $item['post_id'], $item['term_ids'], $taxonomy_state['term_map'] );
+				$this->set_featured_media( $item['post_id'], $item['featured_media_id'], $media_state['mappings'] );
 				$new_baseline = $this->content_hash( $item['data'], $item['term_ids'] );
 				update_post_meta( $item['post_id'], self::BASELINE_META, $new_baseline );
 				if ( get_post_meta( $item['post_id'], self::BASELINE_META, true ) !== $new_baseline ) {
@@ -224,7 +236,9 @@ final class PortableSourceImporter {
 				}
 			}
 			foreach ( $backups as $post_id => $backup ) {
-				$restored = wp_update_post( wp_slash( array_merge( $backup['data'], array( 'ID' => $post_id ) ) ), true );
+				$restore_data = array_merge( $backup['data'], array( 'ID' => $post_id ) );
+				unset( $restore_data['featured_media_id'] );
+				$restored = wp_update_post( wp_slash( $restore_data ), true );
 				if ( is_wp_error( $restored ) || ! is_int( $restored ) || $restored < 1 ) {
 					$rollback_failed = true;
 				}
@@ -241,6 +255,11 @@ final class PortableSourceImporter {
 				}
 				if ( ! ( new PortableTermMapper() )->restore_assignments( $post_id, $backup['terms'] ) ) {
 					$rollback_failed = true;
+				}
+				if ( 0 < $backup['thumbnail_id'] ) {
+					set_post_thumbnail( $post_id, $backup['thumbnail_id'] );
+				} else {
+					delete_post_thumbnail( $post_id );
 				}
 			}
 			if ( ! $taxonomy_importer->rollback( $taxonomy_state ) ) {
@@ -313,19 +332,23 @@ final class PortableSourceImporter {
 	 * Rejects nonempty portable entity references before any WordPress writes occur.
 	 *
 	 * @param array<string, mixed> $metadata Portable content metadata.
+	 * @param array<string, true>  $source_media_ids Stable IDs declared in the portable media collection.
 	 * @throws \InvalidArgumentException When a source field is not yet supported by the adapter.
 	 */
-	private function assert_supported_record( array $metadata ): void {
+	private function assert_supported_record( array $metadata, array $source_media_ids ): void {
 		if ( sanitize_title( $metadata['slug'] ) !== $metadata['slug'] ) {
 			throw new \InvalidArgumentException( 'Import requires slugs that WordPress can preserve without normalization.' );
 		}
-		foreach ( array( 'parentId', 'template', 'authorIds', 'featuredMediaId' ) as $field ) {
+		foreach ( array( 'parentId', 'template', 'authorIds' ) as $field ) {
 			if ( isset( $metadata[ $field ] ) && ! in_array( $field, array( 'authorIds', 'termIds' ), true ) ) {
 				throw new \InvalidArgumentException( sprintf( 'Import does not yet support content field "%s".', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed allowlist and is escaped by presentation adapters.
 			}
 			if ( isset( $metadata[ $field ] ) && 'authorIds' === $field && array() !== $metadata[ $field ] ) {
 				throw new \InvalidArgumentException( sprintf( 'Import does not yet support non-empty content field "%s".', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed allowlist and is escaped by presentation adapters.
 			}
+		}
+		if ( isset( $metadata['featuredMediaId'] ) && ! isset( $source_media_ids[ $metadata['featuredMediaId'] ] ) ) {
+			throw new \InvalidArgumentException( 'A content featuredMediaId reference is missing from portable media entities.' );
 		}
 	}
 
@@ -362,12 +385,13 @@ final class PortableSourceImporter {
 	private function wordpress_data( array $metadata, string $content ): array {
 		$date = new \DateTimeImmutable( $metadata['date'] );
 		$data = array(
-			'post_content' => $content,
-			'post_date'    => $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' ),
-			'post_excerpt' => $metadata['excerpt'] ?? '',
-			'post_name'    => $metadata['slug'],
-			'post_status'  => 'publish',
-			'post_title'   => $metadata['title'],
+			'post_content'      => $content,
+			'post_date'         => $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' ),
+			'post_excerpt'      => $metadata['excerpt'] ?? '',
+			'post_name'         => $metadata['slug'],
+			'post_status'       => 'publish',
+			'post_title'        => $metadata['title'],
+			'featured_media_id' => $metadata['featuredMediaId'] ?? '',
 		);
 		if ( isset( $metadata['modified'] ) ) {
 			$modified              = new \DateTimeImmutable( $metadata['modified'] );
@@ -388,14 +412,15 @@ final class PortableSourceImporter {
 	 */
 	private function post_data( \WP_Post $post ): array {
 		return array(
-			'post_content'  => $post->post_content,
-			'post_date'     => $post->post_date,
-			'post_excerpt'  => $post->post_excerpt,
-			'post_modified' => $post->post_modified,
-			'post_name'     => $post->post_name,
-			'post_status'   => $post->post_status,
-			'post_title'    => $post->post_title,
-			'menu_order'    => (int) $post->menu_order,
+			'post_content'      => $post->post_content,
+			'post_date'         => $post->post_date,
+			'post_excerpt'      => $post->post_excerpt,
+			'post_modified'     => $post->post_modified,
+			'post_name'         => $post->post_name,
+			'post_status'       => $post->post_status,
+			'post_title'        => $post->post_title,
+			'menu_order'        => (int) $post->menu_order,
+			'featured_media_id' => $this->portable_featured_media_id( $post->ID ),
 		);
 	}
 
@@ -409,14 +434,15 @@ final class PortableSourceImporter {
 	 */
 	private function content_hash( array $data, array $term_ids = array() ): string {
 		$fields = array(
-			'post_content' => '',
-			'post_date'    => '',
-			'post_excerpt' => '',
-			'post_name'    => '',
-			'post_status'  => '',
-			'post_title'   => '',
-			'menu_order'   => 0,
-			'term_ids'     => array(),
+			'post_content'      => '',
+			'post_date'         => '',
+			'post_excerpt'      => '',
+			'post_name'         => '',
+			'post_status'       => '',
+			'post_title'        => '',
+			'menu_order'        => 0,
+			'term_ids'          => array(),
+			'featured_media_id' => '',
 		);
 		foreach ( $fields as $field => $default ) {
 			$fields[ $field ] = $data[ $field ] ?? $default;
@@ -428,5 +454,43 @@ final class PortableSourceImporter {
 			throw new \RuntimeException( 'Portable content fields could not be encoded for conflict detection.' );
 		}
 		return hash( 'sha256', $encoded );
+	}
+
+	/**
+	 * Applies the mapped attachment for a content record's portable featured-media reference.
+	 *
+	 * @param int                $post_id WordPress post or page ID.
+	 * @param string             $portable_id Stable media UUID, or empty when no featured image is set.
+	 * @param array<string, int> $media_map Portable media UUID to attachment IDs.
+	 * @throws \InvalidArgumentException When a referenced attachment has no mapping.
+	 * @throws \RuntimeException When WordPress cannot apply the featured image.
+	 */
+	private function set_featured_media( int $post_id, string $portable_id, array $media_map ): void {
+		if ( '' === $portable_id ) {
+			delete_post_thumbnail( $post_id );
+			return;
+		}
+		if ( ! isset( $media_map[ $portable_id ] ) ) {
+			throw new \InvalidArgumentException( 'A portable featured media ID has no WordPress attachment mapping.' );
+		}
+		set_post_thumbnail( $post_id, $media_map[ $portable_id ] );
+		if ( (int) get_post_thumbnail_id( $post_id ) !== $media_map[ $portable_id ] ) {
+			throw new \RuntimeException( 'The portable featured image could not be assigned.' );
+		}
+	}
+
+	/**
+	 * Reads a post's stable featured-media UUID from its mapped attachment.
+	 *
+	 * @param int $post_id WordPress post or page ID.
+	 * @return string Portable media UUID, or empty when no mapped featured image exists.
+	 */
+	private function portable_featured_media_id( int $post_id ): string {
+		$attachment_id = (int) get_post_thumbnail_id( $post_id );
+		if ( 0 === $attachment_id ) {
+			return '';
+		}
+		$portable_id = get_post_meta( $attachment_id, '_staticberg_source_media_id', true );
+		return is_string( $portable_id ) && '' !== $portable_id ? $portable_id : 'unmapped:' . $attachment_id;
 	}
 }

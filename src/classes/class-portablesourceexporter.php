@@ -284,6 +284,7 @@ final class PortableSourceExporter {
 	 * @param string                                                      $portable_id Stable Staticberg UUID.
 	 * @param array{metadata: array<string, mixed>, content: string}|null $source_record Existing portable record, if any.
 	 * @return array{metadata: array<string, mixed>, content: string} Portable content record.
+	 * @throws \InvalidArgumentException When a featured attachment lacks a portable media mapping.
 	 */
 	private function record_from_post( \WP_Post $post, string $portable_id, ?array $source_record ): array {
 		$metadata = array(
@@ -305,6 +306,14 @@ final class PortableSourceExporter {
 		}
 		if ( 0 !== (int) $post->menu_order ) {
 			$metadata['menuOrder'] = (int) $post->menu_order;
+		}
+		$thumbnail_id = (int) get_post_thumbnail_id( $post->ID );
+		if ( 0 < $thumbnail_id ) {
+			$featured_media_id = get_post_meta( $thumbnail_id, '_staticberg_source_media_id', true );
+			if ( ! is_string( $featured_media_id ) || ! wp_is_uuid( $featured_media_id, 4 ) ) {
+				throw new \InvalidArgumentException( sprintf( 'Featured image on "%s" has no portable media mapping.', $post->post_name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The validated post slug is diagnostic context and command output escapes it.
+			}
+			$metadata['featuredMediaId'] = $featured_media_id;
 		}
 		if ( null !== $source_record ) {
 			foreach ( $source_record['metadata'] as $field => $value ) {
@@ -343,13 +352,14 @@ final class PortableSourceExporter {
 		$metadata = $record['metadata'];
 		$date     = new \DateTimeImmutable( $metadata['date'] );
 		return array(
-			'post_content' => $record['content'],
-			'post_date'    => $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' ),
-			'post_excerpt' => $metadata['excerpt'] ?? '',
-			'post_name'    => $metadata['slug'],
-			'post_status'  => 'publish',
-			'post_title'   => $metadata['title'],
-			'menu_order'   => $metadata['menuOrder'] ?? 0,
+			'post_content'      => $record['content'],
+			'post_date'         => $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' ),
+			'post_excerpt'      => $metadata['excerpt'] ?? '',
+			'post_name'         => $metadata['slug'],
+			'post_status'       => 'publish',
+			'post_title'        => $metadata['title'],
+			'menu_order'        => $metadata['menuOrder'] ?? 0,
+			'featured_media_id' => $metadata['featuredMediaId'] ?? '',
 		);
 	}
 
@@ -361,13 +371,14 @@ final class PortableSourceExporter {
 	 */
 	private function wordpress_data_from_post( \WP_Post $post ): array {
 		return array(
-			'post_content' => $post->post_content,
-			'post_date'    => $post->post_date,
-			'post_excerpt' => $post->post_excerpt,
-			'post_name'    => $post->post_name,
-			'post_status'  => $post->post_status,
-			'post_title'   => $post->post_title,
-			'menu_order'   => (int) $post->menu_order,
+			'post_content'      => $post->post_content,
+			'post_date'         => $post->post_date,
+			'post_excerpt'      => $post->post_excerpt,
+			'post_name'         => $post->post_name,
+			'post_status'       => $post->post_status,
+			'post_title'        => $post->post_title,
+			'menu_order'        => (int) $post->menu_order,
+			'featured_media_id' => $this->portable_featured_media_id( $post->ID ),
 		);
 	}
 
@@ -381,14 +392,15 @@ final class PortableSourceExporter {
 	 */
 	private function content_hash( array $data, array $term_ids = array() ): string {
 		$fields = array(
-			'post_content' => $data['post_content'] ?? '',
-			'post_date'    => $data['post_date'] ?? '',
-			'post_excerpt' => $data['post_excerpt'] ?? '',
-			'post_name'    => $data['post_name'] ?? '',
-			'post_status'  => $data['post_status'] ?? '',
-			'post_title'   => $data['post_title'] ?? '',
-			'menu_order'   => $data['menu_order'] ?? 0,
-			'term_ids'     => $term_ids,
+			'post_content'      => $data['post_content'] ?? '',
+			'post_date'         => $data['post_date'] ?? '',
+			'post_excerpt'      => $data['post_excerpt'] ?? '',
+			'post_name'         => $data['post_name'] ?? '',
+			'post_status'       => $data['post_status'] ?? '',
+			'post_title'        => $data['post_title'] ?? '',
+			'menu_order'        => $data['menu_order'] ?? 0,
+			'term_ids'          => $term_ids,
+			'featured_media_id' => $data['featured_media_id'] ?? '',
 		);
 		sort( $fields['term_ids'], SORT_STRING );
 		$encoded = wp_json_encode( $fields );
@@ -396,6 +408,21 @@ final class PortableSourceExporter {
 			throw new \RuntimeException( 'Portable content fields could not be encoded for conflict detection.' );
 		}
 		return hash( 'sha256', $encoded );
+	}
+
+	/**
+	 * Resolves a WordPress featured attachment to its portable media UUID.
+	 *
+	 * @param int $post_id Published WordPress content ID.
+	 * @return string Portable media UUID or empty when no featured image exists.
+	 */
+	private function portable_featured_media_id( int $post_id ): string {
+		$attachment_id = (int) get_post_thumbnail_id( $post_id );
+		if ( 0 === $attachment_id ) {
+			return '';
+		}
+		$portable_id = get_post_meta( $attachment_id, '_staticberg_source_media_id', true );
+		return is_string( $portable_id ) && '' !== $portable_id ? $portable_id : 'unmapped:' . $attachment_id;
 	}
 
 	/**

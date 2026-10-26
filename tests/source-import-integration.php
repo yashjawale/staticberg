@@ -60,10 +60,12 @@ $source['pages']                       = array( $record );
 $media_id                              = wp_generate_uuid4();
 $source['entities']['media'][]         = array(
 	'id'      => $media_id,
-	'path'    => 'images/import-fixture.txt',
+	'path'    => 'images/import-fixture.png',
 	'altText' => 'Imported media fixture',
 	'caption' => 'Portable caption',
 );
+$record['metadata']['featuredMediaId'] = $media_id;
+$source['pages']                       = array( $record );
 $importer                              = new PortableSourceImporter();
 $imported_media_id                     = 0;
 $imported_page_id                      = 0;
@@ -78,7 +80,8 @@ $original_site_options                 = array(
 wp_mkdir_p( $temporary_root );
 $media_source_root = $temporary_root . '/media-source';
 wp_mkdir_p( $media_source_root . '/public/images' );
-file_put_contents( $media_source_root . '/public/images/import-fixture.txt', 'Portable media fixture.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a test-owned local source asset.
+$media_bytes = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decode a literal one-pixel PNG fixture for attachment integration coverage.
+file_put_contents( $media_source_root . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a test-owned local image fixture.
 
 try {
 	$first = $importer->import( $source, $media_source_root );
@@ -98,7 +101,8 @@ try {
 	$imported_media_id = (int) ( $media_matches[0] ?? 0 );
 	staticberg_source_import_test_assert( 0 < $imported_media_id, 'The portable media entity was not imported as a mapped attachment.' );
 	staticberg_source_import_test_assert( 'Imported media fixture' === get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ), 'Portable alt text was not applied to the attachment.' );
-	staticberg_source_import_test_assert( 'Portable caption' === get_post( $imported_media_id )->post_excerpt, 'Portable caption was not applied to the attachment.' );
+	staticberg_source_import_test_assert( get_post( $imported_media_id )->post_excerpt === 'Portable caption', 'Portable caption was not applied to the attachment.' );
+	staticberg_source_import_test_assert( (int) get_post_thumbnail_id( $imported_page_id ) === $imported_media_id, 'Portable featured media was not assigned to the imported page.' );
 	$imported_term_ids = ( new PortableTermMapper() )->portable_ids_for_post( $imported_page_id );
 	staticberg_source_import_test_assert(
 		$imported_term_ids === $record['metadata']['termIds'],
@@ -141,7 +145,7 @@ try {
 		null !== $category_mapping && 'Guides from source' === get_term( $category_mapping['term_id'] )->name,
 		'The incoming category edit was not applied to WordPress.'
 	);
-	$media_path = $media_source_root . '/public/images/import-fixture.txt';
+	$media_path = $media_source_root . '/public/images/import-fixture.png';
 	file_put_contents( $media_path, 'Divergent source media edit.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a source-side media conflict in this isolated fixture.
 	$media_conflict_detected = false;
 	try {
@@ -150,7 +154,7 @@ try {
 		$media_conflict_detected = str_contains( (string) $exception->getPrevious()?->getMessage(), 'Portable media has conflicting' );
 	}
 	staticberg_source_import_test_assert( $media_conflict_detected, 'A changed media file was silently accepted over the imported attachment baseline.' );
-	file_put_contents( $media_path, 'Portable media fixture.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore the test-owned source media bytes after conflict coverage.
+	file_put_contents( $media_path, $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore the test-owned source media bytes after conflict coverage.
 
 	$source_checkout = $temporary_root . '/source';
 	$output_tree     = $temporary_root . '/exported';
@@ -196,6 +200,7 @@ try {
 	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], 'Export did not include the workspace edit and newly published linked page.' );
 	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
+	staticberg_source_import_test_assert( $media_id === $exported_source['pages'][0]['metadata']['featuredMediaId'], 'The exported page lost its portable featured-media reference.' );
 	staticberg_source_import_test_assert( 'Workspace title edit' === $exported_source['configuration']['site']['title'], 'The local-only site title was not merged into portable source.' );
 	staticberg_source_import_test_assert(
 		'Workspace category edit.' === $exported_source['entities']['categories'][0]['description'],
