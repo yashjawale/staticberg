@@ -280,6 +280,10 @@ try {
 	}
 	staticberg_source_import_test_assert( $conflict_detected, 'Divergent local and incoming edits were not rejected.' );
 	staticberg_source_import_test_assert( 'Updated by portable source' === get_post( $imported_page_id )->post_title, 'A rejected source conflict changed the local page.' );
+	$replacement = $importer->import( $source, $media_source_root, true );
+	staticberg_source_import_test_assert( 1 === $replacement['updated'], 'The explicit conflict-replacement operation did not update the mapped page.' );
+	staticberg_source_import_test_assert( 'Updated again in source' === get_post( $imported_page_id )->post_title, 'The explicit replacement did not apply the source title.' );
+	staticberg_source_import_test_assert( get_post( $imported_page_id )->post_content === $source['pages'][0]['content'], 'The explicit replacement did not replace the local block markup.' );
 	WP_CLI::success( 'Portable source import integration checks passed.' );
 } finally {
 	if ( 0 !== $imported_page_id ) {

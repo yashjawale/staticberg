@@ -101,9 +101,13 @@ final class CLI {
 	 * --source=<path>
 	 * : Portable source directory or ZIP archive.
 	 *
+	 * [--replace]
+	 * : Explicitly replace locally edited records that are already mapped to source IDs.
+	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp staticberg source import --source=/path/to/source.zip
+	 *     wp staticberg source import --source=/path/to/source.zip --replace --yes
 	 *
 	 * @param string[]              $args Positional arguments (unused).
 	 * @param array<string, string> $assoc_args Named command arguments.
@@ -113,6 +117,10 @@ final class CLI {
 		$source_path = $assoc_args['source'] ?? '';
 		if ( '' === $source_path ) {
 			\WP_CLI::error( __( 'The --source path is required.', 'staticberg' ) );
+		}
+		$replace_conflicts = isset( $assoc_args['replace'] );
+		if ( $replace_conflicts ) {
+			\WP_CLI::confirm( __( 'This replaces locally edited content only where a stable portable ID is already mapped. Unrelated content is never replaced. Continue?', 'staticberg' ) );
 		}
 
 		$temporary_root = '';
@@ -128,7 +136,7 @@ final class CLI {
 			}
 
 			$source = ( new PortableSourceReader() )->read( $source_path );
-			$result = ( new PortableSourceImporter() )->import( $source, $source_path );
+			$result = ( new PortableSourceImporter() )->import( $source, $source_path, $replace_conflicts );
 		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
 			\WP_CLI::error(
 				sprintf(

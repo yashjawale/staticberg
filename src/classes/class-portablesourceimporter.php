@@ -30,11 +30,12 @@ final class PortableSourceImporter {
 	 *
 	 * @param array{configuration: array<string, mixed>, posts: list<array{metadata: array<string, mixed>, content: string}>, pages: list<array{metadata: array<string, mixed>, content: string}>} $source Validated source snapshot.
 	 * @param string|null                                                                                                                                                                          $source_directory Source root required when importing media entities.
+	 * @param bool                                                                                                                                                                                 $replace_conflicts Explicitly replace divergent mapped records.
 	 * @return array{created: int, updated: int, unchanged: int} Import summary.
 	 * @throws \InvalidArgumentException When the source contains unsupported entities or conflicts.
 	 * @throws \RuntimeException When a WordPress write fails or rollback is incomplete.
 	 */
-	public function import( array $source, ?string $source_directory = null ): array {
+	public function import( array $source, ?string $source_directory = null, bool $replace_conflicts = false ): array {
 		$this->assert_supported_snapshot( $source );
 		$site_id  = $source['configuration']['site']['id'];
 		$identity = get_option( self::SOURCE_OPTION, '' );
@@ -91,6 +92,8 @@ final class PortableSourceImporter {
 					if ( ! is_string( $baseline ) || '' === $baseline ) {
 						if ( hash_equals( $current_hash, $incoming_hash ) ) {
 							$action = 'converged';
+						} elseif ( $replace_conflicts ) {
+							$action = 'replace';
 						} else {
 							throw new \InvalidArgumentException( 'A managed WordPress item has no import baseline and differs from source; refusing an unsafe replacement.' );
 						}
@@ -100,6 +103,8 @@ final class PortableSourceImporter {
 						$action = 'local-only';
 					} elseif ( hash_equals( $current_hash, $incoming_hash ) ) {
 						$action = 'converged';
+					} elseif ( $replace_conflicts ) {
+						$action = 'replace';
 					} else {
 						throw new \InvalidArgumentException( sprintf( 'Portable content "%s" has conflicting local and incoming edits.', $metadata['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slugs are validated source path segments; user-facing adapters escape diagnostics.
 					}
@@ -198,7 +203,7 @@ final class PortableSourceImporter {
 				$backups[ $item['post_id'] ] = array(
 					'data'            => $this->post_data( $post ),
 					'baseline'        => $item['baseline'],
-					'baseline_exists' => true,
+					'baseline_exists' => metadata_exists( 'post', $item['post_id'], self::BASELINE_META ),
 					'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
 					'thumbnail_id'    => (int) get_post_thumbnail_id( $item['post_id'] ),
 				);
