@@ -328,9 +328,25 @@ try {
 		'category',
 		array( 'description' => 'Workspace category edit.' )
 	);
+	$workspace_global_style_config                            = json_decode( get_post( $global_style_post_id )->post_content, true );
+	$workspace_global_style_config['styles']['color']['text'] = '#998877';
+	wp_update_post(
+		array(
+			'ID'           => $global_style_post_id,
+			'post_content' => wp_json_encode( $workspace_global_style_config ),
+		)
+	);
+	wp_update_post(
+		array(
+			'ID'           => $template_post_id,
+			'post_content' => '<!-- wp:paragraph --><p>Workspace template edit</p><!-- /wp:paragraph -->',
+		)
+	);
 	$export = ( new PortableSourceExporter() )->export( $source_checkout, $output_tree );
 	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], 'Export did not include the workspace edit and newly published linked page.' );
 	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
+	staticberg_source_import_test_assert( '#998877' === ( $exported_source['themeCustomizations']['globalStyles']['styles']['color']['text'] ?? '' ), 'Workspace global-style edits were not exported.' );
+	staticberg_source_import_test_assert( str_contains( $exported_source['themeCustomizations']['templates']['staticberg-source-template'] ?? '', 'Workspace template edit' ), 'Workspace block-template edits were not exported.' );
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
 	staticberg_source_import_test_assert( $media_id === $exported_source['pages'][0]['metadata']['featuredMediaId'], 'The exported page lost its portable featured-media reference.' );
 	staticberg_source_import_test_assert( 'Workspace title edit' === $exported_source['configuration']['site']['title'], 'The local-only site title was not merged into portable source.' );

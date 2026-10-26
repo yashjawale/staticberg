@@ -90,6 +90,7 @@ final class PortableSourceExporter {
 			}
 		}
 		$this->merge_local_term_edits( $source );
+		( new PortableThemeCustomizationsExporter() )->merge( $source );
 
 		$local_theme      = isset( $source['configuration']['theme']['path'] )
 			? rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
