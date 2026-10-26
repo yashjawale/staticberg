@@ -382,7 +382,7 @@ final class PortableSourceExporter {
 		}
 		return array(
 			'metadata' => $metadata,
-			'content'  => $post->post_content,
+			'content'  => ( new PortableMediaReferences() )->to_portable( $post->post_content ),
 		);
 	}
 
@@ -431,7 +431,7 @@ final class PortableSourceExporter {
 	 */
 	private function wordpress_data_from_post( \WP_Post $post ): array {
 		return array(
-			'post_content'      => $post->post_content,
+			'post_content'      => ( new PortableMediaReferences() )->to_portable( $post->post_content ),
 			'post_date'         => $post->post_date,
 			'post_excerpt'      => $post->post_excerpt,
 			'post_name'         => $post->post_name,

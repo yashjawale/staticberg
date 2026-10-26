@@ -76,6 +76,7 @@ final class PortableSourceImporter {
 				}
 				$seen_ids[ $id ] = true;
 				$this->assert_supported_record( $metadata, $source_media_ids, $source_page_ids, $post_type );
+				( new PortableMediaReferences() )->validate( $record['content'], $source_media_ids );
 				$term_ids = $metadata['termIds'] ?? array();
 				foreach ( $term_ids as $term_id ) {
 					if ( ! isset( $source_term_ids[ $term_id ] ) ) {
@@ -189,7 +190,8 @@ final class PortableSourceImporter {
 						)
 					);
 					unset( $post_data['featured_media_id'], $post_data['parent_id'] );
-					$post_id = wp_insert_post( wp_slash( $post_data ), true );
+					$post_data['post_content'] = ( new PortableMediaReferences() )->to_wordpress( $post_data['post_content'], $media_state['mappings'] );
+					$post_id                   = wp_insert_post( wp_slash( $post_data ), true );
 					if ( is_wp_error( $post_id ) || ! is_int( $post_id ) || $post_id < 1 ) {
 						$error = is_wp_error( $post_id ) ? ': ' . $post_id->get_error_message() : '.';
 						throw new \RuntimeException( 'WordPress could not create a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
@@ -221,7 +223,8 @@ final class PortableSourceImporter {
 				);
 				$update_data                 = array_merge( $item['data'], array( 'ID' => $item['post_id'] ) );
 				unset( $update_data['featured_media_id'], $update_data['parent_id'] );
-				$updated_id = wp_update_post( wp_slash( $update_data ), true );
+				$update_data['post_content'] = ( new PortableMediaReferences() )->to_wordpress( $update_data['post_content'], $media_state['mappings'] );
+				$updated_id                  = wp_update_post( wp_slash( $update_data ), true );
 				if ( is_wp_error( $updated_id ) || ! is_int( $updated_id ) || $updated_id < 1 ) {
 					$error = is_wp_error( $updated_id ) ? ': ' . $updated_id->get_error_message() : '.';
 					throw new \RuntimeException( 'WordPress could not update a portable content record' . $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress error is retained for internal diagnostics; the CLI/admin boundary escapes output.
@@ -540,7 +543,7 @@ final class PortableSourceImporter {
 	 */
 	private function post_data( \WP_Post $post ): array {
 		return array(
-			'post_content'      => $post->post_content,
+			'post_content'      => ( new PortableMediaReferences() )->to_portable( $post->post_content ),
 			'post_date'         => $post->post_date,
 			'post_excerpt'      => $post->post_excerpt,
 			'post_modified'     => $post->post_modified,

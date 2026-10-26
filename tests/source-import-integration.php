@@ -6,6 +6,7 @@
  */
 
 use Staticberg\PortableIdMapper;
+use Staticberg\PortableMediaReferences;
 use Staticberg\PortableSourceImporter;
 use Staticberg\PortableSourceExporter;
 use Staticberg\PortableSourceReader;
@@ -81,6 +82,7 @@ $source['entities']['media'][]               = array(
 	'caption' => 'Portable caption',
 );
 $record['metadata']['featuredMediaId']       = $media_id;
+$record['content']                          .= "\n<!-- wp:image {\"url\":\"staticberg-media://" . $media_id . '"} /-->';
 $source['pages']                             = array( $record );
 $importer                                    = new PortableSourceImporter();
 $imported_media_id                           = 0;
@@ -163,6 +165,7 @@ try {
 	);
 	$imported_media_id = (int) ( $media_matches[0] ?? 0 );
 	staticberg_source_import_test_assert( 0 < $imported_media_id, 'The portable media entity was not imported as a mapped attachment.' );
+	staticberg_source_import_test_assert( str_contains( get_post( $imported_page_id )->post_content, (string) wp_get_attachment_url( $imported_media_id ) ), 'A portable inline media token was not rewritten to the local attachment URL.' );
 	$local_media_path          = (string) get_attached_file( $imported_media_id );
 	$original_attachment_bytes = (string) file_get_contents( $local_media_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned attachment for restoration after export coverage.
 	staticberg_source_import_test_assert( 'Imported media fixture' === get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ), 'Portable alt text was not applied to the attachment.' );
@@ -325,7 +328,7 @@ try {
 	wp_update_post(
 		array(
 			'ID'           => $imported_page_id,
-			'post_content' => '<!-- wp:paragraph --><p>Workspace export edit</p><!-- /wp:paragraph -->',
+			'post_content' => '<!-- wp:paragraph --><p>Workspace export edit</p><!-- /wp:paragraph --><img src="' . esc_url_raw( wp_get_attachment_url( $imported_media_id ) ) . '" />',
 		)
 	);
 	wp_update_term(
@@ -357,6 +360,7 @@ try {
 	file_put_contents( $local_media_path, $original_attachment_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore the test attachment before import round-trip coverage.
 	file_put_contents( $output_tree . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore source fixture bytes before round-trip coverage of the importer's deliberate media conflict policy.
 	staticberg_source_import_test_assert( 2 === count( $exported_source['pages'] ), 'The exported source does not contain both managed pages.' );
+	staticberg_source_import_test_assert( str_contains( $exported_source['pages'][0]['content'], 'staticberg-media://' . $media_id ), 'A local attachment URL was not rewritten to a portable inline media token.' );
 	staticberg_source_import_test_assert( $media_id === $exported_source['pages'][0]['metadata']['featuredMediaId'], 'The exported page lost its portable featured-media reference.' );
 	staticberg_source_import_test_assert( 'Workspace title edit' === $exported_source['configuration']['site']['title'], 'The local-only site title was not merged into portable source.' );
 	staticberg_source_import_test_assert( '/%category%/%postname%/' === $exported_source['configuration']['site']['settings']['permalinkStructure'], 'The local permalink edit was not merged into portable source.' );
@@ -422,7 +426,7 @@ try {
 	$replacement = $importer->import( $source, $media_source_root, true );
 	staticberg_source_import_test_assert( 1 === $replacement['updated'], 'The explicit conflict-replacement operation did not update the mapped page.' );
 	staticberg_source_import_test_assert( 'Updated again in source' === get_post( $imported_page_id )->post_title, 'The explicit replacement did not apply the source title.' );
-	staticberg_source_import_test_assert( get_post( $imported_page_id )->post_content === $source['pages'][0]['content'], 'The explicit replacement did not replace the local block markup.' );
+	staticberg_source_import_test_assert( ( new PortableMediaReferences() )->to_portable( get_post( $imported_page_id )->post_content ) === $source['pages'][0]['content'], 'The explicit replacement did not replace the local block markup.' );
 	WP_CLI::success( 'Portable source import integration checks passed.' );
 } finally {
 	if ( 0 !== $imported_page_id ) {
