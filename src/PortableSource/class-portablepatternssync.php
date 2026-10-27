@@ -29,6 +29,7 @@ final class PortablePatternsSync {
 		$document = ( new PortablePatternDocument() )->validate( $document );
 		$plan     = array();
 		foreach ( $document['patterns'] as $pattern ) {
+			$this->preflight_categories( $pattern['categories'] ?? array() );
 			$post    = $this->find_by_source_id( $pattern['id'] );
 			$post_id = $post instanceof \WP_Post ? (int) $post->ID : 0;
 			if ( 0 === $post_id ) {
@@ -66,12 +67,14 @@ final class PortablePatternsSync {
 	 *
 	 * @param list<array<string, mixed>> $plan Pattern import plan.
 	 * @return array{created: list<int>, backups: array<int, array<string, mixed>>, post_ids: array<string, int>} Transaction state.
+	 * @throws \RuntimeException When existing pattern categories cannot be captured.
 	 */
 	public function capture( array $plan ): array {
 		$state = array(
-			'created'  => array(),
-			'backups'  => array(),
-			'post_ids' => array(),
+			'created'       => array(),
+			'backups'       => array(),
+			'post_ids'      => array(),
+			'created_terms' => array(),
 		);
 		foreach ( $plan as $item ) {
 			if ( 0 === $item['post_id'] ) {
@@ -81,6 +84,10 @@ final class PortablePatternsSync {
 			$state['post_ids'][ $item['pattern']['id'] ] = $post_id;
 			if ( isset( $state['backups'][ $post_id ] ) ) {
 				continue;
+			}
+			$category_ids = wp_get_object_terms( $post_id, 'wp_pattern_category', array( 'fields' => 'ids' ) );
+			if ( is_wp_error( $category_ids ) ) {
+				throw new \RuntimeException( 'Existing pattern categories could not be captured for rollback.' );
 			}
 			$state['backups'][ $post_id ] = array(
 				'post_content'    => get_post_field( 'post_content', $post_id ),
@@ -93,6 +100,7 @@ final class PortablePatternsSync {
 				'baseline'        => get_post_meta( $post_id, self::BASELINE_META, true ),
 				'status_exists'   => metadata_exists( 'post', $post_id, self::STATUS_META ),
 				'sync_status'     => get_post_meta( $post_id, self::STATUS_META, true ),
+				'category_ids'    => $category_ids,
 			);
 		}
 		return $state;
@@ -160,6 +168,7 @@ final class PortablePatternsSync {
 				throw new \RuntimeException( 'WordPress could not apply a portable pattern.' );
 			}
 			$this->set_sync_status( $post_id, $pattern['syncStatus'] );
+			$this->set_categories( $post_id, $pattern['categories'] ?? array(), $state );
 			update_post_meta( $post_id, self::ID_META, $pattern['id'] );
 			update_post_meta( $post_id, self::BASELINE_META, $item['hash'] );
 			if ( get_post_meta( $post_id, self::BASELINE_META, true ) !== $item['hash'] ) {
@@ -198,8 +207,67 @@ final class PortablePatternsSync {
 			$this->restore_meta( (int) $post_id, self::ID_META, $backup['id_exists'], $backup['id'] );
 			$this->restore_meta( (int) $post_id, self::BASELINE_META, $backup['baseline_exists'], $backup['baseline'] );
 			$this->restore_meta( (int) $post_id, self::STATUS_META, $backup['status_exists'], $backup['sync_status'] );
+			if ( ! is_wp_error( $backup['category_ids'] ) && is_array( $backup['category_ids'] ) && is_wp_error( wp_set_object_terms( (int) $post_id, array_map( 'intval', $backup['category_ids'] ), 'wp_pattern_category', false ) ) ) {
+				$success = false;
+			}
+		}
+		foreach ( array_reverse( $state['created_terms'] ) as $term_id ) {
+			$term = get_term( $term_id, 'wp_pattern_category' );
+			if ( $term instanceof \WP_Term && 0 === (int) $term->count ) {
+				$deleted = wp_delete_term( $term_id, 'wp_pattern_category' );
+				if ( false === $deleted || is_wp_error( $deleted ) ) {
+					$success = false;
+				}
+			}
 		}
 		return $success;
+	}
+
+	/**
+	 * Rejects category conflicts before any import writes occur.
+	 *
+	 * @param list<array{slug: string, name: string}> $categories Portable categories.
+	 * @throws \InvalidArgumentException When the taxonomy is unavailable or a slug has a different local name.
+	 */
+	private function preflight_categories( array $categories ): void {
+		if ( array() !== $categories && ! taxonomy_exists( 'wp_pattern_category' ) ) {
+			throw new \InvalidArgumentException( 'WordPress pattern categories are unavailable on this site.' );
+		}
+		foreach ( $categories as $category ) {
+			$term = get_term_by( 'slug', $category['slug'], 'wp_pattern_category' );
+			if ( $term instanceof \WP_Term && $term->name !== $category['name'] ) {
+				throw new \InvalidArgumentException( sprintf( 'Pattern category slug "%s" already has a different local name.', $category['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The validated slug is diagnostic context only.
+			}
+		}
+	}
+
+	/**
+	 * Creates missing category terms and assigns the exact portable category set.
+	 *
+	 * @param int                                     $post_id Pattern post ID.
+	 * @param list<array{slug: string, name: string}> $categories Portable categories.
+	 * @param array<string, mixed>                    $state Import state, updated with newly created terms.
+	 * @throws \RuntimeException When WordPress cannot create or assign categories.
+	 */
+	private function set_categories( int $post_id, array $categories, array &$state ): void {
+		$term_ids = array();
+		foreach ( $categories as $category ) {
+			$term = get_term_by( 'slug', $category['slug'], 'wp_pattern_category' );
+			if ( $term instanceof \WP_Term ) {
+				$term_ids[] = (int) $term->term_id;
+				continue;
+			}
+			$created = wp_insert_term( $category['name'], 'wp_pattern_category', array( 'slug' => $category['slug'] ) );
+			if ( is_wp_error( $created ) || ! isset( $created['term_id'] ) ) {
+				throw new \RuntimeException( 'WordPress could not create a portable pattern category.' );
+			}
+			$term_ids[]               = (int) $created['term_id'];
+			$state['created_terms'][] = (int) $created['term_id'];
+		}
+		$result = wp_set_object_terms( $post_id, $term_ids, 'wp_pattern_category', false );
+		if ( is_wp_error( $result ) ) {
+			throw new \RuntimeException( 'WordPress could not assign portable pattern categories.' );
+		}
 	}
 
 	/**
@@ -314,17 +382,33 @@ final class PortablePatternsSync {
 	 *
 	 * @param \WP_Post $post Pattern post.
 	 * @param string   $id Stable source UUID.
-	 * @return array<string, string> Portable pattern record.
+	 * @return array<string, mixed> Portable pattern record.
+	 * @throws \InvalidArgumentException When pattern categories cannot be read.
 	 */
 	private function record_from_post( \WP_Post $post, string $id ): array {
 		$status = get_post_meta( $post->ID, self::STATUS_META, true );
-		return array(
+		$record = array(
 			'id'         => $id,
 			'slug'       => $post->post_name,
 			'title'      => $post->post_title,
 			'syncStatus' => in_array( $status, array( 'unsynced', 'partial' ), true ) ? $status : 'synced',
 			'content'    => ( new PortablePatternReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ),
 		);
+		$terms  = wp_get_object_terms( $post->ID, 'wp_pattern_category', array( 'fields' => 'all' ) );
+		if ( is_wp_error( $terms ) ) {
+			throw new \InvalidArgumentException( 'Pattern categories could not be read for portable export.' );
+		}
+		if ( array() !== $terms ) {
+			$record['categories'] = array_map(
+				static fn( \WP_Term $term ): array => array(
+					'slug' => $term->slug,
+					'name' => $term->name,
+				),
+				$terms
+			);
+			usort( $record['categories'], static fn( array $left, array $right ): int => strcmp( $left['slug'], $right['slug'] ) );
+		}
+		return $record;
 	}
 
 	/**

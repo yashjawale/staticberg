@@ -28,6 +28,21 @@ final class PortablePatternDocumentTest extends TestCase {
 	}
 
 	/**
+	 * Preserves categories in portable pattern documents.
+	 */
+	public function test_preserves_pattern_category_names_and_slugs(): void {
+		$document                              = $this->document( 'synced' );
+		$document['patterns'][0]['categories'] = array(
+			array(
+				'slug' => 'featured-layouts',
+				'name' => 'Featured layouts',
+			),
+		);
+		$normalized                            = ( new PortablePatternDocument() )->validate( $document );
+		self::assertSame( 'Featured layouts', $normalized['patterns'][0]['categories'][0]['name'] );
+	}
+
+	/**
 	 * Rejects invalid sync modes, duplicate identities, and dangling pattern references.
 	 *
 	 * @param array<string, mixed> $document Candidate pattern document.
@@ -69,7 +84,28 @@ final class PortablePatternDocumentTest extends TestCase {
 					'patterns'      => array( $duplicate, $duplicate ),
 				),
 			),
+			'duplicate category slug' => array( self::document_with_duplicate_categories() ),
 		);
+	}
+
+	/**
+	 * Builds a document with duplicate pattern category slugs.
+	 *
+	 * @return array<string, mixed> Invalid document.
+	 */
+	private static function document_with_duplicate_categories(): array {
+		$document                              = self::document( 'synced' );
+		$document['patterns'][0]['categories'] = array(
+			array(
+				'slug' => 'featured',
+				'name' => 'Featured',
+			),
+			array(
+				'slug' => 'featured',
+				'name' => 'Highlights',
+			),
+		);
+		return $document;
 	}
 
 	/**

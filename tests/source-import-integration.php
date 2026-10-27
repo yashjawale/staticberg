@@ -194,6 +194,12 @@ try {
 				'title'      => 'Staticberg Unsynced Pattern',
 				'syncStatus' => 'unsynced',
 				'content'    => '<!-- wp:paragraph --><p>Unsynced reusable pattern content</p><!-- /wp:paragraph -->',
+				'categories' => array(
+					array(
+						'slug' => 'staticberg-test-featured',
+						'name' => 'Staticberg Test Featured',
+					),
+				),
 			),
 		),
 	);
@@ -220,7 +226,9 @@ try {
 	$patterns_sync->merge_export( $pattern_export_snapshot );
 	$expected_patterns = ( new \Staticberg\PortableSource\PortablePatternDocument() )->validate( $pattern_document );
 	staticberg_source_import_test_assert( $expected_patterns === $pattern_export_snapshot['patterns'], 'Pattern import/export did not preserve the portable pattern library.' );
+	staticberg_source_import_test_assert( 'Staticberg Test Featured' === $pattern_export_snapshot['patterns']['patterns'][1]['categories'][0]['name'], 'Pattern category names and slugs were not preserved through export.' );
 	staticberg_source_import_test_assert( $patterns_sync->rollback( $patterns_state ), 'Portable pattern import state could not be rolled back.' );
+	staticberg_source_import_test_assert( false === get_term_by( 'slug', 'staticberg-test-featured', 'wp_pattern_category' ), 'Rollback left behind a pattern category created by the test import.' );
 	$font_directory = wp_font_dir();
 	$font_relative  = 'staticberg-font-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ) . '.woff2';
 	$font_file      = trailingslashit( $font_directory['basedir'] ) . $font_relative;

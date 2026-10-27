@@ -15,7 +15,7 @@ final class PortablePatternDocument {
 	 * Validates a patterns.json document and every cross-pattern reference.
 	 *
 	 * @param array<string, mixed> $document Decoded pattern document.
-	 * @return array{formatVersion: int, patterns: list<array{id: string, slug: string, title: string, syncStatus: string, content: string}>} Normalized patterns.
+	 * @return array{formatVersion: int, patterns: list<array<string, mixed>>} Normalized patterns.
 	 * @throws \InvalidArgumentException When pattern fields, IDs, slugs, or references are invalid.
 	 */
 	public function validate( array $document ): array {
@@ -30,7 +30,7 @@ final class PortablePatternDocument {
 		$slugs = array();
 		$items = array();
 		foreach ( $patterns as $pattern ) {
-			if ( ! is_array( $pattern ) || array_is_list( $pattern ) || array_diff( array_keys( $pattern ), array( 'id', 'slug', 'title', 'syncStatus', 'content' ) ) ) {
+			if ( ! is_array( $pattern ) || array_is_list( $pattern ) || array_diff( array_keys( $pattern ), array( 'id', 'slug', 'title', 'syncStatus', 'content', 'categories' ) ) ) {
 				throw new \InvalidArgumentException( 'Each portable pattern must be an object with supported fields.' );
 			}
 			foreach ( array( 'id', 'slug', 'title', 'syncStatus', 'content' ) as $field ) {
@@ -47,6 +47,7 @@ final class PortablePatternDocument {
 			if ( isset( $ids[ $pattern['id'] ] ) || isset( $slugs[ $pattern['slug'] ] ) ) {
 				throw new \InvalidArgumentException( 'Portable pattern IDs and slugs must be unique.' );
 			}
+			$categories                = $this->validate_categories( $pattern['categories'] ?? array() );
 			$ids[ $pattern['id'] ]     = true;
 			$slugs[ $pattern['slug'] ] = true;
 			$items[]                   = array(
@@ -56,6 +57,9 @@ final class PortablePatternDocument {
 				'syncStatus' => $pattern['syncStatus'],
 				'content'    => $pattern['content'],
 			);
+			if ( array() !== $categories ) {
+				$items[ count( $items ) - 1 ]['categories'] = $categories;
+			}
 		}
 		foreach ( $items as $pattern ) {
 			preg_match_all( '/staticberg-pattern:\/\/([0-9a-f-]{36})/i', $pattern['content'], $matches );
@@ -73,6 +77,36 @@ final class PortablePatternDocument {
 			'formatVersion' => 1,
 			'patterns'      => $items,
 		);
+	}
+
+	/**
+	 * Validates and sorts portable pattern categories.
+	 *
+	 * @param mixed $categories Candidate category list.
+	 * @return list<array{slug: string, name: string}> Normalized category records.
+	 * @throws \InvalidArgumentException When category metadata is malformed or duplicated.
+	 */
+	private function validate_categories( mixed $categories ): array {
+		if ( ! is_array( $categories ) || ! array_is_list( $categories ) ) {
+			throw new \InvalidArgumentException( 'Portable pattern categories must be a list.' );
+		}
+		$normalized = array();
+		$seen       = array();
+		foreach ( $categories as $category ) {
+			if ( ! is_array( $category ) || array_is_list( $category ) || array_diff( array_keys( $category ), array( 'slug', 'name' ) ) || ! isset( $category['slug'], $category['name'] ) || ! is_string( $category['slug'] ) || ! is_string( $category['name'] ) ) {
+				throw new \InvalidArgumentException( 'Each pattern category must contain a string slug and name.' );
+			}
+			if ( '' === $category['slug'] || '' === trim( $category['name'] ) || str_contains( $category['slug'], '/' ) || str_contains( $category['slug'], '\\' ) || preg_match( '/[\x00-\x1F\x7F]/', $category['slug'] ) || isset( $seen[ $category['slug'] ] ) ) {
+				throw new \InvalidArgumentException( 'Pattern category names and unique slugs must be valid and non-empty.' );
+			}
+			$seen[ $category['slug'] ] = true;
+			$normalized[]              = array(
+				'slug' => $category['slug'],
+				'name' => $category['name'],
+			);
+		}
+		usort( $normalized, static fn( array $left, array $right ): int => strcmp( $left['slug'], $right['slug'] ) );
+		return $normalized;
 	}
 
 	/**

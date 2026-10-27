@@ -27,7 +27,20 @@
         "slug": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$" },
         "title": { "type": "string", "minLength": 1 },
         "syncStatus": { "enum": ["synced", "unsynced", "partial"] },
-        "content": { "type": "string" }
+        "content": { "type": "string" },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["slug", "name"],
+            "properties": {
+              "slug": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$" },
+              "name": { "type": "string", "minLength": 1 }
+            }
+          },
+          "uniqueItems": true
+        }
       }
     }
   }
