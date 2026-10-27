@@ -14,9 +14,9 @@ final class PortableMediaImporter {
 	/**
 	 * Imports source media and records created attachment IDs for rollback.
 	 *
-	 * @param array<string, mixed>                                    $entities Validated portable entities.
-	 * @param string                                                  $source_root Canonical source directory.
-	 * @param array{created: list<int>, mappings: array<string, int>} $state Mutable transaction state.
+	 * @param array<string, mixed>                                                                                $entities Validated portable entities.
+	 * @param string                                                                                              $source_root Canonical source directory.
+	 * @param array{created: list<int>, mappings: array<string, int>, updated?: array<int, array<string, mixed>>} $state Mutable transaction state.
 	 * @throws \InvalidArgumentException When media conflicts with existing local data.
 	 * @throws \RuntimeException When an attachment cannot be created.
 	 */
@@ -47,8 +47,26 @@ final class PortableMediaImporter {
 				$baseline   = get_post_meta( $attachment, '_staticberg_source_media_baseline', true );
 				$local      = get_attached_file( $attachment );
 				$local_hash = is_string( $local ) && is_file( $local ) ? hash_file( 'sha256', $local ) : false;
-				if ( ! is_string( $baseline ) || ! hash_equals( $baseline, $incoming_hash ) || ! is_string( $local_hash ) || ! hash_equals( $baseline, $local_hash ) ) {
+				if ( ! is_string( $baseline ) || ! is_string( $local_hash ) || ( ! hash_equals( $baseline, $local_hash ) && ! hash_equals( $local_hash, $incoming_hash ) ) ) {
 					throw new \InvalidArgumentException( 'Portable media has conflicting source and WordPress attachment changes.' );
+				}
+				$incoming_metadata = $this->metadata_values( $record );
+				$current_metadata  = $this->current_metadata( $attachment );
+				$metadata_baseline = get_post_meta( $attachment, '_staticberg_source_media_metadata_baseline', true );
+				if ( ! is_array( $metadata_baseline ) ) {
+					$metadata_baseline = $current_metadata;
+				}
+				if ( $current_metadata !== $metadata_baseline && $current_metadata !== $incoming_metadata ) {
+					throw new \InvalidArgumentException( 'Portable media metadata has conflicting source and WordPress attachment changes.' );
+				}
+				if ( ! hash_equals( $baseline, $incoming_hash ) || $current_metadata !== $incoming_metadata ) {
+					$this->backup_attachment( $attachment, $local, $state );
+					if ( ! hash_equals( $local_hash, $incoming_hash ) && false === copy( $source_path, $local ) ) {
+						throw new \RuntimeException( 'A portable media update could not replace the mapped attachment file.' );
+					}
+					$this->write_metadata( $attachment, $incoming_metadata );
+					update_post_meta( $attachment, '_staticberg_source_media_baseline', $incoming_hash );
+					update_post_meta( $attachment, '_staticberg_source_media_metadata_baseline', $incoming_metadata );
 				}
 				$state['mappings'][ $portable_id ] = $attachment;
 				continue;
@@ -78,21 +96,14 @@ final class PortableMediaImporter {
 			update_post_meta( $attachment_id, '_staticberg_source_media_id', $portable_id );
 			update_post_meta( $attachment_id, '_staticberg_source_media_path', $record['path'] );
 			update_post_meta( $attachment_id, '_staticberg_source_media_baseline', $incoming_hash );
-			update_post_meta( $attachment_id, '_wp_attachment_image_alt', $record['altText'] ?? '' );
-			$updated_id      = wp_update_post(
-				array(
-					'ID'           => $attachment_id,
-					'post_excerpt' => $record['caption'] ?? '',
-					'post_content' => $record['description'] ?? '',
-				)
-			);
+			$incoming_metadata = $this->metadata_values( $record );
+			$this->write_metadata( $attachment_id, $incoming_metadata );
+			update_post_meta( $attachment_id, '_staticberg_source_media_metadata_baseline', $incoming_metadata );
 			$attachment_post = get_post( $attachment_id );
 			if (
-				is_wp_error( $updated_id ) ||
-				(int) $updated_id !== $attachment_id ||
 				! $attachment_post instanceof \WP_Post ||
-				( $record['caption'] ?? '' ) !== $attachment_post->post_excerpt ||
-				( $record['description'] ?? '' ) !== $attachment_post->post_content ||
+				$incoming_metadata['caption'] !== $attachment_post->post_excerpt ||
+				$incoming_metadata['description'] !== $attachment_post->post_content ||
 				get_post_meta( $attachment_id, '_staticberg_source_media_id', true ) !== $portable_id ||
 				get_post_meta( $attachment_id, '_staticberg_source_media_baseline', true ) !== $incoming_hash ||
 				get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) !== ( $record['altText'] ?? '' )
@@ -110,19 +121,108 @@ final class PortableMediaImporter {
 	}
 
 	/**
-	 * Deletes only attachments created during this import attempt.
+	 * Removes created attachments and restores existing attachments updated during this import attempt.
 	 *
-	 * @param array{created: list<int>, mappings: array<string, int>} $state Transaction state.
-	 * @return bool Whether all created attachments were removed.
+	 * @param array{created: list<int>, mappings: array<string, int>, updated?: array<int, array<string, mixed>>} $state Transaction state.
+	 * @return bool Whether attachment state was restored.
 	 */
 	public function rollback( array $state ): bool {
 		$success = true;
+		foreach ( $state['updated'] ?? array() as $attachment_id => $backup ) {
+			if ( false === file_put_contents( $backup['file'], $backup['bytes'] ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore bytes in the attachment's validated existing local path during transaction rollback.
+				$success = false;
+			}
+			wp_update_post(
+				array(
+					'ID'           => $attachment_id,
+					'post_excerpt' => $backup['caption'],
+					'post_content' => $backup['description'],
+				)
+			);
+			update_post_meta( $attachment_id, '_wp_attachment_image_alt', $backup['alt'] );
+			update_post_meta( $attachment_id, '_staticberg_source_media_baseline', $backup['baseline'] );
+			update_post_meta( $attachment_id, '_staticberg_source_media_metadata_baseline', $backup['metadata_baseline'] );
+		}
 		foreach ( array_reverse( $state['created'] ) as $attachment_id ) {
 			if ( false === wp_delete_attachment( $attachment_id, true ) ) {
 				$success = false;
 			}
 		}
 		return $success;
+	}
+
+	/**
+	 * Captures an existing mapped attachment once before a source update.
+	 *
+	 * @param int    $attachment_id Attachment post ID.
+	 * @param string $file Existing local attachment file.
+	 * @param array  $state Mutable transaction state.
+	 * @throws \RuntimeException When the attachment cannot be backed up.
+	 */
+	private function backup_attachment( int $attachment_id, string $file, array &$state ): void {
+		if ( isset( $state['updated'][ $attachment_id ] ) ) {
+			return;
+		}
+		$bytes = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read bytes from the validated local attachment path for transaction rollback.
+		$post  = get_post( $attachment_id );
+		if ( ! is_string( $bytes ) || ! $post instanceof \WP_Post ) {
+			throw new \RuntimeException( 'An existing portable attachment could not be backed up for rollback.' );
+		}
+		$state['updated'][ $attachment_id ] = array(
+			'file'              => $file,
+			'bytes'             => $bytes,
+			'caption'           => $post->post_excerpt,
+			'description'       => $post->post_content,
+			'alt'               => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
+			'baseline'          => get_post_meta( $attachment_id, '_staticberg_source_media_baseline', true ),
+			'metadata_baseline' => get_post_meta( $attachment_id, '_staticberg_source_media_metadata_baseline', true ),
+		);
+	}
+
+	/**
+	 * Returns normalized portable metadata fields for three-way comparison.
+	 *
+	 * @param array<string, mixed> $record Portable media entity.
+	 * @return array{altText: string, caption: string, description: string} Normalized values.
+	 */
+	private function metadata_values( array $record ): array {
+		return array(
+			'altText'     => $record['altText'] ?? '',
+			'caption'     => $record['caption'] ?? '',
+			'description' => $record['description'] ?? '',
+		);
+	}
+
+	/**
+	 * Reads portable metadata from a mapped attachment.
+	 *
+	 * @param int $attachment_id Attachment post ID.
+	 * @return array{altText: string, caption: string, description: string} Current values.
+	 */
+	private function current_metadata( int $attachment_id ): array {
+		$post = get_post( $attachment_id );
+		return array(
+			'altText'     => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
+			'caption'     => $post instanceof \WP_Post ? $post->post_excerpt : '',
+			'description' => $post instanceof \WP_Post ? $post->post_content : '',
+		);
+	}
+
+	/**
+	 * Persists normalized metadata on an attachment.
+	 *
+	 * @param int   $attachment_id Attachment post ID.
+	 * @param array $metadata Normalized portable values.
+	 */
+	private function write_metadata( int $attachment_id, array $metadata ): void {
+		update_post_meta( $attachment_id, '_wp_attachment_image_alt', $metadata['altText'] );
+		wp_update_post(
+			array(
+				'ID'           => $attachment_id,
+				'post_excerpt' => $metadata['caption'],
+				'post_content' => $metadata['description'],
+			)
+		);
 	}
 
 	/**

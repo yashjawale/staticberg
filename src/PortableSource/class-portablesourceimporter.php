@@ -139,6 +139,8 @@ final class PortableSourceImporter {
 					'post_id'           => $post_id,
 					'post_type'         => $post_type,
 					'featured_media_id' => $metadata['featuredMediaId'] ?? '',
+					'has_parent_id'     => array_key_exists( 'parentId', $metadata ),
+					'has_template'      => array_key_exists( 'template', $metadata ),
 				);
 			}
 		}
@@ -378,7 +380,7 @@ final class PortableSourceImporter {
 			if ( 0 === $post_id || ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
 				throw new \InvalidArgumentException( 'A selected portable ID does not map to a managed WordPress post or page.' );
 			}
-			if ( 'page' === $post->post_type && in_array( $post_id, array( (int) get_option( 'page_on', 0 ), (int) get_option( 'page_for_posts', 0 ) ), true ) ) {
+			if ( 'page' === $post->post_type && in_array( $post_id, array( (int) get_option( 'page_on_front', 0 ), (int) get_option( 'page_for_posts', 0 ) ), true ) ) {
 				throw new \InvalidArgumentException( 'A selected page is still active as the WordPress homepage or posts page; import updated site settings first.' );
 			}
 			$baseline      = get_post_meta( $post_id, self::BASELINE_META, true );
@@ -714,28 +716,32 @@ final class PortableSourceImporter {
 	private function apply_page_relationships( array $plan ): void {
 		$mapper = new PortableIdMapper();
 		foreach ( $plan as $item ) {
-			if ( 'page' !== $item['post_type'] ) {
+			if ( 'page' !== $item['post_type'] || ! in_array( $item['action'], array( 'create', 'update', 'replace' ), true ) ) {
 				continue;
 			}
-			$parent_id = $this->resolve_parent_id( $item['data']['parent_id'] ?? '' );
-			if ( '' !== ( $item['data']['parent_id'] ?? '' ) && 0 === $parent_id ) {
-				throw new \RuntimeException( 'A portable page parent could not be mapped to WordPress.' );
+			if ( $item['has_parent_id'] ) {
+				$parent_id = $this->resolve_parent_id( $item['data']['parent_id'] );
+				if ( '' !== $item['data']['parent_id'] && 0 === $parent_id ) {
+					throw new \RuntimeException( 'A portable page parent could not be mapped to WordPress.' );
+				}
+				$updated = wp_update_post(
+					array(
+						'ID'          => $item['post_id'],
+						'post_parent' => $parent_id,
+					),
+					true
+				);
+				if ( is_wp_error( $updated ) || (int) $updated !== $item['post_id'] ) {
+					throw new \RuntimeException( 'A portable page parent could not be applied.' );
+				}
 			}
-			$updated = wp_update_post(
-				array(
-					'ID'          => $item['post_id'],
-					'post_parent' => $parent_id,
-				),
-				true
-			);
-			if ( is_wp_error( $updated ) || (int) $updated !== $item['post_id'] ) {
-				throw new \RuntimeException( 'A portable page parent could not be applied.' );
-			}
-			$template = $item['data']['page_template'] ?? '';
-			if ( '' === $template ) {
-				delete_post_meta( $item['post_id'], '_wp_page_template' );
-			} else {
-				update_post_meta( $item['post_id'], '_wp_page_template', $template );
+			if ( $item['has_template'] ) {
+				$template = $item['data']['page_template'];
+				if ( '' === $template ) {
+					delete_post_meta( $item['post_id'], '_wp_page_template' );
+				} else {
+					update_post_meta( $item['post_id'], '_wp_page_template', $template );
+				}
 			}
 		}
 	}

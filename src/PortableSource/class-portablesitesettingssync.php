@@ -82,10 +82,11 @@ final class PortableSiteSettingsSync {
 				'blogdescription'     => get_option( 'blogdescription', '' ),
 				'permalink_structure' => get_option( 'permalink_structure', '' ),
 				'show_on_front'       => get_option( 'show_on_front', 'posts' ),
-				'page_on'             => get_option( 'page_on', 0 ),
+				'page_on_front'       => get_option( 'page_on_front', 0 ),
 				'page_for_posts'      => get_option( 'page_for_posts', 0 ),
 				'posts_per_page'      => get_option( 'posts_per_page', 10 ),
 			),
+			'locale'          => get_locale(),
 			'baseline_exists' => false !== get_option( self::BASELINE_OPTION, false ),
 			'baseline'        => get_option( self::BASELINE_OPTION, null ),
 		);
@@ -109,6 +110,12 @@ final class PortableSiteSettingsSync {
 				} else {
 					update_option( $name, $value );
 				}
+			}
+			if ( array_key_exists( 'language', $plan['values'] ) ) {
+				// Core caches the default text domain; reload it so the current request follows the imported locale.
+				$GLOBALS['locale'] = $plan['values']['language']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Update WordPress's cached locale after the source explicitly changes WPLANG.
+				unload_textdomain( 'default' );
+				load_default_textdomain( $plan['values']['language'] );
 			}
 			if ( $this->current_values( array_keys( $plan['values'] ) ) !== $plan['values'] ) {
 				throw new \RuntimeException( 'A portable site setting could not be saved.' );
@@ -134,10 +141,15 @@ final class PortableSiteSettingsSync {
 			} else {
 				update_option( $name, $value );
 			}
-			$actual = 'WPLANG' === $name && '' === $value ? '' : ( 'WPLANG' === $name ? get_locale() : get_option( $name ) );
+			$actual = get_option( $name );
 			if ( $actual !== $value ) {
 				$success = false;
 			}
+		}
+		if ( isset( $backup['options']['WPLANG'] ) ) {
+			$GLOBALS['locale'] = $backup['locale']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restore WordPress's cached locale as part of import rollback.
+			unload_textdomain( 'default' );
+			load_default_textdomain( $backup['locale'] );
 		}
 		if ( $backup['baseline_exists'] ) {
 			update_option( self::BASELINE_OPTION, $backup['baseline'], false );
@@ -235,7 +247,8 @@ final class PortableSiteSettingsSync {
 					$values[ $field ] = (string) get_option( 'blogname', '' );
 					break;
 				case 'language':
-					$values[ $field ] = (string) get_locale();
+					$language         = (string) get_option( 'WPLANG', '' );
+					$values[ $field ] = '' !== $language ? $language : (string) get_locale();
 					break;
 				case 'timezone':
 					$values[ $field ] = (string) get_option( 'timezone_string', '' );
@@ -250,7 +263,7 @@ final class PortableSiteSettingsSync {
 					$values[ $field ] = (string) get_option( 'show_on_front', 'posts' );
 					break;
 				case 'frontPageId':
-					$values[ $field ] = $this->portable_page_id( (int) get_option( 'page_on', 0 ) );
+					$values[ $field ] = $this->portable_page_id( (int) get_option( 'page_on_front', 0 ) );
 					break;
 				case 'postsPageId':
 					$values[ $field ] = $this->portable_page_id( (int) get_option( 'page_for_posts', 0 ) );
@@ -273,7 +286,7 @@ final class PortableSiteSettingsSync {
 	private function option_values( array $values ): array {
 		$options    = array(
 			'blogname'        => $values['title'],
-			'WPLANG'          => get_locale() === $values['language'] ? '' : $values['language'],
+			'WPLANG'          => $values['language'],
 			'timezone_string' => $values['timezone'],
 		);
 		$option_map = array(
@@ -288,7 +301,7 @@ final class PortableSiteSettingsSync {
 			}
 		}
 		foreach ( array(
-			'frontPageId' => 'page_on',
+			'frontPageId' => 'page_on_front',
 			'postsPageId' => 'page_for_posts',
 		) as $field => $option ) {
 			if ( array_key_exists( $field, $values ) ) {

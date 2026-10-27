@@ -176,7 +176,7 @@ $site_option_names                        = array(
 	'blogdescription',
 	'permalink_structure',
 	'show_on_front',
-	'page_on',
+	'page_on_front',
 	'page_for_posts',
 	'posts_per_page',
 	'site_logo',
@@ -553,7 +553,7 @@ try {
 	staticberg_source_import_test_assert( 'Portable fixture tagline' === get_option( 'blogdescription' ), 'The imported portable tagline was not applied.' );
 	staticberg_source_import_test_assert( '/%postname%/' === get_option( 'permalink_structure' ), 'The imported permalink structure was not applied.' );
 	staticberg_source_import_test_assert( 'page' === get_option( 'show_on_front' ), 'The imported front-page mode was not applied.' );
-	staticberg_source_import_test_assert( (int) get_option( 'page_on' ) === $imported_page_id, 'The portable front-page UUID was not resolved to its imported page.' );
+	staticberg_source_import_test_assert( (int) get_option( 'page_on_front' ) === $imported_page_id, 'The portable front-page UUID was not resolved to its imported page.' );
 	staticberg_source_import_test_assert( 12 === (int) get_option( 'posts_per_page' ), 'The imported pagination setting was not applied.' );
 	$imported_global_styles = WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme(), false, array( 'publish', 'draft', 'private' ) );
 	$imported_global_config = json_decode( $imported_global_styles['post_content'] ?? '', true );
@@ -667,16 +667,15 @@ try {
 		null !== $category_mapping && 'Guides from source' === get_term( $category_mapping['term_id'] )->name,
 		'The incoming category edit was not applied to WordPress.'
 	);
-	$media_path = $media_source_root . '/public/images/import-fixture.png';
-	file_put_contents( $media_path, 'Divergent source media edit.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a source-side media conflict in this isolated fixture.
-	$media_conflict_detected = false;
-	try {
-		$importer->import( $source, $media_source_root );
-	} catch ( RuntimeException $exception ) {
-		$media_conflict_detected = str_contains( (string) $exception->getPrevious()?->getMessage(), 'Portable media has conflicting' );
-	}
-	staticberg_source_import_test_assert( $media_conflict_detected, 'A changed media file was silently accepted over the imported attachment baseline.' );
-	file_put_contents( $media_path, $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore the test-owned source media bytes after conflict coverage.
+	$media_path          = $media_source_root . '/public/images/import-fixture.png';
+	$updated_media_bytes = 'Updated portable media bytes.';
+	file_put_contents( $media_path, $updated_media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a source-side media update in this isolated fixture.
+	$updated_media = $importer->import( $source, $media_source_root );
+	staticberg_source_import_test_assert( $expected_managed_content_count === $updated_media['unchanged'], 'A media-only source update unexpectedly changed content records.' );
+	staticberg_source_import_test_assert( hash_equals( $updated_media_bytes, file_get_contents( get_attached_file( $imported_media_id ) ) ), 'A source-side media update was not applied to the mapped attachment.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read bytes from the known local fixture attachment to verify source-update behavior.
+	$source['entities']['media'][0]['altText'] = 'Updated portable alt text';
+	$importer->import( $source, $media_source_root );
+	staticberg_source_import_test_assert( 'Updated portable alt text' === get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ), 'An incoming media alt-text edit was not applied to its existing attachment.' );
 
 	$source_checkout = $temporary_root . '/source';
 	$output_tree     = $temporary_root . '/exported';

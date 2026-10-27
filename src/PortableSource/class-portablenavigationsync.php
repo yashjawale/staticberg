@@ -409,17 +409,18 @@ final class PortableNavigationSync {
 	 * @return string Rewritten navigation markup.
 	 */
 	private function rewrite_navigation_link_attributes( string $content, callable $transform ): string {
-		return (string) preg_replace_callback(
-			'/<!--\\s*wp:navigation-link\\s+(\\{.*?\\})\\s*\\/?-->/s',
-			static function ( array $matched ) use ( $transform ): string {
-				$attributes = json_decode( $matched[1], true );
-				if ( ! is_array( $attributes ) || array_is_list( $attributes ) ) {
-					return $matched[0];
+		$transform_blocks = static function ( array $blocks ) use ( &$transform_blocks, $transform ): array {
+			foreach ( $blocks as &$block ) {
+				if ( 'core/navigation-link' === ( $block['blockName'] ?? '' ) && is_array( $block['attrs'] ?? null ) ) {
+					$block['attrs'] = $transform( $block['attrs'] );
 				}
-				$attributes = $transform( $attributes );
-				return '<!-- wp:navigation-link ' . (string) wp_json_encode( $attributes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . ' /-->';
-			},
-			$content
-		);
+				if ( ! empty( $block['innerBlocks'] ) ) {
+					$block['innerBlocks'] = $transform_blocks( $block['innerBlocks'] );
+				}
+			}
+			unset( $block );
+			return $blocks;
+		};
+		return serialize_blocks( $transform_blocks( parse_blocks( $content ) ) );
 	}
 }

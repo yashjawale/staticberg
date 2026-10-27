@@ -194,7 +194,7 @@ final class CLI {
 			\WP_CLI::error( __( 'Both --source and one or more --ids are required.', 'staticberg' ) );
 		}
 
-		\WP_CLI::confirm( __( 'This permanently deletes selected managed WordPress content. Continue?', 'staticberg' ) );
+		\WP_CLI::confirm( __( 'This permanently deletes selected managed WordPress content. Continue?', 'staticberg' ), $assoc_args );
 		$temporary_root = '';
 		try {
 			if ( is_file( $source_path ) && 'zip' === strtolower( pathinfo( $source_path, PATHINFO_EXTENSION ) ) ) {
@@ -258,7 +258,7 @@ final class CLI {
 		}
 		$replace_conflicts = isset( $assoc_args['replace'] );
 		if ( $replace_conflicts ) {
-			\WP_CLI::confirm( __( 'This replaces locally edited content only where a stable portable ID is already mapped. Unrelated content is never replaced. Continue?', 'staticberg' ) );
+			\WP_CLI::confirm( __( 'This replaces locally edited content only where a stable portable ID is already mapped. Unrelated content is never replaced. Continue?', 'staticberg' ), $assoc_args );
 		}
 
 		$temporary_root = '';

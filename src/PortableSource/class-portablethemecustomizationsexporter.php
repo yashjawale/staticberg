@@ -98,16 +98,17 @@ final class PortableThemeCustomizationsExporter {
 				if ( ! isset( $customizations[ $collection ][ $post->post_name ] ) ) {
 					continue; // Do not adopt customizations from another linked source or re-add source-removed templates.
 				}
-				$source_markup = $customizations[ $collection ][ $post->post_name ];
-				$source_hash   = hash( 'sha256', $source_markup );
-				$current_hash  = hash( 'sha256', $post->post_content );
+				$source_markup  = $customizations[ $collection ][ $post->post_name ];
+				$source_hash    = hash( 'sha256', $source_markup );
+				$current_markup = ( new PortablePatternReferences() )->to_portable( $post->post_content );
+				$current_hash   = hash( 'sha256', $current_markup );
 				if ( hash_equals( $baseline, $current_hash ) || hash_equals( $source_hash, $current_hash ) ) {
 					continue;
 				}
 				if ( ! hash_equals( $baseline, $source_hash ) ) {
 					throw new \InvalidArgumentException( 'Portable block templates have conflicting source and workspace edits.' );
 				}
-				$customizations[ $collection ][ $post->post_name ] = $post->post_content;
+				$customizations[ $collection ][ $post->post_name ] = $current_markup;
 			}
 		}
 	}

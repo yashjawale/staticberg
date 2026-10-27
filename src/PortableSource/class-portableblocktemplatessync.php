@@ -42,7 +42,7 @@ final class PortableBlockTemplatesSync {
 				$post     = $this->find_template( $post_type, $slug );
 				$post_id  = $post instanceof \WP_Post ? $post->ID : 0;
 				$baseline = 0 < $post_id ? get_post_meta( $post_id, self::BASELINE_META, true ) : null;
-				$current  = $post instanceof \WP_Post ? $post->post_content : '';
+				$current  = $post instanceof \WP_Post ? ( new PortablePatternReferences() )->to_portable( $post->post_content ) : '';
 				$hash     = hash( 'sha256', $markup );
 				$action   = $this->action_for( $baseline, $current, $markup, $post_id );
 				$plan[]   = array(

@@ -27,7 +27,10 @@ final class PortableSourceExporter {
 		if ( get_option( 'staticberg_source_identity', '' ) !== $site_id ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is not linked to the supplied portable source site.' );
 		}
+		$referenced_media_overrides = array();
 		( new PortablePatternsSync() )->merge_export( $source );
+		$this->include_pattern_media( $source, $referenced_media_overrides );
+		$this->include_site_identity_media( $source, $referenced_media_overrides );
 		( new PortableSiteSettingsSync() )->merge_export( $source['configuration'] );
 		( new PortableSiteIdentityAssetsSync() )->merge_export( $source['configuration'] );
 
@@ -44,12 +47,11 @@ final class PortableSourceExporter {
 			}
 		}
 
-		$summary                    = array(
+		$summary = array(
 			'created'   => 0,
 			'updated'   => 0,
 			'unchanged' => 0,
 		);
-		$referenced_media_overrides = array();
 		foreach ( array(
 			'post' => 'posts',
 			'page' => 'pages',
@@ -66,7 +68,7 @@ final class PortableSourceExporter {
 				$this->include_assigned_terms( $post, $source );
 				$this->include_referenced_media( $post, $source, $referenced_media_overrides );
 				$source_record = $source_index[ $post_type ][ $portable_id ] ?? null;
-				$local_record  = $this->record_from_post( $post, $portable_id, $source_record );
+				$local_record  = $this->record_from_post( $post, $portable_id, $source_record, array_keys( $source_index['page'] ) );
 				if ( ! isset( $source_index[ $post_type ][ $portable_id ] ) ) {
 					if ( '' !== get_post_meta( $post->ID, '_staticberg_source_baseline', true ) ) {
 						throw new \InvalidArgumentException( sprintf( 'Managed content "%s" was removed from source; export will not re-add it automatically.', $post->post_name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress slug is used only in a diagnostic; CLI output escapes it.
@@ -112,6 +114,57 @@ final class PortableSourceExporter {
 		$public_overrides = array_merge( $this->merge_local_media_bytes( $source, $source_directory ), $referenced_media_overrides, $design_asset_overrides );
 		( new PortableSourceWriter() )->write( $destination, $source, $local_theme, is_dir( $public_directory ) ? $public_directory : null, $public_overrides );
 		return $summary;
+	}
+
+	/**
+	 * Ensures media referenced only by source-linked patterns is included in the portable entity collection.
+	 *
+	 * @param array<string, mixed>  $source Portable source snapshot.
+	 * @param array<string, string> $overrides Public-relative paths to local attachment files.
+	 */
+	private function include_pattern_media( array &$source, array &$overrides ): void {
+		$pattern_ids = array_column( $source['patterns']['patterns'] ?? array(), 'id' );
+		if ( array() === $pattern_ids ) {
+			return;
+		}
+		$patterns = get_posts(
+			array(
+				'post_type'      => 'wp_block',
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'no_found_rows'  => true,
+			)
+		);
+		foreach ( $patterns as $pattern ) {
+			$id = get_post_meta( $pattern->ID, '_staticberg_source_pattern_id', true );
+			if ( is_string( $id ) && in_array( $id, $pattern_ids, true ) ) {
+				$this->include_referenced_media( $pattern, $source, $overrides );
+			}
+		}
+	}
+
+	/**
+	 * Adopts a selected logo/icon attachment into the portable media entities before export.
+	 *
+	 * @param array<string, mixed>  $source Portable source snapshot.
+	 * @param array<string, string> $overrides Public-relative paths to local attachment files.
+	 */
+	private function include_site_identity_media( array &$source, array &$overrides ): void {
+		foreach ( array( 'site_logo', 'site_icon' ) as $option ) {
+			$attachment_id = (int) get_option( $option, 0 );
+			$attachment    = get_post( $attachment_id );
+			if ( 0 === $attachment_id || ! $attachment instanceof \WP_Post || 'attachment' !== $attachment->post_type ) {
+				continue;
+			}
+			// Reuse attachment discovery with the identity asset URL as the reference markup.
+			$reference = new \WP_Post(
+				(object) array(
+					'ID'           => 0,
+					'post_content' => (string) wp_get_attachment_url( $attachment_id ),
+				)
+			);
+			$this->include_referenced_media( $reference, $source, $overrides );
+		}
 	}
 
 	/**
@@ -441,10 +494,11 @@ final class PortableSourceExporter {
 	 * @param \WP_Post                                                    $post Published WordPress content.
 	 * @param string                                                      $portable_id Stable Staticberg UUID.
 	 * @param array{metadata: array<string, mixed>, content: string}|null $source_record Existing portable record, if any.
+	 * @param string[]                                                    $included_page_ids Source page UUIDs available for parent references.
 	 * @return array{metadata: array<string, mixed>, content: string} Portable content record.
 	 * @throws \InvalidArgumentException When a featured attachment lacks a portable media mapping.
 	 */
-	private function record_from_post( \WP_Post $post, string $portable_id, ?array $source_record ): array {
+	private function record_from_post( \WP_Post $post, string $portable_id, ?array $source_record, array $included_page_ids = array() ): array {
 		$metadata = array(
 			'id'     => $portable_id,
 			'title'  => $post->post_title,
@@ -467,10 +521,9 @@ final class PortableSourceExporter {
 		}
 		if ( 0 < (int) $post->post_parent ) {
 			$parent_id = get_post_meta( (int) $post->post_parent, '_staticberg_source_id', true );
-			if ( ! is_string( $parent_id ) || ! wp_is_uuid( $parent_id, 4 ) ) {
-				throw new \InvalidArgumentException( sprintf( 'Page "%s" has an unlinked parent and cannot be exported portably.', $post->post_name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is diagnostic context only.
+			if ( is_string( $parent_id ) && wp_is_uuid( $parent_id, 4 ) && in_array( $parent_id, $included_page_ids, true ) ) {
+				$metadata['parentId'] = $parent_id;
 			}
-			$metadata['parentId'] = $parent_id;
 		}
 		$template = 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '';
 		if ( '' !== $template ) {
@@ -490,7 +543,7 @@ final class PortableSourceExporter {
 		}
 		if ( null !== $source_record ) {
 			foreach ( $source_record['metadata'] as $field => $value ) {
-				if ( ! array_key_exists( $field, $metadata ) && ! in_array( $field, array( 'id', 'title', 'slug', 'date', 'modified', 'status', 'excerpt', 'menuOrder', 'parentId', 'template', 'authorIds' ), true ) ) {
+				if ( ! array_key_exists( $field, $metadata ) && ! in_array( $field, array( 'id', 'title', 'slug', 'date', 'modified', 'status', 'excerpt', 'menuOrder', 'parentId', 'template', 'authorIds', 'termIds', 'featuredMediaId' ), true ) ) {
 					$metadata[ $field ] = $value;
 				}
 			}
