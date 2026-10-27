@@ -511,7 +511,7 @@ For a minimal Markdown-only site, `site.json` and `dependencies.lock.json` can b
 
 ### Milestone 2 pattern support implementation record
 
-- Shipped `.staticberg/patterns.json` validation, deterministic writing, ZIP allowlisting, synced/unsynced/partial `wp_block` import, stable UUID mapping, content/template/navigation reference rewriting, pattern category and description round-tripping, three-way conflict detection, rollback, and export merge behavior.
+- Shipped `.staticberg/patterns.json` validation, deterministic writing, ZIP allowlisting, synced/unsynced/partial `wp_block` import, stable UUID mapping, content/template/navigation reference rewriting, pattern category and description round-tripping, explicit adoption of existing published patterns, three-way conflict detection, rollback, and export merge behavior.
 - Validation performed: PHP lint, PHPCS on changed PHP files, PHPUnit (108 tests), and the wp-env source-import integration (including nested pattern references, sync status, round-trip reference conversion, export, and rollback).
 - Known limits: source removals do not delete mapped patterns automatically; unlinked existing patterns are not automatically adopted. Missing IDs and direct self-reference are rejected; longer cross-reference cycles are not explicitly rejected.
 

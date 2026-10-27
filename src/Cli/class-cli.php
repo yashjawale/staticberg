@@ -15,6 +15,7 @@ use Staticberg\PortableSource\PortableDependencyInstaller;
 use Staticberg\PortableSource\PortableDependencyLock;
 use Staticberg\PortableSource\PortableDependencyResolver;
 use Staticberg\PortableSource\PortableIdMapper;
+use Staticberg\PortableSource\PortablePatternsSync;
 use Staticberg\PortableSource\PortableSourceArchive;
 use Staticberg\PortableSource\PortableSourceExporter;
 use Staticberg\PortableSource\PortableSourceImporter;
@@ -38,6 +39,7 @@ final class CLI {
 			\WP_CLI::add_command( 'staticberg source remove', array( $this, 'remove_source_records' ) );
 			\WP_CLI::add_command( 'staticberg source export', array( $this, 'export_source' ) );
 			\WP_CLI::add_command( 'staticberg source adopt', array( $this, 'adopt_content' ) );
+			\WP_CLI::add_command( 'staticberg source adopt-patterns', array( $this, 'adopt_patterns' ) );
 			\WP_CLI::add_command( 'staticberg source exclude', array( $this, 'exclude_content' ) );
 			\WP_CLI::add_command( 'staticberg source include', array( $this, 'include_content' ) );
 			\WP_CLI::add_command( 'staticberg source author-map', array( $this, 'map_source_author' ) );
@@ -410,6 +412,51 @@ final class CLI {
 				/* translators: %d: number of adopted posts/pages. */
 				_n( 'Adopted %d published item.', 'Adopted %d published items.', count( array_unique( $ids ) ), 'staticberg' ),
 				count( array_unique( $ids ) )
+			)
+		);
+	}
+
+	/**
+	 * Explicitly adopts existing published wp_block patterns into portable source.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --ids=<ids>
+	 * : Comma-separated WordPress pattern post IDs to adopt. Include unlinked patterns they reference.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp staticberg source adopt-patterns --ids=42,43
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function adopt_patterns( array $args, array $assoc_args ): void {
+		$ids = array_filter( array_map( 'absint', explode( ',', $assoc_args['ids'] ?? '' ) ) );
+		if ( empty( $ids ) ) {
+			\WP_CLI::error( __( 'Provide one or more comma-separated pattern IDs using --ids.', 'staticberg' ) );
+		}
+		$source_id = get_option( 'staticberg_source_identity', '' );
+		if ( ! is_string( $source_id ) || ! wp_is_uuid( $source_id, 4 ) ) {
+			\WP_CLI::error( __( 'Import a portable source before adopting existing patterns.', 'staticberg' ) );
+		}
+		try {
+			$mapping = ( new PortablePatternsSync() )->adopt_patterns( $ids );
+		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
+			\WP_CLI::error(
+				sprintf(
+					/* translators: %s: pattern adoption error details. */
+					__( 'Pattern adoption failed: %s', 'staticberg' ),
+					$exception->getMessage()
+				)
+			);
+			return;
+		}
+		\WP_CLI::success(
+			sprintf(
+				/* translators: %d: number of adopted patterns. */
+				_n( 'Adopted %d published pattern.', 'Adopted %d published patterns.', count( $mapping ), 'staticberg' ),
+				count( $mapping )
 			)
 		);
 	}

@@ -14,6 +14,25 @@ final class PortablePatternReferences {
 	private const PATTERN_ID_META = '_staticberg_source_pattern_id';
 
 	/**
+	 * Finds local wp_block IDs referenced by markup, including nested blocks.
+	 *
+	 * @param string $markup Gutenberg markup.
+	 * @return list<int> Unique referenced pattern post IDs.
+	 * @throws \RuntimeException When WordPress block parsing is unavailable or a reference is malformed.
+	 */
+	public function referenced_post_ids( string $markup ): array {
+		if ( ! function_exists( 'parse_blocks' ) ) {
+			throw new \RuntimeException( 'WordPress block parsing is unavailable.' );
+		}
+		$ids    = array();
+		$blocks = parse_blocks( $markup );
+		$this->collect_referenced_post_ids( $blocks, $ids );
+		$ids = array_map( 'intval', array_keys( $ids ) );
+		sort( $ids, SORT_NUMERIC );
+		return $ids;
+	}
+
+	/**
 	 * Converts local core/block references to stable portable IDs.
 	 *
 	 * @param string $markup Gutenberg markup.
@@ -135,5 +154,27 @@ final class PortablePatternReferences {
 			}
 		}
 		unset( $block );
+	}
+
+	/**
+	 * Collects core/block ref attributes recursively.
+	 *
+	 * @param array<int, array<string, mixed>> $blocks Parsed blocks.
+	 * @param array<int, true>                 $ids Referenced IDs, updated in place.
+	 * @throws \RuntimeException When a local reference is malformed.
+	 */
+	private function collect_referenced_post_ids( array $blocks, array &$ids ): void {
+		foreach ( $blocks as $block ) {
+			if ( 'core/block' === ( $block['blockName'] ?? null ) && isset( $block['attrs']['ref'] ) ) {
+				$reference = $block['attrs']['ref'];
+				if ( ! is_int( $reference ) && ( ! is_string( $reference ) || ! ctype_digit( $reference ) ) ) {
+					throw new \RuntimeException( 'Pattern adoption requires local numeric core/block references.' );
+				}
+				$ids[ (int) $reference ] = true;
+			}
+			if ( isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+				$this->collect_referenced_post_ids( $block['innerBlocks'], $ids );
+			}
+		}
 	}
 }

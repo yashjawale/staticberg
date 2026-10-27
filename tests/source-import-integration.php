@@ -132,6 +132,7 @@ $imported_page_id                               = 0;
 $new_page_id                                    = 0;
 $excluded_page_id                               = 0;
 $imported_parent_page_id                        = 0;
+$adopted_pattern_post_ids                       = array();
 $new_media_id                                   = 0;
 $temporary_root                                 = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
 $site_option_names                              = array(
@@ -428,6 +429,50 @@ try {
 	staticberg_source_import_test_assert( 1 === $first['created'], 'The first source import did not create one page.' );
 	$imported_page_id = ( new PortableIdMapper() )->find_post_id( $record_id );
 	staticberg_source_import_test_assert( 0 !== $imported_page_id, 'The imported page was not mapped to its portable ID.' );
+	$adoption_target_id = wp_insert_post(
+		array(
+			'post_type'   => 'wp_block',
+			'post_status' => 'draft',
+			'post_title'  => 'Adoption target pattern',
+			'post_name'   => 'staticberg-adoption-target-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ),
+		),
+		true
+	);
+	$adoption_source_id = wp_insert_post(
+		array(
+			'post_type'    => 'wp_block',
+			'post_status'  => 'draft',
+			'post_title'   => 'Adoption source pattern',
+			'post_name'    => 'staticberg-adoption-source-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ),
+			'post_content' => '<!-- wp:block {"ref":' . (int) $adoption_target_id . '} /-->',
+		),
+		true
+	);
+	staticberg_source_import_test_assert( is_int( $adoption_target_id ) && is_int( $adoption_source_id ), 'The unlinked pattern adoption fixtures could not be created.' );
+	$adopted_pattern_post_ids = array( $adoption_source_id, $adoption_target_id );
+	foreach ( $adopted_pattern_post_ids as $adoption_post_id ) {
+		wp_update_post(
+			array(
+				'ID'          => $adoption_post_id,
+				'post_status' => 'publish',
+			)
+		);
+		delete_post_meta( $adoption_post_id, '_staticberg_source_pattern_id' ); // Simulate patterns created before the workspace was linked.
+	}
+	$incomplete_adoption_rejected = false;
+	try {
+		( new \Staticberg\PortableSource\PortablePatternsSync() )->adopt_patterns( array( $adoption_source_id ) );
+	} catch ( InvalidArgumentException $exception ) {
+		$incomplete_adoption_rejected = str_contains( $exception->getMessage(), 'must also be selected for adoption' );
+	}
+	staticberg_source_import_test_assert( $incomplete_adoption_rejected && '' === get_post_meta( $adoption_source_id, '_staticberg_source_pattern_id', true ), 'Adoption assigned a pattern UUID before validating the complete reference group.' );
+	$adopted_pattern_mapping  = ( new \Staticberg\PortableSource\PortablePatternsSync() )->adopt_patterns( $adopted_pattern_post_ids );
+	$adopted_pattern_snapshot = array( 'patterns' => $source['patterns'] );
+	( new \Staticberg\PortableSource\PortablePatternsSync() )->merge_export( $adopted_pattern_snapshot );
+	staticberg_source_import_test_assert( 2 === count( $adopted_pattern_mapping ) && 4 === count( $adopted_pattern_snapshot['patterns']['patterns'] ?? array() ), 'Explicitly adopted patterns were not assigned portable IDs and exported.' );
+	$adoption_source_portable_id = get_post_meta( $adoption_source_id, '_staticberg_source_pattern_id', true );
+	$adopted_source_pattern      = array_values( array_filter( $adopted_pattern_snapshot['patterns']['patterns'], static fn( array $pattern ): bool => $adoption_source_portable_id === $pattern['id'] ) );
+	staticberg_source_import_test_assert( 1 === count( $adopted_source_pattern ) && str_contains( $adopted_source_pattern[0]['content'], 'staticberg-pattern://' . get_post_meta( $adoption_target_id, '_staticberg_source_pattern_id', true ) ), 'Adopting a referenced pattern group did not rewrite the nested local database ID to a portable UUID.' );
 	$media_matches     = get_posts(
 		array(
 			'post_type'      => 'attachment',
@@ -769,6 +814,9 @@ try {
 	staticberg_source_import_test_assert( ( new PortablePatternReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( get_post( $imported_page_id )->post_content ) ) === $source['pages'][0]['content'], 'The explicit replacement did not replace the local block markup.' );
 	WP_CLI::success( 'Portable source import integration checks passed.' );
 } finally {
+	foreach ( $adopted_pattern_post_ids as $adoption_post_id ) {
+		wp_delete_post( $adoption_post_id, true );
+	}
 	if ( 0 !== $imported_page_id ) {
 		wp_delete_post( $imported_page_id, true );
 	}

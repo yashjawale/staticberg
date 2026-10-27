@@ -345,6 +345,10 @@ final class PortablePatternsSync {
 	public function assign_new_pattern_id( int $post_id ): string {
 		$id = get_post_meta( $post_id, self::ID_META, true );
 		if ( is_string( $id ) && wp_is_uuid( $id, 4 ) ) {
+			$mapped_post = $this->find_by_source_id( $id );
+			if ( $mapped_post instanceof \WP_Post && (int) $mapped_post->ID !== $post_id ) {
+				throw new \RuntimeException( 'The portable pattern ID is already assigned to a different WordPress pattern.' );
+			}
 			return $id;
 		}
 		$id = wp_generate_uuid4();
@@ -355,6 +359,70 @@ final class PortablePatternsSync {
 			}
 		}
 		return $id;
+	}
+
+	/**
+	 * Explicitly adopts a group of published patterns after validating their references.
+	 *
+	 * @param int[] $post_ids WordPress pattern post IDs.
+	 * @return array<string, int> Portable UUID to local pattern post ID map.
+	 * @throws \InvalidArgumentException When a pattern or referenced pattern is not eligible for adoption.
+	 * @throws \RuntimeException When an ID cannot be assigned.
+	 * @throws \Throwable When a failed assignment requires cleanup before rethrowing.
+	 */
+	public function adopt_patterns( array $post_ids ): array {
+		$post_ids = array_values( array_unique( array_map( 'intval', $post_ids ) ) );
+		if ( array() === $post_ids || in_array( 0, $post_ids, true ) ) {
+			throw new \InvalidArgumentException( 'Provide one or more valid pattern post IDs to adopt.' );
+		}
+		$selected = array();
+		foreach ( $post_ids as $post_id ) {
+			$post = get_post( $post_id );
+			if ( ! $post instanceof \WP_Post || 'wp_block' !== $post->post_type || 'publish' !== $post->post_status ) {
+				throw new \InvalidArgumentException( 'Only published WordPress patterns can be adopted.' );
+			}
+			$existing_id = get_post_meta( $post_id, self::ID_META, true );
+			if ( '' !== $existing_id && ( ! is_string( $existing_id ) || ! wp_is_uuid( $existing_id, 4 ) ) ) {
+				throw new \RuntimeException( 'A selected pattern has an invalid stored portable ID.' );
+			}
+			$selected[ $post_id ] = $post;
+		}
+
+		$references = new PortablePatternReferences();
+		foreach ( $selected as $post_id => $post ) {
+			foreach ( $references->referenced_post_ids( $post->post_content ) as $referenced_id ) {
+				if ( isset( $selected[ $referenced_id ] ) ) {
+					continue;
+				}
+				$referenced_post = get_post( $referenced_id );
+				$portable_id     = get_post_meta( $referenced_id, self::ID_META, true );
+				if ( ! $referenced_post instanceof \WP_Post || 'wp_block' !== $referenced_post->post_type || 'publish' !== $referenced_post->post_status || ! is_string( $portable_id ) || ! wp_is_uuid( $portable_id, 4 ) ) {
+					throw new \InvalidArgumentException( sprintf( 'Pattern #%1$d references pattern #%2$d, which must also be selected for adoption or already linked.', $post_id, $referenced_id ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Numeric post IDs are diagnostic context only.
+				}
+				$mapped_post = $this->find_by_source_id( $portable_id );
+				if ( ! $mapped_post instanceof \WP_Post || (int) $mapped_post->ID !== $referenced_id ) {
+					throw new \InvalidArgumentException( 'A referenced pattern has an ambiguous or invalid portable mapping.' );
+				}
+			}
+		}
+
+		$previous_ids = array();
+		$mapping      = array();
+		try {
+			foreach ( $selected as $post_id => $post ) {
+				$previous_ids[ $post_id ] = get_post_meta( $post_id, self::ID_META, true );
+				$id                       = $this->assign_new_pattern_id( (int) $post_id );
+				$mapping[ $id ]           = (int) $post_id;
+			}
+		} catch ( \Throwable $exception ) {
+			foreach ( $previous_ids as $post_id => $previous_id ) {
+				if ( '' === $previous_id ) {
+					delete_post_meta( (int) $post_id, self::ID_META );
+				}
+			}
+			throw $exception;
+		}
+		return $mapping;
 	}
 
 	/**
