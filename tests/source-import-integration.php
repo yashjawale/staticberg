@@ -7,6 +7,7 @@
 
 use Staticberg\PortableSource\PortableIdMapper;
 use Staticberg\PortableSource\PortableMediaReferences;
+use Staticberg\PortableSource\PortablePatternReferences;
 use Staticberg\PortableSource\PortableAuthorMapper;
 use Staticberg\PortableSource\PortableSourceImporter;
 use Staticberg\PortableSource\PortableSourceExporter;
@@ -66,6 +67,27 @@ $source['configuration']['site']['settings'] = array(
 	'postsPerPage'       => 12,
 );
 $source['configuration']['theme']            = array( 'slug' => get_stylesheet() );
+$synced_pattern_id                           = wp_generate_uuid4();
+$unsynced_pattern_id                         = wp_generate_uuid4();
+$source['patterns']                          = array(
+	'formatVersion' => 1,
+	'patterns'      => array(
+		array(
+			'id'         => $synced_pattern_id,
+			'slug'       => 'staticberg-source-synced-pattern',
+			'title'      => 'Staticberg Source Synced Pattern',
+			'syncStatus' => 'synced',
+			'content'    => '<!-- wp:paragraph --><p>Synced source pattern</p><!-- /wp:paragraph --><!-- wp:block {"ref":"staticberg-pattern://' . $unsynced_pattern_id . '"} /-->',
+		),
+		array(
+			'id'         => $unsynced_pattern_id,
+			'slug'       => 'staticberg-source-unsynced-pattern',
+			'title'      => 'Staticberg Source Unsynced Pattern',
+			'syncStatus' => 'unsynced',
+			'content'    => '<!-- wp:paragraph --><p>Unsynced source pattern</p><!-- /wp:paragraph -->',
+		),
+	),
+);
 $navigation_id                               = wp_generate_uuid4();
 $source['themeCustomizations']               = array(
 	'globalStyles' => array(
@@ -100,6 +122,7 @@ $author_id                                      = wp_generate_uuid4();
 $record['metadata']['authorIds']                = array( $author_id );
 $record['metadata']['featuredMediaId']          = $media_id;
 $record['content']                             .= "\n<!-- wp:image {\"url\":\"staticberg-media://" . $media_id . '"} /-->';
+$record['content']                             .= "\n<!-- wp:block {\"ref\":\"staticberg-pattern://" . $synced_pattern_id . '"} /-->';
 $source['pages']                                = array( $record );
 $importer                                       = new PortableSourceImporter();
 $imported_media_id                              = 0;
@@ -155,6 +178,49 @@ file_put_contents( $media_source_root . '/public/images/import-fixture.png', $me
 
 try {
 	( new PortableAuthorMapper() )->assign( $author_id, $test_author_user_id );
+	$pattern_document = array(
+		'formatVersion' => 1,
+		'patterns'      => array(
+			array(
+				'id'         => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+				'slug'       => 'staticberg-synced-pattern',
+				'title'      => 'Staticberg Synced Pattern',
+				'syncStatus' => 'synced',
+				'content'    => '<!-- wp:paragraph --><p>Synced pattern content</p><!-- /wp:paragraph -->',
+			),
+			array(
+				'id'         => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+				'slug'       => 'staticberg-unsynced-pattern',
+				'title'      => 'Staticberg Unsynced Pattern',
+				'syncStatus' => 'unsynced',
+				'content'    => '<!-- wp:paragraph --><p>Unsynced reusable pattern content</p><!-- /wp:paragraph -->',
+			),
+		),
+	);
+	$patterns_sync    = new \Staticberg\PortableSource\PortablePatternsSync();
+	$patterns_plan    = $patterns_sync->prepare( $pattern_document );
+	$patterns_state   = $patterns_sync->capture( $patterns_plan );
+	$patterns_sync->apply( $patterns_plan, $patterns_state );
+	$pattern_posts = array();
+	foreach ( $patterns_state['post_ids'] as $portable_pattern_id => $pattern_post_id ) {
+		$pattern_posts[ $portable_pattern_id ] = get_post( $pattern_post_id );
+	}
+	$synced_status = get_post_meta( $patterns_state['post_ids']['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'], 'wp_pattern_sync_status', true );
+	if ( '' === $synced_status ) {
+		$synced_status = 'synced';
+	}
+	$unsynced_status = get_post_meta( $patterns_state['post_ids']['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2'], 'wp_pattern_sync_status', true );
+	staticberg_source_import_test_assert( 2 === count( $pattern_posts ) && 'synced' === $synced_status && 'unsynced' === $unsynced_status, 'Synced and unsynced portable patterns were not imported with their synchronization modes.' );
+	$pattern_reference_markup = '<!-- wp:block {"ref":"staticberg-pattern://aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"} /-->';
+	$wordpress_pattern_markup = ( new \Staticberg\PortableSource\PortablePatternReferences() )->to_wordpress( $pattern_reference_markup, $patterns_state['post_ids'] );
+	$parsed_pattern_reference = parse_blocks( $wordpress_pattern_markup );
+	staticberg_source_import_test_assert( $parsed_pattern_reference[0]['attrs']['ref'] === $patterns_state['post_ids']['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'], 'A synced pattern reference was not mapped to the target WordPress database ID.' );
+	staticberg_source_import_test_assert( ( new \Staticberg\PortableSource\PortablePatternReferences() )->to_portable( $wordpress_pattern_markup ) === $pattern_reference_markup, 'A synced pattern reference did not round-trip back to its stable UUID.' );
+	$pattern_export_snapshot = array( 'patterns' => ( new \Staticberg\PortableSource\PortablePatternDocument() )->validate( $pattern_document ) );
+	$patterns_sync->merge_export( $pattern_export_snapshot );
+	$expected_patterns = ( new \Staticberg\PortableSource\PortablePatternDocument() )->validate( $pattern_document );
+	staticberg_source_import_test_assert( $expected_patterns === $pattern_export_snapshot['patterns'], 'Pattern import/export did not preserve the portable pattern library.' );
+	staticberg_source_import_test_assert( $patterns_sync->rollback( $patterns_state ), 'Portable pattern import state could not be rolled back.' );
 	$font_directory = wp_font_dir();
 	$font_relative  = 'staticberg-font-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ) . '.woff2';
 	$font_file      = trailingslashit( $font_directory['basedir'] ) . $font_relative;
@@ -690,7 +756,7 @@ try {
 	$replacement = $importer->import( $source, $media_source_root, true );
 	staticberg_source_import_test_assert( 1 === $replacement['updated'], 'The explicit conflict-replacement operation did not update the mapped page.' );
 	staticberg_source_import_test_assert( 'Updated again in source' === get_post( $imported_page_id )->post_title, 'The explicit replacement did not apply the source title.' );
-	staticberg_source_import_test_assert( ( new PortableMediaReferences() )->to_portable( get_post( $imported_page_id )->post_content ) === $source['pages'][0]['content'], 'The explicit replacement did not replace the local block markup.' );
+	staticberg_source_import_test_assert( ( new PortablePatternReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( get_post( $imported_page_id )->post_content ) ) === $source['pages'][0]['content'], 'The explicit replacement did not replace the local block markup.' );
 	WP_CLI::success( 'Portable source import integration checks passed.' );
 } finally {
 	if ( 0 !== $imported_page_id ) {
@@ -718,6 +784,13 @@ try {
 			if ( null !== $mapping ) {
 				wp_delete_term( $mapping['term_id'], $taxonomy_name );
 			}
+		}
+	}
+	$pattern_sync = new \Staticberg\PortableSource\PortablePatternsSync();
+	$pattern_plan = $pattern_sync->prepare( $source['patterns'] ?? null );
+	foreach ( $pattern_plan as $pattern_item ) {
+		if ( 0 < $pattern_item['post_id'] ) {
+			wp_delete_post( $pattern_item['post_id'], true );
 		}
 	}
 	if ( isset( $navigation_post_id ) && 0 < $navigation_post_id ) {

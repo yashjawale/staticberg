@@ -27,6 +27,7 @@ final class PortableSourceExporter {
 		if ( get_option( 'staticberg_source_identity', '' ) !== $site_id ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is not linked to the supplied portable source site.' );
 		}
+		( new PortablePatternsSync() )->merge_export( $source );
 		( new PortableSiteSettingsSync() )->merge_export( $source['configuration'] );
 		( new PortableSiteIdentityAssetsSync() )->merge_export( $source['configuration'] );
 
@@ -97,6 +98,9 @@ final class PortableSourceExporter {
 		$this->merge_local_term_edits( $source );
 		( new PortableThemeCustomizationsExporter() )->merge( $source );
 		$design_asset_overrides = ( new PortableDesignAssetsSync() )->merge_export( $source, $source_directory );
+		if ( isset( $source['themeCustomizations'] ) ) {
+			$source['themeCustomizations'] = ( new PortablePatternReferences() )->customizations_to_portable( $source['themeCustomizations'] );
+		}
 		if ( isset( $source['themeCustomizations'] ) ) {
 			$source['themeCustomizations'] = ( new PortableThemeCustomizations() )->validate( $source['themeCustomizations'] );
 		}
@@ -493,7 +497,7 @@ final class PortableSourceExporter {
 		}
 		return array(
 			'metadata' => $metadata,
-			'content'  => ( new PortableSiteUrlReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ),
+			'content'  => ( new PortablePatternReferences() )->to_portable( ( new PortableSiteUrlReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ) ),
 		);
 	}
 
@@ -521,7 +525,7 @@ final class PortableSourceExporter {
 		$metadata = $record['metadata'];
 		$date     = new \DateTimeImmutable( $metadata['date'] );
 		return array(
-			'post_content'      => ( new PortableSiteUrlReferences() )->to_portable( $record['content'] ),
+			'post_content'      => ( new PortablePatternReferences() )->to_portable( ( new PortableSiteUrlReferences() )->to_portable( $record['content'] ) ),
 			'post_date'         => $date->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' ),
 			'post_excerpt'      => $metadata['excerpt'] ?? '',
 			'post_name'         => $metadata['slug'],
@@ -543,7 +547,7 @@ final class PortableSourceExporter {
 	 */
 	private function wordpress_data_from_post( \WP_Post $post ): array {
 		return array(
-			'post_content'      => ( new PortableSiteUrlReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ),
+			'post_content'      => ( new PortablePatternReferences() )->to_portable( ( new PortableSiteUrlReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ) ),
 			'post_date'         => $post->post_date,
 			'post_excerpt'      => $post->post_excerpt,
 			'post_name'         => $post->post_name,

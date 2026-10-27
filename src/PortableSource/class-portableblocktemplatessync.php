@@ -149,6 +149,20 @@ final class PortableBlockTemplatesSync {
 	}
 
 	/**
+	 * Resolves portable synced-pattern references after all pattern posts have IDs.
+	 *
+	 * @param list<array<string, mixed>> $plan Template import plan, updated in place.
+	 * @param array<string, int>         $post_ids Pattern UUID to local post ID map.
+	 */
+	public function resolve_pattern_references( array &$plan, array $post_ids ): void {
+		$references = new PortablePatternReferences();
+		foreach ( $plan as &$item ) {
+			$item['markup'] = $references->to_wordpress( $item['markup'], $post_ids );
+		}
+		unset( $item );
+	}
+
+	/**
 	 * Rolls back newly created posts and restores updated template posts/baselines.
 	 *
 	 * @param array{created: list<int>, backups: array<int, array<string, mixed>>} $state Transaction state.

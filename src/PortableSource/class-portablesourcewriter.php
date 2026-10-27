@@ -70,6 +70,10 @@ final class PortableSourceWriter {
 				$entities_json = ( new PortableEntityDocument() )->serialize( $source['entities'] );
 				$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'entities.json', $entities_json );
 			}
+			if ( isset( $source['patterns'] ) ) {
+				$patterns_json = ( new PortablePatternDocument() )->serialize( $source['patterns'] );
+				$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'patterns.json', $patterns_json );
+			}
 			if ( isset( $source['dependencies'] ) ) {
 				$lock_json = ( new PortableDependencyLock() )->serialize( $source['dependencies'] );
 				$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'dependencies.lock.json', $lock_json );
@@ -233,6 +237,13 @@ final class PortableSourceWriter {
 				throw new \InvalidArgumentException( 'Portable entities must be provided as a structured object.' );
 			}
 			( new PortableEntityDocument() )->validate( $source['entities'] );
+		}
+		if ( isset( $source['patterns'] ) ) {
+			$expected_keys[] = 'patterns';
+			if ( ! is_array( $source['patterns'] ) ) {
+				throw new \InvalidArgumentException( 'Portable patterns must be provided as a structured object.' );
+			}
+			( new PortablePatternDocument() )->validate( $source['patterns'] );
 		}
 		sort( $expected_keys );
 		if ( $expected_keys !== $keys || ! is_array( $source['configuration'] ) ) {

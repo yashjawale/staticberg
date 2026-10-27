@@ -39,8 +39,10 @@ final class PortableSourceImporter {
 	 */
 	public function import( array $source, ?string $source_directory = null, bool $replace_conflicts = false ): array {
 		$this->assert_supported_snapshot( $source );
-		$site_id  = $source['configuration']['site']['id'];
-		$identity = get_option( self::SOURCE_OPTION, '' );
+		$patterns_sync = new PortablePatternsSync();
+		$patterns_plan = $patterns_sync->prepare( $source['patterns'] ?? null );
+		$site_id       = $source['configuration']['site']['id'];
+		$identity      = get_option( self::SOURCE_OPTION, '' );
 		if ( '' !== $identity && $site_id !== $identity ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is linked to a different portable source site.' );
 		}
@@ -165,6 +167,7 @@ final class PortableSourceImporter {
 			'mappings' => array(),
 		);
 		$design_assets_state      = array();
+		$patterns_state           = $patterns_sync->capture( $patterns_plan );
 		try {
 			$taxonomy_importer->apply( $taxonomy_plan, $taxonomy_state );
 			if ( ! empty( $source['entities']['media'] ) ) {
@@ -173,6 +176,9 @@ final class PortableSourceImporter {
 				}
 				$media_importer->apply( $source['entities'], (string) realpath( $source_directory ), $media_state );
 			}
+			$patterns_sync->apply( $patterns_plan, $patterns_state, $media_state['mappings'] );
+			$block_templates_sync->resolve_pattern_references( $block_templates_plan, $patterns_state['post_ids'] );
+			$navigation_sync->resolve_pattern_references( $navigation_plan, $patterns_state['post_ids'] );
 			foreach ( $plan as $plan_index => $item ) {
 				if ( 'local-only' === $item['action'] || 'unchanged' === $item['action'] ) {
 					++$summary['unchanged'];
@@ -202,7 +208,7 @@ final class PortableSourceImporter {
 						)
 					);
 					unset( $post_data['featured_media_id'], $post_data['parent_id'], $post_data['author_ids'] );
-					$post_data['post_content'] = ( new PortableMediaReferences() )->to_wordpress( $post_data['post_content'], $media_state['mappings'] );
+					$post_data['post_content'] = ( new PortablePatternReferences() )->to_wordpress( ( new PortableMediaReferences() )->to_wordpress( $post_data['post_content'], $media_state['mappings'] ), $patterns_state['post_ids'] );
 					$post_id                   = wp_insert_post( wp_slash( $post_data ), true );
 					if ( is_wp_error( $post_id ) || ! is_int( $post_id ) || $post_id < 1 ) {
 						$error = is_wp_error( $post_id ) ? ': ' . $post_id->get_error_message() : '.';
@@ -235,7 +241,7 @@ final class PortableSourceImporter {
 				);
 				$update_data                 = array_merge( $item['data'], array( 'ID' => $item['post_id'] ) );
 				unset( $update_data['featured_media_id'], $update_data['parent_id'], $update_data['author_ids'] );
-				$update_data['post_content'] = ( new PortableMediaReferences() )->to_wordpress( $update_data['post_content'], $media_state['mappings'] );
+				$update_data['post_content'] = ( new PortablePatternReferences() )->to_wordpress( ( new PortableMediaReferences() )->to_wordpress( $update_data['post_content'], $media_state['mappings'] ), $patterns_state['post_ids'] );
 				$updated_id                  = wp_update_post( wp_slash( $update_data ), true );
 				if ( is_wp_error( $updated_id ) || ! is_int( $updated_id ) || $updated_id < 1 ) {
 					$error = is_wp_error( $updated_id ) ? ': ' . $updated_id->get_error_message() : '.';
@@ -265,6 +271,9 @@ final class PortableSourceImporter {
 			}
 		} catch ( \Throwable $exception ) {
 			$rollback_failed = false;
+			if ( ! $patterns_sync->rollback( $patterns_state ) ) {
+				$rollback_failed = true;
+			}
 			if ( ! $design_assets_sync->rollback( $design_assets_state ) ) {
 				$rollback_failed = true;
 			}
@@ -406,6 +415,13 @@ final class PortableSourceImporter {
 				throw new \InvalidArgumentException( 'The portable dependency lock must be an object.' );
 			}
 			( new PortableDependencyLock() )->validate( $source['dependencies'] );
+		}
+		if ( isset( $source['patterns'] ) ) {
+			$expected_keys[] = 'patterns';
+			if ( ! is_array( $source['patterns'] ) ) {
+				throw new \InvalidArgumentException( 'Portable patterns must be a structured document.' );
+			}
+			( new PortablePatternDocument() )->validate( $source['patterns'] );
 		}
 		if ( isset( $source['entities'] ) ) {
 			$expected_keys[] = 'entities';
@@ -607,6 +623,10 @@ final class PortableSourceImporter {
 	 * @throws \RuntimeException When the normalized fields cannot be encoded.
 	 */
 	private function content_hash( array $data, array $term_ids = array() ): string {
+		// Hash pattern references by portable UUID so WordPress IDs and parser serialization do not cause false conflicts.
+		if ( isset( $data['post_content'] ) && is_string( $data['post_content'] ) ) {
+			$data['post_content'] = ( new PortablePatternReferences() )->to_portable( $data['post_content'] );
+		}
 		$fields = array(
 			'post_content'      => '',
 			'post_date'         => '',

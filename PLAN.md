@@ -424,7 +424,7 @@ This scope has been reviewed and accepted, but is not a requirement to implement
 | Global styles | Export site-level `theme.json`-compatible overrides, including supported style-variation selections. | Milestone 2. Resolve into a portable representation, not a raw database row. |
 | Navigation | Export supported ordered links, labels, nested items, and portable content references. | Milestone 2. Preserve external URLs without crawling them. No classic-menu compatibility promise. |
 | Local fonts and design assets | Include files required by the selected theme/overrides, including supported locally installed fonts and backgrounds. | Milestone 2. External fonts remain external dependencies. Report unsupported font-library state. |
-| Synced patterns/reusable blocks | Detect and report references initially. Add explicit portable entities and remapping before claiming support; do not silently flatten or drop them. | Deferred beyond baseline milestone 2 unless the fixture requires them. Block export when an unresolved reference prevents reconstruction. |
+| Synced and unsynced patterns/reusable blocks | Store pattern UUID, slug/title, sync status, and native block markup in `.staticberg/patterns.json`; rewrite `core/block` references with `staticberg-pattern://<UUID>` tokens. | Added to milestone 2 pattern scope. Imported as `wp_block` records with baseline conflict checks and rollback. Missing references and direct self-references are rejected. |
 | Markdown documents and section navigation | Preserve original Markdown/frontmatter and configured directory structure. Generate WordPress content for rendering only. | Milestone 4. Never overwrite Markdown with generated block HTML on source export. |
 | Runtime/build dependencies | Record exact WordPress, theme, supported plugin, and Staticberg/build-tool versions. | Milestones 2–3. No arbitrary active-plugin directory export. |
 | Custom post types, custom taxonomies, arbitrary metadata, plugin tables/options, and block bindings | Unsupported until an explicit adapter/schema is added. Detect relevant use and report it. | Deferred. Never export all postmeta/options by default. |
@@ -495,7 +495,7 @@ For a minimal Markdown-only site, `site.json` and `dependencies.lock.json` can b
 | Template/part metadata | `.staticberg/entities.json` | Small `templates` and `templateParts` catalogs keyed by slug; hold required title, supported post types, area, and other approved metadata. Paths follow the directory convention rather than duplicating markup. |
 | Global styles and supported variation selection | `.staticberg/theme.json` | Export resolved site-level overrides in native `theme.json` shape. Do not maintain a second competing copy in `site.json` or `entities.json`. |
 | Local fonts and design registrations | `.staticberg/theme.json` and `public/` | Supported declarations/URLs in theme settings/styles, bytes in `public/`. Unchanged assets provided by the pinned theme are not duplicated. |
-| Synced patterns | No baseline storage yet | Deferred. If supported later, define a dedicated block-markup representation and shared metadata without changing existing IDs; unresolved required references currently fail export/import. |
+| Synced and unsynced patterns | `.staticberg/patterns.json` | Versioned list of stable UUIDs, slugs, titles, `syncStatus` (`synced`, `unsynced`, or `partial`), and block markup. Pattern and content `core/block` references use `staticberg-pattern://<UUID>`; WordPress database IDs remain local. |
 | WordPress ID mappings, sync state, import journals | WordPress-local state or disposable build workspace | Never portable source. Reconstructed from stable source IDs as needed. |
 | Destination URL, logs, manifests, generated HTML/ZIP | Build inputs and output/workspace directories | Not committed site source. Keep private diagnostics out of public output artifacts. |
 
@@ -507,7 +507,13 @@ For a minimal Markdown-only site, `site.json` and `dependencies.lock.json` can b
 - Define each datum in one authoritative place. For example, content stores author references, not duplicated author profiles.
 - Keep Gutenberg block-reference rewriting in the adapter. Never expose local WordPress numeric IDs as portable entity identifiers.
 - Portable media references use source paths/IDs and are rewritten during import/build; do not bake the editing environment's domain into source.
-- The exact portable reference syntax and full JSON schemas remain implementation details to validate in milestone 2. Document them before accepting external repositories as stable input.
+- Portable pattern references use `staticberg-pattern://<UUID>`; their JSON contract is published in `schemas/patterns.schema.json`.
+
+### Milestone 2 pattern support implementation record
+
+- Shipped `.staticberg/patterns.json` validation, deterministic writing, ZIP allowlisting, synced/unsynced/partial `wp_block` import, stable UUID mapping, content/template/navigation reference rewriting, three-way conflict detection, rollback, and export merge behavior.
+- Validation performed: PHP lint, PHPCS on changed PHP files, PHPUnit (108 tests), and the wp-env source-import integration (including nested pattern references, sync status, round-trip reference conversion, export, and rollback).
+- Known limits: source removals do not delete mapped patterns automatically; unlinked existing patterns are not automatically adopted. Missing IDs and direct self-reference are rejected; longer cross-reference cycles are not explicitly rejected.
 
 ### Font handling
 

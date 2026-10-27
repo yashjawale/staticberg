@@ -286,7 +286,7 @@ final class PortableSourceArchive {
 		$theme_path = $configuration['theme']['path'] ?? '';
 		foreach ( $entries as $entry ) {
 			$name = $entry['name'];
-			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json', '.staticberg/dependencies.lock.json', '.staticberg/theme.json', '.staticberg/navigation.json' ), true ) || ( ! $entry['directory'] && str_starts_with( $name, 'public/' ) ) ) {
+			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json', '.staticberg/dependencies.lock.json', '.staticberg/patterns.json', '.staticberg/theme.json', '.staticberg/navigation.json' ), true ) || ( ! $entry['directory'] && str_starts_with( $name, 'public/' ) ) ) {
 				continue;
 			}
 			if ( ! $entry['directory'] && preg_match( '#^\.staticberg/(?:templates|parts)/[a-z0-9][a-z0-9_-]*\.html$#', $name ) ) {

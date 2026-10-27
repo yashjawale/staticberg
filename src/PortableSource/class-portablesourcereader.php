@@ -39,6 +39,22 @@ final class PortableSourceReader {
 		if ( null !== $customizations ) {
 			$source['themeCustomizations'] = $customizations;
 		}
+		$patterns_path = $root . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'patterns.json';
+		if ( file_exists( $patterns_path ) || is_link( $patterns_path ) ) {
+			if ( is_link( $patterns_path ) || ! is_file( $patterns_path ) || ! is_readable( $patterns_path ) ) {
+				throw new \InvalidArgumentException( '.staticberg/patterns.json must be a readable regular file without symlinks.' );
+			}
+			$patterns_json = file_get_contents( $patterns_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read local portable pattern metadata.
+			try {
+				$patterns = json_decode( (string) $patterns_json, true, 512, JSON_THROW_ON_ERROR );
+			} catch ( \JsonException $exception ) {
+				throw new \InvalidArgumentException( '.staticberg/patterns.json is not valid JSON.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve parser details internally.
+			}
+			if ( ! is_array( $patterns ) ) {
+				throw new \InvalidArgumentException( '.staticberg/patterns.json must contain a JSON object.' );
+			}
+			$source['patterns'] = ( new PortablePatternDocument() )->validate( $patterns );
+		}
 		$entities_path = $root . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'entities.json';
 		if ( file_exists( $entities_path ) || is_link( $entities_path ) ) {
 			if ( is_link( $entities_path ) || ! is_file( $entities_path ) || ! is_readable( $entities_path ) ) {
@@ -106,6 +122,10 @@ final class PortableSourceReader {
 				throw new \InvalidArgumentException( sprintf( 'Portable media file "%s" is missing or escapes public/.', $media['path'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The path is validated source metadata and diagnostic adapters escape output.
 			}
 		}
+		$pattern_ids = array();
+		foreach ( $source['patterns']['patterns'] ?? array() as $pattern ) {
+			$pattern_ids[ $pattern['id'] ] = true;
+		}
 		foreach ( array( 'logoMediaId', 'iconMediaId' ) as $field ) {
 			$identity_media_id = $source['configuration']['site'][ $field ] ?? null;
 			if ( null !== $identity_media_id && ! isset( $media_ids[ $identity_media_id ] ) ) {
@@ -123,7 +143,16 @@ final class PortableSourceReader {
 				if ( null !== $featured_media_id && ! isset( $media_ids[ $featured_media_id ] ) ) {
 					throw new \InvalidArgumentException( sprintf( 'Content "%s" references a featured media ID that is missing from entities.json.', $record['metadata']['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated source data; diagnostic adapters escape output.
 				}
+				$this->assert_pattern_references( $record['content'], $pattern_ids );
 			}
+		}
+		foreach ( array( 'templates', 'parts' ) as $collection ) {
+			foreach ( $source['themeCustomizations'][ $collection ] ?? array() as $markup ) {
+				$this->assert_pattern_references( $markup, $pattern_ids );
+			}
+		}
+		foreach ( $source['themeCustomizations']['navigation']['menus'] ?? array() as $menu ) {
+			$this->assert_pattern_references( $menu['content'], $pattern_ids );
 		}
 	}
 
@@ -137,13 +166,37 @@ final class PortableSourceReader {
 		$metadata_directory = $source_root . DIRECTORY_SEPARATOR . '.staticberg';
 		try {
 			foreach ( new \DirectoryIterator( $metadata_directory ) as $entry ) {
-				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'entities.json', 'dependencies.lock.json', 'theme.json', 'navigation.json', 'templates', 'parts' ), true ) ) {
+				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'entities.json', 'dependencies.lock.json', 'patterns.json', 'theme.json', 'navigation.json', 'templates', 'parts' ), true ) ) {
 					continue;
 				}
 				throw new \InvalidArgumentException( 'The source contains unsupported .staticberg metadata.' );
 			}
 		} catch ( \UnexpectedValueException $exception ) {
 			throw new \InvalidArgumentException( 'The .staticberg directory could not be enumerated.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve filesystem failure internally; source diagnostics escape messages at presentation boundaries.
+		}
+	}
+
+	/**
+	 * Rejects pattern references that do not resolve within patterns.json.
+	 *
+	 * @param string              $markup Portable block markup.
+	 * @param array<string, bool> $pattern_ids Known portable pattern IDs.
+	 * @throws \InvalidArgumentException When a synced pattern reference is dangling.
+	 */
+	private function assert_pattern_references( string $markup, array $pattern_ids ): void {
+		if ( preg_match_all( '/<!--\s+wp:block\s+(.*?)\s*\/?>/s', $markup, $comments ) ) {
+			foreach ( $comments[1] as $attributes_json ) {
+				$attributes = json_decode( trim( $attributes_json ), true );
+				if ( is_array( $attributes ) && isset( $attributes['ref'] ) && ! is_string( $attributes['ref'] ) ) {
+					throw new \InvalidArgumentException( 'Source core/block references must use portable pattern UUID tokens, not WordPress database IDs.' );
+				}
+			}
+		}
+		preg_match_all( '/staticberg-pattern:\/\/([0-9a-f-]{36})/i', $markup, $matches );
+		foreach ( $matches[1] as $pattern_id ) {
+			if ( ! isset( $pattern_ids[ $pattern_id ] ) ) {
+				throw new \InvalidArgumentException( 'A content record references a pattern ID missing from patterns.json.' );
+			}
 		}
 	}
 

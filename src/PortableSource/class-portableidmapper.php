@@ -77,6 +77,10 @@ final class PortableIdMapper {
 	 */
 	public function assign_newly_published( string $new_status, string $old_status, \WP_Post $post ): void {
 		$source_identity = get_option( 'staticberg_source_identity', '' );
+		if ( 'publish' === $new_status && 'publish' !== $old_status && 'wp_block' === $post->post_type && is_string( $source_identity ) && wp_is_uuid( $source_identity, 4 ) ) {
+			( new PortablePatternsSync() )->assign_new_pattern_id( (int) $post->ID );
+			return;
+		}
 		if (
 			'publish' !== $new_status ||
 			'publish' === $old_status ||

@@ -1,0 +1,139 @@
+<?php
+/**
+ * Rewrites synced-pattern references between WordPress IDs and portable UUIDs.
+ *
+ * @package Staticberg
+ */
+
+namespace Staticberg\PortableSource;
+
+/**
+ * Keeps core/block references independent of target-site database IDs.
+ */
+final class PortablePatternReferences {
+	private const PATTERN_ID_META = '_staticberg_source_pattern_id';
+
+	/**
+	 * Converts local core/block references to stable portable IDs.
+	 *
+	 * @param string $markup Gutenberg markup.
+	 * @return string Markup with portable pattern references.
+	 * @throws \InvalidArgumentException When a reference points to an unmapped pattern.
+	 */
+	public function to_portable( string $markup ): string {
+		return $this->transform(
+			$markup,
+			static function ( int|string $reference ): string {
+				if ( is_string( $reference ) && preg_match( '/^staticberg-pattern:\/\/[0-9a-f-]{36}$/i', $reference ) ) {
+					return $reference;
+				}
+				$post_id     = (int) $reference;
+				$portable_id = get_post_meta( $post_id, self::PATTERN_ID_META, true );
+				if ( ! is_string( $portable_id ) || ! wp_is_uuid( $portable_id, 4 ) ) {
+					throw new \InvalidArgumentException( 'A synced pattern reference is not mapped to a portable pattern ID.' );
+				}
+				return 'staticberg-pattern://' . $portable_id;
+			}
+		);
+	}
+
+	/**
+	 * Resolves portable references using IDs established by pattern preflight/apply.
+	 *
+	 * @param string             $markup Portable Gutenberg markup.
+	 * @param array<string, int> $post_ids Portable pattern UUID to local post ID map.
+	 * @return string Markup with target-site pattern references.
+	 * @throws \InvalidArgumentException When a portable reference cannot be resolved.
+	 */
+	public function to_wordpress( string $markup, array $post_ids ): string {
+		return $this->transform(
+			$markup,
+			static function ( int|string $reference ) use ( $post_ids ): int {
+				if ( ! is_string( $reference ) || ! preg_match( '/^staticberg-pattern:\/\/([0-9a-f-]{36})$/i', $reference, $matches ) || ! isset( $post_ids[ $matches[1] ] ) ) {
+					throw new \InvalidArgumentException( 'A portable synced-pattern reference cannot be resolved.' );
+				}
+				return $post_ids[ $matches[1] ];
+			}
+		);
+	}
+
+	/**
+	 * Rewrites portable pattern tokens in the markup fields of a theme customization plan.
+	 *
+	 * @param array<string, mixed>|null $customizations Portable customization document.
+	 * @param array<string, int>        $post_ids Pattern UUID to local post ID map.
+	 * @return array<string, mixed>|null Target-workspace customizations.
+	 */
+	public function customizations_to_wordpress( ?array $customizations, array $post_ids ): ?array {
+		if ( null === $customizations ) {
+			return null;
+		}
+		foreach ( array( 'templates', 'parts' ) as $collection ) {
+			foreach ( $customizations[ $collection ] ?? array() as $slug => $markup ) {
+				$customizations[ $collection ][ $slug ] = $this->to_wordpress( $markup, $post_ids );
+			}
+		}
+		foreach ( $customizations['navigation']['menus'] ?? array() as $index => $menu ) {
+			$customizations['navigation']['menus'][ $index ]['content'] = $this->to_wordpress( $menu['content'], $post_ids );
+		}
+		return $customizations;
+	}
+
+	/**
+	 * Converts database references to portable tokens in customization markup.
+	 *
+	 * @param array<string, mixed>|null $customizations Workspace customization document.
+	 * @return array<string, mixed>|null Source-ready customization data.
+	 */
+	public function customizations_to_portable( ?array $customizations ): ?array {
+		if ( null === $customizations ) {
+			return null;
+		}
+		foreach ( array( 'templates', 'parts' ) as $collection ) {
+			foreach ( $customizations[ $collection ] ?? array() as $slug => $markup ) {
+				$customizations[ $collection ][ $slug ] = $this->to_portable( $markup );
+			}
+		}
+		foreach ( $customizations['navigation']['menus'] ?? array() as $index => $menu ) {
+			$customizations['navigation']['menus'][ $index ]['content'] = $this->to_portable( $menu['content'] );
+		}
+		return $customizations;
+	}
+
+	/**
+	 * Transforms core/block ref attributes while preserving all other blocks.
+	 *
+	 * @param string   $markup Gutenberg markup.
+	 * @param callable $map Reference mapper.
+	 * @return string Serialized block markup.
+	 */
+	private function transform( string $markup, callable $map ): string {
+		if ( ! preg_match( '~<!--\s+wp:block(?:\s|\{|/|--)~', $markup ) ) {
+			return $markup;
+		}
+		if ( ! function_exists( 'parse_blocks' ) || ! function_exists( 'serialize_blocks' ) ) {
+			return $markup;
+		}
+		$blocks = parse_blocks( $markup );
+		$this->transform_blocks( $blocks, $map );
+		return serialize_blocks( $blocks );
+	}
+
+	/**
+	 * Recursively maps synced-pattern block IDs.
+	 *
+	 * @param array<int, array<string, mixed>> $blocks Parsed Gutenberg blocks, updated in place.
+	 * @param callable                         $map Reference mapper.
+	 */
+	private function transform_blocks( array &$blocks, callable $map ): void {
+		foreach ( $blocks as &$block ) {
+			if ( 'core/block' === ( $block['blockName'] ?? null ) && isset( $block['attrs']['ref'] ) ) {
+				$block['attrs']['ref'] = $map( $block['attrs']['ref'] );
+			}
+			if ( isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+				$this->transform_blocks( $block['innerBlocks'], $map );
+			}
+		}
+		unset( $block );
+	}
+}
