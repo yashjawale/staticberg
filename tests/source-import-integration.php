@@ -182,11 +182,12 @@ try {
 		'formatVersion' => 1,
 		'patterns'      => array(
 			array(
-				'id'         => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-				'slug'       => 'staticberg-synced-pattern',
-				'title'      => 'Staticberg Synced Pattern',
-				'syncStatus' => 'synced',
-				'content'    => '<!-- wp:paragraph --><p>Synced pattern content</p><!-- /wp:paragraph -->',
+				'id'          => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+				'slug'        => 'staticberg-synced-pattern',
+				'title'       => 'Staticberg Synced Pattern',
+				'description' => 'A reusable feature banner.',
+				'syncStatus'  => 'synced',
+				'content'     => '<!-- wp:paragraph --><p>Synced pattern content</p><!-- /wp:paragraph -->',
 			),
 			array(
 				'id'         => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
@@ -227,6 +228,7 @@ try {
 	$expected_patterns = ( new \Staticberg\PortableSource\PortablePatternDocument() )->validate( $pattern_document );
 	staticberg_source_import_test_assert( $expected_patterns === $pattern_export_snapshot['patterns'], 'Pattern import/export did not preserve the portable pattern library.' );
 	staticberg_source_import_test_assert( 'Staticberg Test Featured' === $pattern_export_snapshot['patterns']['patterns'][1]['categories'][0]['name'], 'Pattern category names and slugs were not preserved through export.' );
+	staticberg_source_import_test_assert( 'A reusable feature banner.' === $pattern_export_snapshot['patterns']['patterns'][0]['description'], 'Pattern descriptions were not preserved through export.' );
 	staticberg_source_import_test_assert( $patterns_sync->rollback( $patterns_state ), 'Portable pattern import state could not be rolled back.' );
 	staticberg_source_import_test_assert( false === get_term_by( 'slug', 'staticberg-test-featured', 'wp_pattern_category' ), 'Rollback left behind a pattern category created by the test import.' );
 	$font_directory = wp_font_dir();

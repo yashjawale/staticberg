@@ -30,7 +30,7 @@ final class PortablePatternDocument {
 		$slugs = array();
 		$items = array();
 		foreach ( $patterns as $pattern ) {
-			if ( ! is_array( $pattern ) || array_is_list( $pattern ) || array_diff( array_keys( $pattern ), array( 'id', 'slug', 'title', 'syncStatus', 'content', 'categories' ) ) ) {
+			if ( ! is_array( $pattern ) || array_is_list( $pattern ) || array_diff( array_keys( $pattern ), array( 'id', 'slug', 'title', 'description', 'syncStatus', 'content', 'categories' ) ) ) {
 				throw new \InvalidArgumentException( 'Each portable pattern must be an object with supported fields.' );
 			}
 			foreach ( array( 'id', 'slug', 'title', 'syncStatus', 'content' ) as $field ) {
@@ -57,6 +57,14 @@ final class PortablePatternDocument {
 				'syncStatus' => $pattern['syncStatus'],
 				'content'    => $pattern['content'],
 			);
+			if ( isset( $pattern['description'] ) ) {
+				if ( ! is_string( $pattern['description'] ) ) {
+					throw new \InvalidArgumentException( 'Portable pattern description must be a string.' );
+				}
+				if ( '' !== $pattern['description'] ) {
+					$items[ count( $items ) - 1 ]['description'] = $pattern['description'];
+				}
+			}
 			if ( array() !== $categories ) {
 				$items[ count( $items ) - 1 ]['categories'] = $categories;
 			}

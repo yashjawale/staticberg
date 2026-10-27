@@ -26,6 +26,7 @@
         "id": { "$ref": "#/$defs/uuid" },
         "slug": { "type": "string", "minLength": 1, "pattern": "^[^/\\\\]+$" },
         "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
         "syncStatus": { "enum": ["synced", "unsynced", "partial"] },
         "content": { "type": "string" },
         "categories": {

@@ -43,6 +43,16 @@ final class PortablePatternDocumentTest extends TestCase {
 	}
 
 	/**
+	 * Preserves optional portable pattern descriptions.
+	 */
+	public function test_preserves_pattern_description(): void {
+		$document                               = $this->document( 'synced' );
+		$document['patterns'][0]['description'] = 'A reusable feature banner.';
+		$normalized                             = ( new PortablePatternDocument() )->validate( $document );
+		self::assertSame( 'A reusable feature banner.', $normalized['patterns'][0]['description'] );
+	}
+
+	/**
 	 * Rejects invalid sync modes, duplicate identities, and dangling pattern references.
 	 *
 	 * @param array<string, mixed> $document Candidate pattern document.

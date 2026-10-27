@@ -91,6 +91,7 @@ final class PortablePatternsSync {
 			}
 			$state['backups'][ $post_id ] = array(
 				'post_content'    => get_post_field( 'post_content', $post_id ),
+				'post_excerpt'    => get_post_field( 'post_excerpt', $post_id ),
 				'post_title'      => get_post_field( 'post_title', $post_id ),
 				'post_name'       => get_post_field( 'post_name', $post_id ),
 				'post_status'     => get_post_field( 'post_status', $post_id ),
@@ -126,6 +127,7 @@ final class PortablePatternsSync {
 						'post_title'   => $pattern['title'],
 						'post_name'    => $pattern['slug'],
 						'post_content' => '',
+						'post_excerpt' => '',
 					),
 					true
 				);
@@ -159,6 +161,7 @@ final class PortablePatternsSync {
 					'ID'           => $post_id,
 					'post_content' => $content,
 					'post_title'   => $pattern['title'],
+					'post_excerpt' => $pattern['description'] ?? '',
 					'post_name'    => $pattern['slug'],
 					'post_status'  => 'publish',
 				),
@@ -195,6 +198,7 @@ final class PortablePatternsSync {
 				array(
 					'ID'           => $post_id,
 					'post_content' => $backup['post_content'],
+					'post_excerpt' => $backup['post_excerpt'],
 					'post_title'   => $backup['post_title'],
 					'post_name'    => $backup['post_name'],
 					'post_status'  => $backup['post_status'],
@@ -394,7 +398,10 @@ final class PortablePatternsSync {
 			'syncStatus' => in_array( $status, array( 'unsynced', 'partial' ), true ) ? $status : 'synced',
 			'content'    => ( new PortablePatternReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( $post->post_content ) ),
 		);
-		$terms  = wp_get_object_terms( $post->ID, 'wp_pattern_category', array( 'fields' => 'all' ) );
+		if ( '' !== $post->post_excerpt ) {
+			$record['description'] = $post->post_excerpt;
+		}
+		$terms = wp_get_object_terms( $post->ID, 'wp_pattern_category', array( 'fields' => 'all' ) );
 		if ( is_wp_error( $terms ) ) {
 			throw new \InvalidArgumentException( 'Pattern categories could not be read for portable export.' );
 		}
