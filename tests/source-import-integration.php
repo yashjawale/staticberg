@@ -29,6 +29,25 @@ function staticberg_source_import_test_assert( bool $condition, string $message 
 }
 
 /**
+ * Sorts object-like array keys recursively while preserving list order for source comparisons.
+ *
+ * @param mixed $value Snapshot value.
+ * @return mixed Canonicalized value.
+ */
+function staticberg_source_import_test_canonicalize( mixed $value ): mixed {
+	if ( ! is_array( $value ) ) {
+		return $value;
+	}
+	foreach ( $value as $key => $child ) {
+		$value[ $key ] = staticberg_source_import_test_canonicalize( $child );
+	}
+	if ( array() !== $value && array_keys( $value ) !== range( 0, count( $value ) - 1 ) ) {
+		ksort( $value );
+	}
+	return $value;
+}
+
+/**
  * Removes an integration test's isolated temporary directory tree.
  *
  * @param string $path Unique test-owned temporary directory.
@@ -124,18 +143,33 @@ $record['metadata']['featuredMediaId']          = $media_id;
 $record['content']                             .= "\n<!-- wp:image {\"url\":\"staticberg-media://" . $media_id . '"} /-->';
 $record['content']                             .= "\n<!-- wp:block {\"ref\":\"staticberg-pattern://" . $synced_pattern_id . '"} /-->';
 $source['pages']                                = array( $record );
-$importer                                       = new PortableSourceImporter();
-$imported_media_id                              = 0;
-$local_media_path                               = '';
-$original_attachment_bytes                      = '';
-$imported_page_id                               = 0;
-$new_page_id                                    = 0;
-$excluded_page_id                               = 0;
-$imported_parent_page_id                        = 0;
-$adopted_pattern_post_ids                       = array();
-$new_media_id                                   = 0;
-$temporary_root                                 = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
-$site_option_names                              = array(
+$source['posts']                                = array();
+for ( $post_index = 1; $post_index <= 13; ++$post_index ) {
+	$post_record                          = $record;
+	$post_record['metadata']['id']        = wp_generate_uuid4();
+	$post_record['metadata']['slug']      = sprintf( 'portable-roundtrip-post-%02d', $post_index );
+	$post_record['metadata']['title']     = sprintf( 'Portable round-trip post %02d', $post_index );
+	$post_record['metadata']['date']      = sprintf( '2026-09-%02dT12:00:00Z', $post_index );
+	$post_record['content']               = sprintf( '<!-- wp:paragraph --><p>Portable round-trip post %02d.</p><!-- /wp:paragraph -->', $post_index );
+	$post_record['metadata']['authorIds'] = array( $author_id );
+	unset( $post_record['metadata']['featuredMediaId'] );
+	$source['posts'][] = $post_record;
+}
+$expected_managed_content_count           = count( $source['posts'] ) + count( $source['pages'] );
+$importer                                 = new PortableSourceImporter();
+$imported_media_id                        = 0;
+$local_media_path                         = '';
+$original_attachment_bytes                = '';
+$imported_page_id                         = 0;
+$new_page_id                              = 0;
+$excluded_page_id                         = 0;
+$imported_parent_page_id                  = 0;
+$adopted_pattern_post_ids                 = array();
+$default_hello_world                      = get_page_by_path( 'hello-world', OBJECT, 'post' );
+$default_hello_world_status               = $default_hello_world instanceof WP_Post ? $default_hello_world->post_status : null;
+$new_media_id                             = 0;
+$temporary_root                           = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
+$site_option_names                        = array(
 	'blogname',
 	'WPLANG',
 	'timezone_string',
@@ -148,9 +182,10 @@ $site_option_names                              = array(
 	'site_logo',
 	'site_icon',
 );
-$original_identity_assets_baseline_exists       = false !== get_option( 'staticberg_source_identity_assets_baseline', false );
-$original_identity_assets_baseline              = get_option( 'staticberg_source_identity_assets_baseline', null );
-$test_author_user_id                            = wp_insert_user(
+$original_identity_assets_baseline_exists = false !== get_option( 'staticberg_source_identity_assets_baseline', false );
+$original_identity_assets_baseline        = get_option( 'staticberg_source_identity_assets_baseline', null );
+$original_custom_logo                     = get_theme_mod( 'custom_logo', 0 );
+$test_author_user_id                      = wp_insert_user(
 	array(
 		'user_login' => 'staticberg-author-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ),
 		'user_pass'  => wp_generate_password(),
@@ -178,6 +213,15 @@ $media_bytes = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
 file_put_contents( $media_source_root . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a test-owned local image fixture.
 
 try {
+	// A stock wp-env Hello World post is outside the imported source and breaks reconstructed permalink checks.
+	if ( $default_hello_world instanceof WP_Post ) {
+		wp_update_post(
+			array(
+				'ID'          => $default_hello_world->ID,
+				'post_status' => 'draft',
+			)
+		);
+	}
 	( new PortableAuthorMapper() )->assign( $author_id, $test_author_user_id );
 	$pattern_document = array(
 		'formatVersion' => 1,
@@ -426,7 +470,8 @@ try {
 	staticberg_source_import_test_assert( $missing_theme_rejected, 'A customization for an inactive theme was not rejected.' );
 	staticberg_source_import_test_assert( ! wp_get_theme( 'staticberg-not-installed-fixture' )->exists(), 'Import unexpectedly installed the theme declared by portable source.' );
 	$first = $importer->import( $source, $media_source_root );
-	staticberg_source_import_test_assert( 1 === $first['created'], 'The first source import did not create one page.' );
+	staticberg_source_import_test_assert( $expected_managed_content_count === $first['created'], 'The first source import did not create every portable post and page.' );
+	staticberg_source_import_test_assert( $GLOBALS['wp_rewrite']->permalink_structure === $source['configuration']['site']['settings']['permalinkStructure'], 'Importing portable permalink settings did not update the active rewrite structure.' );
 	$imported_page_id = ( new PortableIdMapper() )->find_post_id( $record_id );
 	staticberg_source_import_test_assert( 0 !== $imported_page_id, 'The imported page was not mapped to its portable ID.' );
 	$adoption_target_id = wp_insert_post(
@@ -473,7 +518,11 @@ try {
 	$adoption_source_portable_id = get_post_meta( $adoption_source_id, '_staticberg_source_pattern_id', true );
 	$adopted_source_pattern      = array_values( array_filter( $adopted_pattern_snapshot['patterns']['patterns'], static fn( array $pattern ): bool => $adoption_source_portable_id === $pattern['id'] ) );
 	staticberg_source_import_test_assert( 1 === count( $adopted_source_pattern ) && str_contains( $adopted_source_pattern[0]['content'], 'staticberg-pattern://' . get_post_meta( $adoption_target_id, '_staticberg_source_pattern_id', true ) ), 'Adopting a referenced pattern group did not rewrite the nested local database ID to a portable UUID.' );
-	$media_matches     = get_posts(
+	foreach ( $adopted_pattern_post_ids as $adoption_post_id ) {
+		wp_delete_post( $adoption_post_id, true );
+	}
+	$adopted_pattern_post_ids = array();
+	$media_matches            = get_posts(
 		array(
 			'post_type'      => 'attachment',
 			'post_status'    => 'inherit',
@@ -483,7 +532,7 @@ try {
 			'meta_value'     => $media_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Verify the portable media mapping created by this integration test.
 		)
 	);
-	$imported_media_id = (int) ( $media_matches[0] ?? 0 );
+	$imported_media_id        = (int) ( $media_matches[0] ?? 0 );
 	staticberg_source_import_test_assert( 0 < $imported_media_id, 'The portable media entity was not imported as a mapped attachment.' );
 	staticberg_source_import_test_assert( str_contains( get_post( $imported_page_id )->post_content, (string) wp_get_attachment_url( $imported_media_id ) ), 'A portable inline media token was not rewritten to the local attachment URL.' );
 	$local_media_path          = (string) get_attached_file( $imported_media_id );
@@ -576,11 +625,11 @@ try {
 	);
 	$source['configuration']['site']['title'] = 'Incoming title update';
 	$settings_update                          = $importer->import( $source, $media_source_root );
-	staticberg_source_import_test_assert( 1 === $settings_update['unchanged'], 'A settings-only source update unexpectedly changed page content.' );
+	staticberg_source_import_test_assert( $expected_managed_content_count === $settings_update['unchanged'], 'A settings-only source update unexpectedly changed content.' );
 	staticberg_source_import_test_assert( 'Incoming title update' === get_option( 'blogname' ), 'An incoming-only site title update was not applied.' );
 
 	$second = $importer->import( $source, $media_source_root );
-	staticberg_source_import_test_assert( 1 === $second['unchanged'], 'Importing an unchanged source was not idempotent.' );
+	staticberg_source_import_test_assert( $expected_managed_content_count === $second['unchanged'], 'Importing an unchanged source was not idempotent.' );
 	$reimported_media_ids = get_posts(
 		array(
 			'post_type'      => 'attachment',
@@ -593,9 +642,9 @@ try {
 	);
 	staticberg_source_import_test_assert( array( $imported_media_id ) === array_map( 'intval', $reimported_media_ids ), 'Repeated source imports duplicated the portable media attachment.' );
 	update_option( 'blogname', 'Workspace title edit' );
-	update_option( 'permalink_structure', '/%category%/%postname%/' );
+	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%category%/%postname%/' );
 	$local_settings = $importer->import( $source, $media_source_root );
-	staticberg_source_import_test_assert( 1 === $local_settings['unchanged'], 'A local-only site setting edit unexpectedly changed content.' );
+	staticberg_source_import_test_assert( $expected_managed_content_count === $local_settings['unchanged'], 'A local-only site setting edit unexpectedly changed content.' );
 	$conflicting_settings                                   = $source;
 	$conflicting_settings['configuration']['site']['title'] = 'Conflicting source title';
 	$settings_conflict_detected                             = false;
@@ -612,7 +661,7 @@ try {
 	staticberg_source_import_test_assert( 'Updated by portable source' === get_post( $imported_page_id )->post_title, 'The incoming title was not applied.' );
 	$source['entities']['categories'][0]['name'] = 'Guides from source';
 	$taxonomy_update                             = $importer->import( $source, $media_source_root );
-	staticberg_source_import_test_assert( 1 === $taxonomy_update['unchanged'], 'A taxonomy-only source update unexpectedly changed content.' );
+	staticberg_source_import_test_assert( $expected_managed_content_count === $taxonomy_update['unchanged'], 'A taxonomy-only source update unexpectedly changed content.' );
 	$category_mapping = ( new PortableTermMapper() )->find( $source['entities']['categories'][0]['id'] );
 	staticberg_source_import_test_assert(
 		null !== $category_mapping && 'Guides from source' === get_term( $category_mapping['term_id'] )->name,
@@ -754,13 +803,99 @@ try {
 		'Workspace category edit.' === $exported_source['entities']['categories'][0]['description'],
 		'An incoming taxonomy edit was not retained or a local taxonomy edit was not exported.'
 	);
+	$round_trip             = $importer->import( $exported_source, $output_tree );
+	$exported_content_count = count( $exported_source['posts'] ) + count( $exported_source['pages'] );
+	staticberg_source_import_test_assert( $exported_content_count === $round_trip['unchanged'], 'Reimporting the exported workspace snapshot changed or duplicated managed content.' );
+	$normalized_roundtrip_tree = $temporary_root . '/normalized-roundtrip';
+	( new PortableSourceExporter() )->export( $output_tree, $normalized_roundtrip_tree );
+	$normalized_roundtrip_source = ( new PortableSourceReader() )->read( $normalized_roundtrip_tree );
+	// Source readers order documents by slug; compare stable record identities rather than filesystem order.
+	foreach ( array( 'posts', 'pages' ) as $collection ) {
+		usort(
+			$exported_source[ $collection ],
+			static fn( array $left, array $right ): int => strcmp( $left['metadata']['id'], $right['metadata']['id'] )
+		);
+		usort(
+			$normalized_roundtrip_source[ $collection ],
+			static fn( array $left, array $right ): int => strcmp( $left['metadata']['id'], $right['metadata']['id'] )
+		);
+	}
+	$roundtrip_differences = array();
+	foreach ( array_unique( array_merge( array_keys( $exported_source ), array_keys( $normalized_roundtrip_source ) ) ) as $snapshot_key ) {
+		if ( ( $exported_source[ $snapshot_key ] ?? null ) !== ( $normalized_roundtrip_source[ $snapshot_key ] ?? null ) ) {
+			$roundtrip_differences[] = $snapshot_key;
+		}
+	}
+	$page_differences = array();
+	foreach ( $exported_source['pages'] as $page_index => $exported_page ) {
+		$roundtrip_page = $normalized_roundtrip_source['pages'][ $page_index ] ?? array();
+		foreach ( array_unique( array_merge( array_keys( $exported_page['metadata'] ), array_keys( $roundtrip_page['metadata'] ?? array() ) ) ) as $metadata_key ) {
+			if ( ( $exported_page['metadata'][ $metadata_key ] ?? null ) !== ( $roundtrip_page['metadata'][ $metadata_key ] ?? null ) ) {
+				$page_differences[] = sprintf( 'pages[%d].metadata.%s', $page_index, $metadata_key );
+			}
+		}
+		if ( ( $roundtrip_page['content'] ?? null ) !== $exported_page['content'] ) {
+			$page_differences[] = sprintf( 'pages[%d].content', $page_index );
+		}
+	}
+	staticberg_source_import_test_assert( staticberg_source_import_test_canonicalize( $exported_source ) === staticberg_source_import_test_canonicalize( $normalized_roundtrip_source ), 'Export, import, and re-export differed in: ' . implode( ', ', array_merge( $roundtrip_differences, $page_differences ) ) . '; exported page IDs: ' . implode( ',', array_column( array_column( $exported_source['pages'], 'metadata' ), 'id' ) ) . '; re-exported page IDs: ' . implode( ',', array_column( array_column( $normalized_roundtrip_source['pages'], 'metadata' ), 'id' ) ) );
+	flush_rewrite_rules( true );
+	// This fixture uses arbitrary bytes with a .png extension, so avoid WordPress-generated thumbnail URLs during rendering.
+	$build_page_backup     = get_post( $imported_page_id );
+	$build_new_page_backup = get_post( $new_page_id );
+	$build_featured_image  = (int) get_post_thumbnail_id( $imported_page_id );
+	$build_site_logo       = get_option( 'site_logo', 0 );
+	$build_site_icon       = get_option( 'site_icon', 0 );
+	$build_custom_logo     = get_theme_mod( 'custom_logo', 0 );
+	delete_post_thumbnail( $imported_page_id );
+	wp_update_post(
+		array(
+			'ID'           => $imported_page_id,
+			'post_content' => '<!-- wp:paragraph --><p>Portable build fixture.</p><!-- /wp:paragraph -->',
+		)
+	);
+	wp_update_post(
+		array(
+			'ID'           => $new_page_id,
+			'post_content' => '<!-- wp:paragraph --><p>Portable linked-page build fixture.</p><!-- /wp:paragraph -->',
+		)
+	);
+	set_theme_mod( 'custom_logo', 0 );
+	update_option( 'site_icon', 0 );
+	$build_output = $temporary_root . '/reconstructed-build';
+	$build_result = \Staticberg\Build\BuildService::get_instance()->build( 'https://staticberg.example.test/portable-roundtrip/', $build_output, 'http://wordpress/' );
+	foreach ( $build_result['routes'] as $route_path ) {
+		staticberg_source_import_test_assert( is_file( $build_output . '/' . $route_path ), 'A reconstructed-site build route was not written: ' . $route_path );
+	}
+	$guides_term = get_term_by( 'slug', 'guides', 'category' );
+	staticberg_source_import_test_assert( $guides_term instanceof WP_Term, 'The round-trip source category was not available for archive route validation.' );
+	$guides_archive_path = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $guides_term ) ) )[0]['path'];
+	$guides_route_prefix = substr( $guides_archive_path, 0, -strlen( 'index.html' ) );
+	staticberg_source_import_test_assert( in_array( $guides_route_prefix . 'page/2/index.html', $build_result['routes'], true ), 'The reconstructed category archive did not preserve its pagination route.' );
+	staticberg_source_import_test_assert( in_array( 'feed.xml', $build_result['routes'], true ) && in_array( 'wp-sitemap.xml', $build_result['routes'], true ), 'The reconstructed build omitted supported feed or sitemap routes.' );
+	foreach ( array( $build_page_backup, $build_new_page_backup ) as $post_backup ) {
+		if ( $post_backup instanceof WP_Post ) {
+			wp_update_post(
+				array(
+					'ID'                => $post_backup->ID,
+					'post_content'      => $post_backup->post_content,
+					'post_modified'     => $post_backup->post_modified,
+					'post_modified_gmt' => $post_backup->post_modified_gmt,
+				)
+			);
+		}
+	}
+	if ( 0 < $build_featured_image ) {
+		set_post_thumbnail( $imported_page_id, $build_featured_image );
+	}
+	update_option( 'site_logo', $build_site_logo );
+	update_option( 'site_icon', $build_site_icon );
+	set_theme_mod( 'custom_logo', $build_custom_logo );
 	( new PortableIdMapper() )->set_export_excluded( $excluded_page_id, false );
 	$included_tree = $temporary_root . '/included-export';
-	( new PortableSourceExporter() )->export( $source_checkout, $included_tree );
+	( new PortableSourceExporter() )->export( $output_tree, $included_tree );
 	$included_source = ( new PortableSourceReader() )->read( $included_tree );
 	staticberg_source_import_test_assert( 3 === count( $included_source['pages'] ), 'Removing an explicit exclusion did not include the adopted page on the next export.' );
-	$round_trip = $importer->import( $exported_source, $output_tree );
-	staticberg_source_import_test_assert( 2 === $round_trip['unchanged'], 'Reimporting the exported workspace snapshot changed or duplicated managed content.' );
 	$removed_record_id                   = wp_generate_uuid4();
 	$expanded_source                     = $exported_source;
 	$removed_record                      = $exported_source['pages'][0];
@@ -814,6 +949,14 @@ try {
 	staticberg_source_import_test_assert( ( new PortablePatternReferences() )->to_portable( ( new PortableMediaReferences() )->to_portable( get_post( $imported_page_id )->post_content ) ) === $source['pages'][0]['content'], 'The explicit replacement did not replace the local block markup.' );
 	WP_CLI::success( 'Portable source import integration checks passed.' );
 } finally {
+	if ( $default_hello_world instanceof WP_Post && is_string( $default_hello_world_status ) ) {
+		wp_update_post(
+			array(
+				'ID'          => $default_hello_world->ID,
+				'post_status' => $default_hello_world_status,
+			)
+		);
+	}
 	foreach ( $adopted_pattern_post_ids as $adoption_post_id ) {
 		wp_delete_post( $adoption_post_id, true );
 	}
@@ -901,5 +1044,7 @@ try {
 			delete_option( $option_name );
 		}
 	}
+	set_theme_mod( 'custom_logo', $original_custom_logo );
+	$GLOBALS['wp_rewrite']->set_permalink_structure( (string) get_option( 'permalink_structure', '' ) );
 	staticberg_source_import_test_remove_tree( $temporary_root );
 }

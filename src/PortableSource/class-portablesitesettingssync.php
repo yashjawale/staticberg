@@ -103,7 +103,12 @@ final class PortableSiteSettingsSync {
 		}
 		if ( 'apply' === $plan['action'] ) {
 			foreach ( $this->option_values( $plan['values'] ) as $name => $value ) {
-				update_option( $name, $value );
+				if ( 'permalink_structure' === $name && isset( $GLOBALS['wp_rewrite'] ) && $GLOBALS['wp_rewrite'] instanceof \WP_Rewrite ) {
+					// Keep the current request's rewrite object in sync as well as the option used on later requests.
+					$GLOBALS['wp_rewrite']->set_permalink_structure( (string) $value );
+				} else {
+					update_option( $name, $value );
+				}
 			}
 			if ( $this->current_values( array_keys( $plan['values'] ) ) !== $plan['values'] ) {
 				throw new \RuntimeException( 'A portable site setting could not be saved.' );
@@ -124,7 +129,11 @@ final class PortableSiteSettingsSync {
 	public function rollback( array $backup ): bool {
 		$success = true;
 		foreach ( $backup['options'] as $name => $value ) {
-			update_option( $name, $value );
+			if ( 'permalink_structure' === $name && isset( $GLOBALS['wp_rewrite'] ) && $GLOBALS['wp_rewrite'] instanceof \WP_Rewrite ) {
+				$GLOBALS['wp_rewrite']->set_permalink_structure( (string) $value );
+			} else {
+				update_option( $name, $value );
+			}
 			$actual = 'WPLANG' === $name && '' === $value ? '' : ( 'WPLANG' === $name ? get_locale() : get_option( $name ) );
 			if ( $actual !== $value ) {
 				$success = false;
