@@ -20,7 +20,7 @@ final class PortableSiteUrlReferences {
 	public function to_portable( string $content ): string {
 		$origins = array_unique( array_filter( array( home_url( '/' ), site_url( '/' ) ) ) );
 		return (string) preg_replace_callback(
-			'~https?://[^\s"\'<>]+~i',
+			'~(?:(?:https?:)?//)[^\s"\'<>]+~i',
 			static function ( array $matched ) use ( $origins ): string {
 				$url = $matched[0];
 				foreach ( $origins as $origin ) {
@@ -45,12 +45,12 @@ final class PortableSiteUrlReferences {
 	private static function relative_to_origin( string $url, string $origin ): ?string {
 		$target = wp_parse_url( $url );
 		$root   = wp_parse_url( $origin );
-		if ( ! is_array( $target ) || ! is_array( $root ) || strtolower( (string) ( $target['host'] ?? '' ) ) !== strtolower( (string) ( $root['host'] ?? '' ) ) || (int) ( $target['port'] ?? 0 ) !== (int) ( $root['port'] ?? 0 ) ) {
+		if ( ! is_array( $target ) || ! is_array( $root ) || ! self::hosts_match( (string) ( $target['host'] ?? '' ), (string) ( $root['host'] ?? '' ) ) || (int) ( $target['port'] ?? 0 ) !== (int) ( $root['port'] ?? 0 ) ) {
 			return null;
 		}
 		$root_path = rtrim( (string) ( $root['path'] ?? '' ), '/' );
 		$path      = (string) ( $target['path'] ?? '/' );
-		if ( '' !== $root_path && substr( $path, 0, strlen( $root_path ) ) !== $root_path && ! str_starts_with( $path, $root_path . '/' ) ) {
+		if ( '' !== $root_path && $path !== $root_path && ! str_starts_with( $path, $root_path . '/' ) ) {
 			return null;
 		}
 		$path = '' === $root_path ? $path : substr( $path, strlen( $root_path ) );
@@ -58,5 +58,20 @@ final class PortableSiteUrlReferences {
 			$path = '/';
 		}
 		return $path . ( isset( $target['query'] ) ? '?' . $target['query'] : '' ) . ( isset( $target['fragment'] ) ? '#' . $target['fragment'] : '' );
+	}
+
+	/**
+	 * Accepts exact hosts and their www/non-www aliases without matching suffix lookalikes.
+	 *
+	 * @param string $target_host Candidate URL host.
+	 * @param string $root_host WordPress home/site host.
+	 * @return bool Whether these represent the same host.
+	 */
+	private static function hosts_match( string $target_host, string $root_host ): bool {
+		$target_host = strtolower( $target_host );
+		$root_host   = strtolower( $root_host );
+		$target_base = str_starts_with( $target_host, 'www.' ) ? substr( $target_host, 4 ) : $target_host;
+		$root_base   = str_starts_with( $root_host, 'www.' ) ? substr( $root_host, 4 ) : $root_host;
+		return '' !== $target_base && $target_base === $root_base;
 	}
 }

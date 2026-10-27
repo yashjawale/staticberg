@@ -64,7 +64,9 @@ final class PortableSourceExporter {
 				if ( ! is_string( $portable_id ) || '' === $portable_id ) {
 					continue; // Existing content is included only after explicit adoption.
 				}
-				( new PortableIdMapper() )->find_post_id( $portable_id );
+				if ( ( new PortableIdMapper() )->find_post_id( $portable_id ) !== (int) $post->ID ) {
+					throw new \InvalidArgumentException( 'A linked content UUID does not map back to the exporting WordPress record.' );
+				}
 				$this->include_assigned_terms( $post, $source );
 				$this->include_referenced_media( $post, $source, $referenced_media_overrides );
 				$source_record = $source_index[ $post_type ][ $portable_id ] ?? null;
@@ -141,6 +143,11 @@ final class PortableSourceExporter {
 				$this->include_referenced_media( $pattern, $source, $overrides );
 			}
 		}
+		$media_references = new PortableMediaReferences();
+		foreach ( $source['patterns']['patterns'] as &$pattern_record ) {
+			$pattern_record['content'] = $media_references->to_portable( $pattern_record['content'] );
+		}
+		unset( $pattern_record );
 	}
 
 	/**
@@ -177,27 +184,11 @@ final class PortableSourceExporter {
 	 * @throws \RuntimeException When media identity or baseline metadata cannot be saved.
 	 */
 	private function include_referenced_media( \WP_Post $post, array &$source, array &$overrides ): void {
-		$attachment_ids = get_posts(
-			array(
-				'post_type'              => 'attachment',
-				'post_status'            => 'inherit',
-				'posts_per_page'         => -1,
-				'fields'                 => 'ids',
-				'update_post_meta_cache' => true,
-				'no_found_rows'          => true,
-			)
-		);
-		$referenced     = array();
-		$markup         = $post->post_content;
-		$thumbnail      = (int) get_post_thumbnail_id( $post->ID );
+		$referenced = array_fill_keys( ( new PortableMediaReferences() )->referenced_attachment_ids( $post->post_content ), true );
+		$markup     = $post->post_content;
+		$thumbnail  = (int) get_post_thumbnail_id( $post->ID );
 		if ( 0 < $thumbnail ) {
 			$referenced[ $thumbnail ] = true;
-		}
-		$media_references = new PortableMediaReferences();
-		foreach ( $attachment_ids as $attachment_id ) {
-			if ( $media_references->references_attachment( $markup, (int) $attachment_id ) ) {
-				$referenced[ (int) $attachment_id ] = true;
-			}
 		}
 		foreach ( array_keys( $referenced ) as $attachment_id ) {
 			$file = get_attached_file( $attachment_id );

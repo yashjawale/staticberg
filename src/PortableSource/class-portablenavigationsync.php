@@ -46,7 +46,7 @@ final class PortableNavigationSync {
 			}
 			$baseline = 0 < $post_id ? get_post_meta( $post_id, self::BASELINE_META, true ) : null;
 			$current  = $post instanceof \WP_Post ? $this->hash_data( $post->post_name, $post->post_title, $this->to_portable_content( $post->post_content ) ) : $this->hash_data( '', '', '' );
-			$incoming = $this->hash_data( $menu['slug'], $menu['title'], $menu['content'] );
+			$incoming = $this->hash_data( $menu['slug'], $menu['title'], $this->to_portable_content( $menu['content'] ) );
 			$action   = $this->compare( $baseline, $current, $incoming );
 			$plan[]   = array(
 				'action'   => $action,
@@ -224,7 +224,7 @@ final class PortableNavigationSync {
 			$baseline    = get_post_meta( $post->ID, self::BASELINE_META, true );
 			$source_menu = $navigation['menus'][ $index ];
 			$local_hash  = $this->hash_data( $local['slug'], $local['title'], $local['content'] );
-			$source_hash = $this->hash_data( $source_menu['slug'], $source_menu['title'], $source_menu['content'] );
+			$source_hash = $this->hash_data( $source_menu['slug'], $source_menu['title'], $this->to_portable_content( $source_menu['content'] ) );
 			if ( ! is_string( $baseline ) || '' === $baseline ) {
 				if ( hash_equals( $local_hash, $source_hash ) ) {
 					continue;

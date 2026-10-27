@@ -105,7 +105,7 @@ final class PortableEntityDocument {
 				throw new \InvalidArgumentException( 'Portable media IDs must be UUID version 4 values.' );
 			}
 			$this->assert_public_path( $record['path'] );
-			$path_key = strtolower( $record['path'] );
+			$path_key = $this->normalized_path_key( $record['path'] );
 			if ( isset( $ids[ $record['id'] ] ) || isset( $media_paths[ $path_key ] ) ) {
 				throw new \InvalidArgumentException( 'Portable entity IDs and media paths must be unique.' );
 			}
@@ -142,7 +142,7 @@ final class PortableEntityDocument {
 	 * @throws \InvalidArgumentException When path components are unsafe.
 	 */
 	private function assert_public_path( string $path ): void {
-		if ( str_starts_with( $path, '/' ) || str_contains( $path, '\\' ) || preg_match( '#[^A-Za-z0-9._/-]#', $path ) ) {
+		if ( str_starts_with( $path, '/' ) || 1 !== preg_match( '//u', $path ) || preg_match( '#[\\\\:*?"<>|\x00-\x1F\x7F]#u', $path ) ) {
 			throw new \InvalidArgumentException( 'Portable media paths must be safe relative paths beneath public/.' );
 		}
 		foreach ( explode( '/', $path ) as $segment ) {
@@ -150,6 +150,22 @@ final class PortableEntityDocument {
 				throw new \InvalidArgumentException( 'Portable media paths cannot contain empty or traversal segments.' );
 			}
 		}
+	}
+
+	/**
+	 * Builds a Unicode-aware collision key while leaving the serialized source path unchanged.
+	 *
+	 * @param string $path Portable public-relative path.
+	 * @return string Normalized path key.
+	 */
+	private function normalized_path_key( string $path ): string {
+		if ( class_exists( '\\Normalizer' ) ) {
+			$normalized = \Normalizer::normalize( $path, \Normalizer::FORM_C );
+			if ( is_string( $normalized ) ) {
+				$path = $normalized;
+			}
+		}
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $path, 'UTF-8' ) : strtolower( $path );
 	}
 
 	/**

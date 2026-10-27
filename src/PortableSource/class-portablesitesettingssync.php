@@ -248,7 +248,7 @@ final class PortableSiteSettingsSync {
 					break;
 				case 'language':
 					$language         = (string) get_option( 'WPLANG', '' );
-					$values[ $field ] = '' !== $language ? $language : (string) get_locale();
+					$values[ $field ] = '' !== $language ? $language : $this->default_language();
 					break;
 				case 'timezone':
 					$values[ $field ] = (string) get_option( 'timezone_string', '' );
@@ -274,6 +274,17 @@ final class PortableSiteSettingsSync {
 			}
 		}
 		return $values;
+	}
+
+	/** Returns WordPress's configured default locale without trusting the request-cached get_locale() value. */
+	private function default_language(): string {
+		if ( defined( 'WPLANG' ) && is_string( WPLANG ) && '' !== WPLANG ) {
+			return WPLANG;
+		}
+		if ( isset( $GLOBALS['wp_local_package'] ) && is_string( $GLOBALS['wp_local_package'] ) && '' !== $GLOBALS['wp_local_package'] ) {
+			return $GLOBALS['wp_local_package'];
+		}
+		return is_multisite() ? (string) get_site_option( 'WPLANG', 'en_US' ) : 'en_US';
 	}
 
 	/**

@@ -251,7 +251,7 @@ try {
 		$empty_archive_renders = '2' !== $exception->get_error_code();
 	}
 	staticberg_export_test_assert( $empty_archive_renders, 'WordPress did not render the empty category archive successfully.' );
-	$taxonomy_registration  = register_taxonomy(
+	$taxonomy_registration = register_taxonomy(
 		$test_taxonomy_name,
 		array( 'post' ),
 		array(
@@ -262,6 +262,7 @@ try {
 			),
 		)
 	);
+	flush_rewrite_rules( true );
 	$post_type_registration = register_post_type(
 		$test_post_type_name,
 		array(
@@ -749,6 +750,7 @@ try {
 	if ( isset( $wp_rewrite ) && $wp_rewrite instanceof WP_Rewrite ) {
 		$wp_rewrite->set_permalink_structure( $original_permalink_structure );
 	}
+	flush_rewrite_rules( true );
 	foreach ( $output_dirs as $output_dir ) {
 		staticberg_export_test_remove_tree( $output_dir );
 	}

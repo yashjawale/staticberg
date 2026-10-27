@@ -12,6 +12,12 @@ namespace Staticberg\PortableSource;
  */
 final class PortableMediaReferences {
 	private const TOKEN_PATTERN = '#staticberg-media://([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})#i';
+	/**
+	 * Cached fallback mapping for generated image-size URLs.
+	 *
+	 * @var array<string, int>|null
+	 */
+	private static ?array $attachment_url_map = null;
 
 	/**
 	 * Verifies every inline source token resolves to a declared media entity.
@@ -99,6 +105,63 @@ final class PortableMediaReferences {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Finds attachment IDs whose known URLs occur in markup without comparing every upload to every record.
+	 *
+	 * @param string $content Markup, CSS, or serialized block data.
+	 * @return list<int> Referenced WordPress attachment IDs.
+	 */
+	public function referenced_attachment_ids( string $content ): array {
+		$markup = str_replace( '\\/', '/', $content );
+		preg_match_all( "~(?:(?:https?:)?//)[^\\s\"'<>),;]+~i", $markup, $matches );
+		$referenced = array();
+		$unresolved = array();
+		foreach ( $matches[0] as $url ) {
+			$attachment_id = attachment_url_to_postid( $url );
+			if ( 0 === $attachment_id && preg_match( '~-\\d+x\\d+(?=\\.[^.]+$)~', $url ) ) {
+				$attachment_id = attachment_url_to_postid( (string) preg_replace( '~-\\d+x\\d+(?=\\.[^.]+$)~', '', $url ) );
+			}
+			if ( 0 < $attachment_id ) {
+				$referenced[ $attachment_id ] = true;
+			} elseif ( str_starts_with( $url, trailingslashit( wp_upload_dir()['baseurl'] ) ) ) {
+				$unresolved[] = $url;
+			}
+		}
+		if ( array() !== $unresolved ) {
+			$this->build_attachment_url_map();
+			foreach ( $unresolved as $url ) {
+				if ( isset( self::$attachment_url_map[ $url ] ) ) {
+					$referenced[ self::$attachment_url_map[ $url ] ] = true;
+				}
+			}
+		}
+		return array_map( 'intval', array_keys( $referenced ) );
+	}
+
+	/** Builds the expensive generated-size URL fallback only for unresolved local upload URLs. */
+	private function build_attachment_url_map(): void {
+		if ( null !== self::$attachment_url_map ) {
+			return;
+		}
+		self::$attachment_url_map = array();
+		$attachments              = get_posts(
+			array(
+				'post_type'              => 'attachment',
+				'post_status'            => 'inherit',
+				'posts_per_page'         => -1,
+				'fields'                 => 'ids',
+				'update_post_meta_cache' => true,
+				'update_post_term_cache' => false,
+				'no_found_rows'          => true,
+			)
+		);
+		foreach ( $attachments as $attachment_id ) {
+			foreach ( $this->attachment_urls( (int) $attachment_id ) as $url ) {
+				self::$attachment_url_map[ $url ] = (int) $attachment_id;
+			}
+		}
 	}
 
 	/**

@@ -76,6 +76,27 @@ final class PortableEntityDocumentTest extends TestCase {
 		$this->assertSame( 'Alpha', $document->validate( json_decode( $encoded, true, 512, JSON_THROW_ON_ERROR ) )['tags'][0]['name'] );
 	}
 
+	/** Accepts distinct non-ASCII media paths without ASCII-only case folding them into collisions. */
+	public function test_accepts_distinct_unicode_media_paths(): void {
+		$entities = array(
+			'formatVersion' => 1,
+			'media'         => array(
+				array(
+					'id'   => '11111111-1111-4111-8111-111111111111',
+					'path' => 'images/東京.png',
+				),
+				array(
+					'id'   => '22222222-2222-4222-8222-222222222222',
+					'path' => 'images/京都.png',
+				),
+			),
+		);
+
+		$validated = ( new PortableEntityDocument() )->validate( $entities );
+		$this->assertCount( 2, $validated['media'] );
+		$this->assertContains( 'images/東京.png', array_column( $validated['media'], 'path' ) );
+	}
+
 	/**
 	 * Rejects unsafe public paths and duplicate media file references.
 	 *
