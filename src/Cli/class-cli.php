@@ -20,6 +20,7 @@ use Staticberg\PortableSource\PortableSourceArchive;
 use Staticberg\PortableSource\PortableSourceExporter;
 use Staticberg\PortableSource\PortableSourceImporter;
 use Staticberg\PortableSource\PortableSourceReader;
+use Staticberg\PortableSource\PortableSourceStorage;
 
 use Staticberg\Traits\Singleton;
 
@@ -236,8 +237,8 @@ final class CLI {
 	 *
 	 * ## OPTIONS
 	 *
-	 * --source=<path>
-	 * : Portable source directory or ZIP archive.
+	 * [--source=<path>]
+	 * : Portable source directory or ZIP archive. Defaults to the retained private snapshot.
 	 *
 	 * [--replace]
 	 * : Explicitly replace locally edited records that are already mapped to source IDs.
@@ -245,17 +246,17 @@ final class CLI {
 	 * ## EXAMPLES
 	 *
 	 *     wp staticberg source import --source=/path/to/source.zip
+	 *     wp staticberg source import
 	 *     wp staticberg source import --source=/path/to/source.zip --replace --yes
 	 *
 	 * @param string[]              $args Positional arguments (unused).
 	 * @param array<string, string> $assoc_args Named command arguments.
+	 * @throws \InvalidArgumentException When no source snapshot exists or source validation fails.
 	 * @throws \RuntimeException When a filesystem or WordPress source operation fails.
 	 */
 	public function import_source( array $args, array $assoc_args ): void {
-		$source_path = $assoc_args['source'] ?? '';
-		if ( '' === $source_path ) {
-			\WP_CLI::error( __( 'The --source path is required.', 'staticberg' ) );
-		}
+		$source_path       = $assoc_args['source'] ?? '';
+		$explicit_source   = '' !== $source_path;
 		$replace_conflicts = isset( $assoc_args['replace'] );
 		if ( $replace_conflicts ) {
 			\WP_CLI::confirm( __( 'This replaces locally edited content only where a stable portable ID is already mapped. Unrelated content is never replaced. Continue?', 'staticberg' ), $assoc_args );
@@ -263,6 +264,13 @@ final class CLI {
 
 		$temporary_root = '';
 		try {
+			$storage = new PortableSourceStorage();
+			if ( ! $explicit_source ) {
+				$source_path = $storage->active_directory();
+				if ( ! is_dir( $source_path ) ) {
+					throw new \InvalidArgumentException( 'No retained portable source exists; pass --source=<path> to import one.' );
+				}
+			}
 			if ( is_file( $source_path ) && 'zip' === strtolower( pathinfo( $source_path, PATHINFO_EXTENSION ) ) ) {
 				$temporary_root = trailingslashit( sys_get_temp_dir() ) . 'staticberg-import-' . wp_generate_uuid4();
 				if ( ! wp_mkdir_p( $temporary_root ) ) {
@@ -275,6 +283,7 @@ final class CLI {
 
 			$source = ( new PortableSourceReader() )->read( $source_path );
 			$result = ( new PortableSourceImporter() )->import( $source, $source_path, $replace_conflicts );
+			$storage->store( $source_path );
 		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
 			\WP_CLI::error(
 				sprintf(
@@ -306,8 +315,8 @@ final class CLI {
 	 *
 	 * ## OPTIONS
 	 *
-	 * --source=<directory>
-	 * : Existing linked portable source checkout.
+	 * [--source=<directory>]
+	 * : Existing linked portable source checkout. Defaults to the retained private snapshot.
 	 *
 	 * --output=<path>
 	 * : New directory or .zip archive to create with the updated portable source tree.
@@ -315,20 +324,28 @@ final class CLI {
 	 * ## EXAMPLES
 	 *
 	 *     wp staticberg source export --source=./site --output=./site-export
+	 *     wp staticberg source export --output=./site-export.zip
 	 *
 	 * @param string[]              $args Positional arguments (unused).
 	 * @param array<string, string> $assoc_args Named command arguments.
+	 * @throws \InvalidArgumentException When no source snapshot exists or source validation fails.
 	 * @throws \RuntimeException When export output cannot be written.
 	 */
 	public function export_source( array $args, array $assoc_args ): void {
 		$source_path = $assoc_args['source'] ?? '';
 		$output_path = $assoc_args['output'] ?? '';
-		if ( '' === $source_path || '' === $output_path ) {
-			\WP_CLI::error( __( 'Both --source and --output are required.', 'staticberg' ) );
+		if ( '' === $output_path ) {
+			\WP_CLI::error( __( 'The --output path is required.', 'staticberg' ) );
 		}
 
 		$temporary_root = '';
 		try {
+			if ( '' === $source_path ) {
+				$source_path = ( new PortableSourceStorage() )->active_directory();
+				if ( ! is_dir( $source_path ) ) {
+					throw new \InvalidArgumentException( 'No retained portable source exists; pass --source=<directory> to export a different source.' );
+				}
+			}
 			if ( 'zip' === strtolower( pathinfo( $output_path, PATHINFO_EXTENSION ) ) ) {
 				$temporary_root = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-' . wp_generate_uuid4();
 				if ( ! wp_mkdir_p( $temporary_root ) ) {

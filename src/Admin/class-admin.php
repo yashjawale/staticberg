@@ -14,6 +14,7 @@ use Staticberg\PortableSource\PortableSourceArchive;
 use Staticberg\PortableSource\PortableSourceExporter;
 use Staticberg\PortableSource\PortableSourceImporter;
 use Staticberg\PortableSource\PortableSourceReader;
+use Staticberg\PortableSource\PortableSourceStorage;
 use Staticberg\PortableSource\PortableSourceWriter;
 
 use Staticberg\Traits\Singleton;
@@ -123,7 +124,12 @@ final class Admin {
 		if ( ! is_string( $file['tmp_name'] ?? null ) || ! is_uploaded_file( $file['tmp_name'] ) || 'zip' !== strtolower( pathinfo( sanitize_file_name( (string) ( $file['name'] ?? '' ) ), PATHINFO_EXTENSION ) ) ) {
 			$this->source_action_error( 'invalid_archive' );
 		}
-		$root = $this->private_source_root();
+		$storage = new PortableSourceStorage();
+		try {
+			$root = $storage->root();
+		} catch ( \Throwable $exception ) {
+			$this->source_action_error( 'storage' );
+		}
 		$temp = $root . DIRECTORY_SEPARATOR . 'incoming-' . wp_generate_uuid4();
 		try {
 			if ( ! wp_mkdir_p( $temp ) ) {
@@ -133,25 +139,7 @@ final class Admin {
 			( new PortableSourceArchive() )->extract( $file['tmp_name'], $extracted );
 			$source = ( new PortableSourceReader() )->read( $extracted );
 			( new PortableSourceImporter() )->import( $source, $extracted );
-			$active = $root . DIRECTORY_SEPARATOR . 'active';
-			$next   = $root . DIRECTORY_SEPARATOR . 'snapshot-' . wp_generate_uuid4();
-			if ( ! rename( $extracted, $next ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Atomically promote this request's already-validated private snapshot.
-				throw new \RuntimeException( 'The imported source snapshot could not be retained.' );
-			}
-			$previous = $root . DIRECTORY_SEPARATOR . 'previous-' . wp_generate_uuid4();
-			if ( is_dir( $active ) && ! rename( $active, $previous ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Rotate the retained snapshot on the same private filesystem.
-				$this->remove_tree( $next );
-				throw new \RuntimeException( 'The previous source snapshot could not be rotated.' );
-			}
-			if ( ! rename( $next, $active ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Atomically activate the validated snapshot on the same private filesystem.
-				if ( is_dir( $previous ) ) {
-					rename( $previous, $active ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Restore the prior snapshot if activation fails.
-				}
-				throw new \RuntimeException( 'The imported source snapshot could not be activated.' );
-			}
-			if ( is_dir( $previous ) ) {
-				$this->remove_tree( $previous );
-			}
+			$storage->store( $extracted );
 		} catch ( \Throwable $exception ) {
 			$this->remove_tree( $temp );
 			$this->source_action_error( 'import_failed' );
@@ -168,14 +156,19 @@ final class Admin {
 	 */
 	public function download_source(): void {
 		$this->authorize_source_action();
-		$root = $this->private_source_root();
+		$storage = new PortableSourceStorage();
+		try {
+			$root = $storage->root();
+		} catch ( \Throwable $exception ) {
+			$this->source_action_error( 'storage' );
+		}
 		$temp = $root . DIRECTORY_SEPARATOR . 'export-' . wp_generate_uuid4();
 		try {
 			if ( ! wp_mkdir_p( $temp ) ) {
 				throw new \RuntimeException( 'Private source staging could not be created.' );
 			}
 			$source_id = get_option( 'staticberg_source_identity', '' );
-			$active    = $root . DIRECTORY_SEPARATOR . 'active';
+			$active    = $storage->active_directory();
 			$bootstrap = false;
 			if ( is_string( $source_id ) && wp_is_uuid( $source_id, 4 ) ) {
 				if ( ! is_dir( $active ) || ( new PortableSourceReader() )->read( $active )['configuration']['site']['id'] !== $source_id ) {
@@ -311,28 +304,6 @@ final class Admin {
 	}
 
 	/** Returns a private source directory outside the WordPress document root. */
-	private function private_source_root(): string {
-		$base = defined( 'STATICBERG_PRIVATE_DIR' )
-			? (string) STATICBERG_PRIVATE_DIR
-			: dirname( untrailingslashit( ABSPATH ) ) . DIRECTORY_SEPARATOR . 'staticberg-private';
-		$root = $base . DIRECTORY_SEPARATOR . 'sources' . DIRECTORY_SEPARATOR . substr( hash( 'sha256', untrailingslashit( ABSPATH ) ), 0, 20 );
-		if ( ! is_dir( $root ) && ! wp_mkdir_p( $root ) ) {
-			$this->source_action_error( 'storage' );
-		}
-		$document_root = realpath( ABSPATH );
-		$storage_root  = realpath( $root );
-		if ( false === $document_root || false === $storage_root || str_starts_with( $storage_root . DIRECTORY_SEPARATOR, rtrim( $document_root, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR ) ) {
-			$this->source_action_error( 'storage' );
-		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Verify this private snapshot directory is writable before use.
-		if ( is_link( $root ) || ! is_dir( $root ) || ! is_writable( $root ) ) {
-			$this->source_action_error( 'storage' );
-		}
-		// Restrict traversal of retained source content to the WordPress server account.
-		chmod( $root, 0700 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Harden the private source directory outside the document root.
-		return $root;
-	}
-
 	/**
 	 * Redirects source actions with a translated, allowlisted error code.
 	 *
