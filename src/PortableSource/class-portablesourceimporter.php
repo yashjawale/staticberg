@@ -97,7 +97,7 @@ final class PortableSourceImporter {
 				$post_id       = $mapper->find_post_id( $id );
 				$baseline      = '';
 				$data          = $this->wordpress_data( $metadata, $record['content'] );
-				$incoming_hash = $this->content_hash( $data, $term_ids );
+				$incoming_hash = PortableContentMapper::content_hash( $data, $term_ids );
 				if ( 0 === $post_id ) {
 					$this->assert_slug_available( $post_type, $metadata['slug'] );
 					$action = 'create';
@@ -108,7 +108,7 @@ final class PortableSourceImporter {
 					}
 					$baseline      = get_post_meta( $post_id, self::BASELINE_META, true );
 					$current_terms = ( new PortableTermMapper() )->portable_ids_for_post( $post_id );
-					$current_hash  = $this->content_hash( $this->post_data( $post ), $current_terms );
+					$current_hash  = PortableContentMapper::content_hash( $this->post_data( $post ), $current_terms );
 					if ( ! is_string( $baseline ) || '' === $baseline ) {
 						if ( hash_equals( $current_hash, $incoming_hash ) ) {
 							$action = 'converged';
@@ -219,7 +219,7 @@ final class PortableSourceImporter {
 					( new PortableIdMapper() )->assign( (int) $post_id, $item['id'] );
 					( new PortableTermMapper() )->set_post_terms( (int) $post_id, $item['term_ids'], $taxonomy_state['term_map'] );
 					$this->set_featured_media( (int) $post_id, $item['featured_media_id'], $media_state['mappings'] );
-					$baseline = $this->content_hash( $item['data'], $item['term_ids'] );
+					$baseline = PortableContentMapper::content_hash( $item['data'], $item['term_ids'] );
 					update_post_meta( (int) $post_id, self::BASELINE_META, $baseline );
 					if ( get_post_meta( (int) $post_id, self::BASELINE_META, true ) !== $baseline ) {
 						throw new \RuntimeException( 'The portable content import baseline could not be saved.' );
@@ -243,7 +243,7 @@ final class PortableSourceImporter {
 				}
 				( new PortableTermMapper() )->set_post_terms( $item['post_id'], $item['term_ids'], $taxonomy_state['term_map'] );
 				$this->set_featured_media( $item['post_id'], $item['featured_media_id'], $media_state['mappings'] );
-				$new_baseline = $this->content_hash( $item['data'], $item['term_ids'] );
+				$new_baseline = PortableContentMapper::content_hash( $item['data'], $item['term_ids'] );
 				update_post_meta( $item['post_id'], self::BASELINE_META, $new_baseline );
 				if ( get_post_meta( $item['post_id'], self::BASELINE_META, true ) !== $new_baseline ) {
 					throw new \RuntimeException( 'The portable content import baseline could not be updated.' );
@@ -386,7 +386,7 @@ final class PortableSourceImporter {
 			}
 			$baseline      = get_post_meta( $post_id, self::BASELINE_META, true );
 			$current_terms = ( new PortableTermMapper() )->portable_ids_for_post( $post_id );
-			$current_hash  = $this->content_hash( $this->post_data( $post ), $current_terms );
+			$current_hash  = PortableContentMapper::content_hash( $this->post_data( $post ), $current_terms );
 			if ( ! is_string( $baseline ) || '' === $baseline || ! hash_equals( $baseline, $current_hash ) ) {
 				throw new \InvalidArgumentException( sprintf( 'Managed content "%s" has local edits; refusing explicit removal.', $post->post_name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Validated WordPress slug is diagnostic context and CLI output escapes it.
 			}
@@ -609,8 +609,8 @@ final class PortableSourceImporter {
 			'post_status'       => $post->post_status,
 			'post_title'        => $post->post_title,
 			'menu_order'        => (int) $post->menu_order,
-			'featured_media_id' => $this->portable_featured_media_id( $post->ID ),
-			'parent_id'         => $this->portable_parent_id( (int) $post->post_parent ),
+			'featured_media_id' => PortableContentMapper::featured_media_id( $post->ID ),
+			'parent_id'         => PortableContentMapper::parent_id( (int) $post->post_parent ),
 			'page_template'     => 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '',
 			'author_ids'        => null === $author_id ? array() : array( $author_id ),
 			'post_author'       => (int) $post->post_author,
@@ -639,45 +639,6 @@ final class PortableSourceImporter {
 	}
 
 	/**
-	 * Hashes normalized WordPress fields into a deterministic import baseline.
-	 *
-	 * @param array<string, mixed> $data Post fields to hash.
-	 * @param string[]             $term_ids Portable category/tag IDs assigned to the content.
-	 * @return string SHA-256 hash.
-	 * @throws \RuntimeException When the normalized fields cannot be encoded.
-	 */
-	private function content_hash( array $data, array $term_ids = array() ): string {
-		// Hash pattern references by portable UUID so WordPress IDs and parser serialization do not cause false conflicts.
-		if ( isset( $data['post_content'] ) && is_string( $data['post_content'] ) ) {
-			$data['post_content'] = ( new PortablePatternReferences() )->to_portable( $data['post_content'] );
-		}
-		$fields = array(
-			'post_content'      => '',
-			'post_date'         => '',
-			'post_excerpt'      => '',
-			'post_name'         => '',
-			'post_status'       => '',
-			'post_title'        => '',
-			'menu_order'        => 0,
-			'term_ids'          => array(),
-			'featured_media_id' => '',
-			'parent_id'         => '',
-			'page_template'     => '',
-			'author_ids'        => array(),
-		);
-		foreach ( $fields as $field => $default ) {
-			$fields[ $field ] = $data[ $field ] ?? $default;
-		}
-		sort( $term_ids, SORT_STRING );
-		$fields['term_ids'] = $term_ids;
-		$encoded            = wp_json_encode( $fields );
-		if ( ! is_string( $encoded ) ) {
-			throw new \RuntimeException( 'Portable content fields could not be encoded for conflict detection.' );
-		}
-		return hash( 'sha256', $encoded );
-	}
-
-	/**
 	 * Applies the mapped attachment for a content record's portable featured-media reference.
 	 *
 	 * @param int                $post_id WordPress post or page ID.
@@ -698,35 +659,6 @@ final class PortableSourceImporter {
 		if ( (int) get_post_thumbnail_id( $post_id ) !== $media_map[ $portable_id ] ) {
 			throw new \RuntimeException( 'The portable featured image could not be assigned.' );
 		}
-	}
-
-	/**
-	 * Reads a post's stable featured-media UUID from its mapped attachment.
-	 *
-	 * @param int $post_id WordPress post or page ID.
-	 * @return string Portable media UUID, or empty when no mapped featured image exists.
-	 */
-	private function portable_featured_media_id( int $post_id ): string {
-		$attachment_id = (int) get_post_thumbnail_id( $post_id );
-		if ( 0 === $attachment_id ) {
-			return '';
-		}
-		$portable_id = get_post_meta( $attachment_id, '_staticberg_source_media_id', true );
-		return is_string( $portable_id ) && '' !== $portable_id ? $portable_id : 'unmapped:' . $attachment_id;
-	}
-
-	/**
-	 * Resolves a page's WordPress parent to its stable portable UUID.
-	 *
-	 * @param int $parent_id WordPress page ID.
-	 * @return string Portable parent UUID or empty when the page is top-level.
-	 */
-	private function portable_parent_id( int $parent_id ): string {
-		if ( 0 === $parent_id ) {
-			return '';
-		}
-		$portable_id = get_post_meta( $parent_id, '_staticberg_source_id', true );
-		return is_string( $portable_id ) && wp_is_uuid( $portable_id, 4 ) ? $portable_id : 'unmapped:' . $parent_id;
 	}
 
 	/**

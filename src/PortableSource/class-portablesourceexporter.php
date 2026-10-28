@@ -84,9 +84,9 @@ final class PortableSourceExporter {
 				if ( ! is_string( $baseline ) || '' === $baseline ) {
 					throw new \InvalidArgumentException( sprintf( 'Adopted content "%s" already exists in source but has no safe comparison baseline.', $post->post_name ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress slug is used only in a diagnostic; CLI output escapes it.
 				}
-				$source_hash = $this->content_hash( $this->wordpress_data_from_record( $source_record ), $source_record['metadata']['termIds'] ?? array() );
+				$source_hash = PortableContentMapper::content_hash( $this->wordpress_data_from_record( $source_record ), $source_record['metadata']['termIds'] ?? array() );
 				$local_terms = ( new PortableTermMapper() )->portable_ids_for_post( $post->ID );
-				$local_hash  = $this->content_hash( $this->wordpress_data_from_post( $post ), $local_terms );
+				$local_hash  = PortableContentMapper::content_hash( $this->wordpress_data_from_post( $post ), $local_terms );
 				if ( hash_equals( $baseline, $local_hash ) || hash_equals( $source_hash, $local_hash ) ) {
 					++$summary['unchanged'];
 					continue;
@@ -598,71 +598,11 @@ final class PortableSourceExporter {
 			'post_status'       => $post->post_status,
 			'post_title'        => $post->post_title,
 			'menu_order'        => (int) $post->menu_order,
-			'featured_media_id' => $this->portable_featured_media_id( $post->ID ),
-			'parent_id'         => $this->portable_parent_id( (int) $post->post_parent ),
+			'featured_media_id' => PortableContentMapper::featured_media_id( $post->ID ),
+			'parent_id'         => PortableContentMapper::parent_id( (int) $post->post_parent ),
 			'page_template'     => 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '',
 			'author_ids'        => $this->portable_author_ids( (int) $post->post_author ),
 		);
-	}
-
-	/**
-	 * Produces the same deterministic hash used by source import baselines.
-	 *
-	 * @param array<string, mixed> $data WordPress content fields.
-	 * @param string[]             $term_ids Portable category/tag IDs assigned to the content.
-	 * @return string SHA-256 digest.
-	 * @throws \RuntimeException When fields cannot be encoded for comparison.
-	 */
-	private function content_hash( array $data, array $term_ids = array() ): string {
-		$fields = array(
-			'post_content'      => $data['post_content'] ?? '',
-			'post_date'         => $data['post_date'] ?? '',
-			'post_excerpt'      => $data['post_excerpt'] ?? '',
-			'post_name'         => $data['post_name'] ?? '',
-			'post_status'       => $data['post_status'] ?? '',
-			'post_title'        => $data['post_title'] ?? '',
-			'menu_order'        => $data['menu_order'] ?? 0,
-			'term_ids'          => $term_ids,
-			'featured_media_id' => $data['featured_media_id'] ?? '',
-			'parent_id'         => $data['parent_id'] ?? '',
-			'page_template'     => $data['page_template'] ?? '',
-			'author_ids'        => $data['author_ids'] ?? array(),
-		);
-		sort( $fields['term_ids'], SORT_STRING );
-		$encoded = wp_json_encode( $fields );
-		if ( ! is_string( $encoded ) ) {
-			throw new \RuntimeException( 'Portable content fields could not be encoded for conflict detection.' );
-		}
-		return hash( 'sha256', $encoded );
-	}
-
-	/**
-	 * Resolves a WordPress featured attachment to its portable media UUID.
-	 *
-	 * @param int $post_id Published WordPress content ID.
-	 * @return string Portable media UUID or empty when no featured image exists.
-	 */
-	private function portable_featured_media_id( int $post_id ): string {
-		$attachment_id = (int) get_post_thumbnail_id( $post_id );
-		if ( 0 === $attachment_id ) {
-			return '';
-		}
-		$portable_id = get_post_meta( $attachment_id, '_staticberg_source_media_id', true );
-		return is_string( $portable_id ) && '' !== $portable_id ? $portable_id : 'unmapped:' . $attachment_id;
-	}
-
-	/**
-	 * Resolves a page parent to its portable identifier for three-way comparison.
-	 *
-	 * @param int $parent_id WordPress parent page ID.
-	 * @return string Portable UUID or an unlinked-parent sentinel.
-	 */
-	private function portable_parent_id( int $parent_id ): string {
-		if ( 0 === $parent_id ) {
-			return '';
-		}
-		$portable_id = get_post_meta( $parent_id, '_staticberg_source_id', true );
-		return is_string( $portable_id ) && wp_is_uuid( $portable_id, 4 ) ? $portable_id : 'unmapped:' . $parent_id;
 	}
 
 	/**
