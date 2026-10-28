@@ -25,6 +25,7 @@ final class PortableContentDocumentTest extends TestCase {
 
 		$this->assertSame( 'Portable Fixture Page', $parsed['metadata']['title'] );
 		$this->assertSame( 'portable-fixture', $parsed['metadata']['slug'] );
+		$this->assertSame( 'published', $parsed['metadata']['status'] );
 		$this->assertSame( "<!-- wp:paragraph -->\n<p>Portable Gutenberg content fixture.</p>\n<!-- /wp:paragraph -->\n", $parsed['content'] );
 	}
 
@@ -38,6 +39,7 @@ final class PortableContentDocumentTest extends TestCase {
 		$parsed     = $processor->parse( $document, 'portable-fixture' );
 		$serialized = $processor->serialize( $parsed['metadata'], $parsed['content'] );
 		$this->assertStringNotContainsString( "slug: portable-fixture\n", $serialized );
+		$this->assertStringNotContainsString( "status: published\n", $serialized );
 		$round_trip = $processor->parse( $serialized, 'portable-fixture' );
 
 		$this->assertSame( $parsed, $round_trip );
@@ -60,11 +62,11 @@ final class PortableContentDocumentTest extends TestCase {
 	 * @return array<string, array{string}> Invalid document samples.
 	 */
 	public static function invalid_documents(): array {
-		$valid_frontmatter = "---\nid: 11111111-1111-4111-8111-111111111111\ntitle: Example\ndate: \"2026-10-26T00:00:00Z\"\nstatus: published\n";
+		$valid_frontmatter = "---\nid: 11111111-1111-4111-8111-111111111111\ntitle: Example\ndate: \"2026-10-26T00:00:00Z\"\n";
 
 		return array(
 			'missing frontmatter'  => array( '<!-- wp:paragraph --><p>Body</p><!-- /wp:paragraph -->' ),
-			'private status'       => array( str_replace( 'status: published', 'status: private', $valid_frontmatter ) . "---\n" ),
+			'redundant status'     => array( $valid_frontmatter . "status: published\n---\n" ),
 			'unknown field'        => array( $valid_frontmatter . "unknown: value\n---\n" ),
 			'redundant slug field' => array( str_replace( 'title: Example', "title: Example\nslug: example", $valid_frontmatter ) . "---\n" ),
 			'invalid date'         => array( str_replace( '2026-10-26T00:00:00Z', '2026-02-30T00:00:00Z', $valid_frontmatter ) . "---\n" ),

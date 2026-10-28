@@ -24,7 +24,6 @@ final class PortableContentDocument {
 		'title',
 		'date',
 		'modified',
-		'status',
 		'excerpt',
 		'parentId',
 		'template',
@@ -60,7 +59,8 @@ final class PortableContentDocument {
 		// Keep the path-derived slug as the single source of truth for portable content identity.
 		$this->assert_keys( $metadata );
 		$this->assert_slug( $slug );
-		$metadata['slug'] = $slug;
+		$metadata['slug']   = $slug;
+		$metadata['status'] = 'published';
 		$this->validate_metadata( $metadata, true );
 
 		return array(
@@ -79,7 +79,7 @@ final class PortableContentDocument {
 	 */
 	public function serialize( array $metadata, string $content ): string {
 		$this->validate_metadata( $metadata, true );
-		unset( $metadata['slug'] );
+		unset( $metadata['slug'], $metadata['status'] );
 
 		return "---\n" . Yaml::dump( $metadata, 2, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK ) . "---\n" . $content;
 	}
@@ -93,9 +93,10 @@ final class PortableContentDocument {
 	 */
 	private function validate_metadata( array $metadata, bool $has_path_slug = false ): void {
 		$this->assert_keys( $metadata, $has_path_slug );
-		$required_fields = array( 'id', 'title', 'date', 'status' );
+		$required_fields = array( 'id', 'title', 'date' );
 		if ( $has_path_slug ) {
 			$required_fields[] = 'slug';
+			$required_fields[] = 'status';
 		}
 		foreach ( $required_fields as $required ) {
 			if ( ! isset( $metadata[ $required ] ) || ! is_string( $metadata[ $required ] ) || '' === trim( $metadata[ $required ] ) ) {
@@ -104,7 +105,7 @@ final class PortableContentDocument {
 		}
 
 		$this->assert_uuid( $metadata['id'], 'id' );
-		if ( 'published' !== $metadata['status'] ) {
+		if ( $has_path_slug && 'published' !== $metadata['status'] ) {
 			throw new \InvalidArgumentException( 'Portable content status must be "published"; private statuses are not included.' );
 		}
 		if ( $has_path_slug ) {
@@ -161,6 +162,7 @@ final class PortableContentDocument {
 		$allowed_fields = self::FIELDS;
 		if ( $has_path_slug ) {
 			$allowed_fields[] = 'slug';
+			$allowed_fields[] = 'status';
 		}
 		$unknown = array_diff( array_keys( $metadata ), $allowed_fields );
 		if ( array() !== $unknown ) {

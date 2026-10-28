@@ -8,6 +8,8 @@ The current validators accept only `formatVersion: 1`, require a stable site UUI
 
 Content slugs come from the filename under `content/posts/` or `content/pages/`; do not repeat them in frontmatter. The parser adds the derived slug to its internal record for import/export.
 
+Content documents represent published posts/pages only, so publication status is implied and omitted from frontmatter. The parser marks those internal records as `published` for WordPress import.
+
 Pages can declare a `parentId` UUID referencing another page in the same source set and an active-theme `template` slug. Parent relationships are applied after all source pages are mapped; cycles and missing references are rejected. `authorIds` contains at most one portable UUID because WordPress supports one author per post; map that UUID to an existing WordPress user explicitly with `wp staticberg source author-map --author=<uuid> --user=<id>` before import. Users are never created or matched implicitly.
 
 The optional `site.logoMediaId` and `site.iconMediaId` fields refer to records in the media entity collection. They synchronize WordPress's site logo/icon selections by portable media UUID and participate in conflict checks; no local attachment IDs are written into source.
