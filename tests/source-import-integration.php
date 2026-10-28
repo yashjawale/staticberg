@@ -74,6 +74,8 @@ function staticberg_source_import_test_remove_tree( string $path ): void {
 }
 
 require_once __DIR__ . '/helpers/source-import-relationship-rollback.php';
+require_once __DIR__ . '/helpers/source-import-media-rollback.php';
+require_once __DIR__ . '/helpers/source-import-snapshot-concurrency.php';
 
 $source                                      = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
 $source_id                                   = wp_generate_uuid4();
@@ -178,6 +180,7 @@ $new_media_id                   = 0;
 $pattern_only_media_id          = 0;
 $temporary_root                 = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
 define( 'STATICBERG_PRIVATE_DIR', $temporary_root . '/private' );
+define( 'STATICBERG_SOURCE_IMPORT_TEST_MARKER', 'source-import-integration' );
 $site_option_names                        = array(
 	'blogname',
 	'WPLANG',
@@ -222,39 +225,54 @@ $media_bytes = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
 file_put_contents( $media_source_root . '/public/images/import-fixture.png', $media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create a test-owned local image fixture.
 
 try {
-	// Remove only exact namespaced fixtures left by an interrupted prior run.
-	foreach ( array( 'staticberg-source-synced-pattern', 'staticberg-source-unsynced-pattern', 'staticberg-synced-pattern', 'staticberg-unsynced-pattern' ) as $fixture_slug ) {
-		$stale_patterns = get_posts(
-			array(
-				'post_type'      => 'wp_block',
-				'post_status'    => 'any',
-				'name'           => $fixture_slug,
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-			)
-		);
-		foreach ( $stale_patterns as $stale_pattern_id ) {
-			wp_delete_post( (int) $stale_pattern_id, true );
-		}
-	}
 	$fixture_posts = get_posts(
 		array(
-			'post_type'      => array( 'post', 'page' ),
+			'post_type'      => 'any',
 			'post_status'    => 'any',
 			'posts_per_page' => -1,
 			'fields'         => 'ids',
+			'meta_key'       => '_staticberg_test_fixture', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Delete only records explicitly marked by this integration test.
+			'meta_value'     => STATICBERG_SOURCE_IMPORT_TEST_MARKER, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Match this test suite's ownership marker.
 		)
 	);
 	foreach ( $fixture_posts as $fixture_post_id ) {
-		$fixture_post = get_post( $fixture_post_id );
-		if ( $fixture_post instanceof WP_Post && preg_match( '/^(staticberg-import-|staticberg-parent-|staticberg-explicit-remove-|staticberg-new-|portable-roundtrip-post-)/', $fixture_post->post_name ) ) {
-			wp_delete_post( $fixture_post->ID, true );
+		wp_delete_post( (int) $fixture_post_id, true );
+	}
+	foreach ( array( 'category', 'post_tag', 'wp_pattern_category' ) as $fixture_taxonomy ) {
+		$fixture_terms = get_terms(
+			array(
+				'taxonomy'   => $fixture_taxonomy,
+				'hide_empty' => false,
+				'meta_key'   => '_staticberg_test_fixture', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Find only terms explicitly marked by this integration test.
+				'meta_value' => STATICBERG_SOURCE_IMPORT_TEST_MARKER, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Match this test suite's ownership marker.
+			)
+		);
+		if ( ! is_wp_error( $fixture_terms ) ) {
+			foreach ( $fixture_terms as $fixture_term ) {
+				wp_delete_term( $fixture_term->term_id, $fixture_taxonomy );
+			}
 		}
 	}
-	$stale_category = get_term_by( 'slug', 'staticberg-test-featured', 'wp_pattern_category' );
-	if ( $stale_category instanceof WP_Term ) {
-		wp_delete_term( (int) $stale_category->term_id, 'wp_pattern_category' );
-	}
+	add_action(
+		'wp_after_insert_post',
+		static function ( int $post_id, WP_Post $post, bool $update ): void {
+			if ( ! $update ) {
+				update_post_meta( $post_id, '_staticberg_test_fixture', STATICBERG_SOURCE_IMPORT_TEST_MARKER );
+			}
+		},
+		10,
+		3
+	);
+	add_action(
+		'created_term',
+		static function ( int $term_id, int $term_taxonomy_id, string $taxonomy ): void {
+			if ( in_array( $taxonomy, array( 'category', 'post_tag', 'wp_pattern_category' ), true ) ) {
+				update_term_meta( $term_id, '_staticberg_test_fixture', STATICBERG_SOURCE_IMPORT_TEST_MARKER );
+			}
+		},
+		10,
+		3
+	);
 	$url_reference_sync     = new \Staticberg\PortableSource\PortableSiteUrlReferences();
 	$custom_home_url_filter = static function ( string $url ): string {
 		$parts = wp_parse_url( $url );
@@ -277,50 +295,53 @@ try {
 		);
 	}
 	( new PortableAuthorMapper() )->assign( $author_id, $test_author_user_id );
-	$pattern_document = array(
+	$test_synced_pattern_id   = wp_generate_uuid4();
+	$test_unsynced_pattern_id = wp_generate_uuid4();
+	$test_pattern_category    = 'staticberg-test-featured-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) );
+	$pattern_document         = array(
 		'formatVersion' => 1,
 		'patterns'      => array(
 			array(
-				'id'          => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
-				'slug'        => 'staticberg-synced-pattern',
+				'id'          => $test_synced_pattern_id,
+				'slug'        => 'staticberg-synced-' . strtolower( str_replace( '-', '', $test_synced_pattern_id ) ),
 				'title'       => 'Staticberg Synced Pattern',
 				'description' => 'A reusable feature banner.',
 				'syncStatus'  => 'synced',
 				'content'     => '<!-- wp:paragraph --><p>Synced pattern content</p><!-- /wp:paragraph -->',
 			),
 			array(
-				'id'         => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
-				'slug'       => 'staticberg-unsynced-pattern',
+				'id'         => $test_unsynced_pattern_id,
+				'slug'       => 'staticberg-unsynced-' . strtolower( str_replace( '-', '', $test_unsynced_pattern_id ) ),
 				'title'      => 'Staticberg Unsynced Pattern',
 				'syncStatus' => 'unsynced',
 				'content'    => '<!-- wp:paragraph --><p>Unsynced reusable pattern content</p><!-- /wp:paragraph -->',
 				'categories' => array(
 					array(
-						'slug' => 'staticberg-test-featured',
+						'slug' => $test_pattern_category,
 						'name' => 'Staticberg Test Featured',
 					),
 				),
 			),
 		),
 	);
-	$patterns_sync    = new \Staticberg\PortableSource\PortablePatternsSync();
-	$patterns_plan    = $patterns_sync->prepare( $pattern_document );
-	$patterns_state   = $patterns_sync->capture( $patterns_plan );
+	$patterns_sync            = new \Staticberg\PortableSource\PortablePatternsSync();
+	$patterns_plan            = $patterns_sync->prepare( $pattern_document );
+	$patterns_state           = $patterns_sync->capture( $patterns_plan );
 	$patterns_sync->apply( $patterns_plan, $patterns_state );
 	$pattern_posts = array();
 	foreach ( $patterns_state['post_ids'] as $portable_pattern_id => $pattern_post_id ) {
 		$pattern_posts[ $portable_pattern_id ] = get_post( $pattern_post_id );
 	}
-	$synced_status = get_post_meta( $patterns_state['post_ids']['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'], 'wp_pattern_sync_status', true );
+	$synced_status = get_post_meta( $patterns_state['post_ids'][ $test_synced_pattern_id ], 'wp_pattern_sync_status', true );
 	if ( '' === $synced_status ) {
 		$synced_status = 'synced';
 	}
-	$unsynced_status = get_post_meta( $patterns_state['post_ids']['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2'], 'wp_pattern_sync_status', true );
+	$unsynced_status = get_post_meta( $patterns_state['post_ids'][ $test_unsynced_pattern_id ], 'wp_pattern_sync_status', true );
 	staticberg_source_import_test_assert( 2 === count( $pattern_posts ) && 'synced' === $synced_status && 'unsynced' === $unsynced_status, 'Synced and unsynced portable patterns were not imported with their synchronization modes.' );
-	$pattern_reference_markup = '<!-- wp:block {"ref":"staticberg-pattern://aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"} /-->';
+	$pattern_reference_markup = '<!-- wp:block {"ref":"staticberg-pattern://' . $test_synced_pattern_id . '"} /-->';
 	$wordpress_pattern_markup = ( new \Staticberg\PortableSource\PortablePatternReferences() )->to_wordpress( $pattern_reference_markup, $patterns_state['post_ids'] );
 	$parsed_pattern_reference = parse_blocks( $wordpress_pattern_markup );
-	staticberg_source_import_test_assert( $parsed_pattern_reference[0]['attrs']['ref'] === $patterns_state['post_ids']['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1'], 'A synced pattern reference was not mapped to the target WordPress database ID.' );
+	staticberg_source_import_test_assert( $parsed_pattern_reference[0]['attrs']['ref'] === $patterns_state['post_ids'][ $test_synced_pattern_id ], 'A synced pattern reference was not mapped to the target WordPress database ID.' );
 	staticberg_source_import_test_assert( ( new \Staticberg\PortableSource\PortablePatternReferences() )->to_portable( $wordpress_pattern_markup ) === $pattern_reference_markup, 'A synced pattern reference did not round-trip back to its stable UUID.' );
 	$pattern_export_snapshot = array( 'patterns' => ( new \Staticberg\PortableSource\PortablePatternDocument() )->validate( $pattern_document ) );
 	$patterns_sync->merge_export( $pattern_export_snapshot );
@@ -329,7 +350,7 @@ try {
 	staticberg_source_import_test_assert( 'Staticberg Test Featured' === $pattern_export_snapshot['patterns']['patterns'][1]['categories'][0]['name'], 'Pattern category names and slugs were not preserved through export.' );
 	staticberg_source_import_test_assert( 'A reusable feature banner.' === $pattern_export_snapshot['patterns']['patterns'][0]['description'], 'Pattern descriptions were not preserved through export.' );
 	staticberg_source_import_test_assert( $patterns_sync->rollback( $patterns_state ), 'Portable pattern import state could not be rolled back.' );
-	staticberg_source_import_test_assert( false === get_term_by( 'slug', 'staticberg-test-featured', 'wp_pattern_category' ), 'Rollback left behind a pattern category created by the test import.' );
+	staticberg_source_import_test_assert( false === get_term_by( 'slug', $test_pattern_category, 'wp_pattern_category' ), 'Rollback left behind a pattern category created by the test import.' );
 	$font_directory = wp_font_dir();
 	$font_relative  = 'staticberg-font-' . strtolower( str_replace( '-', '', wp_generate_uuid4() ) ) . '.woff2';
 	$font_file      = trailingslashit( $font_directory['basedir'] ) . $font_relative;
@@ -619,10 +640,17 @@ try {
 	$non_english_source                                      = $source;
 	$non_english_source['configuration']['site']['language'] = 'fr-FR';
 	if ( in_array( 'fr_FR', get_available_languages(), true ) ) {
-		$importer->import( $non_english_source, $media_source_root );
-		staticberg_source_import_test_assert( 'fr_FR' === get_option( 'WPLANG' ) && 'fr_FR' === get_locale(), 'A non-English source language was not applied to both the option and active locale.' );
-		$importer->import( $source, $media_source_root );
-		staticberg_source_import_test_assert( hash_equals( $portable_default_language, str_replace( '_', '-', get_option( 'WPLANG' ) ) ), 'Re-importing the original locale did not converge after a non-English source update.' );
+		$settings_sync            = new \Staticberg\PortableSource\PortableSiteSettingsSync();
+		$settings_plan            = $settings_sync->prepare_import( $non_english_source['configuration'] );
+		$settings_backup          = $settings_sync->capture_backup();
+		$original_language_option = get_option( 'WPLANG', '' );
+		try {
+			$settings_sync->apply_import( $settings_plan );
+			staticberg_source_import_test_assert( 'fr_FR' === get_option( 'WPLANG' ) && 'fr_FR' === get_locale(), 'A non-English source language was not applied to both the option and active locale.' );
+		} finally {
+			staticberg_source_import_test_assert( $settings_sync->rollback( $settings_backup ), 'The successful locale synchronization check could not restore its original settings.' );
+		}
+		staticberg_source_import_test_assert( hash_equals( $original_language_option, (string) get_option( 'WPLANG', '' ) ) && hash_equals( $portable_default_language, str_replace( '_', '-', get_locale() ) ), 'Locale synchronization rollback did not restore the original language.' );
 	}
 	staticberg_source_import_test_assert( 'UTC' === get_option( 'timezone_string' ), 'The imported portable timezone was not applied.' );
 	staticberg_source_import_test_assert( 'Portable fixture tagline' === get_option( 'blogdescription' ), 'The imported portable tagline was not applied.' );
@@ -771,33 +799,7 @@ try {
 	$importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( hash_equals( 'Workspace-only media bytes.', file_get_contents( $local_media_file ) ), 'Import overwrote local-only attachment bytes when the source had not changed.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the fixture attachment to verify local-only edit preservation.
 	copy( $media_path, $local_media_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Restore fixture bytes before later integration checks.
-	$rollback_media_root = $temporary_root . '/media-rollback-source';
-	wp_mkdir_p( $rollback_media_root . '/public' );
-	file_put_contents( $rollback_media_root . '/public/changed-media.txt', 'transactional media update' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create an incoming media version for direct rollback coverage.
-	$rollback_media_post        = get_post( $imported_media_id );
-	$rollback_media_meta_exists = metadata_exists( 'post', $imported_media_id, '_wp_attachment_metadata' );
-	$rollback_media_meta        = get_post_meta( $imported_media_id, '_wp_attachment_metadata', true );
-	$rollback_media_bytes       = file_get_contents( $local_media_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Capture the small test attachment for byte rollback assertions.
-	$rollback_media_record      = array(
-		'id'          => $media_id,
-		'path'        => 'changed-media.txt',
-		'altText'     => (string) get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ),
-		'caption'     => (string) get_post( $imported_media_id )->post_excerpt,
-		'description' => (string) get_post( $imported_media_id )->post_content,
-	);
-	$media_state                = array(
-		'created'  => array(),
-		'mappings' => array(),
-	);
-	$media_importer             = new PortableMediaImporter();
-	$media_importer->apply( array( 'media' => array( $rollback_media_record ) ), $rollback_media_root, $media_state );
-	staticberg_source_import_test_assert( ( get_post( $imported_media_id )->post_mime_type ?? '' ) === 'text/plain', 'A source media extension change did not update the attachment MIME type.' );
-	update_post_meta( $imported_media_id, '_wp_attachment_metadata', array( 'file' => 'transaction-mutated-metadata' ) );
-	staticberg_source_import_test_assert( $media_importer->rollback( $media_state ), 'The direct media rollback operation reported failure.' );
-	$restored_media_post = get_post( $imported_media_id );
-	staticberg_source_import_test_assert( $rollback_media_post instanceof WP_Post && $restored_media_post instanceof WP_Post && $rollback_media_post->post_mime_type === $restored_media_post->post_mime_type, 'Media rollback did not restore the original attachment MIME type.' );
-	staticberg_source_import_test_assert( is_string( $rollback_media_bytes ) && hash_equals( $rollback_media_bytes, file_get_contents( $local_media_file ) ), 'Media rollback did not restore the original attachment bytes.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the test attachment after rollback.
-	staticberg_source_import_test_assert( metadata_exists( 'post', $imported_media_id, '_wp_attachment_metadata' ) === $rollback_media_meta_exists && get_post_meta( $imported_media_id, '_wp_attachment_metadata', true ) === $rollback_media_meta, 'Media rollback did not restore the original attachment metadata.' );
+	staticberg_source_import_test_media_rollback( $imported_media_id, $media_id, $local_media_file, $temporary_root );
 
 	$source_checkout = $temporary_root . '/source';
 	$output_tree     = $temporary_root . '/exported';
@@ -812,72 +814,7 @@ try {
 	file_put_contents( $rotated_checkout . '/public/snapshot-marker.txt', 'rotated' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Distinguish the next retained snapshot without changing imported WordPress data.
 	$storage->store( $rotated_checkout );
 	staticberg_source_import_test_assert( 'rotated' === file_get_contents( $storage->active_directory() . '/public/snapshot-marker.txt' ), 'Private source storage did not rotate an existing snapshot.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the marker from the validated retained snapshot.
-	if ( function_exists( 'proc_open' ) ) {
-		$concurrent_sources = array();
-		foreach ( array( 'Concurrent source A', 'Concurrent source B' ) as $index => $marker ) {
-			$concurrent_source    = $source;
-			$concurrent_sources[] = $temporary_root . '/concurrent-source-' . $index;
-			( new PortableSourceWriter() )->write( end( $concurrent_sources ), $concurrent_source, null, $media_source_root . '/public' );
-			file_put_contents( end( $concurrent_sources ) . '/public/snapshot-marker.txt', $marker ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Give each concurrent snapshot a distinct source-local marker.
-		}
-		$gate_path    = $temporary_root . '/snapshot-store-gate';
-		$ready_prefix = $temporary_root . '/snapshot-store-ready-';
-		$worker_path  = $temporary_root . '/snapshot-store-worker.php';
-		$worker_code  = <<<'PHP'
-<?php
-define( 'STATICBERG_PRIVATE_DIR', $argv[4] );
-require $argv[5];
-file_put_contents( $argv[3], 'ready' );
-$deadline = microtime( true ) + 10;
-while ( ! file_exists( $argv[2] ) && microtime( true ) < $deadline ) {
-	usleep( 10000 );
-}
-try {
-	( new \Staticberg\PortableSource\PortableSourceStorage() )->store( $argv[1] );
-	exit( 0 );
-} catch ( \Throwable $exception ) {
-	fwrite( STDERR, $exception->getMessage() );
-	exit( 1 );
-}
-PHP;
-		file_put_contents( $worker_path, $worker_code ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the isolated worker used by this concurrency integration check.
-		$workers = array();
-		foreach ( $concurrent_sources as $index => $concurrent_source_path ) {
-			$pipes  = array();
-			$worker = proc_open( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Independent processes are required because wp-env does not provide pcntl_fork.
-				array( PHP_BINARY, $worker_path, $concurrent_source_path, $gate_path, $ready_prefix . $index, STATICBERG_PRIVATE_DIR, ABSPATH . 'wp-load.php' ),
-				array(
-					0 => array( 'pipe', 'r' ),
-					1 => array( 'pipe', 'w' ),
-					2 => array( 'pipe', 'w' ),
-				),
-				$pipes
-			);
-			if ( ! is_resource( $worker ) ) {
-				throw new RuntimeException( 'A concurrent snapshot worker could not be started.' );
-			}
-			$workers[] = array(
-				'process' => $worker,
-				'pipes'   => $pipes,
-			);
-		}
-		$deadline = microtime( true ) + 10;
-		while ( ( ! file_exists( $ready_prefix . '0' ) || ! file_exists( $ready_prefix . '1' ) ) && microtime( true ) < $deadline ) {
-			usleep( 10000 );
-		}
-		file_put_contents( $gate_path, 'go' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Release both concurrent snapshot writers together.
-		foreach ( $workers as $worker ) {
-			fclose( $worker['pipes'][0] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the unused worker standard-input pipe.
-			$worker_output = stream_get_contents( $worker['pipes'][1] );
-			$worker_error  = stream_get_contents( $worker['pipes'][2] );
-			fclose( $worker['pipes'][1] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Read and close worker standard output.
-			fclose( $worker['pipes'][2] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Read and close worker standard error.
-			$worker_status = proc_close( $worker['process'] );
-			staticberg_source_import_test_assert( 0 === $worker_status, 'A concurrent snapshot writer failed: ' . $worker_error . $worker_output );
-		}
-		$concurrent_marker = file_get_contents( $storage->active_directory() . '/public/snapshot-marker.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the winning test marker from the retained snapshot.
-		staticberg_source_import_test_assert( in_array( $concurrent_marker, array( 'Concurrent source A', 'Concurrent source B' ), true ), 'Concurrent snapshot writes left a partial or invalid active source.' );
-	}
+	staticberg_source_import_test_concurrent_snapshots( $source, $media_source_root . '/public', $temporary_root, $storage );
 	$new_page_id = wp_insert_post(
 		array(
 			'post_content' => '<!-- wp:paragraph --><p>New linked content</p><!-- /wp:paragraph -->',
