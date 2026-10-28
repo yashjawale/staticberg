@@ -144,7 +144,7 @@ export function ExportApp() {
 						<p>
 							{ window.staticbergAdmin.hasSource
 								? __(
-									'Import a source ZIP to update this workspace. Source export automatically merges supported workspace edits into the retained source snapshot.',
+									'Source export automatically merges supported workspace edits into the retained snapshot. Switching this workspace to another source is not supported yet.',
 									'staticberg'
 								)
 								: __(
@@ -152,6 +152,14 @@ export function ExportApp() {
 									'staticberg'
 								) }
 						</p>
+						{ window.staticbergAdmin.hasSource && (
+							<p>
+								{ __(
+									'Import is disabled because this workspace is already linked to a source.',
+									'staticberg'
+								) }
+							</p>
+						) }
 						{ ! window.staticbergAdmin.hasSource && (
 							<p>
 								{ __(
@@ -184,8 +192,13 @@ export function ExportApp() {
 								name="source_zip"
 								accept=".zip,application/zip"
 								required
+								disabled={ window.staticbergAdmin.hasSource }
 							/>
-							<Button variant="secondary" type="submit">
+							<Button
+								variant="secondary"
+								type="submit"
+								disabled={ window.staticbergAdmin.hasSource }
+							>
 								{ __( 'Import source ZIP', 'staticberg' ) }
 							</Button>
 						</form>

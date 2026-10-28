@@ -115,6 +115,10 @@ final class Admin {
 	 */
 	public function import_source(): void {
 		$this->authorize_source_action();
+		$source_identity = get_option( 'staticberg_source_identity', '' );
+		if ( is_string( $source_identity ) && wp_is_uuid( $source_identity, 4 ) ) {
+			$this->source_action_error( 'source_already_linked' );
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The upload is processed only after authorize_source_action verifies capability and nonce; PHP upload metadata is validated below.
 		if ( ! isset( $_FILES['source_zip'] ) || ! is_array( $_FILES['source_zip'] ) || UPLOAD_ERR_OK !== (int) ( $_FILES['source_zip']['error'] ?? UPLOAD_ERR_NO_FILE ) ) {
 			$this->source_action_error( 'upload' );
@@ -319,11 +323,12 @@ final class Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reads an allowlisted error display code only; no state change is performed.
 		$code     = isset( $_GET['staticberg_source_error'] ) ? sanitize_key( wp_unslash( $_GET['staticberg_source_error'] ) ) : '';
 		$messages = array(
-			'upload'          => __( 'Choose a source ZIP to import.', 'staticberg' ),
-			'invalid_archive' => __( 'The uploaded file must be a valid portable source ZIP.', 'staticberg' ),
-			'import_failed'   => __( 'The source ZIP could not be imported. Check that it is valid and that workspace changes do not conflict.', 'staticberg' ),
-			'export_failed'   => __( 'The portable source could not be exported. Check source validation and resolve any conflicting edits.', 'staticberg' ),
-			'storage'         => __( 'Private source storage is unavailable. Check the server directory permissions.', 'staticberg' ),
+			'upload'                => __( 'Choose a source ZIP to import.', 'staticberg' ),
+			'invalid_archive'       => __( 'The uploaded file must be a valid portable source ZIP.', 'staticberg' ),
+			'source_already_linked' => __( 'This workspace already has a portable source. Switching to another source is not supported yet.', 'staticberg' ),
+			'import_failed'         => __( 'The source ZIP could not be imported. Check that it is valid and that workspace changes do not conflict.', 'staticberg' ),
+			'export_failed'         => __( 'The portable source could not be exported. Check source validation and resolve any conflicting edits.', 'staticberg' ),
+			'storage'               => __( 'Private source storage is unavailable. Check the server directory permissions.', 'staticberg' ),
 		);
 		return $messages[ $code ] ?? '';
 	}

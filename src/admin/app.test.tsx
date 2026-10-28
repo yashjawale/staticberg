@@ -113,6 +113,21 @@ describe( 'Staticberg export form', () => {
 		).toHaveAttribute( 'accept', '.zip,application/zip' );
 	} );
 
+	it( 'disables source import when the workspace is already linked', () => {
+		window.staticbergAdmin.hasSource = true;
+		render( <ExportApp /> );
+
+		expect(
+			screen.getByRole( 'button', { name: 'Import source ZIP' } )
+		).toBeDisabled();
+		expect( screen.getByLabelText( 'Source ZIP file' ) ).toBeDisabled();
+		expect(
+			screen.getByText(
+				'Import is disabled because this workspace is already linked to a source.'
+			)
+		).toBeInTheDocument();
+	} );
+
 	it( 'shows a translated validation error without submitting an invalid URL', () => {
 		const fetchMock = vi.fn();
 		vi.stubGlobal( 'fetch', fetchMock );
