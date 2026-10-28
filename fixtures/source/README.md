@@ -12,7 +12,7 @@ Content slugs come from the filename under `content/posts/` or `content/pages/`;
 
 Content documents represent published posts/pages only, so publication status is implied and omitted from frontmatter. The parser marks those internal records as `published` for WordPress import.
 
-Media metadata lives beside each asset as `<asset-path>.staticberg.json` (for example, `public/images/diagram.png.staticberg.json`). The sidecar stores the portable media UUID and optional alt text, caption, and description; the adjacent asset path is inferred from its filename. `.staticberg/taxonomies.json` contains taxonomy records only.
+Media metadata lives beside each asset as `<asset-path>.asset.json` (for example, `public/images/diagram.png.asset.json`). The sidecar stores the portable media UUID and optional alt text, caption, and description; the adjacent asset path is inferred from its filename. `.staticberg/taxonomies.json` contains taxonomy records only.
 
 Pages can declare a `parentId` UUID referencing another page in the same source set and an active-theme `template` slug. Parent relationships are applied after all source pages are mapped; cycles and missing references are rejected. `authorIds` contains at most one portable UUID because WordPress supports one author per post; map that UUID to an existing WordPress user explicitly with `wp staticberg source author-map --author=<uuid> --user=<id>` before import. Users are never created or matched implicitly.
 

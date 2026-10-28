@@ -12,7 +12,7 @@ namespace Staticberg\PortableSource;
  */
 final class PortableMediaSidecar {
 	/** File suffix reserved for portable media metadata. */
-	public const SUFFIX = '.staticberg.json';
+	public const SUFFIX = '.asset.json';
 
 	/** Maximum supported sidecar size; media metadata should remain small. */
 	private const MAX_BYTES = 1048576;

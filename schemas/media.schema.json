@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://staticberg.org/schemas/media.schema.json",
   "title": "Staticberg portable media sidecar",
-  "description": "Version 1 metadata stored beside one public media asset as <asset>.staticberg.json; limited to 1 MiB.",
+  "description": "Version 1 metadata stored beside one public media asset as <asset>.asset.json; limited to 1 MiB.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formatVersion", "id"],
