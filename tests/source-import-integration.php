@@ -774,24 +774,28 @@ try {
 	$rollback_media_root = $temporary_root . '/media-rollback-source';
 	wp_mkdir_p( $rollback_media_root . '/public' );
 	file_put_contents( $rollback_media_root . '/public/changed-media.txt', 'transactional media update' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Create an incoming media version for direct rollback coverage.
-	$rollback_media_post = get_post( $imported_media_id );
+	$rollback_media_post        = get_post( $imported_media_id );
 	$rollback_media_meta_exists = metadata_exists( 'post', $imported_media_id, '_wp_attachment_metadata' );
-	$rollback_media_meta = get_post_meta( $imported_media_id, '_wp_attachment_metadata', true );
-	$rollback_media_bytes = file_get_contents( $local_media_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Capture the small test attachment for byte rollback assertions.
-	$rollback_media_record = array(
+	$rollback_media_meta        = get_post_meta( $imported_media_id, '_wp_attachment_metadata', true );
+	$rollback_media_bytes       = file_get_contents( $local_media_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Capture the small test attachment for byte rollback assertions.
+	$rollback_media_record      = array(
 		'id'          => $media_id,
 		'path'        => 'changed-media.txt',
 		'altText'     => (string) get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ),
 		'caption'     => (string) get_post( $imported_media_id )->post_excerpt,
 		'description' => (string) get_post( $imported_media_id )->post_content,
 	);
-	$media_state = array( 'created' => array(), 'mappings' => array() );
-	$media_importer = new PortableMediaImporter();
+	$media_state                = array(
+		'created'  => array(),
+		'mappings' => array(),
+	);
+	$media_importer             = new PortableMediaImporter();
 	$media_importer->apply( array( 'media' => array( $rollback_media_record ) ), $rollback_media_root, $media_state );
-	staticberg_source_import_test_assert( 'text/plain' === get_post( $imported_media_id )->post_mime_type, 'A source media extension change did not update the attachment MIME type.' );
+	staticberg_source_import_test_assert( ( get_post( $imported_media_id )->post_mime_type ?? '' ) === 'text/plain', 'A source media extension change did not update the attachment MIME type.' );
 	update_post_meta( $imported_media_id, '_wp_attachment_metadata', array( 'file' => 'transaction-mutated-metadata' ) );
 	staticberg_source_import_test_assert( $media_importer->rollback( $media_state ), 'The direct media rollback operation reported failure.' );
-	staticberg_source_import_test_assert( $rollback_media_post instanceof WP_Post && $rollback_media_post->post_mime_type === get_post( $imported_media_id )->post_mime_type, 'Media rollback did not restore the original attachment MIME type.' );
+	$restored_media_post = get_post( $imported_media_id );
+	staticberg_source_import_test_assert( $rollback_media_post instanceof WP_Post && $restored_media_post instanceof WP_Post && $rollback_media_post->post_mime_type === $restored_media_post->post_mime_type, 'Media rollback did not restore the original attachment MIME type.' );
 	staticberg_source_import_test_assert( is_string( $rollback_media_bytes ) && hash_equals( $rollback_media_bytes, file_get_contents( $local_media_file ) ), 'Media rollback did not restore the original attachment bytes.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the test attachment after rollback.
 	staticberg_source_import_test_assert( metadata_exists( 'post', $imported_media_id, '_wp_attachment_metadata' ) === $rollback_media_meta_exists && get_post_meta( $imported_media_id, '_wp_attachment_metadata', true ) === $rollback_media_meta, 'Media rollback did not restore the original attachment metadata.' );
 
@@ -811,7 +815,7 @@ try {
 	if ( function_exists( 'proc_open' ) ) {
 		$concurrent_sources = array();
 		foreach ( array( 'Concurrent source A', 'Concurrent source B' ) as $index => $marker ) {
-			$concurrent_source = $source;
+			$concurrent_source    = $source;
 			$concurrent_sources[] = $temporary_root . '/concurrent-source-' . $index;
 			( new PortableSourceWriter() )->write( end( $concurrent_sources ), $concurrent_source, null, $media_source_root . '/public' );
 			file_put_contents( end( $concurrent_sources ) . '/public/snapshot-marker.txt', $marker ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Give each concurrent snapshot a distinct source-local marker.
@@ -839,16 +843,23 @@ PHP;
 		file_put_contents( $worker_path, $worker_code ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the isolated worker used by this concurrency integration check.
 		$workers = array();
 		foreach ( $concurrent_sources as $index => $concurrent_source_path ) {
-			$pipes = array();
-			$worker = proc_open(
+			$pipes  = array();
+			$worker = proc_open( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Independent processes are required because wp-env does not provide pcntl_fork.
 				array( PHP_BINARY, $worker_path, $concurrent_source_path, $gate_path, $ready_prefix . $index, STATICBERG_PRIVATE_DIR, ABSPATH . 'wp-load.php' ),
-				array( 0 => array( 'pipe', 'r' ), 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ),
+				array(
+					0 => array( 'pipe', 'r' ),
+					1 => array( 'pipe', 'w' ),
+					2 => array( 'pipe', 'w' ),
+				),
 				$pipes
 			);
 			if ( ! is_resource( $worker ) ) {
 				throw new RuntimeException( 'A concurrent snapshot worker could not be started.' );
 			}
-			$workers[] = array( 'process' => $worker, 'pipes' => $pipes );
+			$workers[] = array(
+				'process' => $worker,
+				'pipes'   => $pipes,
+			);
 		}
 		$deadline = microtime( true ) + 10;
 		while ( ( ! file_exists( $ready_prefix . '0' ) || ! file_exists( $ready_prefix . '1' ) ) && microtime( true ) < $deadline ) {

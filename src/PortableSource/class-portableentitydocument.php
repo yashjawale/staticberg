@@ -161,6 +161,7 @@ final class PortableEntityDocument {
 	 *
 	 * @param string $path Portable public-relative path.
 	 * @return string Normalized path key.
+	 * @throws \InvalidArgumentException When Unicode path normalization is unavailable.
 	 */
 	private function normalized_path_key( string $path ): string {
 		if ( preg_match( '/[^\x00-\x7F]/', $path ) && ( ! class_exists( '\\Normalizer' ) || ! function_exists( 'mb_strtolower' ) ) ) {
