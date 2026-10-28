@@ -55,23 +55,33 @@ final class PortableSourceReader {
 			}
 			$source['patterns'] = ( new PortablePatternDocument() )->validate( $patterns );
 		}
-		$entities_path = $root . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'entities.json';
-		if ( file_exists( $entities_path ) || is_link( $entities_path ) ) {
-			if ( is_link( $entities_path ) || ! is_file( $entities_path ) || ! is_readable( $entities_path ) ) {
-				throw new \InvalidArgumentException( '.staticberg/entities.json must be a readable regular file without symlinks.' );
+		$entities        = array(
+			'formatVersion' => 1,
+			'categories'    => array(),
+			'tags'          => array(),
+			'media'         => array(),
+		);
+		$taxonomies_path = $root . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'taxonomies.json';
+		if ( file_exists( $taxonomies_path ) || is_link( $taxonomies_path ) ) {
+			if ( is_link( $taxonomies_path ) || ! is_file( $taxonomies_path ) || ! is_readable( $taxonomies_path ) ) {
+				throw new \InvalidArgumentException( '.staticberg/taxonomies.json must be a readable regular file without symlinks.' );
 			}
-			$entities_json = file_get_contents( $entities_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the local shared-entity manifest, not a remote URL.
+			$entities_json = file_get_contents( $taxonomies_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the local taxonomy manifest, not a remote URL.
 			if ( false === $entities_json ) {
-				throw new \InvalidArgumentException( 'The portable entities manifest could not be read.' );
+				throw new \InvalidArgumentException( 'The portable taxonomy manifest could not be read.' );
 			}
 			try {
 				$entities = json_decode( $entities_json, true, 512, JSON_THROW_ON_ERROR );
 			} catch ( \JsonException $exception ) {
-				throw new \InvalidArgumentException( 'The portable entities manifest is not valid JSON.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve parser details internally; source diagnostics escape messages at presentation boundaries.
+				throw new \InvalidArgumentException( 'The portable taxonomy manifest is not valid JSON.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve parser details internally; source diagnostics escape messages at presentation boundaries.
 			}
 			if ( ! is_array( $entities ) ) {
-				throw new \InvalidArgumentException( 'The portable entities manifest must be a JSON object.' );
+				throw new \InvalidArgumentException( 'The portable taxonomy manifest must be a JSON object.' );
 			}
+			$entities = ( new PortableEntityDocument() )->validate( $entities, false );
+		}
+		$entities['media'] = $this->read_media_sidecars( $root );
+		if ( array() !== $entities['categories'] || array() !== $entities['tags'] || array() !== $entities['media'] ) {
 			$source['entities'] = ( new PortableEntityDocument() )->validate( $entities );
 		}
 		$lock_path = $root . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'dependencies.lock.json';
@@ -129,19 +139,19 @@ final class PortableSourceReader {
 		foreach ( array( 'logoMediaId', 'iconMediaId' ) as $field ) {
 			$identity_media_id = $source['configuration']['site'][ $field ] ?? null;
 			if ( null !== $identity_media_id && ! isset( $media_ids[ $identity_media_id ] ) ) {
-				throw new \InvalidArgumentException( sprintf( 'site.%s references a media ID missing from entities.json.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Site field name comes from a fixed allowlist.
+				throw new \InvalidArgumentException( sprintf( 'site.%s references a media ID with no public sidecar.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Site field name comes from a fixed allowlist.
 			}
 		}
 		foreach ( array( 'posts', 'pages' ) as $collection ) {
 			foreach ( $source[ $collection ] as $record ) {
 				foreach ( $record['metadata']['termIds'] ?? array() as $term_id ) {
 					if ( ! isset( $term_ids[ $term_id ] ) ) {
-						throw new \InvalidArgumentException( sprintf( 'Content "%s" references a term ID that is missing from entities.json.', $record['metadata']['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated source data and diagnostic adapters escape output.
+						throw new \InvalidArgumentException( sprintf( 'Content "%s" references a term ID that is missing from taxonomies.json.', $record['metadata']['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated source data and diagnostic adapters escape output.
 					}
 				}
 				$featured_media_id = $record['metadata']['featuredMediaId'] ?? null;
 				if ( null !== $featured_media_id && ! isset( $media_ids[ $featured_media_id ] ) ) {
-					throw new \InvalidArgumentException( sprintf( 'Content "%s" references a featured media ID that is missing from entities.json.', $record['metadata']['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated source data; diagnostic adapters escape output.
+					throw new \InvalidArgumentException( sprintf( 'Content "%s" references featured media with no public sidecar.', $record['metadata']['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated source data; diagnostic adapters escape output.
 				}
 				$this->assert_pattern_references( $record['content'], $pattern_ids );
 			}
@@ -157,6 +167,50 @@ final class PortableSourceReader {
 	}
 
 	/**
+	 * Discovers and validates media metadata sidecars under public/.
+	 *
+	 * @param string $source_root Canonical portable source root.
+	 * @return list<array<string, string>> Media records with paths inferred from sidecar filenames.
+	 * @throws \InvalidArgumentException When a sidecar is invalid or has no corresponding asset.
+	 */
+	private function read_media_sidecars( string $source_root ): array {
+		$public_root = realpath( $source_root . DIRECTORY_SEPARATOR . 'public' );
+		if ( false === $public_root ) {
+			return array();
+		}
+		$prefix  = rtrim( $public_root, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR;
+		$records = array();
+		try {
+			$entries = new \RecursiveIteratorIterator(
+				new \RecursiveDirectoryIterator( $public_root, \FilesystemIterator::SKIP_DOTS )
+			);
+			foreach ( $entries as $entry ) {
+				if ( ! $entry->isFile() || ! str_ends_with( $entry->getFilename(), PortableMediaSidecar::SUFFIX ) ) {
+					continue;
+				}
+				$sidecar_path = $entry->getRealPath();
+				if ( false === $sidecar_path || ! str_starts_with( $sidecar_path, $prefix ) || ! is_readable( $sidecar_path ) ) {
+					throw new \InvalidArgumentException( 'A portable media sidecar escapes public/ or cannot be read.' );
+				}
+				$sidecar_relative = substr( $sidecar_path, strlen( $prefix ) );
+				$media_relative   = substr( $sidecar_relative, 0, -strlen( PortableMediaSidecar::SUFFIX ) );
+				$media_path       = $public_root . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $media_relative );
+				if ( '' === $media_relative || str_ends_with( $media_relative, PortableMediaSidecar::SUFFIX ) || is_link( $media_path ) || ! is_file( $media_path ) || false === realpath( $media_path ) ) {
+					throw new \InvalidArgumentException( sprintf( 'Portable media sidecar "%s" has no regular media file beside it.', $sidecar_relative ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Relative paths are sourced from the validated public tree.
+				}
+				$json = file_get_contents( $sidecar_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a local metadata sidecar, not a remote URL.
+				if ( false === $json ) {
+					throw new \InvalidArgumentException( 'A portable media sidecar could not be read.' );
+				}
+				$records[] = ( new PortableMediaSidecar() )->parse( $json, $media_relative );
+			}
+		} catch ( \UnexpectedValueException $exception ) {
+			throw new \InvalidArgumentException( 'The public media sidecars could not be enumerated.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve filesystem detail internally; diagnostics display a safe message.
+		}
+		return $records;
+	}
+
+	/**
 	 * Rejects unsupported metadata files so source reading never silently drops them.
 	 *
 	 * @param string $source_root Canonical portable source root.
@@ -166,7 +220,7 @@ final class PortableSourceReader {
 		$metadata_directory = $source_root . DIRECTORY_SEPARATOR . '.staticberg';
 		try {
 			foreach ( new \DirectoryIterator( $metadata_directory ) as $entry ) {
-				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'entities.json', 'dependencies.lock.json', 'patterns.json', 'theme.json', 'navigation.json', 'templates', 'parts' ), true ) ) {
+				if ( $entry->isDot() || in_array( $entry->getFilename(), array( 'site.json', 'taxonomies.json', 'dependencies.lock.json', 'patterns.json', 'theme.json', 'navigation.json', 'templates', 'parts' ), true ) ) {
 					continue;
 				}
 				throw new \InvalidArgumentException( 'The source contains unsupported .staticberg metadata.' );

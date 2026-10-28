@@ -16,7 +16,7 @@ final class PortableSourceArchive {
 	 *
 	 * @var int
 	 */
-	private const MAX_ENTRIES = 10000;
+	private const MAX_ENTRIES = 25000;
 
 	/**
 	 * Maximum uncompressed bytes accepted for one ZIP entry.
@@ -286,7 +286,7 @@ final class PortableSourceArchive {
 		$theme_path = $configuration['theme']['path'] ?? '';
 		foreach ( $entries as $entry ) {
 			$name = $entry['name'];
-			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json', '.staticberg/dependencies.lock.json', '.staticberg/patterns.json', '.staticberg/theme.json', '.staticberg/navigation.json' ), true ) || ( ! $entry['directory'] && str_starts_with( $name, 'public/' ) ) ) {
+			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/taxonomies.json', '.staticberg/dependencies.lock.json', '.staticberg/patterns.json', '.staticberg/theme.json', '.staticberg/navigation.json' ), true ) || ( ! $entry['directory'] && str_starts_with( $name, 'public/' ) ) ) {
 				continue;
 			}
 			// Metadata templates and parts are limited to safe, direct-child HTML documents.

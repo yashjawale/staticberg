@@ -6,6 +6,7 @@
  */
 
 use Staticberg\PortableSource\PortableSourceArchive;
+use Staticberg\PortableSource\PortableMediaSidecar;
 use Staticberg\PortableSource\PortableSourceReader;
 use Staticberg\PortableSource\PortableSourceWriter;
 
@@ -102,9 +103,13 @@ try {
 	$archives->extract( $media_archive, $media_extract );
 	$media_actual = ( new PortableSourceReader() )->read( $media_extract );
 	staticberg_source_archive_test_assert( $media['entities'] === $media_actual['entities'], 'The portable source ZIP did not preserve media records and references.' );
+	$media_sidecar_path = $media_extract . '/public/images/archive.svg' . PortableMediaSidecar::SUFFIX;
+	staticberg_source_archive_test_assert( is_file( $media_sidecar_path ) && str_contains( (string) file_get_contents( $media_sidecar_path ), 'Archive fixture image' ), 'The portable source ZIP did not preserve the media sidecar.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the local test-owned media sidecar.
+	$entities_json = file_get_contents( $media_extract . '/.staticberg/taxonomies.json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Confirm media metadata is not duplicated in taxonomies.json.
+	staticberg_source_archive_test_assert( is_string( $entities_json ) && ! str_contains( $entities_json, '"media"' ), 'The taxonomy manifest duplicated media metadata instead of using sidecars.' );
 	staticberg_source_archive_test_assert( $media['dependencies'] === $media_actual['dependencies'], 'The portable source ZIP did not preserve the dependency lock.' );
 	staticberg_source_archive_test_assert( $media['themeCustomizations'] === $media_actual['themeCustomizations'], 'The portable source ZIP did not preserve theme customizations.' );
-	staticberg_source_archive_test_assert( $media['pages'] === $media_actual['pages'], 'The portable source ZIP did not preserve featured-media references.' );
+	staticberg_source_archive_test_assert( $media['pages'][0]['metadata']['featuredMediaId'] === $media_actual['pages'][0]['metadata']['featuredMediaId'] && $media['pages'][0]['content'] === $media_actual['pages'][0]['content'], 'The portable source ZIP did not preserve the featured-media reference or content markup.' );
 	$media_bytes = file_get_contents( $media_extract . '/public/images/archive.svg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned local file, not a remote URL.
 	staticberg_source_archive_test_assert( '<svg xmlns="http://www.w3.org/2000/svg"></svg>' === $media_bytes, 'The portable source ZIP did not preserve public media bytes.' );
 

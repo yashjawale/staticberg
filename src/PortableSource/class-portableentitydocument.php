@@ -15,13 +15,18 @@ final class PortableEntityDocument {
 	 * Validates version-one shared categories and tags.
 	 *
 	 * @param array<string, mixed> $entities Decoded entities document.
+	 * @param bool                 $allow_media Whether legacy/internal media records are accepted.
 	 * @return array{formatVersion: int, categories: list<array<string, mixed>>, tags: list<array<string, mixed>>, media: list<array<string, mixed>>} Normalized entity data.
 	 * @throws \InvalidArgumentException When fields, IDs, references, or slugs are invalid.
 	 */
-	public function validate( array $entities ): array {
-		$this->assert_keys( $entities, array( 'formatVersion', 'categories', 'tags', 'media' ), 'entities.json' );
+	public function validate( array $entities, bool $allow_media = true ): array {
+		$allowed_keys = array( 'formatVersion', 'categories', 'tags' );
+		if ( $allow_media ) {
+			$allowed_keys[] = 'media';
+		}
+		$this->assert_keys( $entities, $allowed_keys, 'taxonomies.json' );
 		if ( 1 !== ( $entities['formatVersion'] ?? null ) ) {
-			throw new \InvalidArgumentException( 'entities.json must declare formatVersion 1.' );
+			throw new \InvalidArgumentException( 'taxonomies.json must declare formatVersion 1.' );
 		}
 
 		$normalized = array(
@@ -88,7 +93,7 @@ final class PortableEntityDocument {
 			);
 		}
 
-		$media = $entities['media'] ?? array();
+		$media = $allow_media ? ( $entities['media'] ?? array() ) : array();
 		if ( ! is_array( $media ) || ! array_is_list( $media ) ) {
 			throw new \InvalidArgumentException( 'The media entity collection must be a list.' );
 		}
@@ -132,7 +137,7 @@ final class PortableEntityDocument {
 
 		$this->validate_category_hierarchy( $normalized['categories'] );
 		if ( array() === $normalized['categories'] && array() === $normalized['tags'] && array() === $normalized['media'] ) {
-			throw new \InvalidArgumentException( 'entities.json must contain at least one supported entity.' );
+			throw new \InvalidArgumentException( 'taxonomies.json must contain at least one supported entity.' );
 		}
 
 		return $normalized;
@@ -186,7 +191,7 @@ final class PortableEntityDocument {
 	public function serialize( array $entities ): string {
 		$validated  = $this->validate( $entities );
 		$serialized = array( 'formatVersion' => 1 );
-		foreach ( array( 'categories', 'tags', 'media' ) as $collection ) {
+		foreach ( array( 'categories', 'tags' ) as $collection ) {
 			if ( array() !== $validated[ $collection ] ) {
 				$serialized[ $collection ] = $validated[ $collection ];
 			}

@@ -1,6 +1,6 @@
 # Portable source fixture
 
-This is the executable Milestone 2 source-format fixture. It demonstrates versioned configuration and shared entity contracts in [`schemas/site.schema.json`](../../schemas/site.schema.json) and [`schemas/entities.schema.json`](../../schemas/entities.schema.json), a minimal source-local block theme, a native Gutenberg page, and portable category/tag references. It exercises source directory and ZIP reading/writing; the current WordPress adapter supports only the post/page subset without taxonomy assignments.
+This is the executable Milestone 2 source-format fixture. It demonstrates versioned configuration and taxonomy contracts in [`schemas/site.schema.json`](../../schemas/site.schema.json) and [`schemas/taxonomies.schema.json`](../../schemas/taxonomies.schema.json), a minimal source-local block theme, a native Gutenberg page, and portable category/tag references. It exercises source directory and ZIP reading/writing; the current WordPress adapter supports only the post/page subset without taxonomy assignments.
 
 `.staticberg/site.json` declares the format version, public site settings, and a theme dependency. A theme can be requested by a WordPress.org directory slug, a Git repository and ref, or a directory path relative to the portable source root. These forms are mutually exclusive. A directory slug does not trigger automatic installation; a relative theme path points to files included in the source tree and must identify a block theme containing `style.css` and `templates/index.html`. Dependency resolution must record an exact version/commit in the lock file before a source package is considered reproducible. Do not put WordPress database IDs, authoring URLs, secrets, or generated HTML in this source tree.
 
@@ -11,6 +11,8 @@ Content slugs come from the filename under `content/posts/` or `content/pages/`;
 `.staticberg/site.json` stores the portable source identity as `site.source_id`, separate from the site's editable title, language, and timezone.
 
 Content documents represent published posts/pages only, so publication status is implied and omitted from frontmatter. The parser marks those internal records as `published` for WordPress import.
+
+Media metadata lives beside each asset as `<asset-path>.staticberg.json` (for example, `public/images/diagram.png.staticberg.json`). The sidecar stores the portable media UUID and optional alt text, caption, and description; the adjacent asset path is inferred from its filename. `.staticberg/taxonomies.json` contains taxonomy records only.
 
 Pages can declare a `parentId` UUID referencing another page in the same source set and an active-theme `template` slug. Parent relationships are applied after all source pages are mapped; cycles and missing references are rejected. `authorIds` contains at most one portable UUID because WordPress supports one author per post; map that UUID to an existing WordPress user explicitly with `wp staticberg source author-map --author=<uuid> --user=<id>` before import. Users are never created or matched implicitly.
 

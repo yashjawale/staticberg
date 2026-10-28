@@ -453,7 +453,7 @@ final class PortableSourceImporter {
 		foreach ( array( 'logoMediaId', 'iconMediaId' ) as $field ) {
 			$media_id = $source['configuration']['site'][ $field ] ?? null;
 			if ( null !== $media_id && ! isset( $media_ids[ $media_id ] ) ) {
-				throw new \InvalidArgumentException( sprintf( 'site.%s references a media ID missing from entities.json.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is fixed by the site schema.
+				throw new \InvalidArgumentException( sprintf( 'site.%s references a media ID with no public sidecar.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is fixed by the site schema.
 			}
 		}
 		$page_ids     = array();

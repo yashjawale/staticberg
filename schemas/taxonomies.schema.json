@@ -1,16 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://staticberg.org/schemas/entities.schema.json",
-  "title": "Staticberg portable shared entities",
+  "$id": "https://staticberg.org/schemas/taxonomies.schema.json",
+  "title": "Staticberg portable taxonomy entities",
   "type": "object",
   "additionalProperties": false,
   "required": ["formatVersion"],
   "properties": {
     "formatVersion": { "const": 1 },
-    "media": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/media" }
-    },
     "categories": {
       "type": "array",
       "items": { "$ref": "#/$defs/category" }
@@ -22,25 +18,12 @@
   },
   "anyOf": [
     { "required": ["categories"], "properties": { "categories": { "minItems": 1 } } },
-    { "required": ["tags"], "properties": { "tags": { "minItems": 1 } } },
-    { "required": ["media"], "properties": { "media": { "minItems": 1 } } }
+    { "required": ["tags"], "properties": { "tags": { "minItems": 1 } } }
   ],
   "$defs": {
     "uuid": {
       "type": "string",
       "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
-    },
-    "media": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["id", "path"],
-      "properties": {
-        "id": { "$ref": "#/$defs/uuid" },
-        "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(/|$))(?!.*[\\\\:*?\"<>|\\u0000-\\u001F\\u007F]).+$" },
-        "altText": { "type": "string" },
-        "caption": { "type": "string" },
-        "description": { "type": "string" }
-      }
     },
     "term": {
       "type": "object",

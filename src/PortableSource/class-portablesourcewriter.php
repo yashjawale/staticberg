@@ -67,8 +67,10 @@ final class PortableSourceWriter {
 				$config_json
 			);
 			if ( isset( $source['entities'] ) ) {
-				$entities_json = ( new PortableEntityDocument() )->serialize( $source['entities'] );
-				$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'entities.json', $entities_json );
+				if ( array() !== ( $source['entities']['categories'] ?? array() ) || array() !== ( $source['entities']['tags'] ?? array() ) ) {
+					$entities_json = ( new PortableEntityDocument() )->serialize( $source['entities'] );
+					$this->write_file( $staging . DIRECTORY_SEPARATOR . '.staticberg' . DIRECTORY_SEPARATOR . 'taxonomies.json', $entities_json );
+				}
 			}
 			if ( isset( $source['patterns'] ) ) {
 				$patterns_json = ( new PortablePatternDocument() )->serialize( $source['patterns'] );
@@ -114,6 +116,10 @@ final class PortableSourceWriter {
 			}
 			foreach ( $public_overrides as $relative_path => $override_path ) {
 				$this->copy_public_override( $relative_path, $override_path, $staging . DIRECTORY_SEPARATOR . 'public' );
+			}
+			foreach ( $source['entities']['media'] ?? array() as $media ) {
+				$sidecar_path = $staging . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $media['path'] . PortableMediaSidecar::SUFFIX );
+				$this->write_file( $sidecar_path, ( new PortableMediaSidecar() )->serialize( $media ) );
 			}
 
 			( new PortableSourceReader() )->read( $staging );

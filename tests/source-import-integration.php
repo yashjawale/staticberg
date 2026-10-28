@@ -946,7 +946,7 @@ try {
 	$exported_synced_pattern      = array_values( array_filter( $exported_source['patterns']['patterns'], static fn( array $pattern ): bool => $synced_pattern_id === $pattern['id'] ) )[0] ?? array();
 	$pattern_only_media_reference = get_post_meta( $pattern_only_media_id, '_staticberg_source_media_id', true );
 	staticberg_source_import_test_assert( is_string( $pattern_only_media_reference ) && str_contains( $exported_synced_pattern['content'] ?? '', 'staticberg-media://' . $pattern_only_media_reference ), 'Media referenced only by a synced pattern was not assigned a portable reference during export.' );
-	staticberg_source_import_test_assert( in_array( $pattern_only_media_reference, array_column( $exported_source['entities']['media'] ?? array(), 'id' ), true ), 'Media referenced only by a synced pattern was not included in entities.json.' );
+	staticberg_source_import_test_assert( in_array( $pattern_only_media_reference, array_column( $exported_source['entities']['media'] ?? array(), 'id' ), true ), 'Media referenced only by a synced pattern was not included in the exported source sidecars.' );
 	$new_media_source_id = get_post_meta( $new_media_id, '_staticberg_source_media_id', true );
 	staticberg_source_import_test_assert( is_string( $new_media_source_id ) && wp_is_uuid( $new_media_source_id, 4 ), 'Export did not assign a stable portable identity to newly uploaded referenced media.' );
 	staticberg_source_import_test_assert( 'New linked attachment bytes.' === file_get_contents( $output_tree . '/public/media/' . $new_media_source_id . '.txt' ), 'Export omitted the bytes of newly uploaded referenced media.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a test-owned source output file.
