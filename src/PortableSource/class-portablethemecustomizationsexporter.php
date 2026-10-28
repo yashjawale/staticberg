@@ -98,10 +98,14 @@ final class PortableThemeCustomizationsExporter {
 				if ( ! isset( $customizations[ $collection ][ $post->post_name ] ) ) {
 					continue; // Do not adopt customizations from another linked source or re-add source-removed templates.
 				}
-				$source_markup  = $customizations[ $collection ][ $post->post_name ];
-				$source_hash    = hash( 'sha256', $source_markup );
-				$current_markup = ( new PortablePatternReferences() )->to_portable( $post->post_content );
-				$current_hash   = hash( 'sha256', $current_markup );
+				$source_markup = $customizations[ $collection ][ $post->post_name ];
+				$source_hash   = hash( 'sha256', $source_markup );
+				try {
+					$current_markup = ( new PortablePatternReferences() )->to_portable( $post->post_content );
+				} catch ( \InvalidArgumentException $exception ) {
+					continue; // Keep unadopted local pattern references out of the portable source.
+				}
+				$current_hash = hash( 'sha256', $current_markup );
 				if ( hash_equals( $baseline, $current_hash ) || hash_equals( $source_hash, $current_hash ) ) {
 					continue;
 				}

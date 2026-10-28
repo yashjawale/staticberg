@@ -174,30 +174,39 @@ final class CLI {
 	 *
 	 * ## OPTIONS
 	 *
-	 * --source=<path>
-	 * : Portable source directory or ZIP archive after the record has been removed.
+	 * [--source=<path>]
+	 * : Portable source directory or ZIP archive after the record has been removed. Defaults to the retained snapshot and removes the selected IDs there.
 	 *
 	 * --ids=<ids>
 	 * : Comma-separated portable UUIDs to permanently remove from WordPress.
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp staticberg source remove --source=/path/to/source --ids=UUID --yes
+	 *     wp staticberg source remove --source=/path/to/updated-source --ids=UUID --yes
+	 *     wp staticberg source remove --ids=UUID --yes
 	 *
 	 * @param string[]              $args Positional arguments (unused).
 	 * @param array<string, string> $assoc_args Named command arguments.
+	 * @throws \InvalidArgumentException When no retained source exists or source validation fails.
 	 * @throws \RuntimeException When filesystem or WordPress removal fails.
 	 */
 	public function remove_source_records( array $args, array $assoc_args ): void {
-		$source_path = $assoc_args['source'] ?? '';
-		$ids         = isset( $assoc_args['ids'] ) ? array_map( 'trim', explode( ',', $assoc_args['ids'] ) ) : array();
-		if ( '' === $source_path || array() === $ids || in_array( '', $ids, true ) ) {
-			\WP_CLI::error( __( 'Both --source and one or more --ids are required.', 'staticberg' ) );
+		$source_path  = $assoc_args['source'] ?? '';
+		$use_snapshot = '' === $source_path;
+		$ids          = isset( $assoc_args['ids'] ) ? array_map( 'trim', explode( ',', $assoc_args['ids'] ) ) : array();
+		if ( array() === $ids || in_array( '', $ids, true ) ) {
+			\WP_CLI::error( __( 'One or more --ids are required.', 'staticberg' ) );
 		}
 
 		\WP_CLI::confirm( __( 'This permanently deletes selected managed WordPress content. Continue?', 'staticberg' ), $assoc_args );
 		$temporary_root = '';
 		try {
+			if ( $use_snapshot ) {
+				$source_path = ( new PortableSourceStorage() )->active_directory();
+				if ( ! is_dir( $source_path ) ) {
+					throw new \InvalidArgumentException( 'No retained portable source exists; pass --source=<path> to remove records from another source.' );
+				}
+			}
 			if ( is_file( $source_path ) && 'zip' === strtolower( pathinfo( $source_path, PATHINFO_EXTENSION ) ) ) {
 				$temporary_root = trailingslashit( sys_get_temp_dir() ) . 'staticberg-remove-' . wp_generate_uuid4();
 				if ( ! wp_mkdir_p( $temporary_root ) ) {
@@ -207,7 +216,28 @@ final class CLI {
 				( new PortableSourceArchive() )->extract( $assoc_args['source'], $source_path );
 			}
 			$source = ( new PortableSourceReader() )->read( $source_path );
-			$count  = ( new PortableSourceImporter() )->remove_records( $source, $ids );
+			if ( $use_snapshot ) {
+				$remove_ids = array_fill_keys( $ids, true );
+				foreach ( array( 'posts', 'pages' ) as $collection ) {
+					$source[ $collection ] = array_values( array_filter( $source[ $collection ], static fn ( array $record ): bool => ! isset( $remove_ids[ $record['metadata']['id'] ] ) ) );
+				}
+				$temporary_root = trailingslashit( sys_get_temp_dir() ) . 'staticberg-remove-' . wp_generate_uuid4();
+				if ( ! wp_mkdir_p( $temporary_root ) ) {
+					throw new \RuntimeException( 'A private source removal directory could not be created.' );
+				}
+				$theme_path  = isset( $source['configuration']['theme']['path'] ) ? $source_path . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] ) : null;
+				$public_path = $source_path . DIRECTORY_SEPARATOR . 'public';
+				$source_copy = $temporary_root . DIRECTORY_SEPARATOR . 'source';
+				( new PortableSourceWriter() )->write( $source_copy, $source, $theme_path, is_dir( $public_path ) ? $public_path : null );
+				$source_path = $source_copy;
+				$source      = ( new PortableSourceReader() )->read( $source_path );
+			}
+			$count = ( new PortableSourceImporter() )->remove_records( $source, $ids );
+			try {
+				( new PortableSourceStorage() )->store( $source_path );
+			} catch ( \Throwable $storage_error ) {
+				\WP_CLI::warning( __( 'Records were removed, but the private retained snapshot could not be refreshed.', 'staticberg' ) );
+			}
 		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
 			\WP_CLI::error(
 				sprintf(
@@ -283,7 +313,13 @@ final class CLI {
 
 			$source = ( new PortableSourceReader() )->read( $source_path );
 			$result = ( new PortableSourceImporter() )->import( $source, $source_path, $replace_conflicts );
-			$storage->store( $source_path );
+			if ( $explicit_source ) {
+				try {
+					$storage->store( $source_path );
+				} catch ( \Throwable $storage_error ) {
+					\WP_CLI::warning( __( 'Import succeeded, but the private retained snapshot could not be refreshed.', 'staticberg' ) );
+				}
+			}
 		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
 			\WP_CLI::error(
 				sprintf(
@@ -332,8 +368,9 @@ final class CLI {
 	 * @throws \RuntimeException When export output cannot be written.
 	 */
 	public function export_source( array $args, array $assoc_args ): void {
-		$source_path = $assoc_args['source'] ?? '';
-		$output_path = $assoc_args['output'] ?? '';
+		$source_path  = $assoc_args['source'] ?? '';
+		$use_snapshot = '' === $source_path;
+		$output_path  = $assoc_args['output'] ?? '';
 		if ( '' === $output_path ) {
 			\WP_CLI::error( __( 'The --output path is required.', 'staticberg' ) );
 		}
@@ -356,6 +393,14 @@ final class CLI {
 				( new PortableSourceArchive() )->create( $staged_source, $output_path );
 			} else {
 				$result = ( new PortableSourceExporter() )->export( $source_path, $output_path );
+			}
+			if ( $use_snapshot ) {
+				$snapshot_output = '' !== $temporary_root ? $staged_source : $output_path;
+				try {
+					( new PortableSourceStorage() )->store( $snapshot_output );
+				} catch ( \Throwable $storage_error ) {
+					\WP_CLI::warning( __( 'Export succeeded, but the private retained snapshot could not be refreshed.', 'staticberg' ) );
+				}
 			}
 		} catch ( \InvalidArgumentException | \RuntimeException $exception ) {
 			\WP_CLI::error(

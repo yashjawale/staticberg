@@ -13,6 +13,7 @@ use Staticberg\PortableSource\PortableSourceImporter;
 use Staticberg\PortableSource\PortableSourceExporter;
 use Staticberg\PortableSource\PortableSourceReader;
 use Staticberg\PortableSource\PortableSourceWriter;
+use Staticberg\PortableSource\PortableSourceStorage;
 use Staticberg\PortableSource\PortableTermMapper;
 
 /**
@@ -158,22 +159,23 @@ for ( $post_index = 1; $post_index <= 13; ++$post_index ) {
 	unset( $post_record['metadata']['featuredMediaId'] );
 	$source['posts'][] = $post_record;
 }
-$expected_managed_content_count           = count( $source['posts'] ) + count( $source['pages'] );
-$importer                                 = new PortableSourceImporter();
-$imported_media_id                        = 0;
-$local_media_path                         = '';
-$original_attachment_bytes                = '';
-$imported_page_id                         = 0;
-$new_page_id                              = 0;
-$excluded_page_id                         = 0;
-$imported_parent_page_id                  = 0;
-$local_only_parent_id                     = 0;
-$adopted_pattern_post_ids                 = array();
-$default_hello_world                      = get_page_by_path( 'hello-world', OBJECT, 'post' );
-$default_hello_world_status               = $default_hello_world instanceof WP_Post ? $default_hello_world->post_status : null;
-$new_media_id                             = 0;
-$pattern_only_media_id                    = 0;
-$temporary_root                           = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
+$expected_managed_content_count = count( $source['posts'] ) + count( $source['pages'] );
+$importer                       = new PortableSourceImporter();
+$imported_media_id              = 0;
+$local_media_path               = '';
+$original_attachment_bytes      = '';
+$imported_page_id               = 0;
+$new_page_id                    = 0;
+$excluded_page_id               = 0;
+$imported_parent_page_id        = 0;
+$local_only_parent_id           = 0;
+$adopted_pattern_post_ids       = array();
+$default_hello_world            = get_page_by_path( 'hello-world', OBJECT, 'post' );
+$default_hello_world_status     = $default_hello_world instanceof WP_Post ? $default_hello_world->post_status : null;
+$new_media_id                   = 0;
+$pattern_only_media_id          = 0;
+$temporary_root                 = trailingslashit( sys_get_temp_dir() ) . 'staticberg-source-import-' . wp_generate_uuid4();
+define( 'STATICBERG_PRIVATE_DIR', $temporary_root . '/private' );
 $site_option_names                        = array(
 	'blogname',
 	'WPLANG',
@@ -708,16 +710,47 @@ try {
 	$media_path          = $media_source_root . '/public/images/import-fixture.png';
 	$updated_media_bytes = 'Updated portable media bytes.';
 	file_put_contents( $media_path, $updated_media_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a source-side media update in this isolated fixture.
+	$media_source_checkout = $temporary_root . '/media-source-checkout';
+	( new PortableSourceWriter() )->write( $media_source_checkout, $source, null, $media_source_root . '/public' );
+	$media_export_path = $temporary_root . '/media-export-before-import';
+	( new PortableSourceExporter() )->export( $media_source_checkout, $media_export_path );
+	staticberg_source_import_test_assert(
+		hash_equals( $updated_media_bytes, file_get_contents( $media_export_path . '/public/images/import-fixture.png' ) ), // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read fixture output to verify source-side edits win when local bytes match their baseline.
+		'A source-side media update was overwritten during export when the attachment was referenced.'
+	);
 	$updated_media = $importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( $expected_managed_content_count === $updated_media['unchanged'], 'A media-only source update unexpectedly changed content records.' );
 	staticberg_source_import_test_assert( hash_equals( $updated_media_bytes, file_get_contents( get_attached_file( $imported_media_id ) ) ), 'A source-side media update was not applied to the mapped attachment.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read bytes from the known local fixture attachment to verify source-update behavior.
 	$source['entities']['media'][0]['altText'] = 'Updated portable alt text';
 	$importer->import( $source, $media_source_root );
 	staticberg_source_import_test_assert( 'Updated portable alt text' === get_post_meta( $imported_media_id, '_wp_attachment_image_alt', true ), 'An incoming media alt-text edit was not applied to its existing attachment.' );
+	update_post_meta( $imported_media_id, '_wp_attachment_image_alt', 'Local portable alt text' );
+	$metadata_source_checkout = $temporary_root . '/metadata-source-checkout';
+	( new PortableSourceWriter() )->write( $metadata_source_checkout, $source, null, $media_source_root . '/public' );
+	$metadata_export_path = $temporary_root . '/media-metadata-export';
+	( new PortableSourceExporter() )->export( $metadata_source_checkout, $metadata_export_path );
+	$metadata_export = ( new PortableSourceReader() )->read( $metadata_export_path );
+	staticberg_source_import_test_assert( 'Local portable alt text' === $metadata_export['entities']['media'][0]['altText'], 'A local attachment metadata edit was not exported.' );
+	$local_media_file = get_attached_file( $imported_media_id );
+	file_put_contents( $local_media_file, 'Workspace-only media bytes.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a local-only attachment edit.
+	$importer->import( $source, $media_source_root );
+	staticberg_source_import_test_assert( hash_equals( 'Workspace-only media bytes.', file_get_contents( $local_media_file ) ), 'Import overwrote local-only attachment bytes when the source had not changed.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the fixture attachment to verify local-only edit preservation.
+	copy( $media_path, $local_media_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Restore fixture bytes before later integration checks.
 
 	$source_checkout = $temporary_root . '/source';
 	$output_tree     = $temporary_root . '/exported';
 	( new PortableSourceWriter() )->write( $source_checkout, $source, null, $media_source_root . '/public' );
+	$storage = new PortableSourceStorage();
+	$storage->store( $source_checkout );
+	$stored_source = ( new PortableSourceReader() )->read( $storage->active_directory() );
+	staticberg_source_import_test_assert( $stored_source['configuration']['site']['id'] === $source['configuration']['site']['id'], 'Private source storage did not publish the validated snapshot.' );
+	$rotated_source                                   = $source;
+	$rotated_source['configuration']['site']['title'] = 'Rotated snapshot fixture';
+	$rotated_checkout                                 = $temporary_root . '/rotated-source';
+	( new PortableSourceWriter() )->write( $rotated_checkout, $rotated_source, null, $media_source_root . '/public' );
+	$storage->store( $rotated_checkout );
+	$rotated_snapshot = ( new PortableSourceReader() )->read( $storage->active_directory() );
+	staticberg_source_import_test_assert( 'Rotated snapshot fixture' === $rotated_snapshot['configuration']['site']['title'], 'Private source storage did not rotate an existing snapshot.' );
 	$new_page_id = wp_insert_post(
 		array(
 			'post_content' => '<!-- wp:paragraph --><p>New linked content</p><!-- /wp:paragraph -->',
@@ -1013,6 +1046,12 @@ try {
 	$relationship_child_id   = ( new PortableIdMapper() )->find_post_id( $record_id );
 	staticberg_source_import_test_assert( (int) get_post( $relationship_child_id )->post_parent === $imported_parent_page_id, 'Portable page parent UUID was not resolved after importing the complete page set.' );
 	staticberg_source_import_test_assert( get_page_template_slug( $relationship_child_id ) === ( $parent_source['pages'][0]['metadata']['template'] ?? '' ), 'Portable page template was not applied.' );
+	$without_relationships = $parent_source;
+	unset( $without_relationships['pages'][0]['metadata']['parentId'], $without_relationships['pages'][0]['metadata']['template'] );
+	$importer->import( $without_relationships, $media_source_root );
+	staticberg_source_import_test_assert( 0 === (int) get_post( $relationship_child_id )->post_parent, 'Omitting a portable parent did not clear the previously imported parent.' );
+	staticberg_source_import_test_assert( '' === get_page_template_slug( $relationship_child_id ), 'Omitting a portable template did not clear the previously imported template.' );
+	$importer->import( $parent_source, $media_source_root );
 	$local_only_parent_id = wp_insert_post(
 		array(
 			'post_type'   => 'page',

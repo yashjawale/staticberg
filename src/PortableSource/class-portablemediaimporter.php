@@ -47,7 +47,15 @@ final class PortableMediaImporter {
 				$baseline   = get_post_meta( $attachment, '_staticberg_source_media_baseline', true );
 				$local      = get_attached_file( $attachment );
 				$local_hash = is_string( $local ) && is_file( $local ) ? hash_file( 'sha256', $local ) : false;
-				if ( ! is_string( $baseline ) || ! is_string( $local_hash ) || ( ! hash_equals( $baseline, $local_hash ) && ! hash_equals( $local_hash, $incoming_hash ) ) ) {
+				if ( ! is_string( $baseline ) || ! is_string( $local_hash ) ) {
+					throw new \InvalidArgumentException( 'Portable media has conflicting source and WordPress attachment changes.' );
+				}
+				// Preserve workspace-only attachment edits when the incoming source still matches its baseline.
+				if ( ! hash_equals( $baseline, $local_hash ) && hash_equals( $baseline, $incoming_hash ) ) {
+					$state['mappings'][ $portable_id ] = $attachment;
+					continue;
+				}
+				if ( ! hash_equals( $baseline, $local_hash ) && ! hash_equals( $local_hash, $incoming_hash ) ) {
 					throw new \InvalidArgumentException( 'Portable media has conflicting source and WordPress attachment changes.' );
 				}
 				$incoming_metadata = $this->metadata_values( $record );
@@ -56,17 +64,38 @@ final class PortableMediaImporter {
 				if ( ! is_array( $metadata_baseline ) ) {
 					$metadata_baseline = $current_metadata;
 				}
-				if ( $current_metadata !== $metadata_baseline && $current_metadata !== $incoming_metadata ) {
+				if ( $current_metadata !== $metadata_baseline && $current_metadata !== $incoming_metadata && $incoming_metadata !== $metadata_baseline ) {
 					throw new \InvalidArgumentException( 'Portable media metadata has conflicting source and WordPress attachment changes.' );
 				}
+				$preserve_local_metadata = $current_metadata !== $metadata_baseline && $incoming_metadata === $metadata_baseline;
 				if ( ! hash_equals( $baseline, $incoming_hash ) || $current_metadata !== $incoming_metadata ) {
 					$this->backup_attachment( $attachment, $local, $state );
 					if ( ! hash_equals( $local_hash, $incoming_hash ) && false === copy( $source_path, $local ) ) {
 						throw new \RuntimeException( 'A portable media update could not replace the mapped attachment file.' );
 					}
-					$this->write_metadata( $attachment, $incoming_metadata );
+					if ( ! hash_equals( $local_hash, $incoming_hash ) ) {
+						$filetype = wp_check_filetype( $local );
+						wp_update_post(
+							array(
+								'ID'             => $attachment,
+								'post_mime_type' => $filetype['type'] ?? 'application/octet-stream',
+							)
+						);
+						if ( wp_attachment_is_image( $attachment ) ) {
+							require_once ABSPATH . 'wp-admin/includes/image.php';
+							$generated = wp_generate_attachment_metadata( $attachment, $local );
+							if ( is_array( $generated ) ) {
+								wp_update_attachment_metadata( $attachment, $generated );
+							}
+						}
+					}
+					if ( ! $preserve_local_metadata ) {
+						$this->write_metadata( $attachment, $incoming_metadata );
+					}
 					update_post_meta( $attachment, '_staticberg_source_media_baseline', $incoming_hash );
-					update_post_meta( $attachment, '_staticberg_source_media_metadata_baseline', $incoming_metadata );
+					if ( ! $preserve_local_metadata ) {
+						update_post_meta( $attachment, '_staticberg_source_media_metadata_baseline', $incoming_metadata );
+					}
 				}
 				$state['mappings'][ $portable_id ] = $attachment;
 				continue;
@@ -129,19 +158,27 @@ final class PortableMediaImporter {
 	public function rollback( array $state ): bool {
 		$success = true;
 		foreach ( $state['updated'] ?? array() as $attachment_id => $backup ) {
-			if ( false === file_put_contents( $backup['file'], $backup['bytes'] ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Restore bytes in the attachment's validated existing local path during transaction rollback.
+			if ( false === copy( $backup['backup_file'], $backup['file'] ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Restore bytes from the private transaction backup to the attachment's validated path.
 				$success = false;
+			} else {
+				wp_delete_file( $backup['backup_file'] );
 			}
 			wp_update_post(
 				array(
-					'ID'           => $attachment_id,
-					'post_excerpt' => $backup['caption'],
-					'post_content' => $backup['description'],
+					'ID'             => $attachment_id,
+					'post_mime_type' => $backup['mime_type'],
+					'post_excerpt'   => $backup['caption'],
+					'post_content'   => $backup['description'],
 				)
 			);
 			update_post_meta( $attachment_id, '_wp_attachment_image_alt', $backup['alt'] );
 			update_post_meta( $attachment_id, '_staticberg_source_media_baseline', $backup['baseline'] );
 			update_post_meta( $attachment_id, '_staticberg_source_media_metadata_baseline', $backup['metadata_baseline'] );
+			if ( $backup['attachment_metadata_exists'] ) {
+				wp_update_attachment_metadata( $attachment_id, $backup['attachment_metadata'] );
+			} else {
+				delete_post_meta( $attachment_id, '_wp_attachment_metadata' );
+			}
 		}
 		foreach ( array_reverse( $state['created'] ) as $attachment_id ) {
 			if ( false === wp_delete_attachment( $attachment_id, true ) ) {
@@ -149,6 +186,17 @@ final class PortableMediaImporter {
 			}
 		}
 		return $success;
+	}
+
+	/**
+	 * Deletes temporary byte backups after a successful import commit.
+	 *
+	 * @param array<string, mixed> $state Transaction state.
+	 */
+	public function commit( array $state ): void {
+		foreach ( $state['updated'] ?? array() as $backup ) {
+			wp_delete_file( $backup['backup_file'] );
+		}
 	}
 
 	/**
@@ -163,19 +211,25 @@ final class PortableMediaImporter {
 		if ( isset( $state['updated'][ $attachment_id ] ) ) {
 			return;
 		}
-		$bytes = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read bytes from the validated local attachment path for transaction rollback.
-		$post  = get_post( $attachment_id );
-		if ( ! is_string( $bytes ) || ! $post instanceof \WP_Post ) {
+		$backup_file = wp_tempnam( 'staticberg-media-backup' );
+		$post        = get_post( $attachment_id );
+		if ( false === $backup_file || ! copy( $file, $backup_file ) || ! $post instanceof \WP_Post ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Copy one validated local attachment to a temporary rollback file.
+			if ( is_string( $backup_file ) ) {
+				wp_delete_file( $backup_file );
+			}
 			throw new \RuntimeException( 'An existing portable attachment could not be backed up for rollback.' );
 		}
 		$state['updated'][ $attachment_id ] = array(
-			'file'              => $file,
-			'bytes'             => $bytes,
-			'caption'           => $post->post_excerpt,
-			'description'       => $post->post_content,
-			'alt'               => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
-			'baseline'          => get_post_meta( $attachment_id, '_staticberg_source_media_baseline', true ),
-			'metadata_baseline' => get_post_meta( $attachment_id, '_staticberg_source_media_metadata_baseline', true ),
+			'file'                       => $file,
+			'backup_file'                => $backup_file,
+			'mime_type'                  => $post->post_mime_type,
+			'attachment_metadata_exists' => metadata_exists( 'post', $attachment_id, '_wp_attachment_metadata' ),
+			'attachment_metadata'        => get_post_meta( $attachment_id, '_wp_attachment_metadata', true ),
+			'caption'                    => $post->post_excerpt,
+			'description'                => $post->post_content,
+			'alt'                        => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
+			'baseline'                   => get_post_meta( $attachment_id, '_staticberg_source_media_baseline', true ),
+			'metadata_baseline'          => get_post_meta( $attachment_id, '_staticberg_source_media_metadata_baseline', true ),
 		);
 	}
 

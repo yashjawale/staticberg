@@ -56,7 +56,10 @@ vi.mock( '@wordpress/i18n', () => ( {
 } ) );
 
 describe( 'Staticberg export form', () => {
-	afterEach( cleanup );
+	afterEach( () => {
+		cleanup();
+		vi.restoreAllMocks();
+	} );
 
 	beforeEach( () => {
 		window.staticbergAdmin = {
@@ -126,6 +129,18 @@ describe( 'Staticberg export form', () => {
 				'Import is disabled because this workspace is already linked to a source.'
 			)
 		).toBeInTheDocument();
+	} );
+
+	it( 'confirms the first source export before linking and adopting workspace content', () => {
+		const confirm = vi.spyOn( window, 'confirm' ).mockReturnValue( false );
+		render( <ExportApp /> );
+		const button = screen.getByRole( 'button', { name: 'Download source ZIP' } );
+		const form = button.closest( 'form' );
+
+		expect( fireEvent.submit( form! ) ).toBe( false );
+		expect( confirm ).toHaveBeenCalledWith(
+			'First export will link this workspace and adopt supported published content and settings into a new source. Continue?'
+		);
 	} );
 
 	it( 'shows a translated validation error without submitting an invalid URL', () => {

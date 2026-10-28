@@ -163,7 +163,7 @@ export function ExportApp() {
 						{ ! window.staticbergAdmin.hasSource && (
 							<p>
 								{ __(
-									'First export excludes drafts, private content, custom post types, and arbitrary plugin data. The active theme is included only if it is a valid local block theme; unsupported data is not copied.',
+									'First export links this workspace to a new source and adopts supported published posts/pages and site settings. It excludes drafts, private content, custom post types, and arbitrary plugin data. The active theme is included only if it is a valid local block theme.',
 									'staticberg'
 								) }
 							</p>
@@ -205,6 +205,19 @@ export function ExportApp() {
 						<form
 							method="post"
 							action={ window.staticbergAdmin.actionUrl }
+							onSubmit={ ( event ) => {
+								if (
+									! window.staticbergAdmin.hasSource &&
+									! window.confirm(
+										__(
+											'First export will link this workspace and adopt supported published content and settings into a new source. Continue?',
+											'staticberg'
+										)
+									)
+								) {
+									event.preventDefault();
+								}
+							} }
 						>
 							<input
 								type="hidden"

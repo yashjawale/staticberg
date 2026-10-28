@@ -39,13 +39,23 @@ final class PortableBlockTemplatesSync {
 			'parts'     => 'wp_template_part',
 		) as $collection => $post_type ) {
 			foreach ( $customizations[ $collection ] ?? array() as $slug => $markup ) {
-				$post     = $this->find_template( $post_type, $slug );
-				$post_id  = $post instanceof \WP_Post ? $post->ID : 0;
-				$baseline = 0 < $post_id ? get_post_meta( $post_id, self::BASELINE_META, true ) : null;
-				$current  = $post instanceof \WP_Post ? ( new PortablePatternReferences() )->to_portable( $post->post_content ) : '';
-				$hash     = hash( 'sha256', $markup );
-				$action   = $this->action_for( $baseline, $current, $markup, $post_id );
-				$plan[]   = array(
+				$post                     = $this->find_template( $post_type, $slug );
+				$post_id                  = $post instanceof \WP_Post ? $post->ID : 0;
+				$baseline                 = 0 < $post_id ? get_post_meta( $post_id, self::BASELINE_META, true ) : null;
+				$current                  = '';
+				$unmapped_local_reference = false;
+				if ( $post instanceof \WP_Post ) {
+					try {
+						$current = ( new PortablePatternReferences() )->to_portable( $post->post_content );
+					} catch ( \InvalidArgumentException $exception ) {
+						// An unadopted local pattern is workspace-only; avoid treating it as a source conflict.
+						$current                  = $post->post_content;
+						$unmapped_local_reference = true;
+					}
+				}
+				$hash   = hash( 'sha256', $markup );
+				$action = $unmapped_local_reference ? 'local-only' : $this->action_for( $baseline, $current, $markup, $post_id );
+				$plan[] = array(
 					'action'    => $action,
 					'post_id'   => $post_id,
 					'post_type' => $post_type,

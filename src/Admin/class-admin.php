@@ -142,8 +142,8 @@ final class Admin {
 			$extracted = $temp . DIRECTORY_SEPARATOR . 'source';
 			( new PortableSourceArchive() )->extract( $file['tmp_name'], $extracted );
 			$source = ( new PortableSourceReader() )->read( $extracted );
-			( new PortableSourceImporter() )->import( $source, $extracted );
 			$storage->store( $extracted );
+			( new PortableSourceImporter() )->import( $source, $extracted );
 		} catch ( \Throwable $exception ) {
 			$this->remove_tree( $temp );
 			$this->source_action_error( 'import_failed' );
@@ -189,6 +189,9 @@ final class Admin {
 			}
 			$output = $temp . DIRECTORY_SEPARATOR . 'exported';
 			( new PortableSourceExporter() )->export( $source, $output );
+			if ( ! $bootstrap ) {
+				$storage->store( $output );
+			}
 			if ( $bootstrap ) {
 				// The first export creates the source records; importing that result establishes safe future merge baselines.
 				$exported_source = ( new PortableSourceReader() )->read( $output );
@@ -243,7 +246,7 @@ final class Admin {
 		$site       = array(
 			'id'       => wp_generate_uuid4(),
 			'title'    => (string) get_option( 'blogname', '' ),
-			'language' => str_replace( '_', '-', (string) get_option( 'WPLANG', 'en_US' ) ),
+			'language' => str_replace( '_', '-', (string) get_locale() ),
 			'timezone' => function_exists( 'wp_timezone_string' ) && '' !== wp_timezone_string() ? wp_timezone_string() : 'UTC',
 			'tagline'  => (string) get_option( 'blogdescription', '' ),
 			'settings' => array(
@@ -307,14 +310,13 @@ final class Admin {
 		}
 	}
 
-	/** Returns a private source directory outside the WordPress document root. */
 	/**
 	 * Redirects source actions with a translated, allowlisted error code.
 	 *
 	 * @param string $code Allowlisted source error code.
 	 */
 	private function source_action_error( string $code ): void {
-		wp_safe_redirect( add_query_arg( 'staticberg_source_error', rawurlencode( $code ), menu_page_url( 'staticberg-export', false ) ) );
+		wp_safe_redirect( add_query_arg( 'staticberg_source_error', $code, menu_page_url( 'staticberg-export', false ) ) );
 		exit;
 	}
 

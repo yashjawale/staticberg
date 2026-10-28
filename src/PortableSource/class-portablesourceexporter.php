@@ -113,7 +113,7 @@ final class PortableSourceExporter {
 			? rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $source['configuration']['theme']['path'] )
 			: null;
 		$public_directory = rtrim( realpath( $source_directory ), DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR . 'public';
-		$public_overrides = array_merge( $this->merge_local_media_bytes( $source, $source_directory ), $referenced_media_overrides, $design_asset_overrides );
+		$public_overrides = array_merge( $referenced_media_overrides, $this->merge_local_media_bytes( $source, $source_directory ), $design_asset_overrides );
 		( new PortableSourceWriter() )->write( $destination, $source, $local_theme, is_dir( $public_directory ) ? $public_directory : null, $public_overrides );
 		return $summary;
 	}
@@ -185,7 +185,6 @@ final class PortableSourceExporter {
 	 */
 	private function include_referenced_media( \WP_Post $post, array &$source, array &$overrides ): void {
 		$referenced = array_fill_keys( ( new PortableMediaReferences() )->referenced_attachment_ids( $post->post_content ), true );
-		$markup     = $post->post_content;
 		$thumbnail  = (int) get_post_thumbnail_id( $post->ID );
 		if ( 0 < $thumbnail ) {
 			$referenced[ $thumbnail ] = true;
@@ -226,6 +225,15 @@ final class PortableSourceExporter {
 					break;
 				}
 			}
+			$current_metadata  = array(
+				'altText'     => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
+				'caption'     => (string) get_post( $attachment_id )->post_excerpt,
+				'description' => (string) get_post( $attachment_id )->post_content,
+			);
+			$metadata_baseline = get_post_meta( $attachment_id, '_staticberg_source_media_metadata_baseline', true );
+			if ( ! is_array( $metadata_baseline ) ) {
+				$metadata_baseline = $current_metadata;
+			}
 			if ( ! $known ) {
 				if ( ! isset( $source['entities'] ) ) {
 					$source['entities'] = array(
@@ -238,12 +246,32 @@ final class PortableSourceExporter {
 				$source['entities']['media'][] = array(
 					'id'          => $portable_id,
 					'path'        => $path,
-					'altText'     => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
-					'caption'     => get_post( $attachment_id )->post_excerpt,
-					'description' => get_post( $attachment_id )->post_content,
+					'altText'     => $current_metadata['altText'],
+					'caption'     => $current_metadata['caption'],
+					'description' => $current_metadata['description'],
 				);
+				// Newly adopted attachments have no source file yet, so their bytes need an explicit writer override.
+				$overrides[ $path ] = $file;
+			} else {
+				foreach ( $source['entities']['media'] as &$known_record ) {
+					if ( $portable_id !== $known_record['id'] ) {
+						continue;
+					}
+					$source_metadata = array(
+						'altText'     => $known_record['altText'] ?? '',
+						'caption'     => $known_record['caption'] ?? '',
+						'description' => $known_record['description'] ?? '',
+					);
+					if ( $current_metadata !== $metadata_baseline && $current_metadata !== $source_metadata ) {
+						if ( $metadata_baseline !== $source_metadata ) {
+							throw new \InvalidArgumentException( 'Portable media metadata has conflicting source and WordPress attachment changes.' );
+						}
+						$known_record = array_merge( $known_record, $current_metadata );
+					}
+					break;
+				}
+				unset( $known_record );
 			}
-			$overrides[ $path ] = $file;
 		}
 		if ( isset( $source['entities'] ) ) {
 			$source['entities'] = ( new PortableEntityDocument() )->validate( $source['entities'] );

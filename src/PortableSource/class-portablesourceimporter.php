@@ -340,6 +340,7 @@ final class PortableSourceImporter {
 			throw new \RuntimeException( 'The source import failed; changes made by this import were rolled back.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the import failure internally; the boundary displays a safe message.
 		}
 
+		$media_importer->commit( $media_state );
 		return $summary;
 	}
 
@@ -673,29 +674,26 @@ final class PortableSourceImporter {
 			if ( 'page' !== $item['post_type'] || ! in_array( $item['action'], array( 'create', 'update', 'replace' ), true ) ) {
 				continue;
 			}
-			if ( $item['has_parent_id'] ) {
-				$parent_id = $this->resolve_parent_id( $item['data']['parent_id'] );
-				if ( '' !== $item['data']['parent_id'] && 0 === $parent_id ) {
-					throw new \RuntimeException( 'A portable page parent could not be mapped to WordPress.' );
-				}
-				$updated = wp_update_post(
-					array(
-						'ID'          => $item['post_id'],
-						'post_parent' => $parent_id,
-					),
-					true
-				);
-				if ( is_wp_error( $updated ) || (int) $updated !== $item['post_id'] ) {
-					throw new \RuntimeException( 'A portable page parent could not be applied.' );
-				}
+			$portable_parent_id = $item['has_parent_id'] ? $item['data']['parent_id'] : '';
+			$parent_id          = $this->resolve_parent_id( $portable_parent_id );
+			if ( '' !== $portable_parent_id && 0 === $parent_id ) {
+				throw new \RuntimeException( 'A portable page parent could not be mapped to WordPress.' );
 			}
-			if ( $item['has_template'] ) {
-				$template = $item['data']['page_template'];
-				if ( '' === $template ) {
-					delete_post_meta( $item['post_id'], '_wp_page_template' );
-				} else {
-					update_post_meta( $item['post_id'], '_wp_page_template', $template );
-				}
+			$updated = wp_update_post(
+				array(
+					'ID'          => $item['post_id'],
+					'post_parent' => $parent_id,
+				),
+				true
+			);
+			if ( is_wp_error( $updated ) || (int) $updated !== $item['post_id'] ) {
+				throw new \RuntimeException( 'A portable page parent could not be applied.' );
+			}
+			$template = $item['has_template'] ? $item['data']['page_template'] : '';
+			if ( '' === $template ) {
+				delete_post_meta( $item['post_id'], '_wp_page_template' );
+			} else {
+				update_post_meta( $item['post_id'], '_wp_page_template', $template );
 			}
 		}
 	}

@@ -28,9 +28,10 @@ final class PortableSourceStorage {
 		if ( false === $document_root || false === $storage_root || is_link( $root ) || str_starts_with( $storage_root . DIRECTORY_SEPARATOR, rtrim( $document_root, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR ) || ! is_writable( $storage_root ) ) {
 			throw new \RuntimeException( 'Private portable source storage must be writable and outside the document root.' );
 		}
-		// Restrict access to the WordPress server account because the snapshot contains editable source files.
-		if ( ! chmod( $storage_root, 0700 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Restrict access to the private source directory outside the document root.
-			throw new \RuntimeException( 'Private portable source storage permissions could not be restricted.' );
+		// Best-effort hardening: some supported hosts do not implement chmod, but the root must still be private and writable.
+		$permissions = fileperms( $storage_root );
+		if ( false !== $permissions && 0700 !== ( $permissions & 0777 ) ) {
+			chmod( $storage_root, 0700 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Harden the private source directory where the host permits it.
 		}
 		return $storage_root;
 	}
@@ -52,6 +53,13 @@ final class PortableSourceStorage {
 		if ( realpath( $source_directory ) === realpath( $this->active_directory() ) ) {
 			return;
 		}
+		$lock = fopen( $root . DIRECTORY_SEPARATOR . '.snapshot.lock', 'c' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Use an exclusive lock to serialize private snapshot rotations.
+		if ( false === $lock || ! flock( $lock, LOCK_EX ) ) {
+			if ( is_resource( $lock ) ) {
+				fclose( $lock ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the failed private snapshot lock handle.
+			}
+			throw new \RuntimeException( 'The portable source snapshot is being updated by another process.' );
+		}
 		$staging = $root . DIRECTORY_SEPARATOR . 'snapshot-' . wp_generate_uuid4();
 		$archive = $root . DIRECTORY_SEPARATOR . 'snapshot-' . wp_generate_uuid4() . '.zip';
 		try {
@@ -72,6 +80,8 @@ final class PortableSourceStorage {
 		} finally {
 			wp_delete_file( $archive );
 			$this->remove_tree( $staging );
+			flock( $lock, LOCK_UN );
+			fclose( $lock ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Release this operation's private snapshot lock.
 		}
 	}
 

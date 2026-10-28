@@ -381,7 +381,6 @@ final class UrlRewriter {
 			return rtrim( $destination_base, '/' ) . '/' . $static_path;
 		}
 
-		// A URI scheme marks an already absolute URL, which must not be resolved relative to the page.
 		// A URI scheme marks an absolute reference, which must not be resolved against the current page.
 		if ( null !== $reference_url && ! str_starts_with( $url, '/' ) && ! preg_match( '#^[a-z][a-z0-9+.-]*:#i', $url ) ) {
 			$url = $this->resolve_relative_url( $url, $reference_url );

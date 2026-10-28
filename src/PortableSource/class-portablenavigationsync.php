@@ -44,10 +44,17 @@ final class PortableNavigationSync {
 					throw new \InvalidArgumentException( sprintf( 'The navigation slug "%s" is already used by an unrelated WordPress menu.', $menu['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated and used only for diagnostics.
 				}
 			}
-			$baseline = 0 < $post_id ? get_post_meta( $post_id, self::BASELINE_META, true ) : null;
-			$current  = $post instanceof \WP_Post ? $this->hash_data( $post->post_name, $post->post_title, $this->to_portable_content( $post->post_content ) ) : $this->hash_data( '', '', '' );
+			$baseline               = 0 < $post_id ? get_post_meta( $post_id, self::BASELINE_META, true ) : null;
+			$has_unmapped_reference = false;
+			try {
+				$current_content = $post instanceof \WP_Post ? $this->to_portable_content( $post->post_content ) : '';
+			} catch ( \InvalidArgumentException $exception ) {
+				$current_content        = $post->post_content;
+				$has_unmapped_reference = true;
+			}
+			$current  = $post instanceof \WP_Post ? $this->hash_data( $post->post_name, $post->post_title, $current_content ) : $this->hash_data( '', '', '' );
 			$incoming = $this->hash_data( $menu['slug'], $menu['title'], $this->to_portable_content( $menu['content'] ) );
-			$action   = $this->compare( $baseline, $current, $incoming );
+			$action   = $has_unmapped_reference ? 'local-only' : $this->compare( $baseline, $current, $incoming );
 			$plan[]   = array(
 				'action'   => $action,
 				'post_id'  => $post_id,
@@ -206,11 +213,16 @@ final class PortableNavigationSync {
 			if ( ! is_string( $portable_id ) || ! wp_is_uuid( $portable_id, 4 ) ) {
 				continue; // Existing navigation requires explicit linkage before source export.
 			}
+			try {
+				$local_content = $this->to_portable_content( $post->post_content );
+			} catch ( \InvalidArgumentException $exception ) {
+				continue; // An unadopted local pattern makes this menu workspace-only.
+			}
 			$local = array(
 				'id'      => $portable_id,
 				'slug'    => $post->post_name,
 				'title'   => $post->post_title,
-				'content' => $this->to_portable_content( $post->post_content ),
+				'content' => $local_content,
 			);
 			if ( ! isset( $source_by_id[ $portable_id ] ) ) {
 				if ( '' !== get_post_meta( $post->ID, self::BASELINE_META, true ) ) {
