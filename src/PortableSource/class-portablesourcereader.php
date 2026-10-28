@@ -302,15 +302,11 @@ final class PortableSourceReader {
 					throw new \InvalidArgumentException( sprintf( 'A content document in content/%s could not be read.', $collection ) );
 				}
 				try {
-					$record = $parser->parse( $document );
+					$record = $parser->parse( $document, pathinfo( $entry->getFilename(), PATHINFO_FILENAME ) );
 				} catch ( \InvalidArgumentException $exception ) {
 					throw new \InvalidArgumentException( sprintf( 'Invalid content document "content/%s/%s".', $collection, $entry->getFilename() ), 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve parser detail internally; source diagnostics escape messages at presentation boundaries.
 				}
 
-				$expected_slug = pathinfo( $entry->getFilename(), PATHINFO_FILENAME );
-				if ( $expected_slug !== $record['metadata']['slug'] ) {
-					throw new \InvalidArgumentException( sprintf( 'Content filename "%s" must match its frontmatter slug.', $entry->getFilename() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The filename came from a validated direct child; diagnostic presentation escapes displayed text.
-				}
 				$portable_id = $record['metadata']['id'];
 				if ( isset( $seen_ids[ $portable_id ] ) ) {
 					throw new \InvalidArgumentException( sprintf( 'Portable content ID "%s" is duplicated.', $portable_id ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- UUID syntax is validated; diagnostic presentation escapes displayed text.

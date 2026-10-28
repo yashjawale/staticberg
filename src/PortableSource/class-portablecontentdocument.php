@@ -22,7 +22,6 @@ final class PortableContentDocument {
 	private const FIELDS = array(
 		'id',
 		'title',
-		'slug',
 		'date',
 		'modified',
 		'status',
@@ -39,10 +38,11 @@ final class PortableContentDocument {
 	 * Parses a YAML-frontmatter document into metadata and its untouched block-markup body.
 	 *
 	 * @param string $document Complete portable post/page document.
+	 * @param string $slug     Slug derived from the content document's filename.
 	 * @return array{metadata: array<string, mixed>, content: string} Parsed fields and Gutenberg body.
 	 * @throws \InvalidArgumentException When frontmatter or required metadata is invalid.
 	 */
-	public function parse( string $document ): array {
+	public function parse( string $document, string $slug ): array {
 		// Delimit frontmatter with standalone YAML markers while leaving the body unchanged.
 		if ( ! preg_match( '/\A---\R(.*?)\R---(?:\R|\z)(.*)\z/s', $document, $matches ) ) {
 			throw new \InvalidArgumentException( 'A portable content document must start with a YAML frontmatter block.' );
@@ -57,7 +57,11 @@ final class PortableContentDocument {
 			throw new \InvalidArgumentException( 'Portable content frontmatter must be a YAML mapping.' );
 		}
 
-		$this->validate_metadata( $metadata );
+		// Keep the path-derived slug as the single source of truth for portable content identity.
+		$this->assert_keys( $metadata );
+		$this->assert_slug( $slug );
+		$metadata['slug'] = $slug;
+		$this->validate_metadata( $metadata, true );
 
 		return array(
 			'metadata' => $metadata,
@@ -74,7 +78,8 @@ final class PortableContentDocument {
 	 * @throws \InvalidArgumentException When metadata is invalid.
 	 */
 	public function serialize( array $metadata, string $content ): string {
-		$this->validate_metadata( $metadata );
+		$this->validate_metadata( $metadata, true );
+		unset( $metadata['slug'] );
 
 		return "---\n" . Yaml::dump( $metadata, 2, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK ) . "---\n" . $content;
 	}
@@ -83,11 +88,16 @@ final class PortableContentDocument {
 	 * Validates the shared metadata contract for published posts and pages.
 	 *
 	 * @param array<string, mixed> $metadata Decoded YAML mapping.
+	 * @param bool                 $has_path_slug Whether the internal metadata includes its filename-derived slug.
 	 * @throws \InvalidArgumentException When required fields, types, or values are unsupported.
 	 */
-	private function validate_metadata( array $metadata ): void {
-		$this->assert_keys( $metadata );
-		foreach ( array( 'id', 'title', 'slug', 'date', 'status' ) as $required ) {
+	private function validate_metadata( array $metadata, bool $has_path_slug = false ): void {
+		$this->assert_keys( $metadata, $has_path_slug );
+		$required_fields = array( 'id', 'title', 'date', 'status' );
+		if ( $has_path_slug ) {
+			$required_fields[] = 'slug';
+		}
+		foreach ( $required_fields as $required ) {
 			if ( ! isset( $metadata[ $required ] ) || ! is_string( $metadata[ $required ] ) || '' === trim( $metadata[ $required ] ) ) {
 				throw new \InvalidArgumentException( sprintf( 'Content field "%s" must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field names are fixed by the source contract; diagnostic presentation escapes displayed text.
 			}
@@ -97,7 +107,9 @@ final class PortableContentDocument {
 		if ( 'published' !== $metadata['status'] ) {
 			throw new \InvalidArgumentException( 'Portable content status must be "published"; private statuses are not included.' );
 		}
-		$this->assert_slug( $metadata['slug'] );
+		if ( $has_path_slug ) {
+			$this->assert_slug( $metadata['slug'] );
+		}
 		$this->assert_timestamp( $metadata['date'], 'date' );
 
 		foreach ( array(
@@ -142,10 +154,15 @@ final class PortableContentDocument {
 	 * Rejects frontmatter fields that this version cannot preserve.
 	 *
 	 * @param array<string, mixed> $metadata Frontmatter mapping.
+	 * @param bool                 $has_path_slug Whether the internal metadata includes its filename-derived slug.
 	 * @throws \InvalidArgumentException When an unknown key is present.
 	 */
-	private function assert_keys( array $metadata ): void {
-		$unknown = array_diff( array_keys( $metadata ), self::FIELDS );
+	private function assert_keys( array $metadata, bool $has_path_slug = false ): void {
+		$allowed_fields = self::FIELDS;
+		if ( $has_path_slug ) {
+			$allowed_fields[] = 'slug';
+		}
+		$unknown = array_diff( array_keys( $metadata ), $allowed_fields );
 		if ( array() !== $unknown ) {
 			throw new \InvalidArgumentException( sprintf( 'Content frontmatter contains unsupported field "%s".', (string) reset( $unknown ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Unknown source fields are retained only in plain-text diagnostics and escaped by the presentation layer.
 		}
