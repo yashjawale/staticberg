@@ -26,6 +26,7 @@ final class PortableDependencyLock {
 		$normalized = array( 'formatVersion' => 1 );
 		foreach ( array( 'wordpressVersion', 'phpVersion', 'staticbergVersion', 'buildEnvironment' ) as $field ) {
 			$value = $lock[ $field ] ?? null;
+			// Reject range operators and separators so lock values remain exact versions/identifiers.
 			if ( ! is_string( $value ) || '' === trim( $value ) || preg_match( '/[\s^~*<>|,]/', $value ) ) {
 				throw new \InvalidArgumentException( sprintf( 'The dependency lock field "%s" must be a non-empty exact value.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is fixed by the lock schema.
 			}
@@ -36,6 +37,7 @@ final class PortableDependencyLock {
 				throw new \InvalidArgumentException( 'The resolved theme lock must be an object.' );
 			}
 			$this->assert_keys( $lock['theme'], array( 'slug', 'version', 'commit' ), 'theme lock' );
+			// Slugs are portable directory names: lowercase alphanumerics separated by hyphens.
 			if ( ! isset( $lock['theme']['slug'], $lock['theme']['version'] ) || ! is_string( $lock['theme']['slug'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', $lock['theme']['slug'] ) ) {
 				throw new \InvalidArgumentException( 'A resolved theme requires a valid slug and exact version.' );
 			}
@@ -45,6 +47,7 @@ final class PortableDependencyLock {
 				'version' => $lock['theme']['version'],
 			);
 			if ( isset( $lock['theme']['commit'] ) ) {
+				// Accept only hexadecimal Git object IDs from 7 through 64 characters.
 				if ( ! is_string( $lock['theme']['commit'] ) || ! preg_match( '/^[0-9a-f]{7,64}$/i', $lock['theme']['commit'] ) ) {
 					throw new \InvalidArgumentException( 'A resolved theme commit must be a hexadecimal Git object ID.' );
 				}
@@ -62,6 +65,7 @@ final class PortableDependencyLock {
 				throw new \InvalidArgumentException( 'Each resolved plugin must be an object.' );
 			}
 			$this->assert_keys( $plugin, array( 'slug', 'version' ), 'plugin lock' );
+			// Plugin slugs use the same portable lowercase directory-name syntax as theme slugs.
 			if ( ! isset( $plugin['slug'], $plugin['version'] ) || ! is_string( $plugin['slug'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', $plugin['slug'] ) ) {
 				throw new \InvalidArgumentException( 'Each resolved plugin requires a valid slug and exact version.' );
 			}
@@ -121,6 +125,7 @@ final class PortableDependencyLock {
 	 * @throws \InvalidArgumentException When the version is not exact.
 	 */
 	private function assert_exact_value( mixed $value, string $label ): void {
+		// Reject range operators and separators so a lock cannot encode a version constraint.
 		if ( ! is_string( $value ) || '' === trim( $value ) || preg_match( '/[\s^~*<>|,]/', $value ) ) {
 			throw new \InvalidArgumentException( sprintf( 'The dependency lock field "%s" must be an exact non-empty value.', $label ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Label is a fixed schema path or validated slug.
 		}

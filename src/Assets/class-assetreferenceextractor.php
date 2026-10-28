@@ -48,6 +48,7 @@ final class AssetReferenceExtractor {
 				$assets[] = $element->getAttribute( 'href' );
 			}
 			if ( 'link' === $tag && $element->hasAttribute( 'href' ) ) {
+				// rel is a whitespace-separated token list, not a single attribute value.
 				$relations = preg_split( '/\s+/', strtolower( $element->getAttribute( 'rel' ) ) );
 				if ( ! is_array( $relations ) ) {
 					$relations = array();
@@ -72,6 +73,7 @@ final class AssetReferenceExtractor {
 			foreach ( array( 'srcset', 'imagesrcset' ) as $srcset_attribute ) {
 				// A data URL contains a comma, so splitting its candidate list would create false asset URLs.
 				if ( $element->hasAttribute( $srcset_attribute ) && ! preg_match( '/(?:^|,)\s*data:/i', $element->getAttribute( $srcset_attribute ) ) ) {
+					// Split srcset candidates and then separate each URL from its optional descriptor.
 					foreach ( explode( ',', $element->getAttribute( $srcset_attribute ) ) as $candidate ) {
 						$parts = preg_split( '/\s+/', trim( $candidate ), 2 );
 						if ( ! empty( $parts[0] ) ) {
@@ -83,6 +85,7 @@ final class AssetReferenceExtractor {
 			if ( in_array( $tag, array( 'script', 'style' ), true ) ) {
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native textContent property in camelCase.
 				$inline_content = $element->textContent;
+				// Inline scripts/styles may embed upload or core asset URLs outside HTML attributes.
 				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\']+#', $inline_content, $inline_urls );
 				$assets = array_merge( $assets, $inline_urls[0] );
 				if ( 'style' === $tag ) {

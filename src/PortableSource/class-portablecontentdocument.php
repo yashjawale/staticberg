@@ -43,6 +43,7 @@ final class PortableContentDocument {
 	 * @throws \InvalidArgumentException When frontmatter or required metadata is invalid.
 	 */
 	public function parse( string $document ): array {
+		// Delimit frontmatter with standalone YAML markers while leaving the body unchanged.
 		if ( ! preg_match( '/\A---\R(.*?)\R---(?:\R|\z)(.*)\z/s', $document, $matches ) ) {
 			throw new \InvalidArgumentException( 'A portable content document must start with a YAML frontmatter block.' );
 		}
@@ -158,6 +159,7 @@ final class PortableContentDocument {
 	 * @throws \InvalidArgumentException When the timestamp is malformed or impossible.
 	 */
 	private function assert_timestamp( mixed $value, string $field ): void {
+		// Require RFC 3339 time and timezone syntax before validating the calendar date.
 		if (
 			! is_string( $value ) ||
 			! preg_match( '/^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:0\d|1[0-3]):[0-5]\d|\+14:00|-14:00)$/', $value, $parts ) ||
@@ -175,6 +177,7 @@ final class PortableContentDocument {
 	 * @throws \InvalidArgumentException When the value is not a UUID v4 string.
 	 */
 	private function assert_uuid( mixed $value, string $field ): void {
+		// Portable metadata references must be canonical UUID version 4 values.
 		if ( ! is_string( $value ) || ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $value ) ) {
 			throw new \InvalidArgumentException( sprintf( 'Content field "%s" must be a portable UUID v4.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field names are fixed by the source contract; diagnostic presentation escapes displayed text.
 		}
@@ -187,6 +190,7 @@ final class PortableContentDocument {
 	 * @throws \InvalidArgumentException When the slug contains path separators or unsafe components.
 	 */
 	private function assert_slug( string $slug ): void {
+		// Control characters are rejected along with separators and dot path segments.
 		if ( str_contains( $slug, '/' ) || str_contains( $slug, '\\' ) || in_array( $slug, array( '.', '..' ), true ) || preg_match( '/[\x00-\x1F\x7F]/', $slug ) ) {
 			throw new \InvalidArgumentException( 'Content slug must be a single safe route segment.' );
 		}

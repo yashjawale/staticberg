@@ -27,8 +27,10 @@ final class PortableMediaReferences {
 	 * @throws \InvalidArgumentException When a token is malformed or dangling.
 	 */
 	public function validate( string $content, array $media_ids ): void {
+		// Extract portable media tokens up to markup and punctuation delimiters.
 		preg_match_all( '#staticberg-media://([^\s"\'<>),;]+)#i', $content, $matches );
 		foreach ( $matches[1] as $portable_id ) {
+			// Tokens must carry a valid source UUID and resolve to an entity declared in the media collection.
 			if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $portable_id ) || ! isset( $media_ids[ $portable_id ] ) ) {
 				throw new \InvalidArgumentException( 'Gutenberg markup contains an invalid or undeclared portable media reference.' );
 			}
@@ -99,11 +101,13 @@ final class PortableMediaReferences {
 	 */
 	public function referenced_attachment_ids( string $content ): array {
 		$markup = str_replace( '\\/', '/', $content );
+		// Find absolute and protocol-relative URLs embedded in markup or CSS.
 		preg_match_all( "~(?:(?:https?:)?//)[^\\s\"'<>),;]+~i", $markup, $matches );
 		$referenced = array();
 		$unresolved = array();
 		foreach ( $matches[0] as $url ) {
 			$attachment_id = attachment_url_to_postid( $url );
+			// Generated image-size URLs may not map directly; retry using the original upload URL.
 			if ( 0 === $attachment_id && preg_match( '~-\\d+x\\d+(?=\\.[^.]+$)~', $url ) ) {
 				$attachment_id = attachment_url_to_postid( (string) preg_replace( '~-\\d+x\\d+(?=\\.[^.]+$)~', '', $url ) );
 			}

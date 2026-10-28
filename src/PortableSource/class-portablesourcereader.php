@@ -184,6 +184,7 @@ final class PortableSourceReader {
 	 * @throws \InvalidArgumentException When a synced pattern reference is dangling.
 	 */
 	private function assert_pattern_references( string $markup, array $pattern_ids ): void {
+		// Parse serialized block comment attributes to catch database-local numeric pattern refs.
 		if ( preg_match_all( '/<!--\s+wp:block\s+(.*?)\s*\/?>/s', $markup, $comments ) ) {
 			foreach ( $comments[1] as $attributes_json ) {
 				$attributes = json_decode( trim( $attributes_json ), true );
@@ -192,6 +193,7 @@ final class PortableSourceReader {
 				}
 			}
 		}
+		// Stable pattern tokens found in markup must exist in patterns.json.
 		preg_match_all( '/staticberg-pattern:\/\/([0-9a-f-]{36})/i', $markup, $matches );
 		foreach ( $matches[1] as $pattern_id ) {
 			if ( ! isset( $pattern_ids[ $pattern_id ] ) ) {

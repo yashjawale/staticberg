@@ -32,6 +32,7 @@ final class PortableDesignAssetsSync {
 		$source['themeCustomizations'] = $this->walk_strings(
 			$root,
 			function ( string $value ) use ( $uploads, $fonts, $source_directory, &$files ): string {
+				// Find absolute URLs in customization values; only URLs beneath WordPress asset roots are rewritten.
 				return preg_replace_callback(
 					'~https?://[^\s"\'<>(),]+~i',
 					function ( array $matched ) use ( $uploads, $fonts, $source_directory, &$files ): string {
@@ -95,6 +96,7 @@ final class PortableDesignAssetsSync {
 		$customizations = $this->walk_strings(
 			$customizations,
 			function ( string $value ) use ( $source_directory, $font_dir, $uploads, &$files ): string {
+				// Resolve only the declared staticberg-public token form into source files.
 				return preg_replace_callback(
 					self::TOKEN_PATTERN,
 					function ( array $matched ) use ( $source_directory, $font_dir, $uploads, &$files ): string {
@@ -236,6 +238,7 @@ final class PortableDesignAssetsSync {
 			return false;
 		}
 		foreach ( explode( '/', $path ) as $segment ) {
+			// Restrict each decoded asset path segment to portable filename characters.
 			if ( '' === $segment || '.' === $segment || '..' === $segment || ! preg_match( '/^[A-Za-z0-9._ -]+$/', $segment ) ) {
 				return false;
 			}

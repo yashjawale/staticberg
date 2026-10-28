@@ -54,7 +54,8 @@ final class UrlRewriter {
 		$elements         = iterator_to_array( $document->getElementsByTagName( '*' ) );
 		foreach ( $elements as $element ) {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
-			$tag_name     = strtolower( $element->tagName );
+			$tag_name = strtolower( $element->tagName );
+			// Feed link rel and MIME type must both identify an alternate RSS/Atom/RDF resource.
 			$is_feed_link = 'link' === $tag_name
 				&& preg_match( '/(?:^|\s)alternate(?:\s|$)/i', $element->getAttribute( 'rel' ) )
 				&& preg_match( '#(?:rss|atom|rdf)\+xml#i', $element->getAttribute( 'type' ) );
@@ -175,6 +176,7 @@ final class UrlRewriter {
 				if ( 'guid' === $node->localName && 'false' === strtolower( $node->getAttribute( 'isPermaLink' ) ) ) {
 					continue;
 				}
+				// Feed XML discovery applies to self/alternate links with an RSS, Atom, or RDF MIME type.
 				$is_feed_link = $node->hasAttribute( 'rel' )
 				&& preg_match( '/(?:^|\s)(?:self|alternate)(?:\s|$)/i', $node->getAttribute( 'rel' ) )
 				&& preg_match( '#(?:rss|atom|rdf)\+xml#i', $node->getAttribute( 'type' ) );
@@ -271,6 +273,7 @@ final class UrlRewriter {
 			throw new RenderException( 'The source or destination URL is invalid.', 6 );
 		}
 
+		// Rewrite absolute HTTP(S) links in plain text, stopping before markup and whitespace delimiters.
 		$rewritten        = (string) preg_replace_callback(
 			'#https?://[^\s<>"\']+#i',
 			function ( array $matches ) use ( $source, $destination_url ): string {
@@ -281,6 +284,7 @@ final class UrlRewriter {
 		$destination_path = rtrim( $destination['path'] ?? '', '/' );
 		$source_path      = rtrim( $source['path'] ?? '', '/' );
 
+		// Robots directives are remapped only when their path belongs to the source site.
 		return (string) preg_replace_callback(
 			'/^(Allow|Disallow):[ \t]*(\/\S*)[ \t]*$/mi',
 			static function ( array $matches ) use ( $destination_path, $source_path ): string {
@@ -377,6 +381,8 @@ final class UrlRewriter {
 			return rtrim( $destination_base, '/' ) . '/' . $static_path;
 		}
 
+		// A URI scheme marks an already absolute URL, which must not be resolved relative to the page.
+		// A URI scheme marks an absolute reference, which must not be resolved against the current page.
 		if ( null !== $reference_url && ! str_starts_with( $url, '/' ) && ! preg_match( '#^[a-z][a-z0-9+.-]*:#i', $url ) ) {
 			$url = $this->resolve_relative_url( $url, $reference_url );
 		}
@@ -510,6 +516,7 @@ final class UrlRewriter {
 		if ( $encoded ) {
 			// oEmbed URLs may carry the source page percent-encoded inside another URL's query string.
 			if ( '' !== $source_path ) {
+				// Encoded URL boundaries prevent replacing an origin that prefixes a different value.
 				$encoded_install_url = rawurlencode( $origin . $source_path );
 				$text                = (string) preg_replace_callback(
 					'~' . preg_quote( $encoded_install_url, '~' ) . '(?=%2f|%3f|%23|[&"\' ]|$)~i',
@@ -517,6 +524,7 @@ final class UrlRewriter {
 					$text
 				);
 			}
+			// Also handle encoded origins without an install path, respecting URL-component boundaries.
 			$encoded_origin = rawurlencode( $origin );
 			$text           = (string) preg_replace_callback(
 				'~' . preg_quote( $encoded_origin, '~' ) . '(?=%2f|%3f|%23|[&"\' ]|$)~i',
@@ -525,6 +533,7 @@ final class UrlRewriter {
 			);
 		}
 
+		// Replace the literal origin only when followed by a URL or markup boundary.
 		return (string) preg_replace_callback(
 			'~' . preg_quote( $origin, '~' ) . '(?=[/?#\s"\'<>)]|$)~i',
 			static fn(): string => $destination_base,
@@ -548,6 +557,7 @@ final class UrlRewriter {
 		}
 
 		$entries = array();
+		// Split non-data candidates, then preserve each descriptor while rewriting its URL.
 		foreach ( explode( ',', $srcset ) as $candidate ) {
 			$parts = preg_split( '/\s+/', trim( $candidate ), 2 );
 			if ( empty( $parts[0] ) ) {

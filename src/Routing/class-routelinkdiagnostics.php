@@ -148,6 +148,7 @@ final class RouteLinkDiagnostics {
 		if ( '' !== $author_base && ( $path === $author_base || str_starts_with( $path, $author_base . '/' ) ) ) {
 			return 'unsupported_author_archive_link';
 		}
+		// Recognize year/month paths and optional day segments as date archives.
 		if ( preg_match( '#(?:^|/)\d{4}/(?:0[1-9]|1[0-2])(?:/(?:0[1-9]|[12]\d|3[01]))?/?$#', $path ) ) {
 			return 'unsupported_date_archive_link';
 		}

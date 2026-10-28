@@ -23,6 +23,7 @@ final class PortableDependencyResolver {
 	 * @throws \RuntimeException When WordPress dependency metadata is unavailable.
 	 */
 	public function resolve( array $configuration, string $build_environment ): array {
+		// Exact lock identifiers cannot contain version-range operators or whitespace.
 		if ( '' === trim( $build_environment ) || preg_match( '/[\s^~*<>|,]/', $build_environment ) ) {
 			throw new \InvalidArgumentException( 'The build environment must be an exact non-empty identifier.' );
 		}
@@ -52,6 +53,7 @@ final class PortableDependencyResolver {
 			}
 			$directory = dirname( $plugin_file );
 			$slug      = '.' === $directory ? pathinfo( $plugin_file, PATHINFO_FILENAME ) : basename( $directory );
+			// Only WordPress.org-compatible plugin slugs can be written to the dependency lock.
 			if ( ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', $slug ) ) {
 				throw new \InvalidArgumentException( sprintf( 'Active plugin "%s" has no portable WordPress.org slug.', $plugin_file ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Local plugin file is diagnostic context only.
 			}

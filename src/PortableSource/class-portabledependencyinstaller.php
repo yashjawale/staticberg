@@ -30,6 +30,7 @@ final class PortableDependencyInstaller {
 		$this->assert_environment( $lock, $build_environment );
 		$theme_request   = $configuration['theme'] ?? array();
 		$is_github_theme = isset( $theme_request['repository'] );
+		// GitHub theme installs must already be pinned to a complete immutable commit SHA.
 		if ( $is_github_theme && ( ! isset( $lock['theme']['commit'] ) || ! preg_match( '/^[0-9a-f]{40}$/', $lock['theme']['commit'] ) ) ) {
 			throw new \InvalidArgumentException( 'A GitHub theme requires a full locked commit SHA; run source resolve before installing.' );
 		}
@@ -65,6 +66,7 @@ final class PortableDependencyInstaller {
 		}
 		if ( $is_github_theme ) {
 			$theme_lock = $lock['theme'] ?? array();
+			// The theme lock slug must be a safe WordPress directory name.
 			if ( ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', (string) ( $theme_lock['slug'] ?? '' ) ) || ! isset( $theme_lock['version'] ) ) {
 				throw new \InvalidArgumentException( 'The GitHub theme lock requires the installed theme slug and exact version.' );
 			}
@@ -262,6 +264,7 @@ final class PortableDependencyInstaller {
 	 * @throws \RuntimeException When a path, link, or root layout is unsafe.
 	 */
 	private function extract_github_theme( string $archive, string $destination, string $subdirectory ): void {
+		// Reject absolute, traversing, or Windows-style theme subdirectories before opening the archive.
 		if ( '' !== $subdirectory && ( str_starts_with( $subdirectory, '/' ) || preg_match( '#(?:^|/)\.\.?(/|$)|//|[\\\\:]#', $subdirectory ) ) ) {
 			throw new \RuntimeException( 'The declared GitHub theme subdirectory is unsafe.' );
 		}
@@ -278,6 +281,7 @@ final class PortableDependencyInstaller {
 		try {
 			for ( $index = 0; $index < $zip->numFiles; $index++ ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- ZipArchive exposes numFiles as a PHP extension property.
 				$name = $zip->getNameIndex( $index );
+				// Reject traversal, duplicate separators, Windows separators, and control bytes in each archive entry.
 				if ( ! is_string( $name ) || str_starts_with( $name, '/' ) || preg_match( '#(?:^|/)\.\.?(/|$)|//|[\\\\:]|[\x00-\x1f]#', $name ) ) {
 					throw new \RuntimeException( 'The GitHub theme archive contains an unsafe path.' );
 				}

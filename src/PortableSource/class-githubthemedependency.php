@@ -20,6 +20,7 @@ final class GitHubThemeDependency {
 	 */
 	public function parse_repository( string $repository ): array {
 		$parts = parse_url( $repository ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Parse URL syntax without requiring WordPress so repository policy stays unit-testable.
+		// Accept exactly owner/repository paths with an optional .git suffix.
 		if ( ! is_array( $parts ) || 'https' !== strtolower( (string) ( $parts['scheme'] ?? '' ) ) || 'github.com' !== strtolower( (string) ( $parts['host'] ?? '' ) ) || isset( $parts['user'] ) || isset( $parts['pass'] ) || isset( $parts['port'] ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) || ! preg_match( '#^/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$#', (string) ( $parts['path'] ?? '' ), $matches ) ) {
 			throw new \InvalidArgumentException( 'Git theme repositories must be HTTPS GitHub URLs in owner/repository form.' );
 		}
@@ -57,6 +58,7 @@ final class GitHubThemeDependency {
 		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
 			throw new \RuntimeException( 'GitHub could not resolve the declared theme ref.' );
 		}
+		// GitHub must return a full 40-character hexadecimal commit object ID.
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( ! is_array( $body ) || ! is_string( $body['sha'] ?? null ) || ! preg_match( '/^[0-9a-f]{40}$/i', $body['sha'] ) ) {
 			throw new \RuntimeException( 'GitHub returned no full commit SHA for the declared theme ref.' );
@@ -74,6 +76,7 @@ final class GitHubThemeDependency {
 	 */
 	public function archive_url( string $repository, string $commit ): string {
 		$coordinates = $this->parse_repository( $repository );
+		// Pin archive URLs to immutable full commit IDs, not branches or tags.
 		if ( ! preg_match( '/^[0-9a-f]{40}$/i', $commit ) ) {
 			throw new \InvalidArgumentException( 'GitHub theme archives require a full 40-character commit SHA.' );
 		}

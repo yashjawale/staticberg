@@ -38,6 +38,7 @@ final class PortablePatternDocument {
 					throw new \InvalidArgumentException( sprintf( 'Portable pattern field "%s" must be a string.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from a fixed schema allowlist.
 				}
 			}
+			// Pattern IDs use portable UUID v4 values; slug checks reject unsafe path/control characters.
 			if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $pattern['id'] ) || '' === trim( $pattern['title'] ) || '' === $pattern['slug'] || str_contains( $pattern['slug'], '/' ) || str_contains( $pattern['slug'], '\\' ) || preg_match( '/[\x00-\x1F\x7F]/', $pattern['slug'] ) ) {
 				throw new \InvalidArgumentException( 'Portable pattern IDs, titles, and slugs must be valid and non-empty.' );
 			}
@@ -70,6 +71,7 @@ final class PortablePatternDocument {
 			}
 		}
 		foreach ( $items as $pattern ) {
+			// Collect portable pattern tokens to reject dangling references and direct self-references.
 			preg_match_all( '/staticberg-pattern:\/\/([0-9a-f-]{36})/i', $pattern['content'], $matches );
 			foreach ( $matches[1] as $reference ) {
 				if ( ! isset( $ids[ $reference ] ) ) {
@@ -104,6 +106,7 @@ final class PortablePatternDocument {
 			if ( ! is_array( $category ) || array_is_list( $category ) || array_diff( array_keys( $category ), array( 'slug', 'name' ) ) || ! isset( $category['slug'], $category['name'] ) || ! is_string( $category['slug'] ) || ! is_string( $category['name'] ) ) {
 				throw new \InvalidArgumentException( 'Each pattern category must contain a string slug and name.' );
 			}
+			// Category slugs cannot contain control bytes or path separators.
 			if ( '' === $category['slug'] || '' === trim( $category['name'] ) || str_contains( $category['slug'], '/' ) || str_contains( $category['slug'], '\\' ) || preg_match( '/[\x00-\x1F\x7F]/', $category['slug'] ) || isset( $seen[ $category['slug'] ] ) ) {
 				throw new \InvalidArgumentException( 'Pattern category names and unique slugs must be valid and non-empty.' );
 			}

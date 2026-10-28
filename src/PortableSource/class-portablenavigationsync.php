@@ -343,6 +343,7 @@ final class PortableNavigationSync {
 	 * @throws \InvalidArgumentException When a token is malformed or dangling.
 	 */
 	private function validate_page_references( string $content, array $source_page_ids ): void {
+		// Extract portable page tokens from navigation URLs for source-membership validation.
 		preg_match_all( '#staticberg-content://([^"\\s]+)#i', $content, $matches );
 		foreach ( $matches[1] as $portable_id ) {
 			if ( ! wp_is_uuid( $portable_id, 4 ) || ! isset( $source_page_ids[ $portable_id ] ) ) {

@@ -203,6 +203,7 @@ final class PortableSourceExporter {
 			$path = get_post_meta( $attachment_id, '_staticberg_source_media_path', true );
 			if ( ! is_string( $path ) || '' === $path ) {
 				$extension = strtolower( (string) pathinfo( $file, PATHINFO_EXTENSION ) );
+				// Keep only short alphanumeric extensions when deriving portable media paths.
 				if ( '' !== $extension && ! preg_match( '/^[a-z0-9]{1,10}$/', $extension ) ) {
 					throw new \InvalidArgumentException( 'A referenced attachment has an unsafe file extension.' );
 				}

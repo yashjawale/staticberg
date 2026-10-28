@@ -65,7 +65,8 @@ final class RoutePlanner {
 			}
 
 			// Keep machine-readable endpoints as files; serve page routes through directory indexes.
-			$basename    = basename( $relative );
+			$basename = basename( $relative );
+			// Sitemap and robots resources stay file routes rather than becoming directory routes.
 			$output_path = preg_match( '/\.(?:xml|txt)$/i', $basename )
 				? $relative
 				: ( '' === $relative ? '' : $relative . '/' ) . 'index.html';

@@ -63,6 +63,7 @@ final class WebManifestReferenceExtractor {
 		if ( str_starts_with( $url, 'data:' ) || str_starts_with( $url, 'blob:' ) ) {
 			return null;
 		}
+		// Leave absolute HTTP(S) icon URLs unchanged; only relative references need resolution.
 		if ( preg_match( '#^https?://#i', $url ) ) {
 			return $url;
 		}

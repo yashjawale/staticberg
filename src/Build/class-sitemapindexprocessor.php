@@ -42,6 +42,7 @@ final class SitemapIndexProcessor {
 			$url  = $location->textContent;
 			$path = (string) UrlParser::parse( $url, PHP_URL_PATH );
 			// Only page/post sitemaps have routes in this exporter; archive maps would point to missing output.
+			// Ignore paginated post/page sitemap leaves; only index documents discover child routes.
 			if ( preg_match( '#/wp-sitemap-posts-(post|page)-[0-9]+\.xml$#', $path ) ) {
 				$urls[] = $url;
 				continue;

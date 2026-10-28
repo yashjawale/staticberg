@@ -289,9 +289,11 @@ final class PortableSourceArchive {
 			if ( in_array( $name, array( '.staticberg/site.json', '.staticberg/entities.json', '.staticberg/dependencies.lock.json', '.staticberg/patterns.json', '.staticberg/theme.json', '.staticberg/navigation.json' ), true ) || ( ! $entry['directory'] && str_starts_with( $name, 'public/' ) ) ) {
 				continue;
 			}
+			// Metadata templates and parts are limited to safe, direct-child HTML documents.
 			if ( ! $entry['directory'] && preg_match( '#^\.staticberg/(?:templates|parts)/[a-z0-9][a-z0-9_-]*\.html$#', $name ) ) {
 				continue;
 			}
+			// Content entries must be one HTML document directly under posts/ or pages/.
 			if ( ! $entry['directory'] && preg_match( '#^content/(?:posts|pages)/[^/]+\.html$#', $name ) ) {
 				continue;
 			}
@@ -371,6 +373,7 @@ final class PortableSourceArchive {
 	 * @throws \InvalidArgumentException When the ZIP path is unsafe.
 	 */
 	private function assert_safe_archive_path( string $path ): void {
+		// Drive prefixes and control bytes are rejected before checking traversal segments.
 		if ( '' === $path || str_starts_with( $path, '/' ) || preg_match( '/^[A-Za-z]:/', $path ) || str_contains( $path, '\\' ) || preg_match( '/[\x00-\x1F\x7F]/', $path ) ) {
 			throw new \InvalidArgumentException( 'The portable source ZIP contains an unsafe path.' );
 		}

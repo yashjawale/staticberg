@@ -109,12 +109,14 @@ final class BuildService {
 					foreach ( $this->get_link_diagnostics()->inspect( $html, $route['path'], $planned_paths ) as $link_warning ) {
 						$warnings[] = $link_warning;
 					}
+					// Query-loop pagination links cannot be represented as independent static routes.
 					if ( preg_match( '/(?:\?|&|&amp;)query-[^=&#\s]+-page=/i', $html ) ) {
 						$warnings[] = array(
 							'code'  => 'unsupported_independent_pagination',
 							'route' => $route['path'],
 						);
 					}
+					// WordPress emits this class for links that paginate one post across multiple pages.
 					if ( preg_match( '/class=["\'][^"\']*post-page-numbers/i', $html ) ) {
 						$warnings[] = array(
 							'code'  => 'unsupported_multipage_content',
@@ -148,6 +150,7 @@ final class BuildService {
 							$route_queue[] = $child_route;
 						}
 					}
+					// Restrict special sitemap processing to paginated post/page sitemap documents.
 					if ( str_contains( $document['content_type'], 'xml' ) && preg_match( '#/wp-sitemap-posts-(?:post|page)-[0-9]+\.xml$#', $route['url'] ) ) {
 						$planned_paths = $this->get_planned_paths( $route_queue, $routes );
 						$sitemap       = ( new SitemapDocumentProcessor() )->process( $html, home_url( '/' ), $planned_paths );

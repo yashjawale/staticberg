@@ -53,9 +53,11 @@ final class PortableEntityDocument {
 						throw new \InvalidArgumentException( sprintf( 'Entity field "%s" must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is an internal allowlisted value.
 					}
 				}
+				// Entity IDs use the portable UUID v4 format.
 				if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $record['id'] ) ) {
 					throw new \InvalidArgumentException( 'Portable entity IDs must be UUID version 4 values.' );
 				}
+				// Slugs are one route segment and cannot contain separators or control bytes.
 				if ( str_contains( $record['slug'], '/' ) || str_contains( $record['slug'], '\\' ) || preg_match( '/[\x00-\x1F\x7F]/', $record['slug'] ) ) {
 					throw new \InvalidArgumentException( 'Portable entity slugs must be one safe route segment.' );
 				}
@@ -101,6 +103,7 @@ final class PortableEntityDocument {
 					throw new \InvalidArgumentException( sprintf( 'Media field "%s" must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is fixed by the media schema.
 				}
 			}
+			// Media IDs share the portable UUID v4 contract used by categories and tags.
 			if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $record['id'] ) ) {
 				throw new \InvalidArgumentException( 'Portable media IDs must be UUID version 4 values.' );
 			}
@@ -142,6 +145,7 @@ final class PortableEntityDocument {
 	 * @throws \InvalidArgumentException When path components are unsafe.
 	 */
 	private function assert_public_path( string $path ): void {
+		// Public paths must be valid UTF-8 and exclude filesystem-reserved characters.
 		if ( str_starts_with( $path, '/' ) || 1 !== preg_match( '//u', $path ) || preg_match( '#[\\\\:*?"<>|\x00-\x1F\x7F]#u', $path ) ) {
 			throw new \InvalidArgumentException( 'Portable media paths must be safe relative paths beneath public/.' );
 		}

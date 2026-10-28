@@ -19,7 +19,8 @@ final class CssReferenceExtractor {
 	 */
 	public function extract( string $css ): array {
 		// Ignore commented-out declarations so they do not trigger unnecessary asset fetches.
-		$css  = (string) preg_replace( '#/\*.*?\*/#s', '', $css );
+		$css = (string) preg_replace( '#/\*.*?\*/#s', '', $css );
+		// The following scans accept quoted and unquoted url() values plus quoted @import targets.
 		$urls = array();
 		preg_match_all( '/url\(\s*(?:(["\'])(.*?)\1|([^)]*?))\s*\)/is', $css, $matches, PREG_SET_ORDER );
 		foreach ( $matches as $match ) {
@@ -48,6 +49,7 @@ final class CssReferenceExtractor {
 	 */
 	private function normalize_reference( string $url ): string {
 		$url = trim( $url, " \t\n\r\0\x0B\"'" );
+		// CSS escapes only special characters used in URL tokens; unrelated backslashes stay intact.
 		return (string) preg_replace( '/\\\\([\\\\\"\'()])/', '$1', $url );
 	}
 

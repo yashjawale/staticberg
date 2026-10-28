@@ -19,6 +19,7 @@ final class PortableSiteUrlReferences {
 	 */
 	public function to_portable( string $content ): string {
 		$origins = array_unique( array_filter( array( home_url( '/' ), site_url( '/' ) ) ) );
+		// Match URL-shaped values in markup, including protocol-relative links, before origin normalization.
 		return (string) preg_replace_callback(
 			'~(?:(?:https?:)?//)[^\s"\'<>]+~i',
 			static function ( array $matched ) use ( $origins ): string {

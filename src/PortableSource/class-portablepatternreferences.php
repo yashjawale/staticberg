@@ -43,6 +43,7 @@ final class PortablePatternReferences {
 		return $this->transform(
 			$markup,
 			static function ( int|string $reference ): string {
+				// Already-portable tokens pass through; numeric block refs are looked up as local pattern post IDs.
 				if ( is_string( $reference ) && preg_match( '/^staticberg-pattern:\/\/[0-9a-f-]{36}$/i', $reference ) ) {
 					return $reference;
 				}
@@ -68,6 +69,7 @@ final class PortablePatternReferences {
 		return $this->transform(
 			$markup,
 			static function ( int|string $reference ) use ( $post_ids ): int {
+				// Accept only portable pattern tokens whose UUID has a mapped local post ID.
 				if ( ! is_string( $reference ) || ! preg_match( '/^staticberg-pattern:\/\/([0-9a-f-]{36})$/i', $reference, $matches ) || ! isset( $post_ids[ $matches[1] ] ) ) {
 					throw new \InvalidArgumentException( 'A portable synced-pattern reference cannot be resolved.' );
 				}
@@ -127,6 +129,7 @@ final class PortablePatternReferences {
 	 * @return string Serialized block markup.
 	 */
 	private function transform( string $markup, callable $map ): string {
+		// Skip block parsing when markup contains no core/block comment delimiter.
 		if ( ! preg_match( '~<!--\s+wp:block(?:\s|\{|/|--)~', $markup ) ) {
 			return $markup;
 		}

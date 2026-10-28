@@ -42,6 +42,7 @@ final class PortableThemeCustomizations {
 				if ( $entry->isDot() ) {
 					continue;
 				}
+				// Filenames must be safe direct-child template/part slugs with an .html suffix.
 				if ( $entry->isLink() || ! $entry->isFile() || 'html' !== $entry->getExtension() || ! preg_match( '/^[a-z0-9][a-z0-9_-]*\.html$/', $entry->getFilename() ) ) {
 					throw new \InvalidArgumentException( sprintf( '.staticberg/%s may contain only safe, direct-child HTML files.', $collection ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Collection name is fixed.
 				}
@@ -92,6 +93,7 @@ final class PortableThemeCustomizations {
 			$records = $customizations[ $collection ];
 			ksort( $records, SORT_STRING );
 			foreach ( $records as $slug => $markup ) {
+				// Customization keys become theme file slugs, so allow only portable lowercase slug characters.
 				if ( ! is_string( $slug ) || ! preg_match( '/^[a-z0-9][a-z0-9_-]*$/', $slug ) || ! is_string( $markup ) || '' === trim( $markup ) || 2097152 < strlen( $markup ) ) {
 					throw new \InvalidArgumentException( sprintf( 'Portable %s entries require safe slugs and non-empty markup no larger than 2 MiB.', $collection ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Collection name is fixed.
 				}
@@ -109,6 +111,7 @@ final class PortableThemeCustomizations {
 				if ( ! is_array( $menu ) || array_is_list( $menu ) || array_diff( array_keys( $menu ), array( 'id', 'slug', 'title', 'content' ) ) || array_diff( array( 'id', 'slug', 'title', 'content' ), array_keys( $menu ) ) ) {
 					throw new \InvalidArgumentException( 'Each portable navigation menu must contain only id, slug, title, and content.' );
 				}
+				// Menu IDs must be RFC 4122 UUID v4 values; the adjacent slug check uses safe path characters.
 				if ( ! is_string( $menu['id'] ) || ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $menu['id'] ) || ! is_string( $menu['slug'] ) || ! preg_match( '/^[a-z0-9][a-z0-9_-]*$/', $menu['slug'] ) || ! is_string( $menu['title'] ) || '' === trim( $menu['title'] ) || ! is_string( $menu['content'] ) || '' === trim( $menu['content'] ) || 2097152 < strlen( $menu['content'] ) ) {
 					throw new \InvalidArgumentException( 'Portable navigation menus require a UUID, safe slug, title, and non-empty block markup no larger than 2 MiB.' );
 				}

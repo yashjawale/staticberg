@@ -274,6 +274,7 @@ final class PortableBlockTemplatesSync {
 		$requested = isset( $theme['path'] ) ? basename( $theme['path'] ) : '';
 		if ( isset( $theme['repository'] ) ) {
 			$requested = basename( rtrim( (string) wp_parse_url( $theme['repository'], PHP_URL_PATH ), '/' ) );
+			// Strip the optional Git transport suffix before comparing the theme directory name.
 			$requested = preg_replace( '/\.git$/', '', $requested );
 		}
 		if ( isset( $theme['subdirectory'] ) ) {

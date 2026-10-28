@@ -84,6 +84,7 @@ final class PortableSourceValidator {
 				throw new \InvalidArgumentException( sprintf( 'site.%s must be a non-empty string.', $required ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The field name comes from a fixed allowlist; the diagnostic adapter escapes displayed messages.
 			}
 		}
+		// Site identity is required to be a canonical UUID version 4.
 		if ( ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $site['id'] ) ) {
 			throw new \InvalidArgumentException( 'site.id must be a stable UUID version 4 value.' );
 		}
@@ -96,6 +97,7 @@ final class PortableSourceValidator {
 			throw new \InvalidArgumentException( 'site.tagline must be a string when provided.' );
 		}
 		foreach ( array( 'logoMediaId', 'iconMediaId' ) as $field ) {
+			// Optional logo and icon references follow the portable UUID v4 format.
 			if ( isset( $site[ $field ] ) && ( ! is_string( $site[ $field ] ) || ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $site[ $field ] ) ) ) {
 				throw new \InvalidArgumentException( sprintf( 'site.%s must be a portable UUID v4.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name comes from the fixed schema allowlist.
 			}
@@ -111,6 +113,7 @@ final class PortableSourceValidator {
 		$this->assert_keys( $theme, array( 'repository', 'subdirectory', 'ref', 'slug', 'path' ), 'theme' );
 		if ( isset( $theme['slug'] ) ) {
 			$this->assert_keys( $theme, array( 'slug' ), 'theme' );
+			// Theme slugs must be safe WordPress directory names.
 			if ( ! is_string( $theme['slug'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', $theme['slug'] ) ) {
 				throw new \InvalidArgumentException( 'theme.slug must be a valid WordPress.org theme directory slug.' );
 			}
@@ -133,6 +136,7 @@ final class PortableSourceValidator {
 			if ( 'github.com' !== strtolower( (string) UrlParser::parse( $theme['repository'], PHP_URL_HOST ) ) || 'https' !== strtolower( (string) $repository_scheme ) ) {
 				throw new \InvalidArgumentException( 'Git theme repositories must use HTTPS on github.com.' );
 			}
+			// Ban dot segments, backslashes, and drive/stream separators in repository subpaths.
 			if (
 				isset( $theme['subdirectory'] ) &&
 				( ! is_string( $theme['subdirectory'] ) || '' === trim( $theme['subdirectory'] ) || str_starts_with( $theme['subdirectory'], '/' ) || preg_match( '#(?:^|/)\.\.?(/|$)|[\\\\:]#', $theme['subdirectory'] ) )
@@ -160,6 +164,7 @@ final class PortableSourceValidator {
 			throw new \InvalidArgumentException( 'site.settings.showOnFront must be "posts" or "page".' );
 		}
 		foreach ( array( 'frontPageId', 'postsPageId' ) as $field ) {
+			// Front-page and posts-page references are portable UUID v4 values.
 			if ( isset( $settings[ $field ] ) && ( ! is_string( $settings[ $field ] ) || ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $settings[ $field ] ) ) ) {
 				throw new \InvalidArgumentException( sprintf( 'site.settings.%s must be a portable UUID v4.', $field ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Field name is from a fixed setting allowlist.
 			}
@@ -179,6 +184,7 @@ final class PortableSourceValidator {
 	 * @throws \InvalidArgumentException When the path is absolute, malformed, or traverses its root.
 	 */
 	private function validate_theme_path( mixed $path ): void {
+		// Reject drive prefixes and control bytes in addition to absolute and traversal paths.
 		if (
 			! is_string( $path ) ||
 			'' === trim( $path ) ||

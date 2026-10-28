@@ -259,6 +259,7 @@ final class PortableGlobalStylesSync {
 		$requested = isset( $theme['path'] ) ? basename( $theme['path'] ) : '';
 		if ( isset( $theme['repository'] ) ) {
 			$requested = basename( rtrim( (string) wp_parse_url( $theme['repository'], PHP_URL_PATH ), '/' ) );
+			// A repository URL path may end in .git; the active theme directory name does not.
 			$requested = preg_replace( '/\.git$/', '', $requested );
 		}
 		if ( isset( $theme['subdirectory'] ) ) {
