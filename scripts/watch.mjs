@@ -27,13 +27,16 @@ function scheduleBuild() {
     return;
   }
   clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => {
-    if (buildProcess) {
-      buildPending = true;
-      return;
-    }
-    runBuild();
-  }, 250);
+  debounceTimer = setTimeout(
+    () => {
+      if (buildProcess) {
+        buildPending = true;
+        return;
+      }
+      runBuild();
+    },
+    "1" === process.env.STATICBERG_DEV ? 1000 : 250,
+  );
 }
 
 function runBuild() {
@@ -121,6 +124,8 @@ const rootWatcher = fs.watch(projectRoot, (_eventType, filename) => {
 watchers.set(projectRoot, rootWatcher);
 
 console.log("Watching plugin sources. Press Ctrl+C to stop.");
-runBuild();
+if ("1" !== process.env.STATICBERG_SKIP_INITIAL_BUILD) {
+  runBuild();
+}
 process.on("SIGINT", close);
 process.on("SIGTERM", close);
