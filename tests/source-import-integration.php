@@ -70,6 +70,8 @@ function staticberg_source_import_test_remove_tree( string $path ): void {
 	rmdir( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove this test's isolated temporary root.
 }
 
+require_once __DIR__ . '/helpers/source-import-relationship-rollback.php';
+
 $source                                      = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
 $source_id                                   = wp_generate_uuid4();
 $record_id                                   = wp_generate_uuid4();
@@ -1029,38 +1031,7 @@ try {
 	$importer->import( $parent_source, $media_source_root );
 	staticberg_source_import_test_assert( (int) get_post( $relationship_child_id )->post_parent === (int) $local_only_parent_id, 'A local-only page had its parent reset during re-import.' );
 	staticberg_source_import_test_assert( 'local-only-template.php' === get_page_template_slug( $relationship_child_id ), 'A local-only page had its template reset during re-import.' );
-	$relationship_failure_source                                  = $parent_source;
-	$relationship_failure_source['pages'][0]['metadata']['title'] = 'Rollback page relationship update';
-	$relationship_failure_source['themeCustomizations']['globalStyles']['styles']['color']['text'] = '#556677';
-	$rollback_template_filter = static function ( array $templates ): array {
-		$templates['rollback-template.php'] = 'Rollback template fixture';
-		return $templates;
-	};
-	add_filter( 'theme_page_templates', $rollback_template_filter );
-	$relationship_failure_source['pages'][0]['metadata']['template'] = 'rollback-template.php';
-	$global_style_failure_triggered                                  = false;
-	$fail_global_style_update                                        = static function ( array $data, array $postarr ) use ( $global_style_post_id, &$global_style_failure_triggered ): array {
-		if ( (int) ( $postarr['ID'] ?? 0 ) === $global_style_post_id && ! $global_style_failure_triggered ) {
-			$global_style_failure_triggered = true;
-			throw new RuntimeException( 'Simulated failure after portable page relationships were applied.' );
-		}
-		return $data;
-	};
-	add_filter( 'wp_insert_post_data', $fail_global_style_update, 10, 2 );
-	$relationship_failure_caught = false;
-	try {
-		try {
-			$importer->import( $relationship_failure_source, $media_source_root, true );
-		} catch ( RuntimeException $exception ) {
-			$relationship_failure_caught = true;
-		}
-	} finally {
-		remove_filter( 'wp_insert_post_data', $fail_global_style_update, 10 );
-		remove_filter( 'theme_page_templates', $rollback_template_filter );
-	}
-	staticberg_source_import_test_assert( $global_style_failure_triggered && $relationship_failure_caught, 'The import did not fail at the post-relationship rollback checkpoint.' );
-	staticberg_source_import_test_assert( (int) get_post( $relationship_child_id )->post_parent === (int) $local_only_parent_id, 'Rollback did not restore the page parent that existed before import.' );
-	staticberg_source_import_test_assert( 'local-only-template.php' === get_page_template_slug( $relationship_child_id ), 'Rollback did not restore the page template that existed before import.' );
+	staticberg_source_import_test_relationship_rollback( $importer, $parent_source, $relationship_child_id, $local_only_parent_id, $global_style_post_id, $media_source_root );
 
 	wp_update_post(
 		array(

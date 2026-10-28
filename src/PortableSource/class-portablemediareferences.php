@@ -92,22 +92,6 @@ final class PortableMediaReferences {
 	}
 
 	/**
-	 * Checks whether markup references an attachment's original or generated image URL.
-	 *
-	 * @param string $content Markup, CSS, or serialized block data.
-	 * @param int    $attachment_id WordPress attachment ID.
-	 * @return bool Whether any known URL is referenced.
-	 */
-	public function references_attachment( string $content, int $attachment_id ): bool {
-		foreach ( $this->attachment_urls( $attachment_id ) as $url ) {
-			if ( str_contains( $content, $url ) || str_contains( $content, str_replace( '/', '\/', $url ) ) ) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/**
 	 * Finds attachment IDs whose known URLs occur in markup without comparing every upload to every record.
 	 *
 	 * @param string $content Markup, CSS, or serialized block data.

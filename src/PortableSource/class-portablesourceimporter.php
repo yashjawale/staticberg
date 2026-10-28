@@ -187,16 +187,11 @@ final class PortableSourceImporter {
 					continue;
 				}
 				if ( 'converged' === $item['action'] ) {
-					$backups[ $item['post_id'] ] = array(
-						'data'            => $this->post_data( get_post( $item['post_id'] ) ),
-						'post_parent'     => (int) get_post( $item['post_id'] )->post_parent,
-						'template_exists' => metadata_exists( 'post', $item['post_id'], '_wp_page_template' ),
-						'template'        => get_post_meta( $item['post_id'], '_wp_page_template', true ),
-						'baseline'        => $item['baseline'],
-						'baseline_exists' => metadata_exists( 'post', $item['post_id'], self::BASELINE_META ),
-						'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
-						'thumbnail_id'    => (int) get_post_thumbnail_id( $item['post_id'] ),
-					);
+					$converged_post = get_post( $item['post_id'] );
+					if ( ! $converged_post instanceof \WP_Post ) {
+						throw new \RuntimeException( 'A converged WordPress item disappeared before its source baseline could be saved.' );
+					}
+					$backups[ $item['post_id'] ] = $this->capture_post_backup( $converged_post, $item['baseline'] );
 					update_post_meta( $item['post_id'], self::BASELINE_META, $item['incoming_hash'] );
 					if ( get_post_meta( $item['post_id'], self::BASELINE_META, true ) !== $item['incoming_hash'] ) {
 						throw new \RuntimeException( 'The converged portable content baseline could not be saved.' );
@@ -237,16 +232,7 @@ final class PortableSourceImporter {
 				if ( ! $post instanceof \WP_Post ) {
 					throw new \RuntimeException( 'A mapped WordPress item disappeared after source preflight.' );
 				}
-				$backups[ $item['post_id'] ] = array(
-					'data'            => $this->post_data( $post ),
-					'post_parent'     => (int) $post->post_parent,
-					'template_exists' => metadata_exists( 'post', $item['post_id'], '_wp_page_template' ),
-					'template'        => get_post_meta( $item['post_id'], '_wp_page_template', true ),
-					'baseline'        => $item['baseline'],
-					'baseline_exists' => metadata_exists( 'post', $item['post_id'], self::BASELINE_META ),
-					'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
-					'thumbnail_id'    => (int) get_post_thumbnail_id( $item['post_id'] ),
-				);
+				$backups[ $item['post_id'] ] = $this->capture_post_backup( $post, $item['baseline'] );
 				$update_data                 = array_merge( $item['data'], array( 'ID' => $item['post_id'] ) );
 				unset( $update_data['featured_media_id'], $update_data['parent_id'], $update_data['author_ids'] );
 				$update_data['post_content'] = ( new PortablePatternReferences() )->to_wordpress( ( new PortableMediaReferences() )->to_wordpress( $update_data['post_content'], $media_state['mappings'] ), $patterns_state['post_ids'] );
@@ -628,6 +614,27 @@ final class PortableSourceImporter {
 			'page_template'     => 'page' === $post->post_type ? get_page_template_slug( $post->ID ) : '',
 			'author_ids'        => null === $author_id ? array() : array( $author_id ),
 			'post_author'       => (int) $post->post_author,
+		);
+	}
+
+	/**
+	 * Captures one complete WordPress record snapshot for import rollback.
+	 *
+	 * @param \WP_Post $post Existing managed record.
+	 * @param mixed    $baseline Stored portable content baseline.
+	 * @return array<string, mixed> Record state required to restore this item after a failed import.
+	 */
+	private function capture_post_backup( \WP_Post $post, mixed $baseline ): array {
+		$post_id = (int) $post->ID;
+		return array(
+			'data'            => $this->post_data( $post ),
+			'post_parent'     => (int) $post->post_parent,
+			'template_exists' => metadata_exists( 'post', $post_id, '_wp_page_template' ),
+			'template'        => get_post_meta( $post_id, '_wp_page_template', true ),
+			'baseline'        => $baseline,
+			'baseline_exists' => metadata_exists( 'post', $post_id, self::BASELINE_META ),
+			'terms'           => ( new PortableTermMapper() )->assignments_for_post( $post_id ),
+			'thumbnail_id'    => (int) get_post_thumbnail_id( $post_id ),
 		);
 	}
 
