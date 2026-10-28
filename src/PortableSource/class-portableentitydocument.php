@@ -163,6 +163,9 @@ final class PortableEntityDocument {
 	 * @return string Normalized path key.
 	 */
 	private function normalized_path_key( string $path ): string {
+		if ( preg_match( '/[^\x00-\x7F]/', $path ) && ( ! class_exists( '\\Normalizer' ) || ! function_exists( 'mb_strtolower' ) ) ) {
+			throw new \InvalidArgumentException( 'Unicode media paths require the intl and mbstring extensions to detect portable path collisions safely.' );
+		}
 		if ( class_exists( '\\Normalizer' ) ) {
 			$normalized = \Normalizer::normalize( $path, \Normalizer::FORM_C );
 			if ( is_string( $normalized ) ) {

@@ -74,7 +74,7 @@ final class PortableMediaImporter {
 						throw new \RuntimeException( 'A portable media update could not replace the mapped attachment file.' );
 					}
 					if ( ! hash_equals( $local_hash, $incoming_hash ) ) {
-						$filetype = wp_check_filetype( $local );
+						$filetype = wp_check_filetype( basename( $record['path'] ) );
 						wp_update_post(
 							array(
 								'ID'             => $attachment,
