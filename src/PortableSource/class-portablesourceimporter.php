@@ -189,6 +189,9 @@ final class PortableSourceImporter {
 				if ( 'converged' === $item['action'] ) {
 					$backups[ $item['post_id'] ] = array(
 						'data'            => $this->post_data( get_post( $item['post_id'] ) ),
+						'post_parent'     => (int) get_post( $item['post_id'] )->post_parent,
+						'template_exists' => metadata_exists( 'post', $item['post_id'], '_wp_page_template' ),
+						'template'        => get_post_meta( $item['post_id'], '_wp_page_template', true ),
 						'baseline'        => $item['baseline'],
 						'baseline_exists' => metadata_exists( 'post', $item['post_id'], self::BASELINE_META ),
 						'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
@@ -236,6 +239,9 @@ final class PortableSourceImporter {
 				}
 				$backups[ $item['post_id'] ] = array(
 					'data'            => $this->post_data( $post ),
+					'post_parent'     => (int) $post->post_parent,
+					'template_exists' => metadata_exists( 'post', $item['post_id'], '_wp_page_template' ),
+					'template'        => get_post_meta( $item['post_id'], '_wp_page_template', true ),
 					'baseline'        => $item['baseline'],
 					'baseline_exists' => metadata_exists( 'post', $item['post_id'], self::BASELINE_META ),
 					'terms'           => ( new PortableTermMapper() )->assignments_for_post( $item['post_id'] ),
@@ -302,9 +308,18 @@ final class PortableSourceImporter {
 			foreach ( $backups as $post_id => $backup ) {
 				$restore_data = array_merge( $backup['data'], array( 'ID' => $post_id ) );
 				unset( $restore_data['featured_media_id'], $restore_data['parent_id'], $restore_data['author_ids'] );
-				$restore_data['post_parent'] = $this->resolve_parent_id( $backup['data']['parent_id'] ?? '' );
+				// Relationship rollback uses raw WordPress state; an unmapped local parent has no portable UUID to resolve.
+				$restore_data['post_parent'] = $backup['post_parent'];
 				$restored                    = wp_update_post( wp_slash( $restore_data ), true );
 				if ( is_wp_error( $restored ) || ! is_int( $restored ) || $restored < 1 ) {
+					$rollback_failed = true;
+				}
+				if ( $backup['template_exists'] ) {
+					update_post_meta( $post_id, '_wp_page_template', $backup['template'] );
+				} else {
+					delete_post_meta( $post_id, '_wp_page_template' );
+				}
+				if ( metadata_exists( 'post', $post_id, '_wp_page_template' ) !== $backup['template_exists'] || ( $backup['template_exists'] && get_post_meta( $post_id, '_wp_page_template', true ) !== $backup['template'] ) ) {
 					$rollback_failed = true;
 				}
 				if ( $backup['baseline_exists'] ) {
