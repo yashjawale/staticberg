@@ -78,7 +78,7 @@ Commit `composer.lock` whenever development dependencies are resolved; do not us
 
 The exporter renders discovered published pages and posts through WordPress's HTTP lifecycle, collects same-site resources, rewrites URLs for a destination base path, writes static output, and packages it as a ZIP. It also discovers populated/empty category and tag archives plus valid listing pagination, exports core site feeds and supported core sitemaps, and renders `404.html`. The admin download is capability- and nonce-protected; `wp staticberg build` invokes the same build service. Compatibility remains intentionally limited to the Twenty Twenty-Five fixture; arbitrary themes and dynamic backend features are not supported. See `PLAN.md` for scope and acceptance criteria. This environment is local-only and must not be exposed to an untrusted network.
 
-### Portable source round-trip (in progress)
+### Portable source round-trip
 
 The version-1 source format supports validated directories and bounded, path-safe ZIP archives. Import/export of the current published post/page subset is available through WP-CLI:
 
@@ -90,6 +90,8 @@ wp staticberg source adopt-patterns --ids=42,43
 wp staticberg source exclude --ids=18
 wp staticberg source include --ids=18
 ```
+
+The **Staticberg → Portable source** admin controls also import a source ZIP and download a merged source ZIP. Imported snapshots are retained privately outside the document root under the server's parent directory; define `STATICBERG_PRIVATE_DIR` to select another private writable storage root. When no source identity is linked, the first admin source export bootstraps supported published posts/pages and site settings, and includes the active theme only when it is a valid block theme. Unsupported WordPress data and themes are not silently represented as supported source data.
 
 Import updates only records already linked by stable source UUID; unrelated slug collisions and divergent local/source edits are rejected. Source export produces a new directory or ZIP and does not modify the source checkout. Existing posts/pages and patterns are excluded until explicitly adopted; newly published posts/pages/patterns receive portable IDs automatically in a linked workspace. Adopt groups of patterns together when they reference one another, or include any unlinked referenced patterns in the same command. Pattern categories and descriptions are portable. Source removals do not delete WordPress content.
 

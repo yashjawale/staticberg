@@ -63,6 +63,10 @@ describe( 'Staticberg export form', () => {
 			actionUrl: '/wp-admin/admin-post.php',
 			nonce: 'test-nonce',
 			error: '',
+			sourceNonce: 'source-nonce',
+			sourceError: '',
+			sourceNotice: '',
+			hasSource: false,
 		};
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
@@ -82,18 +86,31 @@ describe( 'Staticberg export form', () => {
 		).toBeInTheDocument();
 		expect(
 			(
-				document.querySelector(
-					'input[name="action"]'
-				) as HTMLInputElement
-			 ).value
+				screen
+					.getByRole( 'form', { name: 'Static site export' } )
+					.querySelector(
+						'input[name="action"]'
+					) as HTMLInputElement
+			).value
 		).toBe( 'staticberg_export_homepage' );
 		expect(
 			(
-				document.querySelector(
-					'input[name="_wpnonce"]'
-				) as HTMLInputElement
-			 ).value
+				screen
+					.getByRole( 'form', { name: 'Static site export' } )
+					.querySelector(
+						'input[name="_wpnonce"]'
+					) as HTMLInputElement
+			).value
 		).toBe( 'test-nonce' );
+		expect(
+			screen.getByRole( 'button', { name: 'Download source ZIP' } )
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole( 'button', { name: 'Import source ZIP' } )
+		).toBeInTheDocument();
+		expect(
+			document.querySelector( 'input[name="source_zip"]' )
+		).toHaveAttribute( 'accept', '.zip,application/zip' );
 	} );
 
 	it( 'shows a translated validation error without submitting an invalid URL', () => {

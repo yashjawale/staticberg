@@ -15,6 +15,10 @@ declare global {
 			actionUrl: string;
 			nonce: string;
 			error: string;
+		sourceNonce: string;
+			sourceError: string;
+			sourceNotice: string;
+		hasSource: boolean;
 		};
 	}
 }
@@ -22,6 +26,8 @@ declare global {
 export function ExportApp() {
 	const [ destination, setDestination ] = useState( '' );
 	const [ error, setError ] = useState( window.staticbergAdmin.error );
+	const [ sourceError ] = useState( window.staticbergAdmin.sourceError );
+	const [ sourceNotice ] = useState( window.staticbergAdmin.sourceNotice );
 	const [ isSubmitting, setIsSubmitting ] = useState( false );
 	// React state updates after this handler returns; the ref blocks rapid duplicate submissions synchronously.
 	const isSubmittingRef = useRef( false );
@@ -123,6 +129,85 @@ export function ExportApp() {
 							{ error }
 						</Notice>
 					) }
+					{ sourceError && (
+						<Notice status="error" isDismissible={ false }>
+							{ sourceError }
+						</Notice>
+					) }
+					{ sourceNotice && (
+						<Notice status="success" isDismissible={ false }>
+							{ sourceNotice }
+						</Notice>
+					) }
+					<section aria-label={ __( 'Portable source', 'staticberg' ) }>
+						<h2>{ __( 'Portable source', 'staticberg' ) }</h2>
+						<p>
+							{ window.staticbergAdmin.hasSource
+								? __(
+									'Import a source ZIP to update this workspace. Source export automatically merges supported workspace edits into the retained source snapshot.',
+									'staticberg'
+								)
+								: __(
+									'Export supported published content and settings as a new source ZIP, or import an existing source ZIP.',
+									'staticberg'
+								) }
+						</p>
+						{ ! window.staticbergAdmin.hasSource && (
+							<p>
+								{ __(
+									'First export excludes drafts, private content, custom post types, and arbitrary plugin data. The active theme is included only if it is a valid local block theme; unsupported data is not copied.',
+									'staticberg'
+								) }
+							</p>
+						) }
+						<form
+							method="post"
+							action={ window.staticbergAdmin.actionUrl }
+							encType="multipart/form-data"
+						>
+							<input
+								type="hidden"
+								name="action"
+								value="staticberg_import_source"
+							/>
+							<input
+								type="hidden"
+								name="_wpnonce"
+								value={ window.staticbergAdmin.sourceNonce }
+							/>
+							<label htmlFor="staticberg-source-zip">
+								{ __( 'Source ZIP file', 'staticberg' ) }
+							</label>
+							<input
+								id="staticberg-source-zip"
+								type="file"
+								name="source_zip"
+								accept=".zip,application/zip"
+								required
+							/>
+							<Button variant="secondary" type="submit">
+								{ __( 'Import source ZIP', 'staticberg' ) }
+							</Button>
+						</form>
+						<form
+							method="post"
+							action={ window.staticbergAdmin.actionUrl }
+						>
+							<input
+								type="hidden"
+								name="action"
+								value="staticberg_export_source"
+							/>
+							<input
+								type="hidden"
+								name="_wpnonce"
+								value={ window.staticbergAdmin.sourceNonce }
+							/>
+							<Button variant="primary" type="submit">
+								{ __( 'Download source ZIP', 'staticberg' ) }
+							</Button>
+						</form>
+					</section>
 					<form
 						method="post"
 						action={ window.staticbergAdmin.actionUrl }
