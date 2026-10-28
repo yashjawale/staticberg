@@ -21,6 +21,7 @@
 	},
 	"scripts": {
 		"build": "node ./scripts/build.mjs",
+		"watch": "node ./scripts/watch.mjs",
 		"build:admin": "wp-scripts build src/admin/index.tsx --output-path=build/admin",
 		"check:types": "tsc --noEmit",
 		"i18n:make-pot": "npm run build:admin && wp-env run cli wp i18n make-pot /var/www/html/wp-content/plugins/staticberg /var/www/html/wp-content/plugins/staticberg/languages/staticberg.pot --domain=staticberg --file-comment='Copyright (C) 2026 Staticberg contributors' --exclude=node_modules,vendor,build/staticberg",
