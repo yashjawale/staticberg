@@ -77,25 +77,25 @@ require_once __DIR__ . '/helpers/source-import-relationship-rollback.php';
 require_once __DIR__ . '/helpers/source-import-media-rollback.php';
 require_once __DIR__ . '/helpers/source-import-snapshot-concurrency.php';
 
-$source                                      = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
-$source_id                                   = wp_generate_uuid4();
-$record_id                                   = wp_generate_uuid4();
-$record                                      = $source['pages'][0];
-$record['metadata']['id']                    = $record_id;
-$record['metadata']['slug']                  = 'staticberg-import-' . strtolower( str_replace( '-', '', $record_id ) );
-$record['metadata']['title']                 = 'Staticberg Import Integration';
-$source['configuration']['site']['id']       = $source_id;
-$source['configuration']['site']['tagline']  = 'Portable fixture tagline';
-$source['configuration']['site']['settings'] = array(
+$source                                       = ( new PortableSourceReader() )->read( '/var/www/html/wp-content/plugins/staticberg/fixtures/source' );
+$source_id                                    = wp_generate_uuid4();
+$record_id                                    = wp_generate_uuid4();
+$record                                       = $source['pages'][0];
+$record['metadata']['id']                     = $record_id;
+$record['metadata']['slug']                   = 'staticberg-import-' . strtolower( str_replace( '-', '', $record_id ) );
+$record['metadata']['title']                  = 'Staticberg Import Integration';
+$source['configuration']['site']['source_id'] = $source_id;
+$source['configuration']['site']['tagline']   = 'Portable fixture tagline';
+$source['configuration']['site']['settings']  = array(
 	'permalinkStructure' => '/%postname%/',
 	'showOnFront'        => 'page',
 	'frontPageId'        => $record_id,
 	'postsPerPage'       => 12,
 );
-$source['configuration']['theme']            = array( 'slug' => get_stylesheet() );
-$synced_pattern_id                           = wp_generate_uuid4();
-$unsynced_pattern_id                         = wp_generate_uuid4();
-$source['patterns']                          = array(
+$source['configuration']['theme']             = array( 'slug' => get_stylesheet() );
+$synced_pattern_id                            = wp_generate_uuid4();
+$unsynced_pattern_id                          = wp_generate_uuid4();
+$source['patterns']                           = array(
 	'formatVersion' => 1,
 	'patterns'      => array(
 		array(
@@ -114,9 +114,9 @@ $source['patterns']                          = array(
 		),
 	),
 );
-$navigation_id                               = wp_generate_uuid4();
-$navigation_slug                             = 'staticberg-portable-menu-' . strtolower( str_replace( '-', '', $navigation_id ) );
-$source['themeCustomizations']               = array(
+$navigation_id                                = wp_generate_uuid4();
+$navigation_slug                              = 'staticberg-portable-menu-' . strtolower( str_replace( '-', '', $navigation_id ) );
+$source['themeCustomizations']                = array(
 	'globalStyles' => array(
 		'version' => WP_Theme_JSON::LATEST_SCHEMA,
 		'styles'  => array( 'color' => array( 'text' => '#234567' ) ),
@@ -135,9 +135,9 @@ $source['themeCustomizations']               = array(
 		),
 	),
 );
-$source['pages']                             = array( $record );
-$media_id                                    = wp_generate_uuid4();
-$source['entities']['media'][]               = array(
+$source['pages']                              = array( $record );
+$media_id                                     = wp_generate_uuid4();
+$source['entities']['media'][]                = array(
 	'id'      => $media_id,
 	'path'    => 'images/import-fixture.png',
 	'altText' => 'Imported media fixture',
@@ -560,7 +560,7 @@ try {
 	$cli_export_path = $temporary_root . '/cli-default-export';
 	$cli->export_source( array(), array( 'output' => $cli_export_path ) );
 	$cli_export = ( new PortableSourceReader() )->read( $cli_export_path );
-	staticberg_source_import_test_assert( $cli_export['configuration']['site']['id'] === $source['configuration']['site']['id'], 'CLI import/export did not use the retained snapshot by default.' );
+	staticberg_source_import_test_assert( $cli_export['configuration']['site']['source_id'] === $source['configuration']['site']['source_id'], 'CLI import/export did not use the retained snapshot by default.' );
 	$adoption_target_id = wp_insert_post(
 		array(
 			'post_type'   => 'wp_block',
@@ -807,7 +807,7 @@ try {
 	$storage = new PortableSourceStorage();
 	$storage->store( $source_checkout );
 	$stored_source = ( new PortableSourceReader() )->read( $storage->active_directory() );
-	staticberg_source_import_test_assert( $stored_source['configuration']['site']['id'] === $source['configuration']['site']['id'], 'Private source storage did not publish the validated snapshot.' );
+	staticberg_source_import_test_assert( $stored_source['configuration']['site']['source_id'] === $source['configuration']['site']['source_id'], 'Private source storage did not publish the validated snapshot.' );
 	$rotated_source   = $source;
 	$rotated_checkout = $temporary_root . '/rotated-source';
 	( new PortableSourceWriter() )->write( $rotated_checkout, $rotated_source, null, $media_source_root . '/public' );

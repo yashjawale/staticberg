@@ -175,7 +175,7 @@ final class Admin {
 			$active    = $storage->active_directory();
 			$bootstrap = false;
 			if ( is_string( $source_id ) && wp_is_uuid( $source_id, 4 ) ) {
-				if ( ! is_dir( $active ) || ( new PortableSourceReader() )->read( $active )['configuration']['site']['id'] !== $source_id ) {
+				if ( ! is_dir( $active ) || ( new PortableSourceReader() )->read( $active )['configuration']['site']['source_id'] !== $source_id ) {
 					throw new \RuntimeException( 'The linked source snapshot is not available in private admin storage; import its ZIP to enable admin export.' );
 				}
 				$source = $active;

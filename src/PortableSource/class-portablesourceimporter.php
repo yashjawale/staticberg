@@ -41,7 +41,7 @@ final class PortableSourceImporter {
 		$this->assert_supported_snapshot( $source );
 		$patterns_sync = new PortablePatternsSync();
 		$patterns_plan = $patterns_sync->prepare( $source['patterns'] ?? null );
-		$site_id       = $source['configuration']['site']['id'];
+		$site_id       = $source['configuration']['site']['source_id'];
 		$identity      = get_option( self::SOURCE_OPTION, '' );
 		if ( '' !== $identity && $site_id !== $identity ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is linked to a different portable source site.' );
@@ -355,7 +355,7 @@ final class PortableSourceImporter {
 	 */
 	public function remove_records( array $source, array $portable_ids ): int {
 		$this->assert_supported_snapshot( $source );
-		if ( get_option( self::SOURCE_OPTION, '' ) !== $source['configuration']['site']['id'] ) {
+		if ( get_option( self::SOURCE_OPTION, '' ) !== $source['configuration']['site']['source_id'] ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is not linked to the supplied portable source site.' );
 		}
 		if ( array() === $portable_ids || count( array_unique( $portable_ids ) ) !== count( $portable_ids ) ) {
@@ -409,7 +409,7 @@ final class PortableSourceImporter {
 	 * @throws \InvalidArgumentException When source shape or records are invalid.
 	 */
 	private function assert_supported_snapshot( array $source ): void {
-		if ( ! isset( $source['configuration']['site']['id'] ) || ! wp_is_uuid( $source['configuration']['site']['id'], 4 ) ) {
+		if ( ! isset( $source['configuration']['site']['source_id'] ) || ! wp_is_uuid( $source['configuration']['site']['source_id'], 4 ) ) {
 			throw new \InvalidArgumentException( 'A validated source site UUID is required for import.' );
 		}
 		$expected_keys = array( 'configuration', 'pages', 'posts' );

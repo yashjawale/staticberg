@@ -23,7 +23,7 @@ final class PortableSourceExporter {
 	 */
 	public function export( string $source_directory, string $destination ): array {
 		$source  = ( new PortableSourceReader() )->read( $source_directory );
-		$site_id = $source['configuration']['site']['id'];
+		$site_id = $source['configuration']['site']['source_id'];
 		if ( get_option( 'staticberg_source_identity', '' ) !== $site_id ) {
 			throw new \InvalidArgumentException( 'This WordPress workspace is not linked to the supplied portable source site.' );
 		}

@@ -18,16 +18,16 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "id",
+        "source_id",
         "title",
         "language",
         "timezone"
       ],
       "properties": {
-        "id": {
+        "source_id": {
           "type": "string",
           "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
-          "description": "Stable UUID for this source site, unchanged across branch changes and imports."
+          "description": "Stable UUID identifying this portable source across branches, imports, and site title or domain changes."
         },
         "title": {
           "type": "string",

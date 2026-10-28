@@ -45,11 +45,11 @@ $source           = array(
 	'configuration' => array(
 		'formatVersion' => 1,
 		'site'          => array(
-			'id'       => $source_id,
-			'title'    => (string) get_option( 'blogname', '' ),
-			'language' => str_replace( '_', '-', get_locale() ),
-			'timezone' => '' !== wp_timezone_string() ? wp_timezone_string() : 'UTC',
-			'tagline'  => (string) get_option( 'blogdescription', '' ),
+			'source_id' => $source_id,
+			'title'     => (string) get_option( 'blogname', '' ),
+			'language'  => str_replace( '_', '-', get_locale() ),
+			'timezone'  => '' !== wp_timezone_string() ? wp_timezone_string() : 'UTC',
+			'tagline'   => (string) get_option( 'blogdescription', '' ),
 		),
 		'theme'         => array( 'slug' => get_stylesheet() ),
 	),
