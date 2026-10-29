@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests GitHub theme repository and immutable archive URL handling.
+ * Tests GitHub repository parsing and immutable archive URL handling.
  *
  * @package Staticberg\Tests
  */
@@ -9,25 +9,25 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Staticberg\PortableSource\GitHubThemeDependency;
+use Staticberg\PortableSource\GitHubRepository;
 
 /**
- * Verifies GitHub-only parsing and rejects alternate hosts and URL tricks.
+ * Verifies GitHub-only repository parsing and rejects alternate hosts and URL tricks.
  */
-final class GitHubThemeDependencyTest extends TestCase {
+final class GitHubRepositoryTest extends TestCase {
 	/**
 	 * Parses supported public repository URL forms and creates a commit archive URL.
 	 */
 	public function test_parses_https_github_repository_urls(): void {
-		$dependency = new GitHubThemeDependency();
+		$repository = new GitHubRepository();
 		$this->assertSame(
 			array(
 				'owner'      => 'Acme',
 				'repository' => 'theme',
 			),
-			$dependency->parse_repository( 'https://github.com/Acme/theme.git' )
+			$repository->parse_repository( 'https://github.com/Acme/theme.git' )
 		);
-		$this->assertSame( 'https://api.github.com/repos/Acme/theme/zipball/' . str_repeat( 'a', 40 ), $dependency->archive_url( 'https://github.com/Acme/theme', str_repeat( 'a', 40 ) ) );
+		$this->assertSame( 'https://api.github.com/repos/Acme/theme/zipball/' . str_repeat( 'a', 40 ), $repository->archive_url( 'https://github.com/Acme/theme', str_repeat( 'a', 40 ) ) );
 	}
 
 	/**
@@ -38,7 +38,7 @@ final class GitHubThemeDependencyTest extends TestCase {
 	#[DataProvider( 'unsupported_repositories' )]
 	public function test_rejects_unsupported_repository_urls( string $repository ): void {
 		$this->expectException( \InvalidArgumentException::class );
-		( new GitHubThemeDependency() )->parse_repository( $repository );
+		( new GitHubRepository() )->parse_repository( $repository );
 	}
 
 	/**

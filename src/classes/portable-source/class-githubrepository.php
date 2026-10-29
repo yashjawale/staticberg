@@ -1,6 +1,6 @@
 <?php
 /**
- * Resolves and downloads immutable GitHub theme sources.
+ * Resolves GitHub repository refs and immutable archive URLs.
  *
  * @package Staticberg
  */
@@ -8,9 +8,9 @@
 namespace Staticberg\PortableSource;
 
 /**
- * Restricts Git-backed theme operations to public repositories hosted on github.com.
+ * Restricts repository operations to public HTTPS repositories hosted on github.com.
  */
-final class GitHubThemeDependency {
+final class GitHubRepository {
 	/**
 	 * Parses a GitHub HTTPS repository URL.
 	 *
@@ -22,7 +22,7 @@ final class GitHubThemeDependency {
 		$parts = parse_url( $repository ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Parse URL syntax without requiring WordPress so repository policy stays unit-testable.
 		// Accept exactly owner/repository paths with an optional .git suffix.
 		if ( ! is_array( $parts ) || 'https' !== strtolower( (string) ( $parts['scheme'] ?? '' ) ) || 'github.com' !== strtolower( (string) ( $parts['host'] ?? '' ) ) || isset( $parts['user'] ) || isset( $parts['pass'] ) || isset( $parts['port'] ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) || ! preg_match( '#^/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$#', (string) ( $parts['path'] ?? '' ), $matches ) ) {
-			throw new \InvalidArgumentException( 'Git theme repositories must be HTTPS GitHub URLs in owner/repository form.' );
+			throw new \InvalidArgumentException( 'Git repositories must be HTTPS GitHub URLs in owner/repository form.' );
 		}
 		return array(
 			'owner'      => $matches[1],
@@ -42,7 +42,7 @@ final class GitHubThemeDependency {
 	public function resolve_commit( string $repository, string $ref ): string {
 		$coordinates = $this->parse_repository( $repository );
 		if ( '' === trim( $ref ) || strlen( $ref ) > 200 || str_contains( $ref, "\0" ) ) {
-			throw new \InvalidArgumentException( 'The GitHub theme ref is empty or invalid.' );
+			throw new \InvalidArgumentException( 'The GitHub ref is empty or invalid.' );
 		}
 		$url      = sprintf( 'https://api.github.com/repos/%s/%s/commits/%s', rawurlencode( $coordinates['owner'] ), rawurlencode( $coordinates['repository'] ), implode( '/', array_map( 'rawurlencode', explode( '/', $ref ) ) ) );
 		$response = wp_remote_get(
@@ -78,7 +78,7 @@ final class GitHubThemeDependency {
 		$coordinates = $this->parse_repository( $repository );
 		// Pin archive URLs to immutable full commit IDs, not branches or tags.
 		if ( ! preg_match( '/^[0-9a-f]{40}$/i', $commit ) ) {
-			throw new \InvalidArgumentException( 'GitHub theme archives require a full 40-character commit SHA.' );
+			throw new \InvalidArgumentException( 'GitHub archives require a full 40-character commit SHA.' );
 		}
 		return sprintf( 'https://api.github.com/repos/%s/%s/zipball/%s', rawurlencode( $coordinates['owner'] ), rawurlencode( $coordinates['repository'] ), strtolower( $commit ) );
 	}

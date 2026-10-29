@@ -31,7 +31,7 @@ final class PortableDependencyResolver {
 		$theme        = wp_get_theme();
 		$git_commit   = null;
 		if ( isset( $theme_config['repository'] ) ) {
-			$git_commit = ( new GitHubThemeDependency() )->resolve_commit( $theme_config['repository'], $theme_config['ref'] );
+			$git_commit = ( new GitHubRepository() )->resolve_commit( $theme_config['repository'], $theme_config['ref'] );
 		} elseif ( isset( $theme_config['slug'] ) && $theme->get_stylesheet() !== $theme_config['slug'] ) {
 			throw new \InvalidArgumentException( 'Activate the declared WordPress.org theme before resolving the dependency lock.' );
 		}

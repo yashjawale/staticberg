@@ -204,7 +204,7 @@ final class PortableDependencyInstaller {
 	 * @throws \Throwable When an unexpected processing exception is rethrown after cleanup.
 	 */
 	private function install_github_theme( array $request, array $package ): void {
-		$github = new GitHubThemeDependency();
+		$github = new GitHubRepository();
 		$file   = download_url( $github->archive_url( (string) $request['repository'], $package['commit'] ), 120 );
 		if ( is_wp_error( $file ) ) {
 			throw new \RuntimeException( 'The locked GitHub theme archive could not be downloaded.' );
