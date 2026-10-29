@@ -940,9 +940,10 @@ try {
 		)
 	);
 	file_put_contents( $local_media_path, 'Workspace media byte edit.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Simulate a local media edit for source export coverage.
-	$export = ( new PortableSourceExporter() )->export( $source_checkout, $output_tree );
+	$export = ( new PortableSourceExporter() )->export( $source_checkout, $output_tree, true );
 	staticberg_source_import_test_assert( 1 === $export['updated'] && 1 === $export['created'], sprintf( 'Export did not include the workspace edit and newly published linked page (created=%d, updated=%d, unchanged=%d).', $export['created'], $export['updated'], $export['unchanged'] ) );
-	$exported_source              = ( new PortableSourceReader() )->read( $output_tree );
+	$exported_source = ( new PortableSourceReader() )->read( $output_tree );
+	staticberg_source_import_test_assert( 'staticberg/wordpress-admin-v1' === ( $exported_source['dependencies']['buildEnvironment'] ?? '' ), 'Admin-style source export did not generate a dependency lock from the active environment.' );
 	$exported_synced_pattern      = array_values( array_filter( $exported_source['patterns']['patterns'], static fn( array $pattern ): bool => $synced_pattern_id === $pattern['id'] ) )[0] ?? array();
 	$pattern_only_media_reference = get_post_meta( $pattern_only_media_id, '_staticberg_source_media_id', true );
 	staticberg_source_import_test_assert( is_string( $pattern_only_media_reference ) && str_contains( $exported_synced_pattern['content'] ?? '', 'staticberg-media://' . $pattern_only_media_reference ), 'Media referenced only by a synced pattern was not assigned a portable reference during export.' );

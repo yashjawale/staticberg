@@ -11,25 +11,27 @@ use Staticberg\Cli\CLI;
 use Staticberg\Plugin\Plugin;
 
 /**
- * Never runs during import and never replaces or activates an installed dependency.
+ * Installs exact missing dependencies without replacing or activating existing packages.
  */
 final class PortableDependencyInstaller {
 	/**
-	 * Installs missing exact WordPress.org plugin/theme packages from a validated lock.
+	 * Installs missing exact locked packages from supported sources.
 	 *
 	 * @param array<string, mixed> $configuration Source configuration.
 	 * @param array<string, mixed> $lock Validated dependency lock.
-	 * @param string               $build_environment Current exact build environment identifier.
+	 * @param string|null          $build_environment Current exact build environment identifier, when independently known.
+	 * @param string|null          $source_directory Validated source root for an optional source-local theme.
 	 * @return list<string> Installed dependency identifiers.
 	 * @throws \InvalidArgumentException When the environment, source, or lock is incompatible.
 	 * @throws \RuntimeException When an exact package cannot be downloaded or installed.
 	 * @throws \Throwable When a failed package operation triggers rollback.
 	 */
-	public function install_missing( array $configuration, array $lock, string $build_environment ): array {
+	public function install_missing( array $configuration, array $lock, ?string $build_environment, ?string $source_directory = null ): array {
 		$lock = ( new PortableDependencyLock() )->validate( $lock );
 		$this->assert_environment( $lock, $build_environment );
 		$theme_request   = $configuration['theme'] ?? array();
 		$is_github_theme = isset( $theme_request['repository'] );
+		$is_local_theme  = isset( $theme_request['path'] ) && null !== $source_directory;
 		// GitHub theme installs must already be pinned to a complete immutable commit SHA.
 		if ( $is_github_theme && ( ! isset( $lock['theme']['commit'] ) || ! preg_match( '/^[0-9a-f]{40}$/', $lock['theme']['commit'] ) ) ) {
 			throw new \InvalidArgumentException( 'A GitHub theme requires a full locked commit SHA; run source resolve before installing.' );
@@ -39,6 +41,9 @@ final class PortableDependencyInstaller {
 		}
 		if ( ! $is_github_theme && isset( $theme_request['slug'], $lock['theme']['slug'] ) && $theme_request['slug'] !== $lock['theme']['slug'] ) {
 			throw new \InvalidArgumentException( 'The locked theme does not match the source theme declaration.' );
+		}
+		if ( $is_local_theme && ( ! isset( $lock['theme']['slug'], $lock['theme']['version'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', $lock['theme']['slug'] ) ) ) {
+			throw new \InvalidArgumentException( 'A source-local theme requires a valid locked slug and exact version.' );
 		}
 		if ( ! function_exists( 'get_plugins' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -98,6 +103,20 @@ final class PortableDependencyInstaller {
 					'url'     => $this->package_url( 'theme', $theme_lock['slug'], $theme_lock['version'] ),
 				);
 			}
+		} elseif ( $is_local_theme ) {
+			$theme_lock = $lock['theme'];
+			$themes     = wp_get_themes();
+			if ( isset( $themes[ $theme_lock['slug'] ] ) ) {
+				if ( $theme_lock['version'] !== (string) $themes[ $theme_lock['slug'] ]->get( 'Version' ) ) {
+					throw new \InvalidArgumentException( 'The source-local theme slug is installed at a different version; it will not be replaced.' );
+				}
+			} else {
+				$packages[] = array(
+					'type'    => 'source-theme',
+					'slug'    => $theme_lock['slug'],
+					'version' => $theme_lock['version'],
+				);
+			}
 		}
 		if ( ! function_exists( 'WP_Filesystem' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -109,7 +128,7 @@ final class PortableDependencyInstaller {
 		$created_paths = array();
 		try {
 			foreach ( $packages as $package ) {
-				if ( 'github-theme' === $package['type'] ) {
+				if ( in_array( $package['type'], array( 'github-theme', 'source-theme' ), true ) ) {
 					continue;
 				}
 				$download = download_url( $package['url'], 60 );
@@ -156,6 +175,13 @@ final class PortableDependencyInstaller {
 				$this->install_github_theme( $theme_request, $package );
 				$installed[] = 'github-theme:' . $package['slug'] . '@' . $package['commit'];
 			}
+			foreach ( $packages as $package ) {
+				if ( 'source-theme' !== $package['type'] ) {
+					continue;
+				}
+				$this->install_source_theme( (string) $source_directory, (string) $theme_request['path'], $package );
+				$installed[] = 'source-theme:' . $package['slug'] . '@' . $package['version'];
+			}
 		} catch ( \Throwable $exception ) {
 			if ( ! $this->rollback_created_packages( $created_paths ) ) {
 				throw new \RuntimeException( 'Dependency installation failed and one or more newly created package directories could not be rolled back.', 0, $exception ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the underlying installer failure for internal diagnostics.
@@ -169,6 +195,105 @@ final class PortableDependencyInstaller {
 			}
 		}
 		return $installed;
+	}
+
+	/**
+	 * Activates the exact theme and plugins declared by a validated dependency lock.
+	 *
+	 * @param array<string, mixed> $lock Validated dependency lock.
+	 * @param bool                 $enforce_capabilities Require WordPress capabilities in web requests; WP-CLI is already an explicit operator action.
+	 * @return list<string> Activated dependency identifiers.
+	 * @throws \InvalidArgumentException When a locked package is missing or has a different version.
+	 * @throws \RuntimeException When WordPress cannot activate a package.
+	 */
+	public function activate_locked( array $lock, bool $enforce_capabilities = true ): array {
+		$lock = ( new PortableDependencyLock() )->validate( $lock );
+		if ( ! isset( $lock['theme']['slug'], $lock['theme']['version'] ) ) {
+			throw new \InvalidArgumentException( 'Dependency activation requires an exact locked theme.' );
+		}
+		$activated = array();
+		$themes    = wp_get_themes();
+		$theme     = $lock['theme'];
+		if ( ! isset( $themes[ $theme['slug'] ] ) || $theme['version'] !== (string) $themes[ $theme['slug'] ]->get( 'Version' ) ) {
+			throw new \InvalidArgumentException( 'The exact locked theme must be installed before activation.' );
+		}
+		if ( get_stylesheet() !== $theme['slug'] ) {
+			if ( $enforce_capabilities && ! current_user_can( 'switch_themes' ) ) {
+				throw new \RuntimeException( 'The current user cannot activate the locked theme.' );
+			}
+			switch_theme( $theme['slug'] );
+			if ( get_stylesheet() !== $theme['slug'] ) {
+				throw new \RuntimeException( 'WordPress could not activate the locked theme.' );
+			}
+			$activated[] = 'theme:' . $theme['slug'];
+		}
+
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$plugins = get_plugins();
+		foreach ( $lock['plugins'] as $plugin ) {
+			$file = null;
+			foreach ( $plugins as $plugin_file => $headers ) {
+				$directory      = dirname( $plugin_file );
+				$installed_slug = '.' === $directory ? pathinfo( $plugin_file, PATHINFO_FILENAME ) : basename( $directory );
+				if ( $installed_slug === $plugin['slug'] ) {
+					if ( '' === (string) ( $headers['Version'] ?? '' ) || $plugin['version'] !== (string) $headers['Version'] ) {
+						throw new \InvalidArgumentException( sprintf( 'Plugin "%s" does not match its exact locked version.', $plugin['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug/version values are validated lock fields.
+					}
+					$file = $plugin_file;
+					break;
+				}
+			}
+			if ( null === $file ) {
+				throw new \InvalidArgumentException( sprintf( 'Locked plugin "%s" is not installed.', $plugin['slug'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Slug is validated lock data.
+			}
+			if ( is_plugin_active( $file ) || ( function_exists( 'is_plugin_active_for_network' ) && is_plugin_active_for_network( $file ) ) ) {
+				continue;
+			}
+			if ( $enforce_capabilities && ! current_user_can( 'activate_plugins' ) ) {
+				throw new \RuntimeException( 'The current user cannot activate the locked plugins.' );
+			}
+			$result = activate_plugin( $file );
+			if ( is_wp_error( $result ) ) {
+				throw new \RuntimeException( 'WordPress could not activate a locked plugin: ' . $result->get_error_message() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- WordPress activation error is shown only through trusted admin diagnostics.
+			}
+			$activated[] = 'plugin:' . $plugin['slug'];
+		}
+		return $activated;
+	}
+
+	/**
+	 * Installs a validated source-local theme into a new WordPress theme directory.
+	 *
+	 * @param string                $source_directory Validated source root.
+	 * @param string                $theme_path Safe source-relative theme path.
+	 * @param array<string, string> $package Exact locked theme identity.
+	 * @throws \RuntimeException When the theme cannot be copied or verified.
+	 */
+	private function install_source_theme( string $source_directory, string $theme_path, array $package ): void {
+		$source_theme = realpath( $source_directory . DIRECTORY_SEPARATOR . str_replace( '/', DIRECTORY_SEPARATOR, $theme_path ) );
+		$source_root  = realpath( $source_directory );
+		if ( false === $source_theme || false === $source_root || ! str_starts_with( $source_theme, rtrim( $source_root, DIRECTORY_SEPARATOR ) . DIRECTORY_SEPARATOR ) || ! is_file( $source_theme . '/style.css' ) || ! is_file( $source_theme . '/templates/index.html' ) ) {
+			throw new \RuntimeException( 'The source-local theme is missing or invalid.' );
+		}
+		$headers = get_file_data( $source_theme . '/style.css', array( 'Version' => 'Version' ), 'theme' );
+		if ( ! is_string( $headers['Version'] ?? null ) || $headers['Version'] !== $package['version'] ) {
+			throw new \RuntimeException( 'The source-local theme version does not match dependencies.lock.json.' );
+		}
+		$destination = trailingslashit( get_theme_root() ) . $package['slug'];
+		if ( file_exists( $destination ) || is_link( $destination ) ) {
+			throw new \RuntimeException( 'The source-local theme destination exists and will not be replaced.' );
+		}
+		if ( ! wp_mkdir_p( $destination ) ) {
+			throw new \RuntimeException( 'The source-local theme directory could not be created.' );
+		}
+		$copy_result = copy_dir( $source_theme, $destination );
+		if ( is_wp_error( $copy_result ) || ! $copy_result ) {
+			$this->rollback_created_packages( array( $destination ) );
+			throw new \RuntimeException( 'The source-local theme files could not be installed.' );
+		}
+		wp_clean_themes_cache();
 	}
 
 	/**
@@ -359,11 +484,11 @@ final class PortableDependencyInstaller {
 	 * Ensures core/toolchain versions match before installing packages.
 	 *
 	 * @param array<string, mixed> $lock Validated lock.
-	 * @param string               $build_environment Current build environment identifier.
+	 * @param string|null          $build_environment Current environment identifier, or null when the caller cannot independently identify it.
 	 * @throws \InvalidArgumentException When this runtime is not the locked runtime.
 	 */
-	private function assert_environment( array $lock, string $build_environment ): void {
-		if ( ! hash_equals( $lock['wordpressVersion'], (string) get_bloginfo( 'version' ) ) || ! hash_equals( $lock['phpVersion'], PHP_VERSION ) || ! hash_equals( $lock['staticbergVersion'], $this->staticberg_version() ) || ! hash_equals( $lock['buildEnvironment'], $build_environment ) ) {
+	private function assert_environment( array $lock, ?string $build_environment ): void {
+		if ( ! hash_equals( $lock['wordpressVersion'], (string) get_bloginfo( 'version' ) ) || ! hash_equals( $lock['phpVersion'], PHP_VERSION ) || ! hash_equals( $lock['staticbergVersion'], $this->staticberg_version() ) || ( null !== $build_environment && ! hash_equals( $lock['buildEnvironment'], $build_environment ) ) ) {
 			throw new \InvalidArgumentException( 'WordPress, PHP, Staticberg, or build environment does not match the exact dependency lock.' );
 		}
 	}

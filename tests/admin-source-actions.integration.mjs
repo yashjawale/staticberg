@@ -68,6 +68,7 @@ try {
   const uploadForm = new FormData();
   uploadForm.set("action", "staticberg_import_source");
   uploadForm.set("_wpnonce", auth.nonce);
+  uploadForm.set("setup_dependencies", "1");
   uploadForm.set(
     "source_zip",
     new Blob([archive], { type: "application/zip" }),

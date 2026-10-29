@@ -11,6 +11,7 @@ use Staticberg\Build\BuildService;
 use Staticberg\Build\OutputPackager;
 use Staticberg\Build\RenderException;
 use Staticberg\PortableSource\PortableSourceArchive;
+use Staticberg\PortableSource\PortableDependencyInstaller;
 use Staticberg\PortableSource\PortableSourceExporter;
 use Staticberg\PortableSource\PortableSourceImporter;
 use Staticberg\PortableSource\PortableSourceReader;
@@ -134,7 +135,8 @@ final class Admin {
 		} catch ( \Throwable $exception ) {
 			$this->source_action_error( 'storage' );
 		}
-		$temp = $root . DIRECTORY_SEPARATOR . 'incoming-' . wp_generate_uuid4();
+		$temp       = $root . DIRECTORY_SEPARATOR . 'incoming-' . wp_generate_uuid4();
+		$error_code = 'import_failed';
 		try {
 			if ( ! wp_mkdir_p( $temp ) ) {
 				throw new \RuntimeException( 'Private source staging could not be created.' );
@@ -142,11 +144,23 @@ final class Admin {
 			$extracted = $temp . DIRECTORY_SEPARATOR . 'source';
 			( new PortableSourceArchive() )->extract( $file['tmp_name'], $extracted );
 			$source = ( new PortableSourceReader() )->read( $extracted );
-			$storage->store( $extracted );
+			// Dependency installation and activation can execute uploaded third-party code, so only proceed after UI consent.
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- authorize_source_action verified the request nonce before reading the consent field.
+			if ( isset( $_POST['setup_dependencies'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['setup_dependencies'] ) ) && isset( $source['dependencies'] ) ) {
+				$error_code = 'dependency_setup_failed';
+				if ( ! current_user_can( 'install_plugins' ) || ! current_user_can( 'activate_plugins' ) || ! current_user_can( 'switch_themes' ) ) {
+					throw new \RuntimeException( 'The current user cannot install and activate the source dependencies.' );
+				}
+				$dependency_installer = new PortableDependencyInstaller();
+				$dependency_installer->install_missing( $source['configuration'], $source['dependencies'], null, $extracted );
+				$dependency_installer->activate_locked( $source['dependencies'] );
+				$error_code = 'import_failed';
+			}
 			( new PortableSourceImporter() )->import( $source, $extracted );
+			$storage->store( $extracted );
 		} catch ( \Throwable $exception ) {
 			$this->remove_tree( $temp );
-			$this->source_action_error( 'import_failed' );
+			$this->source_action_error( $error_code );
 		}
 		$this->remove_tree( $temp );
 		wp_safe_redirect( add_query_arg( 'staticberg_source_status', 'imported', menu_page_url( 'staticberg-export', false ) ) );
@@ -188,7 +202,7 @@ final class Admin {
 				$source = $active;
 			}
 			$output = $temp . DIRECTORY_SEPARATOR . 'exported';
-			( new PortableSourceExporter() )->export( $source, $output );
+			( new PortableSourceExporter() )->export( $source, $output, true );
 			if ( ! $bootstrap ) {
 				$storage->store( $output );
 			}
@@ -325,12 +339,13 @@ final class Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reads an allowlisted error display code only; no state change is performed.
 		$code     = isset( $_GET['staticberg_source_error'] ) ? sanitize_key( wp_unslash( $_GET['staticberg_source_error'] ) ) : '';
 		$messages = array(
-			'upload'                => __( 'Choose a source ZIP to import.', 'staticberg' ),
-			'invalid_archive'       => __( 'The uploaded file must be a valid portable source ZIP.', 'staticberg' ),
-			'source_already_linked' => __( 'This workspace already has a portable source. Switching to another source is not supported yet.', 'staticberg' ),
-			'import_failed'         => __( 'The source ZIP could not be imported. Check that it is valid and that workspace changes do not conflict.', 'staticberg' ),
-			'export_failed'         => __( 'The portable source could not be exported. Check source validation and resolve any conflicting edits.', 'staticberg' ),
-			'storage'               => __( 'Private source storage is unavailable. Check the server directory permissions.', 'staticberg' ),
+			'upload'                  => __( 'Choose a source ZIP to import.', 'staticberg' ),
+			'invalid_archive'         => __( 'The uploaded file must be a valid portable source ZIP.', 'staticberg' ),
+			'source_already_linked'   => __( 'This workspace already has a portable source. Switching to another source is not supported yet.', 'staticberg' ),
+			'import_failed'           => __( 'The source ZIP could not be imported. Check that it is valid and that workspace changes do not conflict.', 'staticberg' ),
+			'dependency_setup_failed' => __( 'Dependencies could not be installed or activated. Check the source lock, version compatibility, and site permissions; installed packages and completed activation changes may remain.', 'staticberg' ),
+			'export_failed'           => __( 'The portable source could not be exported. Check source validation and resolve any conflicting edits.', 'staticberg' ),
+			'storage'                 => __( 'Private source storage is unavailable. Check the server directory permissions.', 'staticberg' ),
 		);
 		return $messages[ $code ] ?? '';
 	}

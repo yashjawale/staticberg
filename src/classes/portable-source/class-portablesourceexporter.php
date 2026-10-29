@@ -18,10 +18,11 @@ final class PortableSourceExporter {
 	 *
 	 * @param string $source_directory Existing portable source checkout used as the base.
 	 * @param string $destination New output directory.
+	 * @param bool   $resolve_dependencies Create a lock from the active environment when the source has none.
 	 * @return array{created: int, updated: int, unchanged: int} Export summary.
 	 * @throws \InvalidArgumentException When source identity, paths, or edit baselines conflict.
 	 */
-	public function export( string $source_directory, string $destination ): array {
+	public function export( string $source_directory, string $destination, bool $resolve_dependencies = false ): array {
 		$source  = ( new PortableSourceReader() )->read( $source_directory );
 		$site_id = $source['configuration']['site']['source_id'];
 		if ( get_option( 'staticberg_source_identity', '' ) !== $site_id ) {
@@ -107,6 +108,10 @@ final class PortableSourceExporter {
 		}
 		if ( isset( $source['themeCustomizations'] ) ) {
 			$source['themeCustomizations'] = ( new PortableThemeCustomizations() )->validate( $source['themeCustomizations'] );
+		}
+		if ( $resolve_dependencies && ! isset( $source['dependencies'] ) ) {
+			// Keep existing source locks authoritative; first-time admin exports snapshot the active exact versions.
+			$source['dependencies'] = ( new PortableDependencyResolver() )->resolve( $source['configuration'], PortableDependencyResolver::ADMIN_BUILD_ENVIRONMENT );
 		}
 
 		$local_theme      = isset( $source['configuration']['theme']['path'] )

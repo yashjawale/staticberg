@@ -6,6 +6,7 @@
  */
 
 use Staticberg\PortableSource\PortableSourceArchive;
+use Staticberg\PortableSource\PortableDependencyResolver;
 use Staticberg\PortableSource\PortableSourceWriter;
 
 $fixture_directory   = __DIR__ . '/.admin-source-http';
@@ -41,18 +42,20 @@ delete_option( 'staticberg_source_settings_baseline' );
 delete_option( 'staticberg_source_identity_assets_baseline' );
 
 $source_id        = wp_generate_uuid4();
-$source           = array(
-	'configuration' => array(
-		'formatVersion' => 1,
-		'site'          => array(
-			'source_id' => $source_id,
-			'title'     => (string) get_option( 'blogname', '' ),
-			'language'  => str_replace( '_', '-', get_locale() ),
-			'timezone'  => '' !== wp_timezone_string() ? wp_timezone_string() : 'UTC',
-			'tagline'   => (string) get_option( 'blogdescription', '' ),
-		),
-		'theme'         => array( 'slug' => get_stylesheet() ),
+$configuration    = array(
+	'formatVersion' => 1,
+	'site'          => array(
+		'source_id' => $source_id,
+		'title'     => (string) get_option( 'blogname', '' ),
+		'language'  => str_replace( '_', '-', get_locale() ),
+		'timezone'  => '' !== wp_timezone_string() ? wp_timezone_string() : 'UTC',
+		'tagline'   => (string) get_option( 'blogdescription', '' ),
 	),
+	'theme'         => array( 'slug' => get_stylesheet() ),
+);
+$source           = array(
+	'configuration' => $configuration,
+	'dependencies'  => ( new PortableDependencyResolver() )->resolve( $configuration, 'wp-env-test' ),
 	'posts'         => array(),
 	'pages'         => array(),
 );

@@ -273,11 +273,18 @@ final class CLI {
 	 * [--replace]
 	 * : Explicitly replace locally edited records that are already mapped to source IDs.
 	 *
+	 * [--setup-dependencies]
+	 * : Install missing locked dependencies and activate the locked theme/plugins before import.
+	 *
+	 * [--build-environment=<id>]
+	 * : Exact current environment identifier; required with --setup-dependencies.
+	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp staticberg source import --source=/path/to/source.zip
 	 *     wp staticberg source import
 	 *     wp staticberg source import --source=/path/to/source.zip --replace --yes
+	 *     wp staticberg source import --source=/path/to/source.zip --setup-dependencies --build-environment=php-8.4-cli-v1 --yes
 	 *
 	 * @param string[]              $args Positional arguments (unused).
 	 * @param array<string, string> $assoc_args Named command arguments.
@@ -285,9 +292,10 @@ final class CLI {
 	 * @throws \RuntimeException When a filesystem or WordPress source operation fails.
 	 */
 	public function import_source( array $args, array $assoc_args ): void {
-		$source_path       = $assoc_args['source'] ?? '';
-		$explicit_source   = '' !== $source_path;
-		$replace_conflicts = isset( $assoc_args['replace'] );
+		$source_path        = $assoc_args['source'] ?? '';
+		$explicit_source    = '' !== $source_path;
+		$replace_conflicts  = isset( $assoc_args['replace'] );
+		$setup_dependencies = isset( $assoc_args['setup-dependencies'] );
 		if ( $replace_conflicts ) {
 			\WP_CLI::confirm( __( 'This replaces locally edited content only where a stable portable ID is already mapped. Unrelated content is never replaced. Continue?', 'staticberg' ), $assoc_args );
 		}
@@ -312,6 +320,16 @@ final class CLI {
 			}
 
 			$source = ( new PortableSourceReader() )->read( $source_path );
+			if ( $setup_dependencies ) {
+				$build_environment = $assoc_args['build-environment'] ?? '';
+				if ( '' === $build_environment || ! isset( $source['dependencies'] ) ) {
+					throw new \InvalidArgumentException( '--setup-dependencies requires dependencies.lock.json and --build-environment=<id>.' );
+				}
+				\WP_CLI::confirm( __( 'Install missing locked packages and activate the source theme/plugins? This may execute third-party code; existing packages will not be replaced.', 'staticberg' ), $assoc_args );
+				$dependency_installer = new PortableDependencyInstaller();
+				$dependency_installer->install_missing( $source['configuration'], $source['dependencies'], $build_environment, $source_path );
+				$dependency_installer->activate_locked( $source['dependencies'], false );
+			}
 			$result = ( new PortableSourceImporter() )->import( $source, $source_path, $replace_conflicts );
 			if ( $explicit_source ) {
 				try {

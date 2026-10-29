@@ -172,11 +172,28 @@ export function ExportApp() {
 							method="post"
 							action={ window.staticbergAdmin.actionUrl }
 							encType="multipart/form-data"
+							onSubmit={ ( event ) => {
+								if (
+									! window.confirm(
+										__(
+											'Importing this source may install missing locked plugins or themes and activate them. Activation can run third-party code. Existing packages will not be replaced. Continue?',
+											'staticberg'
+										)
+									)
+								) {
+									event.preventDefault();
+								}
+							} }
 						>
 							<input
 								type="hidden"
 								name="action"
 								value="staticberg_import_source"
+							/>
+							<input
+								type="hidden"
+								name="setup_dependencies"
+								value="1"
 							/>
 							<input
 								type="hidden"
