@@ -404,7 +404,7 @@ final class PortableDependencyInstaller {
 	 * @return string Staticberg version.
 	 */
 	private function staticberg_version(): string {
-		$file   = dirname( __DIR__, 2 ) . '/staticberg.php';
+		$file   = dirname( __DIR__, 3 ) . '/staticberg.php';
 		$header = get_file_data( $file, array( 'Version' => 'Version' ), 'plugin' );
 		return (string) ( $header['Version'] ?? '' );
 	}

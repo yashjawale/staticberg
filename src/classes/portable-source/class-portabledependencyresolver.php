@@ -88,7 +88,7 @@ final class PortableDependencyResolver {
 	 * @throws \RuntimeException When the plugin header cannot be read.
 	 */
 	private function staticberg_version(): string {
-		$plugin_file = dirname( __DIR__, 2 ) . '/staticberg.php';
+		$plugin_file = dirname( __DIR__, 3 ) . '/staticberg.php';
 		$header      = get_file_data( $plugin_file, array( 'Version' => 'Version' ), 'plugin' );
 		if ( ! is_string( $header['Version'] ?? null ) || '' === $header['Version'] ) {
 			throw new \RuntimeException( 'Staticberg version metadata is unavailable.' );

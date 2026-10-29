@@ -60,7 +60,7 @@ final class Admin {
 			return;
 		}
 
-		$plugin_dir  = dirname( __DIR__, 2 );
+		$plugin_dir  = dirname( __DIR__, 3 );
 		$plugin_file = $plugin_dir . '/staticberg.php';
 		$asset_dir   = $plugin_dir . '/assets/admin';
 		$asset_url   = 'assets/admin';
