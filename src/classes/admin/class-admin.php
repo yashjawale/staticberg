@@ -32,7 +32,7 @@ final class Admin {
 	public function init(): void {
 		add_action( 'admin_menu', array( $this, 'register_page' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
-		add_action( 'admin_post_staticberg_export_homepage', array( $this, 'download_homepage' ) );
+		add_action( 'admin_post_staticberg_export_homepage', array( $this, 'download_static_site' ) );
 		add_action( 'admin_post_staticberg_export_source', array( $this, 'download_source' ) );
 		add_action( 'admin_post_staticberg_import_source', array( $this, 'import_source' ) );
 	}
@@ -372,7 +372,7 @@ final class Admin {
 	/**
 	 * Builds and streams the static site ZIP after checking authorization and input.
 	 */
-	public function download_homepage(): void {
+	public function download_static_site(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			$message = __( 'You are not allowed to export this site.', 'staticberg' );
 			if ( wp_is_json_request() ) {
