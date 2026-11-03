@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staticberg.org/schemas/theme-customizations.schema.json",
+  "title": "Staticberg portable theme customizations",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "globalStyles": { "type": "object" },
+    "templates": { "$ref": "#/$defs/markupMap" },
+    "parts": { "$ref": "#/$defs/markupMap" },
+    "navigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formatVersion", "menus"],
+      "properties": {
+        "formatVersion": { "const": 1 },
+        "menus": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "slug", "title", "content"],
+            "properties": {
+              "id": { "$ref": "../site.schema.json#/$defs/uuid" },
+              "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+              "title": { "type": "string", "minLength": 1 },
+              "content": { "type": "string", "minLength": 1, "maxLength": 2097152 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "markupMap": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 2097152 }
+    }
+  }
+}

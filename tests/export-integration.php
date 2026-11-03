@@ -5,6 +5,8 @@
  * @package Staticberg\Tests
  */
 
+use Staticberg\Cli\CLI;
+
 /**
  * Creates a non-empty file beneath the integration fixture uploads directory.
  *
@@ -185,17 +187,17 @@ function staticberg_export_test_assert_response_size_limits(): void {
 	$asset_failed = false;
 	try {
 		try {
-			\Staticberg\Renderer::get_instance()->render_document( home_url( '/staticberg-oversized-page/' ) );
-		} catch ( \Staticberg\RenderException $exception ) {
+			\Staticberg\Build\Renderer::get_instance()->render_document( home_url( '/staticberg-oversized-page/' ) );
+		} catch ( \Staticberg\Build\RenderException $exception ) {
 			$page_failed = '36' === $exception->get_error_code();
 		}
 		try {
-			\Staticberg\AssetCollector::get_instance()->collect(
+			\Staticberg\Assets\AssetCollector::get_instance()->collect(
 				'<img src="' . esc_url( home_url( '/staticberg-oversized-asset.bin' ) ) . '">',
 				home_url( '/' ),
 				$output_directory
 			);
-		} catch ( \Staticberg\RenderException $exception ) {
+		} catch ( \Staticberg\Build\RenderException $exception ) {
 			$asset_failed = '37' === $exception->get_error_code();
 		}
 	} finally {
@@ -243,13 +245,13 @@ try {
 	$fixture_term_ids['category'][] = $empty_category_id;
 	$empty_archive_renders          = false;
 	try {
-		\Staticberg\Renderer::get_instance()->render_document( get_term_link( $empty_category_id, 'category' ) );
+		\Staticberg\Build\Renderer::get_instance()->render_document( get_term_link( $empty_category_id, 'category' ) );
 		$empty_archive_renders = true;
-	} catch ( \Staticberg\RenderException $exception ) {
+	} catch ( \Staticberg\Build\RenderException $exception ) {
 		$empty_archive_renders = '2' !== $exception->get_error_code();
 	}
 	staticberg_export_test_assert( $empty_archive_renders, 'WordPress did not render the empty category archive successfully.' );
-	$taxonomy_registration  = register_taxonomy(
+	$taxonomy_registration = register_taxonomy(
 		$test_taxonomy_name,
 		array( 'post' ),
 		array(
@@ -260,6 +262,7 @@ try {
 			),
 		)
 	);
+	flush_rewrite_rules( true );
 	$post_type_registration = register_post_type(
 		$test_post_type_name,
 		array(
@@ -364,8 +367,8 @@ try {
 	add_filter( 'pre_http_request', $failed_page_filter, 10, 3 );
 	$failed_build_code = '';
 	try {
-		\Staticberg\BuildService::get_instance()->build( $destination_urls[0], $failed_output_dir );
-	} catch ( \Staticberg\RenderException $exception ) {
+		\Staticberg\Build\BuildService::get_instance()->build( $destination_urls[0], $failed_output_dir );
+	} catch ( \Staticberg\Build\RenderException $exception ) {
 		$failed_build_code = $exception->get_error_code();
 	} finally {
 		remove_filter( 'pre_http_request', $failed_page_filter, 10 );
@@ -376,8 +379,8 @@ try {
 	staticberg_export_test_write_file( $occupied_output_dir . '/keep.txt', 'existing user output' );
 	$occupied_build_code = '';
 	try {
-		\Staticberg\BuildService::get_instance()->build( $destination_urls[0], $occupied_output_dir );
-	} catch ( \Staticberg\RenderException $exception ) {
+		\Staticberg\Build\BuildService::get_instance()->build( $destination_urls[0], $occupied_output_dir );
+	} catch ( \Staticberg\Build\RenderException $exception ) {
 		$occupied_build_code = $exception->get_error_code();
 	}
 	staticberg_export_test_assert( '14' === $occupied_build_code && is_file( $occupied_output_dir . '/keep.txt' ), 'A build collided with or removed an existing output directory.' );
@@ -418,11 +421,11 @@ try {
 	foreach ( $destination_urls as $destination_url ) {
 		$output_dir    = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-e2e-' . wp_generate_password( 12, false );
 		$output_dirs[] = $output_dir;
-		$result        = \Staticberg\BuildService::get_instance()->build( $destination_url, $output_dir );
+		$result        = \Staticberg\Build\BuildService::get_instance()->build( $destination_url, $output_dir );
 		if ( $destination_urls[0] === $destination_url ) {
 			$archive_path    = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-e2e-' . wp_generate_password( 12, false ) . '.zip';
 			$archive_paths[] = $archive_path;
-			\Staticberg\OutputPackager::get_instance()->create_zip( $output_dir, $archive_path );
+			\Staticberg\Build\OutputPackager::get_instance()->create_zip( $output_dir, $archive_path );
 			$archive = new ZipArchive();
 			staticberg_export_test_assert( true === $archive->open( $archive_path ), 'The completed static output could not be opened as a ZIP.' );
 			staticberg_export_test_assert( false !== $archive->locateName( 'index.html' ) && false !== $archive->locateName( '404.html' ) && false !== $archive->locateName( 'staticberg-manifest.json' ) && false !== $archive->locateName( 'feed.xml' ) && false !== $archive->locateName( 'wp-sitemap.xml' ), 'The static ZIP is missing core output files.' );
@@ -444,14 +447,14 @@ try {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the rewritten stylesheet from the test-owned build output.
 		$css                 = file_get_contents( $css_path );
 		$expected_base       = rtrim( $destination_url, '/' );
-		$child_archive_path  = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $child_category_id, 'category' ) ) )[0]['path'];
-		$parent_archive_path = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $parent_category_id, 'category' ) ) )[0]['path'];
-		$tag_archive_path    = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $fixture_tag_id, 'post_tag' ) ) )[0]['path'];
-		$empty_archive_path  = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $empty_category_id, 'category' ) ) )[0]['path'];
+		$child_archive_path  = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $child_category_id, 'category' ) ) )[0]['path'];
+		$parent_archive_path = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $parent_category_id, 'category' ) ) )[0]['path'];
+		$tag_archive_path    = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $fixture_tag_id, 'post_tag' ) ) )[0]['path'];
+		$empty_archive_path  = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $empty_category_id, 'category' ) ) )[0]['path'];
 		$child_archive_base  = rtrim( substr( $child_archive_path, 0, -strlen( 'index.html' ) ), '/' );
 		$parent_archive_base = rtrim( substr( $parent_archive_path, 0, -strlen( 'index.html' ) ), '/' );
 		$tag_archive_base    = rtrim( substr( $tag_archive_path, 0, -strlen( 'index.html' ) ), '/' );
-		$category_link_html  = \Staticberg\UrlRewriter::get_instance()->rewrite_html( '<a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Category</a>', home_url( '/' ), $destination_url );
+		$category_link_html  = \Staticberg\Url\UrlRewriter::get_instance()->rewrite_html( '<a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Category</a>', home_url( '/' ), $destination_url );
 		$expected_home_query = new WP_Query(
 			array(
 				'post_type'           => 'post',
@@ -550,7 +553,7 @@ try {
 		foreach ( $sitemap_xpath->query( '//*[local-name()="loc"]' ) as $sitemap_location ) {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
 			$sitemap_child = trim( $sitemap_location->textContent );
-			$child_path    = ( new \Staticberg\RoutePlanner() )->plan( $destination_url, array( $sitemap_child ) )[0]['path'];
+			$child_path    = ( new \Staticberg\Routing\RoutePlanner() )->plan( $destination_url, array( $sitemap_child ) )[0]['path'];
 			staticberg_export_test_assert( is_file( $output_dir . '/' . $child_path ), 'A sitemap index entry does not resolve to an exported child sitemap.' );
 			staticberg_export_test_assert_xml( $output_dir . '/' . $child_path, 'A child sitemap is not well-formed XML.' );
 			$child_document = new DOMDocument();
@@ -559,7 +562,7 @@ try {
 			foreach ( $child_xpath->query( '//*[local-name()="url"]/*[local-name()="loc"]' ) as $public_location ) {
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
 				$public_url  = trim( $public_location->textContent );
-				$public_path = ( new \Staticberg\RoutePlanner() )->plan( $destination_url, array( $public_url ) )[0]['path'];
+				$public_path = ( new \Staticberg\Routing\RoutePlanner() )->plan( $destination_url, array( $public_url ) )[0]['path'];
 				staticberg_export_test_assert( in_array( $public_path, $result['routes'], true ), 'A sitemap URL points to a route absent from the static package: ' . $public_url . ' => ' . $public_path );
 			}
 		}
@@ -586,7 +589,7 @@ try {
 	$output_dirs[]          = $missing_sitemap_output;
 	add_filter( 'pre_http_request', $missing_sitemap_filter, 10, 3 );
 	try {
-		$without_sitemap = \Staticberg\BuildService::get_instance()->build( $destination_urls[0], $missing_sitemap_output );
+		$without_sitemap = \Staticberg\Build\BuildService::get_instance()->build( $destination_urls[0], $missing_sitemap_output );
 	} finally {
 		remove_filter( 'pre_http_request', $missing_sitemap_filter, 10 );
 	}
@@ -594,12 +597,12 @@ try {
 	staticberg_export_test_assert( ! empty( array_filter( $without_sitemap['warnings'], static fn( array $warning ): bool => 'optional_route_not_found' === $warning['code'] && 'wp-sitemap.xml' === $warning['route'] ) ), 'An unavailable optional sitemap did not produce a route warning.' );
 
 	global $wp_rewrite;
-	$query_mapper = new \Staticberg\QueryRouteMapper();
+	$query_mapper = new \Staticberg\Routing\QueryRouteMapper();
 	foreach ( array( '/blog/%postname%/', '/%year%/%monthnum%/%postname%/', '/index.php/%postname%/', '/%post_id%/' ) as $permalink_structure ) {
 		$wp_rewrite->set_permalink_structure( $permalink_structure );
 		foreach ( array( $fixture_post_ids[0], $page_id ) as $object_id ) {
 			$object_url  = get_permalink( $object_id );
-			$object_path = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( $object_url ) )[0]['path'];
+			$object_path = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( $object_url ) )[0]['path'];
 			$expected    = rtrim( substr( $object_path, 0, -strlen( 'index.html' ) ), '/' );
 			$mapped      = $query_mapper->map( array( 'p' => $object_id ) );
 			staticberg_export_test_assert( $expected === $mapped, 'A query-style shortlink did not map through the configured WordPress permalink structure.' );
@@ -617,7 +620,7 @@ try {
 			),
 		) as $term_query ) {
 			$term_url    = get_term_link( $term_query['term'], $term_query['taxonomy'] );
-			$term_path   = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( $term_url ) )[0]['path'];
+			$term_path   = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( $term_url ) )[0]['path'];
 			$term_expect = rtrim( substr( $term_path, 0, -strlen( 'index.html' ) ), '/' );
 			staticberg_export_test_assert( $term_expect === $query_mapper->map( array_intersect_key( $term_query, array_flip( array( 'cat', 'tag_id' ) ) ) ), 'A query-style taxonomy link did not use WordPress\'s configured rewrite base.' );
 		}
@@ -644,8 +647,8 @@ try {
 	$wp_rewrite->set_permalink_structure( $original_permalink_structure );
 	$posts_page_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-posts-page-' . wp_generate_password( 12, false );
 	$output_dirs[]     = $posts_page_output;
-	$posts_page_result = \Staticberg\BuildService::get_instance()->build( $destination_urls[0], $posts_page_output );
-	$posts_page_route  = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_permalink( $posts_page_id ) ) )[0]['path'];
+	$posts_page_result = \Staticberg\Build\BuildService::get_instance()->build( $destination_urls[0], $posts_page_output );
+	$posts_page_route  = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_permalink( $posts_page_id ) ) )[0]['path'];
 	$posts_page_base   = rtrim( substr( $posts_page_route, 0, -strlen( 'index.html' ) ), '/' );
 	staticberg_export_test_assert( in_array( $posts_page_route, $posts_page_result['routes'], true ), 'The configured posts page route was not exported.' );
 	staticberg_export_test_assert( in_array( $posts_page_base . '/page/2/index.html', $posts_page_result['routes'], true ), 'Pagination for the configured posts page was not discovered.' );
@@ -661,16 +664,16 @@ try {
 	);
 	$plain_output_dir = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-query-permalinks-' . wp_generate_password( 12, false );
 	$output_dirs[]    = $plain_output_dir;
-	$plain_result     = \Staticberg\BuildService::get_instance()->build( $destination_urls[1], $plain_output_dir );
-	$plain_category   = ( new \Staticberg\QueryRouteMapper() )->map( array( 'cat' => $child_category_id ) );
-	$plain_tag        = ( new \Staticberg\QueryRouteMapper() )->map( array( 'tag_id' => $fixture_tag_id ) );
+	$plain_result     = \Staticberg\Build\BuildService::get_instance()->build( $destination_urls[1], $plain_output_dir );
+	$plain_category   = ( new \Staticberg\Routing\QueryRouteMapper() )->map( array( 'cat' => $child_category_id ) );
+	$plain_tag        = ( new \Staticberg\Routing\QueryRouteMapper() )->map( array( 'tag_id' => $fixture_tag_id ) );
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the generated fixture page from the test-owned build output.
 	$plain_page_html = file_get_contents( $plain_output_dir . '/staticberg-export-e2e/index.html' );
 	staticberg_export_test_assert( is_string( $plain_category ) && in_array( $plain_category . '/page/2/index.html', $plain_result['routes'], true ), 'Query-style nested category pagination was not mapped to static paths.' );
 	staticberg_export_test_assert( is_string( $plain_tag ) && in_array( $plain_tag . '/page/2/index.html', $plain_result['routes'], true ), 'Query-style tag pagination was not mapped to static paths.' );
 	staticberg_export_test_assert( in_array( 'staticberg-archive-fixture-1/index.html', $plain_result['routes'], true ), 'A query-style post permalink was not mapped to a static path.' );
-	$plain_page_route = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_permalink( $page_id ) ) )[0]['path'];
-	$plain_post_route = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_permalink( $fixture_post_ids[0] ) ) )[0]['path'];
+	$plain_page_route = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_permalink( $page_id ) ) )[0]['path'];
+	$plain_post_route = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_permalink( $fixture_post_ids[0] ) ) )[0]['path'];
 	staticberg_export_test_assert( in_array( $plain_page_route, $plain_result['routes'], true ), 'A query-style page permalink was not mapped to a static path.' );
 	staticberg_export_test_assert( in_array( $plain_post_route, $plain_result['routes'], true ), 'A query-style post permalink was not mapped to a static path.' );
 	$plain_page_relative = rtrim( substr( $plain_page_route, 0, -strlen( 'index.html' ) ), '/' );
@@ -686,13 +689,13 @@ try {
 	update_option( 'posts_per_page', -1 );
 	$unlimited_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-unlimited-' . wp_generate_password( 12, false );
 	$output_dirs[]    = $unlimited_output;
-	$unlimited_result = \Staticberg\BuildService::get_instance()->build( $destination_urls[0], $unlimited_output );
+	$unlimited_result = \Staticberg\Build\BuildService::get_instance()->build( $destination_urls[0], $unlimited_output );
 	staticberg_export_test_assert( ! in_array( 'page/2/index.html', $unlimited_result['routes'], true ), 'A non-positive posts-per-page setting generated unnecessary homepage pagination.' );
-	$last_tag_route = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $last_tag_id, 'post_tag' ) ) )[0]['path'];
+	$last_tag_route = ( new \Staticberg\Routing\RoutePlanner() )->plan( home_url( '/' ), array( get_term_link( $last_tag_id, 'post_tag' ) ) )[0]['path'];
 	staticberg_export_test_assert( in_array( $last_tag_route, $unlimited_result['routes'], true ), 'A taxonomy archive beyond the first term batch was not exported.' );
 	$parity_archive  = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-parity-' . wp_generate_password( 12, false ) . '.zip';
 	$archive_paths[] = $parity_archive;
-	\Staticberg\OutputPackager::get_instance()->create_zip( $unlimited_output, $parity_archive );
+	\Staticberg\Build\OutputPackager::get_instance()->create_zip( $unlimited_output, $parity_archive );
 	$packaged_service_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-parity-unpacked-' . wp_generate_password( 12, false );
 	$output_dirs[]           = $packaged_service_output;
 	$parity_zip              = new ZipArchive();
@@ -747,6 +750,7 @@ try {
 	if ( isset( $wp_rewrite ) && $wp_rewrite instanceof WP_Rewrite ) {
 		$wp_rewrite->set_permalink_structure( $original_permalink_structure );
 	}
+	flush_rewrite_rules( true );
 	foreach ( $output_dirs as $output_dir ) {
 		staticberg_export_test_remove_tree( $output_dir );
 	}

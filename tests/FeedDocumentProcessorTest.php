@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\FeedDocumentProcessor;
+use Staticberg\Build\FeedDocumentProcessor;
 
 /**
  * Verifies RSS and RDF references stay aligned with the exported route set.

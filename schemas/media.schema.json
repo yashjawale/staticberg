@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://staticberg.org/schemas/media.schema.json",
+  "title": "Staticberg portable media sidecar",
+  "description": "Version 1 metadata stored beside one public media asset as <asset>.asset.json; limited to 1 MiB.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formatVersion", "id"],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    },
+    "altText": { "type": "string" },
+    "caption": { "type": "string" },
+    "description": { "type": "string" }
+  }
+}

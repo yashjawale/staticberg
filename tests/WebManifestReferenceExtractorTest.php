@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\WebManifestReferenceExtractor;
+use Staticberg\Assets\WebManifestReferenceExtractor;
 
 /**
  * Verifies relative manifest icon URLs are made portable.

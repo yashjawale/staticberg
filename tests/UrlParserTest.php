@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\UrlParser;
+use Staticberg\Url\UrlParser;
 
 /**
  * Verifies URL and component parsing through the native fallback.

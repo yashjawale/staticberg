@@ -18,7 +18,9 @@ const stagingOutput = path.join( buildRoot, `.staticberg-staging-${ process.pid 
  * Prepares Composer's production autoloader and runtime files for packaging.
  */
 function buildPlugin() {
-	execFileSync( 'npm', [ 'run', 'build:admin' ], { cwd: projectRoot, stdio: 'inherit' } );
+	if ( '1' !== process.env.STATICBERG_SKIP_ADMIN_BUILD ) {
+		execFileSync( 'npm', [ 'run', 'build:admin' ], { cwd: projectRoot, stdio: 'inherit' } );
+	}
 	fs.mkdirSync( buildRoot, { recursive: true } );
 	fs.rmSync( stagingOutput, { recursive: true, force: true } );
 	fs.mkdirSync( stagingOutput, { recursive: true } );

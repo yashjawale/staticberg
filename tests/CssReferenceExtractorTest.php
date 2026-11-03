@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\CssReferenceExtractor;
+use Staticberg\Assets\CssReferenceExtractor;
 
 /**
  * Verifies stylesheet imports and url() dependencies are found safely.

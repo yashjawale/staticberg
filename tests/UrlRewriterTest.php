@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\UrlRewriter;
+use Staticberg\Url\UrlRewriter;
 
 /**
  * Verifies local URL rewriting at root and project paths.

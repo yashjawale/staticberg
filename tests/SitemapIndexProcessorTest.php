@@ -8,7 +8,7 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\SitemapIndexProcessor;
+use Staticberg\Build\SitemapIndexProcessor;
 
 /**
  * Verifies the generated sitemap only points to post and page sitemap files.

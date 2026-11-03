@@ -21,6 +21,8 @@
 	},
 	"scripts": {
 		"build": "node ./scripts/build.mjs",
+		"dev": "node ./scripts/dev.mjs",
+		"watch": "node ./scripts/watch.mjs",
 		"build:admin": "wp-scripts build src/admin/index.tsx --output-path=build/admin",
 		"check:types": "tsc --noEmit",
 		"i18n:make-pot": "npm run build:admin && wp-env run cli wp i18n make-pot /var/www/html/wp-content/plugins/staticberg /var/www/html/wp-content/plugins/staticberg/languages/staticberg.pot --domain=staticberg --file-comment='Copyright (C) 2026 Staticberg contributors' --exclude=node_modules,vendor,build/staticberg",
@@ -29,6 +31,10 @@
 		"env:start": "wp-env start",
 		"env:fixture": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/fixtures/seed.php",
 		"test:export": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/export-integration.php",
+		"test:source": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/source-id-integration.php",
+		"test:source-archive": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/source-archive-integration.php",
+		"test:source-import": "wp-env run cli wp language core install fr_FR && wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/source-import-integration.php",
+		"test:admin-source-http": "node tests/admin-source-actions.integration.mjs",
 		"env:stop": "wp-env stop",
 		"env:logs": "wp-env logs"
 	}

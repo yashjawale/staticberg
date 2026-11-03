@@ -8,8 +8,8 @@
 namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
-use Staticberg\RenderException;
-use Staticberg\RoutePlanner;
+use Staticberg\Build\RenderException;
+use Staticberg\Routing\RoutePlanner;
 
 /**
  * Verifies route mapping, project subdirectories, and unsafe route rejection.
