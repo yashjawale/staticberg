@@ -35,7 +35,7 @@ function buildPlugin() {
 		}
 
 		fs.mkdirSync( path.join( stagingOutput, 'src' ), { recursive: true } );
-		for ( const directory of [ 'Admin', 'Assets', 'Build', 'Cli', 'Plugin', 'PortableSource', 'Routing', 'Url', 'traits' ] ) {
+		for ( const directory of [ 'classes', 'traits' ] ) {
 			fs.cpSync(
 				path.join( projectRoot, 'src', directory ),
 				path.join( stagingOutput, 'src', directory ),
