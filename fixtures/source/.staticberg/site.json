@@ -4,7 +4,7 @@
         "title": "Staticberg fixture",
         "tagline": "A small site that exercises the source format",
         "language": "en-US",
-        "timezone": "Europe/Paris",
+        "timezone": "Asia/Kolkata",
         "postsPerPage": 2,
         "permalinks": {
             "structure": "/%postname%/",
