@@ -1,0 +1,209 @@
+<?php
+/**
+ * One exported post or page: YAML frontmatter plus untouched block markup.
+ *
+ * @package Staticberg
+ */
+
+namespace Staticberg\Source;
+
+use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * Parses and serializes `content/posts/<slug>.html` and `content/pages/<path>.html`.
+ *
+ * File layout, which round-trips any body byte for byte:
+ *
+ *     ---
+ *     <YAML frontmatter>
+ *     ---
+ *
+ *     <block markup>
+ *
+ * The slug (or page path) comes from the filename and published status is implied, so neither is
+ * stored in the frontmatter. Dates are RFC 3339 strings and are normalized to UTC.
+ */
+final readonly class ContentDocument {
+	/**
+	 * Document type for posts.
+	 *
+	 * @var string
+	 */
+	public const POST = 'post';
+
+	/**
+	 * Document type for pages.
+	 *
+	 * @var string
+	 */
+	public const PAGE = 'page';
+
+	/**
+	 * Frontmatter keys in the order they are written; the parser rejects any other key.
+	 *
+	 * @var string[]
+	 */
+	private const KEYS = array( 'title', 'date', 'excerpt', 'categories', 'tags', 'template', 'featuredImage', 'menuOrder' );
+
+	/**
+	 * Creates a document.
+	 *
+	 * @param string   $type           Either {@see self::POST} or {@see self::PAGE}.
+	 * @param string   $path           Slug for posts, or the parent-qualified path such as `docs/install` for pages.
+	 * @param string   $title          Title as stored by WordPress.
+	 * @param string   $date           Publish date as UTC `Y-m-d\TH:i:s\Z`.
+	 * @param string   $excerpt        Excerpt, or an empty string.
+	 * @param string[] $categories     Category slugs (posts only).
+	 * @param string[] $tags           Tag slugs (posts only).
+	 * @param string   $template       Template slug, or an empty string for the default.
+	 * @param string   $featured_image Portable media path such as `public/media/2026/10/photo.jpg`, or an empty string.
+	 * @param int      $menu_order     Menu order; zero is the default.
+	 * @param string   $content        Block markup body.
+	 */
+	public function __construct(
+		public string $type,
+		public string $path,
+		public string $title,
+		public string $date,
+		public string $excerpt,
+		public array $categories,
+		public array $tags,
+		public string $template,
+		public string $featured_image,
+		public int $menu_order,
+		public string $content
+	) {}
+
+	/**
+	 * Gets the source file this document is stored in.
+	 *
+	 * @return string Relative path such as `content/posts/hello-world.html`.
+	 */
+	public function file_path(): string {
+		return self::file_path_for( $this->type, $this->path );
+	}
+
+	/**
+	 * Gets the source file for a document type and path.
+	 *
+	 * @param string $type Either {@see self::POST} or {@see self::PAGE}.
+	 * @param string $path Slug or page path.
+	 * @return string Relative source path.
+	 */
+	public static function file_path_for( string $type, string $path ): string {
+		return ( self::POST === $type ? 'content/posts/' : 'content/pages/' ) . $path . '.html';
+	}
+
+	/**
+	 * Gets the slug WordPress stores for this document.
+	 *
+	 * @return string Last path segment.
+	 */
+	public function slug(): string {
+		return basename( $this->path );
+	}
+
+	/**
+	 * Gets the path of this page's parent.
+	 *
+	 * @return string Parent page path, or an empty string for posts and top-level pages.
+	 */
+	public function parent_path(): string {
+		return self::PAGE === $this->type && str_contains( $this->path, '/' ) ? dirname( $this->path ) : '';
+	}
+
+	/**
+	 * Parses a source file.
+	 *
+	 * @param string $type Either {@see self::POST} or {@see self::PAGE}.
+	 * @param string $path Slug or page path derived from the filename.
+	 * @param string $file Complete file contents.
+	 * @return self
+	 * @throws SourceException With code `invalid_file` when the file or its frontmatter is invalid.
+	 */
+	public static function parse( string $type, string $path, string $file ): self {
+		$file_path = self::file_path_for( $type, $path );
+		// Frontmatter is the first block fenced by `---` lines. The body keeps every byte after one blank separator line and before one final newline.
+		if ( ! preg_match( '/\A---\n(.*?\n)---\n(.*)\z/s', $file, $matches ) ) {
+			throw SourceException::create( 'invalid_file', __( 'The file must start with YAML frontmatter between "---" lines.', 'staticberg' ), $file_path );
+		}
+
+		try {
+			$data = Yaml::parse( $matches[1], Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE );
+		} catch ( ParseException $exception ) {
+			throw SourceException::create( 'invalid_file', __( 'The frontmatter is not valid YAML.', 'staticberg' ), $file_path, $exception );
+		}
+		if ( ! is_array( $data ) || array_is_list( $data ) ) {
+			throw SourceException::create( 'invalid_file', __( 'The frontmatter must be a YAML mapping.', 'staticberg' ), $file_path );
+		}
+
+		SourceFields::assert_keys( $data, self::KEYS, $file_path );
+		if ( self::PAGE === $type && ( isset( $data['categories'] ) || isset( $data['tags'] ) ) ) {
+			throw SourceException::create( 'invalid_file', __( 'Pages cannot have categories or tags.', 'staticberg' ), $file_path );
+		}
+
+		$body = $matches[2];
+		$body = str_starts_with( $body, "\n" ) ? substr( $body, 1 ) : $body;
+		$body = str_ends_with( $body, "\n" ) ? substr( $body, 0, -1 ) : $body;
+
+		return new self(
+			$type,
+			$path,
+			SourceFields::string( $data, 'title', $file_path, true ),
+			self::normalize_date( $data['date'] ?? null, $file_path ),
+			SourceFields::string( $data, 'excerpt', $file_path ),
+			SourceFields::string_list( $data, 'categories', $file_path ),
+			SourceFields::string_list( $data, 'tags', $file_path ),
+			SourceFields::string( $data, 'template', $file_path ),
+			SourceFields::string( $data, 'featuredImage', $file_path ),
+			SourceFields::int( $data, 'menuOrder', $file_path, 0 ),
+			$body
+		);
+	}
+
+	/**
+	 * Serializes the document as a source file.
+	 *
+	 * @return string Complete file contents ending in a newline.
+	 */
+	public function serialize(): string {
+		$frontmatter = array(
+			'title'         => $this->title,
+			'date'          => $this->date,
+			'excerpt'       => $this->excerpt,
+			'categories'    => $this->categories,
+			'tags'          => $this->tags,
+			'template'      => $this->template,
+			'featuredImage' => $this->featured_image,
+			'menuOrder'     => $this->menu_order,
+		);
+		// Empty optional values are omitted so unchanged defaults never show up in diffs.
+		$frontmatter = array_filter( $frontmatter, static fn( mixed $value ): bool => array() !== $value && '' !== $value && 0 !== $value );
+		// Inline level 1 keeps lists on one line; the literal-block flag keeps multi-line excerpts readable.
+		$yaml = Yaml::dump( $frontmatter, 1, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK );
+
+		return "---\n" . $yaml . "---\n\n" . $this->content . "\n";
+	}
+
+	/**
+	 * Normalizes a quoted RFC 3339 timestamp to UTC.
+	 *
+	 * YAML turns an unquoted timestamp into an integer, which would hide its timezone, so only strings are accepted.
+	 *
+	 * @param mixed  $value     Raw frontmatter value.
+	 * @param string $file_path Source path for diagnostics.
+	 * @return string UTC timestamp as `Y-m-d\TH:i:s\Z`.
+	 * @throws SourceException With code `invalid_file` when the value is not a valid timestamp with a timezone.
+	 */
+	private static function normalize_date( mixed $value, string $file_path ): string {
+		$date   = is_string( $value ) ? \DateTimeImmutable::createFromFormat( \DateTimeInterface::RFC3339, $value ) : false;
+		$errors = \DateTimeImmutable::getLastErrors();
+		// A warning count catches calendar overflow such as February 30th, which PHP otherwise rolls forward.
+		if ( false === $date || ( false !== $errors && ( $errors['warning_count'] > 0 || $errors['error_count'] > 0 ) ) ) {
+			throw SourceException::create( 'invalid_file', __( 'The "date" must be a quoted RFC 3339 timestamp with a timezone, such as "2026-10-18T10:00:00Z".', 'staticberg' ), $file_path );
+		}
+
+		return $date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d\TH:i:s\Z' );
+	}
+}

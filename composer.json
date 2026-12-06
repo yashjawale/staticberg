@@ -6,7 +6,8 @@
   "require": {
     "php": ">=8.4",
     "ext-dom": "*",
-    "ext-zip": "*"
+    "ext-zip": "*",
+    "symfony/yaml": "^7.4"
   },
   "require-dev": {
     "dealerdirect/phpcodesniffer-composer-installer": "^1.0",

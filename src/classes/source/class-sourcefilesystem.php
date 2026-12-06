@@ -1,0 +1,146 @@
+<?php
+/**
+ * Local filesystem operations for portable source trees.
+ *
+ * @package Staticberg
+ */
+
+// phpcs:disable WordPress.WP.AlternativeFunctions -- This is the only class that touches the filesystem; WP_Filesystem needs a loaded WordPress and would make source handling untestable without it.
+
+namespace Staticberg\Source;
+
+/**
+ * Wraps native filesystem calls so failures always become typed exceptions.
+ */
+final class SourceFilesystem {
+	/**
+	 * Creates a directory, including missing parents.
+	 *
+	 * @param string $path Directory to create.
+	 * @throws SourceException With code `io_error` when the directory cannot be created.
+	 */
+	public static function make_directory( string $path ): void {
+		if ( ! is_dir( $path ) && ! mkdir( $path, 0755, true ) && ! is_dir( $path ) ) {
+			throw SourceException::create( 'io_error', __( 'The directory could not be created.', 'staticberg' ), $path );
+		}
+	}
+
+	/**
+	 * Reads a whole file.
+	 *
+	 * @param string $path File to read.
+	 * @return string File contents.
+	 * @throws SourceException With code `io_error` when the file cannot be read.
+	 */
+	public static function read_file( string $path ): string {
+		$contents = is_file( $path ) && is_readable( $path ) ? file_get_contents( $path ) : false;
+		if ( false === $contents ) {
+			throw SourceException::create( 'io_error', __( 'The file could not be read.', 'staticberg' ), $path );
+		}
+
+		return $contents;
+	}
+
+	/**
+	 * Writes a file, creating parent directories.
+	 *
+	 * @param string $path     File to write.
+	 * @param string $contents File contents.
+	 * @throws SourceException With code `io_error` when the file cannot be written.
+	 */
+	public static function write_file( string $path, string $contents ): void {
+		self::make_directory( dirname( $path ) );
+		if ( false === file_put_contents( $path, $contents ) ) {
+			throw SourceException::create( 'io_error', __( 'The file could not be written.', 'staticberg' ), $path );
+		}
+	}
+
+	/**
+	 * Copies a file, creating parent directories. The destination must not exist.
+	 *
+	 * @param string $from Existing file.
+	 * @param string $to   New file.
+	 * @throws SourceException With code `io_error` when the copy fails or would overwrite a file.
+	 */
+	public static function copy_file( string $from, string $to ): void {
+		self::make_directory( dirname( $to ) );
+		if ( file_exists( $to ) || ! copy( $from, $to ) ) {
+			throw SourceException::create( 'io_error', __( 'The file could not be copied without overwriting.', 'staticberg' ), $to );
+		}
+	}
+
+	/**
+	 * Moves a file or directory to a path that does not exist yet.
+	 *
+	 * @param string $from Existing path.
+	 * @param string $to   New path.
+	 * @throws SourceException With code `io_error` when the destination exists or the move fails.
+	 */
+	public static function rename( string $from, string $to ): void {
+		if ( file_exists( $to ) || is_link( $to ) || ! rename( $from, $to ) ) {
+			throw SourceException::create( 'io_error', __( 'The path could not be moved into place.', 'staticberg' ), $to );
+		}
+	}
+
+	/**
+	 * Lists every regular file below a directory, sorted by relative path.
+	 *
+	 * @param string $directory Existing directory.
+	 * @return array<string, string> Relative `/`-separated path => absolute path.
+	 * @throws SourceException With code `invalid_path` when the tree contains a symlink or special file.
+	 */
+	public static function list_files( string $directory ): array {
+		$files = array();
+		if ( ! is_dir( $directory ) ) {
+			return $files;
+		}
+
+		$prefix   = rtrim( $directory, '/\\' ) . DIRECTORY_SEPARATOR;
+		$iterator = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $directory, \FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $iterator as $entry ) {
+			$relative = str_replace( DIRECTORY_SEPARATOR, '/', substr( $entry->getPathname(), strlen( $prefix ) ) );
+			// A symlink could point outside the tree, so source trees never contain one.
+			if ( $entry->isLink() || ! $entry->isFile() ) {
+				throw SourceException::create( 'invalid_path', __( 'Symlinks and special files are not allowed in source.', 'staticberg' ), $relative );
+			}
+			$files[ $relative ] = $entry->getPathname();
+		}
+		ksort( $files, SORT_STRING );
+
+		return $files;
+	}
+
+	/**
+	 * Deletes a file or directory tree without following symlinks. A missing path is not an error.
+	 *
+	 * @param string $path Path to delete.
+	 * @throws SourceException With code `io_error` when something cannot be deleted.
+	 */
+	public static function remove_tree( string $path ): void {
+		if ( is_link( $path ) || is_file( $path ) ) {
+			if ( ! unlink( $path ) ) {
+				throw SourceException::create( 'io_error', __( 'The file could not be deleted.', 'staticberg' ), $path );
+			}
+			return;
+		}
+		if ( ! is_dir( $path ) ) {
+			return;
+		}
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ),
+			\RecursiveIteratorIterator::CHILD_FIRST
+		);
+		foreach ( $iterator as $entry ) {
+			$removed = $entry->isDir() && ! $entry->isLink() ? rmdir( $entry->getPathname() ) : unlink( $entry->getPathname() );
+			if ( ! $removed ) {
+				throw SourceException::create( 'io_error', __( 'The path could not be deleted.', 'staticberg' ), $entry->getPathname() );
+			}
+		}
+		if ( ! rmdir( $path ) ) {
+			throw SourceException::create( 'io_error', __( 'The directory could not be deleted.', 'staticberg' ), $path );
+		}
+	}
+}
+
+// phpcs:enable WordPress.WP.AlternativeFunctions

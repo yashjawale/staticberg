@@ -6,6 +6,14 @@
 	<rule ref="WordPress.Files.FileName">
 		<exclude-pattern>tests/*Test.php</exclude-pattern>
 	</rule>
+	<!--
+		SourceException messages are plain-text CLI diagnostics. Escaping them where they are thrown would
+		double-encode that output, so whatever renders one as HTML escapes it there. Scoped to the portable
+		source subsystem and to this single error code.
+	-->
+	<rule ref="WordPress.Security.EscapeOutput.ExceptionNotEscaped">
+		<exclude-pattern>src/classes/source/*</exclude-pattern>
+	</rule>
 	<file>staticberg.php</file>
 	<file>src</file>
 	<file>tests</file>

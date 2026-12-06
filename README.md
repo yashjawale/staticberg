@@ -87,6 +87,24 @@ The export also includes WordPress's rendered `robots.txt`, rewrites its sitemap
 
 Local stylesheets are scanned recursively for CSS `url()` and `@import` dependencies. Same-site resources are copied, and absolute or root-relative same-site URLs in copied stylesheets are rewritten for the destination; external resources remain external.
 
+## Export and import portable source
+
+`wp staticberg export` writes a site's public content as a portable source snapshot; `wp staticberg import` recreates it in an empty site. Source entities are identified by slugs and paths, never database IDs, so unchanged content produces no diff.
+
+```bash
+wp staticberg export --output=./snapshot      # a new directory, or a path ending in .zip
+wp --user=<administrator> staticberg import --source=./snapshot [--yes]   # a directory or a ZIP
+```
+
+- **Included:** published posts and pages (frontmatter plus native block markup), categories and tags with hierarchy, the media they reference, and core settings (title, tagline, language, timezone, permalinks, front page and posts page, posts per page). Drafts, private, scheduled, and password-protected content are never exported.
+- **Import** requires an empty site. WordPress's untouched sample content is removed after confirmation (`--yes` in non-interactive use). Run it as an administrator (`--user=`), because other users' markup is rewritten by WordPress's KSES filters. If an import fails, reset the site and retry; there is no rollback.
+- **Export fails** instead of losing data when the site uses features this milestone cannot preserve (for example menus, templates, patterns, or custom post types) or when a reference is broken. Messages name the affected file. A block theme may create a fallback `wp_navigation` post when its header first renders, which counts as such a feature until theme support lands.
+- **Git workflow:** the plugin never runs Git. To update a repository, delete its Staticberg-owned paths (`.staticberg/`, `content/`, `public/`), extract or copy the new snapshot over the checkout, and review `git diff`; only real changes appear.
+- **Media:** only each upload's main file is exported; WordPress regenerates image sizes on import.
+- **Limits:** the format is version 1 (`formatVersion` in each JSON file). Comments, users, custom post types, menus, themes, and patterns are not part of it yet.
+
+See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).
+
 ## Manually test the renderer
 
 With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:
