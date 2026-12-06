@@ -167,7 +167,7 @@ function staticberg_source_test_seed(): void {
 		array(
 			'post_title'    => 'Hello source',
 			'post_name'     => 'hello-source',
-			'post_content'  => $image_block . '<!-- wp:paragraph {"className":"a \\"quoted\\" \\\\ name"} --><p class="a &quot;quoted&quot; \\ name">Back\\slash "quotes"</p><!-- /wp:paragraph -->',
+			'post_content'  => $image_block . '<!-- wp:paragraph {"className":"a \\"quoted\\" \\\\ name"} --><p class="a &quot;quoted&quot; \\ name">Back\\slash "quotes"</p><!-- /wp:paragraph --><!-- wp:paragraph --><p><a href="' . home_url( '/docs/' ) . '">Docs</a></p><!-- /wp:paragraph -->',
 			'post_category' => array( $world['term_id'] ),
 			'tags_input'    => array( 'php' ),
 		)
@@ -279,12 +279,13 @@ function staticberg_source_test_first_difference( string $left, string $right ):
 /**
  * Runs an import and returns the failure code, or '' on success.
  *
- * @param string $source Source directory or ZIP.
- * @return string Machine-readable error code.
+ * @param string $source         Source directory or ZIP.
+ * @param bool   $confirm_sample Whether deleting WordPress's sample content is confirmed.
+ * @return string Error code and message joined by `|`.
  */
-function staticberg_source_test_import_code( string $source ): string {
+function staticberg_source_test_import_code( string $source, bool $confirm_sample = true ): string {
 	try {
-		( new SourceImporter() )->import( $source, true );
+		( new SourceImporter() )->import( $source, $confirm_sample );
 	} catch ( SourceException $exception ) {
 		return $exception->get_error_code() . '|' . $exception->getMessage();
 	}
@@ -332,6 +333,47 @@ try {
 	staticberg_source_test_assert( '' === $result, 'Importing a ZIP failed: ' . $result );
 	( new SourceExporter() )->export( $staticberg_tmp . '/c' );
 	staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/c' ) === $files_a, 'The ZIP round trip changed the source.' );
+
+	// Authoring URLs never reach source: importing under a different site URL gives the same source and no stale URLs.
+	$authoring_host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $export_a . '/content/posts/hello-source.html' ), $authoring_host ), 'The authoring URL leaked into exported content.' );
+	$other_url = static fn(): string => 'https://other.example';
+	staticberg_source_test_wipe();
+	// The uploads URL derives from the WP_CONTENT_URL constant, so move it to the other host explicitly.
+	$other_uploads = static function ( array $dirs ): array {
+		foreach ( array( 'url', 'baseurl' ) as $key ) {
+			$dirs[ $key ] = preg_replace( '#^https?://[^/]+#', 'https://other.example', $dirs[ $key ] );
+		}
+		return $dirs;
+	};
+	add_filter( 'pre_option_home', $other_url );
+	add_filter( 'pre_option_siteurl', $other_url );
+	add_filter( 'upload_dir', $other_uploads );
+	try {
+		$result = staticberg_source_test_import_code( $export_a );
+		staticberg_source_test_assert( '' === $result, 'Importing under another site URL failed: ' . $result );
+		$content = get_page_by_path( 'hello-source', OBJECT, 'post' )->post_content;
+		staticberg_source_test_assert( ! str_contains( $content, $authoring_host ) && str_contains( $content, 'https://other.example/' ), 'Imported content does not use the new site URL.' );
+		( new SourceExporter() )->export( $staticberg_tmp . '/d' );
+	} finally {
+		remove_filter( 'pre_option_home', $other_url );
+		remove_filter( 'pre_option_siteurl', $other_url );
+		remove_filter( 'upload_dir', $other_uploads );
+	}
+	staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/d' ) === $files_a, 'Importing under another site URL changed the source.' );
+
+	// WordPress's untouched sample content is deleted only after confirmation.
+	staticberg_source_test_wipe();
+	staticberg_source_test_insert(
+		array(
+			'post_title' => 'Hello world!',
+			'post_name'  => 'hello-world',
+		)
+	);
+	$result = staticberg_source_test_import_code( $export_a, false );
+	staticberg_source_test_assert( str_starts_with( $result, 'sample_content_present|' ) && null !== get_page_by_path( 'hello-world', OBJECT, 'post' ), 'Sample content was not protected until confirmed: ' . $result );
+	$result = staticberg_source_test_import_code( $export_a );
+	staticberg_source_test_assert( '' === $result && null === get_page_by_path( 'hello-world', OBJECT, 'post' ), 'Confirmed import did not replace the sample content: ' . $result );
 
 	// Failures name the problem and never import into a site that has content.
 	$result = staticberg_source_test_import_code( $export_a );
