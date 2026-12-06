@@ -29,14 +29,16 @@ Common local commands:
 | --- | --- |
 | `npm run env:start` | Start the disposable WordPress environment. |
 | `npm run env:fixture` | Seed the development fixture site. |
+| `npm run env:reset` | Reset the site to a fresh install (database and uploads) with Staticberg and Twenty Twenty-Five active. |
 | `npm run start:admin` | Watch and rebuild admin UI assets during development. |
 | `npm run build:admin` | Build admin UI assets once. |
 | `npm run test:admin` | Run JavaScript unit tests. |
 | `npm run check:types` | Type-check the admin UI. |
-| `npm run test:export` | Run WordPress end-to-end export checks (requires wp-env). |
+| `npm run test:export` | Run WordPress end-to-end export checks (requires wp-env and the seeded fixture; sets `/blog/%postname%/` permalinks first). |
+| `npm run test:source` | Run the source export/import round-trip checks (requires wp-env; deletes all content, so run it on a disposable site). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
-`npm run test:export` currently runs against an already-started wp-env and is not wired into CI yet.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; and the two wp-env integration tests. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run env:reset && npm run env:fixture && npm run test:export`.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
