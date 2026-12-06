@@ -29,7 +29,7 @@
 		"env:start": "wp-env start",
 		"env:fixture": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/fixtures/seed.php",
 		"test:source": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/source-integration.php",
-		"test:export": "wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/export-integration.php",
+		"test:export": "wp-env run cli wp rewrite structure '/blog/%postname%/' && wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/export-integration.php",
 		"env:stop": "wp-env stop",
 		"env:logs": "wp-env logs"
 	}
