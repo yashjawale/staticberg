@@ -137,7 +137,7 @@ final class CLI {
 	 * : Source directory or ZIP file.
 	 *
 	 * [--yes]
-	 * : Delete WordPress's sample content without asking.
+	 * : Confirm deleting WordPress's untouched sample content, which import requires on a new site.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -173,9 +173,11 @@ final class CLI {
 	}
 
 	/**
-	 * Imports a source, asking before deleting WordPress's sample content.
+	 * Imports a source, deleting WordPress's sample content only when `--yes` confirms it.
 	 *
 	 * The first attempt validates everything and changes nothing when confirmation is still needed.
+	 * Declining must fail rather than exit successfully, so there is deliberately no interactive
+	 * prompt: WP_CLI::confirm() exits with status 0 when the answer is no.
 	 *
 	 * @param string                $source     Source directory or ZIP.
 	 * @param array<string, string> $assoc_args Named command arguments, which carry `--yes`.
@@ -190,7 +192,10 @@ final class CLI {
 			if ( 'sample_content_present' !== $exception->get_error_code() ) {
 				throw $exception;
 			}
-			\WP_CLI::confirm( $exception->getMessage() . ' ' . __( 'Delete it and continue?', 'staticberg' ), $assoc_args );
+			if ( ! isset( $assoc_args['yes'] ) ) {
+				// WP_CLI::error() exits with a nonzero status, so declining never looks like success.
+				\WP_CLI::error( $exception->getMessage() . ' ' . __( 'Re-run with --yes to delete it and continue.', 'staticberg' ) );
+			}
 		}
 
 		return $importer->import( $source, true );

@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-06T15:58:23+00:00\n"
+"POT-Creation-Date: 2026-12-06T16:16:54+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -101,8 +101,8 @@ msgstr ""
 msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files."
 msgstr ""
 
-#: src/classes/class-cli.php:193
-msgid "Delete it and continue?"
+#: src/classes/class-cli.php:197
+msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
 #: src/classes/source/class-contentdocument.php:129
