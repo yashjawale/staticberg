@@ -46,12 +46,14 @@ final class BuildService {
 		}
 
 		try {
-			$renderer      = Renderer::get_instance();
-			$request_url   = $renderer->get_request_url( $request_url );
-			$assets        = array();
-			$route_queue   = $this->discover_routes();
+			$renderer    = Renderer::get_instance();
+			$request_url = $renderer->get_request_url( $request_url );
+			$assets      = array();
+			$route_queue = $this->discover_routes();
+			// Without rewrite rules any path renders the front page, so ask for a missing post by name to get WordPress's real 404.
+			$missing_slug  = 'staticberg-static-export-404-' . wp_generate_uuid4();
 			$route_queue[] = array(
-				'url'          => home_url( '/staticberg-static-export-404-' . wp_generate_uuid4() . '/' ),
+				'url'          => '' === (string) get_option( 'permalink_structure' ) ? home_url( '/?name=' . $missing_slug ) : home_url( '/' . $missing_slug . '/' ),
 				'path'         => '404.html',
 				'expected_404' => true,
 			);
@@ -87,7 +89,7 @@ final class BuildService {
 					continue;
 				}
 				try {
-					$document = $documents[ $route['url'] ] ?? $renderer->render_document( $route['url'], $request_url, ! empty( $route['expected_404'] ) );
+					$document = $documents[ $route['url'] ] ?? $renderer->render_document( $route['fetch_url'] ?? $route['url'], $request_url, ! empty( $route['expected_404'] ) );
 				} catch ( RenderException $exception ) {
 					if ( ! empty( $route['optional'] ) && '2' === $exception->get_error_code() ) {
 						$warnings[] = array(
@@ -181,7 +183,7 @@ final class BuildService {
 					);
 				}
 				unset( $route['optional'] );
-				unset( $route['expected_404'] );
+				unset( $route['expected_404'], $route['fetch_url'] );
 				$routes[] = $route;
 			}
 
@@ -264,9 +266,14 @@ final class BuildService {
 
 		$routes      = ( new RoutePlanner() )->plan( $site_url, $urls );
 		$sitemap_url = home_url( '/wp-sitemap.xml' );
+		$robots_url  = home_url( '/robots.txt' );
 		foreach ( $routes as &$route ) {
 			if ( $route['url'] === $sitemap_url ) {
 				$route['optional'] = true;
+			}
+			// Without rewrite rules WordPress treats /robots.txt as the front page and redirects it, so fetch the query form of the same document.
+			if ( $route['url'] === $robots_url && '' === (string) get_option( 'permalink_structure' ) ) {
+				$route['fetch_url'] = home_url( '/?robots=1' );
 			}
 		}
 		unset( $route );
