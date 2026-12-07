@@ -6,7 +6,8 @@
   "require": {
     "php": ">=8.4",
     "ext-dom": "*",
-    "ext-zip": "*"
+    "ext-zip": "*",
+    "symfony/yaml": "^7.4"
   },
   "require-dev": {
     "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
@@ -21,7 +22,7 @@
     ]
   },
   "scripts": {
-		"lint": "find src tests fixtures -name '*.php' -print0 | xargs -0 -n1 php -l",
+		"lint": "find src tests -name '*.php' -print0 | xargs -0 -n1 php -l",
     "cs": "phpcs",
     "test": "phpunit"
   },

@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token: these jobs only check out and test the code.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP lint, coding standards, unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, zip
+          tools: composer
+      - run: composer install --no-progress --prefer-dist
+      - run: composer lint
+      - run: composer cs
+      - run: composer test
+
+  javascript:
+    name: Admin types, unit tests, package build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, zip
+          tools: composer
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check:types
+      - run: npm run test:admin
+      # The package build runs Composer in production mode, so this proves a release ZIP can be assembled.
+      - run: npm run build
+
+  wordpress:
+    name: WordPress integration (wp-env)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, zip
+          tools: composer
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # wp-env mounts the checkout as the plugin, so Composer's autoloader must exist before it starts.
+      - run: composer install --no-progress --prefer-dist
+      - run: npm ci
+      - run: npm run env:start
+      - run: npx wp-env run cli wp theme activate twentytwentyfive
+      - name: Source export/import round trip
+        run: npm run test:source
+      - name: Reset the site and import the fixture
+        run: |
+          npm run env:reset
+          npm run env:fixture
+      - name: Static export
+        run: npm run test:export
+      - name: Environment logs
+        if: failure()
+        run: npx wp-env logs --watch=false

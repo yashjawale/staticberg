@@ -1,0 +1,10 @@
+{
+    "formatVersion": 1,
+    "media": {
+        "public/media/2026/10/photo.png": {
+            "alt": "Colored squares",
+            "caption": "Generated test image",
+            "description": "Fixture image used to check media round-trips."
+        }
+    }
+}

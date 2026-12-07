@@ -1,0 +1,29 @@
+{
+    "formatVersion": 1,
+    "categories": [
+        {
+            "slug": "news",
+            "name": "News",
+            "description": "Announcements &amp; updates"
+        },
+        {
+            "slug": "uncategorized",
+            "name": "Uncategorized"
+        },
+        {
+            "slug": "world",
+            "name": "World",
+            "parent": "news"
+        }
+    ],
+    "tags": [
+        {
+            "slug": "html-css",
+            "name": "HTML & CSS"
+        },
+        {
+            "slug": "php",
+            "name": "PHP"
+        }
+    ]
+}

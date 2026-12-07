@@ -233,6 +233,10 @@ $destination_urls             = array(
 try {
 	staticberg_export_test_assert_response_size_limits();
 	update_option( 'posts_per_page', 2 );
+	// The homepage pagination checks need a posts homepage, whatever the site currently uses.
+	update_option( 'show_on_front', 'posts' );
+	update_option( 'page_on_front', 0 );
+	update_option( 'page_for_posts', 0 );
 	$parent_category_id             = staticberg_export_test_create_term( 'Staticberg export parent', 'category' );
 	$fixture_term_ids['category'][] = $parent_category_id;
 	$child_category_id              = staticberg_export_test_create_term( 'Staticberg export child', 'category', $parent_category_id );
@@ -649,9 +653,9 @@ try {
 	$posts_page_base   = rtrim( substr( $posts_page_route, 0, -strlen( 'index.html' ) ), '/' );
 	staticberg_export_test_assert( in_array( $posts_page_route, $posts_page_result['routes'], true ), 'The configured posts page route was not exported.' );
 	staticberg_export_test_assert( in_array( $posts_page_base . '/page/2/index.html', $posts_page_result['routes'], true ), 'Pagination for the configured posts page was not discovered.' );
-	update_option( 'show_on_front', $original_show_on_front );
-	update_option( 'page_on_front', $original_front_page_id );
-	update_option( 'page_for_posts', $original_posts_page_id );
+	update_option( 'show_on_front', 'posts' );
+	update_option( 'page_on_front', 0 );
+	update_option( 'page_for_posts', 0 );
 	$wp_rewrite->set_permalink_structure( '' );
 	wp_update_post(
 		array(
@@ -669,6 +673,7 @@ try {
 	staticberg_export_test_assert( is_string( $plain_category ) && in_array( $plain_category . '/page/2/index.html', $plain_result['routes'], true ), 'Query-style nested category pagination was not mapped to static paths.' );
 	staticberg_export_test_assert( is_string( $plain_tag ) && in_array( $plain_tag . '/page/2/index.html', $plain_result['routes'], true ), 'Query-style tag pagination was not mapped to static paths.' );
 	staticberg_export_test_assert( in_array( 'staticberg-archive-fixture-1/index.html', $plain_result['routes'], true ), 'A query-style post permalink was not mapped to a static path.' );
+	staticberg_export_test_assert( in_array( 'robots.txt', $plain_result['routes'], true ) && in_array( '404.html', $plain_result['routes'], true ), 'A plain-permalink build did not include robots.txt and the 404 page.' );
 	$plain_page_route = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_permalink( $page_id ) ) )[0]['path'];
 	$plain_post_route = ( new \Staticberg\RoutePlanner() )->plan( home_url( '/' ), array( get_permalink( $fixture_post_ids[0] ) ) )[0]['path'];
 	staticberg_export_test_assert( in_array( $plain_page_route, $plain_result['routes'], true ), 'A query-style page permalink was not mapped to a static path.' );

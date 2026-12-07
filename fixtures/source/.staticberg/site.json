@@ -1,0 +1,19 @@
+{
+    "formatVersion": 1,
+    "site": {
+        "title": "Staticberg fixture",
+        "tagline": "A small site that exercises the source format",
+        "language": "en-US",
+        "timezone": "Asia/Kolkata",
+        "postsPerPage": 2,
+        "permalinks": {
+            "structure": "/%postname%/",
+            "categoryBase": "topics"
+        },
+        "homepage": {
+            "show": "page",
+            "page": "home",
+            "postsPage": "blog"
+        }
+    }
+}

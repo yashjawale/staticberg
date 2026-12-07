@@ -1,0 +1,19 @@
+---
+title: 'Quotes, "backslashes" \ and #hashes: a tricky title'
+date: '2026-10-17T10:00:00Z'
+excerpt: |-
+  An excerpt
+  over two lines.
+categories: [uncategorized]
+tags: [html-css]
+---
+
+<!-- wp:group {"metadata":{"name":"Say "hi" \\ back < -- & done"}} -->
+<div class="wp-block-group"><!-- wp:paragraph -->
+<p>He said "hi" \ back, with <em>markup</em> &amp; entities.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:code -->
+<pre class="wp-block-code"><code>if ( $a &lt; $b &amp;&amp; "x" === 'y' ) { echo "\n"; } // --- not a fence</code></pre>
+<!-- /wp:code --></div>
+<!-- /wp:group -->

@@ -1,0 +1,138 @@
+<?php
+/**
+ * The `.staticberg/site.json` source file.
+ *
+ * @package Staticberg
+ */
+
+namespace Staticberg\Source;
+
+/**
+ * Parses and serializes the allowlisted site settings.
+ *
+ * The normalized settings array uses only these keys, and any may be absent when parsed from a
+ * hand-written file (import then leaves WordPress's own default):
+ *
+ * - `title`, `tagline`: strings as WordPress stores them.
+ * - `language`: BCP 47-style locale such as `en-US`.
+ * - `timezone`: a named zone such as `Europe/Paris`, `UTC`, or a UTC offset such as `+05:30`.
+ * - `postsPerPage`: integer of at least 1.
+ * - `permalinks`: `structure` (empty for plain permalinks), `categoryBase`, `tagBase`.
+ * - `homepage`: `show` (`posts` or `page`), and for `page`, optional `page` and `postsPage` page paths.
+ */
+final class SiteSettingsDocument {
+	/**
+	 * Source path of the file.
+	 *
+	 * @var string
+	 */
+	public const PATH = '.staticberg/site.json';
+
+	/**
+	 * Parses and validates the file.
+	 *
+	 * @param string $json File contents.
+	 * @return array<string, mixed> Normalized settings.
+	 * @throws SourceException With code `invalid_file` when the file is malformed or invalid.
+	 */
+	public static function parse( string $json ): array {
+		$data = SourceJson::decode( $json, self::PATH );
+		SourceFields::assert_keys( $data, array( 'site' ), self::PATH );
+		$site = SourceFields::mapping( $data, 'site', self::PATH );
+		SourceFields::assert_keys( $site, array( 'title', 'tagline', 'language', 'timezone', 'postsPerPage', 'permalinks', 'homepage' ), self::PATH );
+
+		$settings = array();
+		foreach ( array( 'title', 'tagline' ) as $key ) {
+			if ( isset( $site[ $key ] ) ) {
+				$settings[ $key ] = SourceFields::string( $site, $key, self::PATH );
+			}
+		}
+		if ( isset( $site['language'] ) ) {
+			$settings['language'] = SourceFields::string( $site, 'language', self::PATH );
+			// A locale is a language with optional region, script, or variant parts.
+			if ( ! preg_match( '/^[A-Za-z]{2,3}(?:[-@][A-Za-z0-9]+)*$/', $settings['language'] ) ) {
+				throw SourceException::create( 'invalid_file', __( 'The "language" must be a locale such as "en-US".', 'staticberg' ), self::PATH );
+			}
+		}
+		if ( isset( $site['timezone'] ) ) {
+			$settings['timezone'] = SourceFields::string( $site, 'timezone', self::PATH );
+			// WordPress stores either a named zone or a fixed offset, so those are the two shapes accepted.
+			if ( ! in_array( $settings['timezone'], timezone_identifiers_list( \DateTimeZone::ALL_WITH_BC ), true ) && ! preg_match( '/^[+-](?:0\d|1[0-4]):[0-5]\d$/', $settings['timezone'] ) ) {
+				throw SourceException::create( 'invalid_file', __( 'The "timezone" must be a named zone such as "Europe/Paris" or a UTC offset such as "+05:30".', 'staticberg' ), self::PATH );
+			}
+		}
+		if ( isset( $site['postsPerPage'] ) ) {
+			$settings['postsPerPage'] = SourceFields::int( $site, 'postsPerPage', self::PATH, 10 );
+			if ( $settings['postsPerPage'] < 1 ) {
+				throw SourceException::create( 'invalid_file', __( 'The "postsPerPage" must be at least 1.', 'staticberg' ), self::PATH );
+			}
+		}
+		if ( isset( $site['permalinks'] ) ) {
+			$settings['permalinks'] = self::parse_permalinks( SourceFields::mapping( $site, 'permalinks', self::PATH ) );
+		}
+		if ( isset( $site['homepage'] ) ) {
+			$settings['homepage'] = self::parse_homepage( SourceFields::mapping( $site, 'homepage', self::PATH ) );
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Serializes settings as the file's contents.
+	 *
+	 * @param array<string, mixed> $settings Normalized settings, with keys already in their output order.
+	 * @return string File contents.
+	 */
+	public static function serialize( array $settings ): string {
+		return SourceJson::encode( array( 'site' => $settings ) );
+	}
+
+	/**
+	 * Validates the permalink settings.
+	 *
+	 * @param array<string, mixed> $permalinks The `permalinks` mapping.
+	 * @return array<string, string> Validated mapping.
+	 * @throws SourceException With code `invalid_file` when a value is invalid.
+	 */
+	private static function parse_permalinks( array $permalinks ): array {
+		SourceFields::assert_keys( $permalinks, array( 'structure', 'categoryBase', 'tagBase' ), self::PATH );
+		$result = array();
+		foreach ( array( 'structure', 'categoryBase', 'tagBase' ) as $key ) {
+			if ( isset( $permalinks[ $key ] ) ) {
+				$result[ $key ] = SourceFields::string( $permalinks, $key, self::PATH );
+			}
+		}
+		if ( isset( $result['structure'] ) && '' !== $result['structure'] && ! str_starts_with( $result['structure'], '/' ) ) {
+			throw SourceException::create( 'invalid_file', __( 'The permalink "structure" must be empty or start with "/".', 'staticberg' ), self::PATH );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Validates the homepage settings.
+	 *
+	 * @param array<string, mixed> $homepage The `homepage` mapping.
+	 * @return array<string, string> Validated mapping.
+	 * @throws SourceException With code `invalid_file` when a value is invalid.
+	 */
+	private static function parse_homepage( array $homepage ): array {
+		SourceFields::assert_keys( $homepage, array( 'show', 'page', 'postsPage' ), self::PATH );
+		$show = SourceFields::string( $homepage, 'show', self::PATH, true );
+		if ( ! in_array( $show, array( 'posts', 'page' ), true ) ) {
+			throw SourceException::create( 'invalid_file', __( 'The homepage "show" must be "posts" or "page".', 'staticberg' ), self::PATH );
+		}
+
+		$result = array( 'show' => $show );
+		foreach ( array( 'page', 'postsPage' ) as $key ) {
+			if ( isset( $homepage[ $key ] ) ) {
+				if ( 'page' !== $show ) {
+					throw SourceException::create( 'invalid_file', __( 'The homepage "page" and "postsPage" apply only when "show" is "page".', 'staticberg' ), self::PATH );
+				}
+				$result[ $key ] = SourceFields::string( $homepage, $key, self::PATH, true );
+			}
+		}
+
+		return $result;
+	}
+}
