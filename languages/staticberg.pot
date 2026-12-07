@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-07T10:29:28+00:00\n"
+"POT-Creation-Date: 2026-12-07T10:52:23+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -136,15 +136,21 @@ msgid "The date is in the future, so WordPress would schedule the item instead o
 msgstr ""
 
 #. translators: %d: attachment ID.
-#: src/classes/source/class-exportedmedia.php:60
+#: src/classes/source/class-exportedmedia.php:76
 #, php-format
 msgid "It references media library item %d, whose file does not exist."
 msgstr ""
 
 #. translators: %s: upload path.
-#: src/classes/source/class-exportedmedia.php:95
+#: src/classes/source/class-exportedmedia.php:104
 #, php-format
 msgid "It references the upload \"%s\", which is not a file in the media library."
+msgstr ""
+
+#. translators: %s: upload path.
+#: src/classes/source/class-exportedmedia.php:182
+#, php-format
+msgid "It references the resized image \"%s\", which import would not recreate. Insert the image again at a current size."
 msgstr ""
 
 #: src/classes/source/class-importguard.php:36

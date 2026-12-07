@@ -181,7 +181,7 @@ final class SourceExporter {
 		foreach ( MediaReferences::find_upload_paths( $content, $uploads_url ) as $upload_path ) {
 			$media->register_url( $upload_path, $file );
 		}
-		$content = SiteLinks::to_portable( MediaReferences::to_portable( $content, $uploads_url, $media->paths_by_id() ), home_url() );
+		$content = SiteLinks::to_portable( MediaReferences::to_portable( $content, $uploads_url, $media->paths_by_id(), $media->renamed() ), home_url() );
 
 		$thumbnail_id = (int) get_post_thumbnail_id( $post );
 		$gmt          = '0000-00-00 00:00:00' === $post->post_date_gmt ? get_gmt_from_date( $post->post_date ) : $post->post_date_gmt;

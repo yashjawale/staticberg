@@ -94,6 +94,20 @@ final class MediaReferencesTest extends TestCase {
 	}
 
 	/**
+	 * Writes a size under the name import will give it.
+	 */
+	public function test_renames_referenced_files(): void {
+		$portable = MediaReferences::to_portable(
+			'<img src="' . self::UPLOADS . '/2026/10/big-1024x683.jpg"/>',
+			self::UPLOADS,
+			array(),
+			array( '2026/10/big-1024x683.jpg' => '2026/10/big-scaled-1024x683.jpg' )
+		);
+
+		$this->assertSame( '<img src="public/media/2026/10/big-scaled-1024x683.jpg"/>', $portable );
+	}
+
+	/**
 	 * Accepts a generated size as a reference to its main file.
 	 */
 	public function test_generated_sizes_resolve_to_main_file(): void {

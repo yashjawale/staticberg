@@ -90,12 +90,13 @@ final class MediaReferences {
 	 *
 	 * IDs missing from the map are left unchanged, so callers resolve every {@see self::find_ids()} result first.
 	 *
-	 * @param string             $content      Block markup.
-	 * @param string             $uploads_url  Uploads base URL.
-	 * @param array<int, string> $paths_by_id  Portable media path (with prefix) of the attachment's main file, by attachment ID.
+	 * @param string                $content      Block markup.
+	 * @param string                $uploads_url  Uploads base URL.
+	 * @param array<int, string>    $paths_by_id  Portable media path (with prefix) of the attachment's main file, by attachment ID.
+	 * @param array<string, string> $renamed    Upload paths that must be written under another name, both relative to the uploads directory.
 	 * @return string Portable block markup.
 	 */
-	public static function to_portable( string $content, string $uploads_url, array $paths_by_id ): string {
+	public static function to_portable( string $content, string $uploads_url, array $paths_by_id, array $renamed = array() ): string {
 		$content = preg_replace_callback(
 			BlockComments::DELIMITER,
 			static function ( array $block ) use ( $paths_by_id ): string {
@@ -122,7 +123,7 @@ final class MediaReferences {
 
 		return (string) preg_replace_callback(
 			self::upload_url_pattern( $uploads_url ),
-			static fn( array $found ): string => self::PREFIX . $found[1],
+			static fn( array $found ): string => self::PREFIX . ( $renamed[ $found[1] ] ?? $found[1] ),
 			(string) $content
 		);
 	}

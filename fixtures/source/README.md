@@ -11,7 +11,7 @@ This directory is the golden fixture for the portable source format. Importing i
 | `.staticberg/media.json` | Optional `alt`, `caption`, and `description` per media path. Omitted when no upload has metadata. |
 | `content/posts/<slug>.html` | A published post. |
 | `content/pages/<path>.html` | A published page; the path mirrors the hierarchy, so `docs/install.html` is the child `install` of `docs`, which also needs `docs.html`. |
-| `public/media/<year>/<month>/<file>` | Uploads referenced by content. Only the main file is stored; WordPress regenerates sizes. |
+| `public/media/<year>/<month>/<file>` | Uploads referenced by content. Only the main file is stored (for a large or sideways photo, the `-scaled` or `-rotated` copy); WordPress regenerates sizes, named after that file. |
 
 Every JSON file has `"formatVersion": 1`. Unknown keys and unknown files under `.staticberg/` are rejected rather than ignored.
 

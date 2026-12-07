@@ -91,6 +91,43 @@ function staticberg_source_test_insert( array $args ): int {
 }
 
 /**
+ * Uploads a generated JPEG the way the media library does, so WordPress scales or rotates it as it would a photo.
+ *
+ * @param string $name        File name.
+ * @param int    $width       Stored width in pixels.
+ * @param int    $height      Stored height in pixels.
+ * @param int    $orientation EXIF orientation; 6 means a camera held sideways.
+ * @return int Attachment ID.
+ * @throws RuntimeException When WordPress rejects the upload.
+ */
+function staticberg_source_test_photo( string $name, int $width, int $height, int $orientation = 1 ): int {
+	require_once ABSPATH . 'wp-admin/includes/media.php';
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+
+	$file = wp_tempnam( $name );
+	imagejpeg( imagecreatetruecolor( $width, $height ), $file );
+	if ( 1 !== $orientation ) {
+		// A minimal EXIF block holding only the Orientation tag, inserted right after the JPEG start marker.
+		$exif = "Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01" . pack( 'n', $orientation ) . "\0\0\0\0\0\0";
+		$jpeg = SourceFilesystem::read_file( $file );
+		SourceFilesystem::write_file( $file, substr( $jpeg, 0, 2 ) . "\xFF\xE1" . pack( 'n', strlen( $exif ) + 2 ) . $exif . substr( $jpeg, 2 ) );
+	}
+	$attachment_id = media_handle_sideload(
+		array(
+			'name'     => $name,
+			'tmp_name' => $file,
+		),
+		0
+	);
+	if ( is_wp_error( $attachment_id ) ) {
+		throw new RuntimeException( esc_html( $attachment_id->get_error_message() ) );
+	}
+
+	return $attachment_id;
+}
+
+/**
  * Seeds "site A": nested same-slug pages, terms, media, awkward block markup, and content that must never be exported.
  */
 function staticberg_source_test_seed(): void {
@@ -449,6 +486,39 @@ try {
 	$actual  = staticberg_source_test_hashes( $staticberg_tmp . '/fixture' );
 	$changed = array_keys( array_diff_assoc( $expected, $actual ) + array_diff_assoc( $actual, $expected ) );
 	staticberg_source_test_assert( array() === $changed, 'Re-exporting the golden fixture changed: ' . implode( ', ', $changed ) );
+	staticberg_source_test_wipe();
+
+	// Large and sideways photos: WordPress makes a `-scaled` or `-rotated` copy the main file but names sizes after the original.
+	// At 3000x1900 the "large" height also rounds to 649 from the original and 648 from the scaled copy.
+	$large    = staticberg_source_test_photo( 'large.jpg', 3000, 1900 );
+	$sideways = staticberg_source_test_photo( 'sideways.jpg', 600, 400, 6 );
+	$markup   = '';
+	foreach ( array(
+		$large    => 'large',
+		$sideways => 'medium',
+	) as $attachment_id => $size ) {
+		$markup .= '<!-- wp:image {"id":' . $attachment_id . ',"sizeSlug":"' . $size . '"} --><figure class="wp-block-image size-' . $size . '"><img src="' . wp_get_attachment_image_url( $attachment_id, $size ) . '" alt="" class="wp-image-' . $attachment_id . '"/></figure><!-- /wp:image -->';
+	}
+	$markup .= '<!-- wp:paragraph --><p><a href="' . wp_get_original_image_url( $large ) . '">Original</a></p><!-- /wp:paragraph -->';
+	staticberg_source_test_insert(
+		array(
+			'post_title'   => 'Photos',
+			'post_name'    => 'photos',
+			'post_content' => $markup,
+		)
+	);
+	( new SourceExporter() )->export( $staticberg_tmp . '/photos' );
+	$exported = SourceFilesystem::read_file( $staticberg_tmp . '/photos/content/posts/photos.html' );
+	staticberg_source_test_assert( str_contains( $exported, '/large-scaled-1024x648.jpg"' ) && str_contains( $exported, '/sideways-rotated-200x300.jpg"' ), 'Resized photos were not renamed to what import generates: ' . $exported );
+	staticberg_source_test_wipe();
+	$result = staticberg_source_test_import_code( $staticberg_tmp . '/photos' );
+	staticberg_source_test_assert( '' === $result, 'Importing resized photos failed: ' . $result );
+	$uploads = wp_get_upload_dir();
+	preg_match_all( '#' . preg_quote( $uploads['baseurl'], '#' ) . '/([^"]+)#', get_page_by_path( 'photos', OBJECT, 'post' )->post_content, $referenced );
+	$broken = array_filter( $referenced[1], static fn( string $path ): bool => ! is_file( $uploads['basedir'] . '/' . $path ) );
+	staticberg_source_test_assert( 3 === count( $referenced[1] ) && array() === $broken, 'Imported content points at missing images: ' . implode( ', ', $broken ) );
+	( new SourceExporter() )->export( $staticberg_tmp . '/photos-again' );
+	staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/photos' ) === staticberg_source_test_hashes( $staticberg_tmp . '/photos-again' ), 'Re-exporting resized photos changed the source.' );
 	staticberg_source_test_wipe();
 
 	WP_CLI::success( 'Source export/import integration checks passed.' );
