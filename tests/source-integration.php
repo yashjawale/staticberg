@@ -236,8 +236,6 @@ function staticberg_source_test_hashes( string $directory ): array {
  */
 function staticberg_source_test_build( string $output ): array {
 	BuildService::get_instance()->build( 'https://example.test/', $output );
-	// Rendering a block theme's header creates a fallback navigation post, which source cannot represent until Milestone 2C.
-	staticberg_source_test_wipe_navigation();
 	$hashes = array();
 	foreach ( SourceFilesystem::list_files( $output ) as $relative => $absolute ) {
 		$contents = SourceFilesystem::read_file( $absolute );
@@ -303,6 +301,8 @@ try {
 
 	// Site A: export, check what was left out, and build.
 	$build_a = staticberg_source_test_build( $staticberg_tmp . '/build-a' );
+	// Rendering the theme header created WordPress's automatic navigation menu, which must not block export.
+	staticberg_source_test_assert( array() !== get_posts( array( 'post_type' => 'wp_navigation' ) ), 'Building did not create the automatic navigation menu.' );
 	staticberg_source_test_seed_private();
 	$export_a = $staticberg_tmp . '/a';
 	( new SourceExporter() )->export( $export_a );
@@ -313,6 +313,8 @@ try {
 
 	// Site B: import into an empty site; IDs are new, and the source and the built site must be equivalent.
 	staticberg_source_test_wipe();
+	// Viewing a new site creates the same menu, which must not make the site count as having content.
+	WP_Navigation_Fallback::get_fallback();
 	$result = staticberg_source_test_import_code( $export_a );
 	staticberg_source_test_assert( '' === $result, 'Importing into an empty site failed: ' . $result );
 	staticberg_source_test_assert( get_page_by_path( 'docs/install' )->ID !== $old_page_id, 'Imported records unexpectedly kept their old IDs.' );
@@ -407,8 +409,9 @@ try {
 	staticberg_source_test_wipe();
 	staticberg_source_test_insert(
 		array(
-			'post_type'  => 'wp_navigation',
-			'post_title' => 'Menu',
+			'post_type'    => 'wp_navigation',
+			'post_title'   => 'Menu',
+			'post_content' => '<!-- wp:navigation-link {"label":"Docs","url":"/docs/"} /-->',
 		)
 	);
 	try {

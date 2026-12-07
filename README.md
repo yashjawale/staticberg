@@ -13,7 +13,7 @@ npm ci
 npm run env:start
 ```
 
-Open <http://localhost:8890> (admin / password). `wp-env` mounts and activates Staticberg; WordPress 7.1 includes Twenty Twenty-Five. Run `npm run env:reset && npm run env:fixture` to start from a clean site and import the sample content from `fixtures/source/`. The first run downloads the required Docker images and WordPress core.
+Open <http://localhost:8890> (admin / password). `wp-env` mounts and activates Staticberg; WordPress 7.1 includes Twenty Twenty-Five. Run `npm run env:fixture` on a new site to activate that theme and import the sample content from `fixtures/source/`. The first run downloads the required Docker images and WordPress core.
 
 Before using the plugin, generate Composer's autoloader as described below. To work on the admin JavaScript/TypeScript UI, start the watcher in a separate terminal:
 
@@ -100,7 +100,7 @@ wp --user=<administrator> staticberg import --source=./snapshot [--yes]   # a di
 
 - **Included:** published posts and pages (frontmatter plus native block markup), categories and tags with hierarchy, the media they reference, and core settings (title, tagline, language, timezone, permalinks, front page and posts page, posts per page). Drafts, private, scheduled, and password-protected content are never exported.
 - **Import** requires an empty site. WordPress's untouched sample content is removed only when you pass `--yes`; without it, import stops and changes nothing. Run it as an administrator (`--user=`), because other users' markup is rewritten by WordPress's KSES filters. If an import fails, reset the site and retry; there is no rollback.
-- **Export fails** instead of losing data when the site uses features this milestone cannot preserve (for example menus, templates, patterns, or custom post types) or when a reference is broken. Messages name the affected file. A block theme may create a fallback `wp_navigation` post when its header first renders, which counts as such a feature until theme support lands.
+- **Export fails** instead of losing data when the site uses features this milestone cannot preserve (for example menus, templates, patterns, or custom post types) or when a reference is broken. Messages name the affected file. The menu WordPress creates by itself when a block theme first renders, a plain list of all pages, is ignored; a menu you have changed still stops the export.
 - **Git workflow:** the plugin never runs Git. To update a repository, delete its Staticberg-owned paths (`.staticberg/`, `content/`, `public/`), extract or copy the new snapshot over the checkout, and review `git diff`; only real changes appear.
 - **Media:** only each upload's main file is exported; WordPress regenerates image sizes on import.
 - **Limits:** the format is version 1 (`formatVersion` in each JSON file). Comments, users, custom post types, menus, themes, and patterns are not part of it yet.
@@ -117,7 +117,7 @@ npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render
 
 The output should report non-zero bytes, and `fixture=found` when the fixture is imported. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL.
 
-`npm run env:fixture` imports [`fixtures/source/`](fixtures/source/README.md) with `wp staticberg import`, so the sample site is the same content the source round-trip test checks. Import needs an empty site, and viewing a page once is enough to make it non-empty (the theme creates a navigation post), so run `npm run env:reset && npm run env:fixture`. The reset deletes the local database and uploads.
+`npm run env:fixture` imports [`fixtures/source/`](fixtures/source/README.md) with `wp staticberg import`, so the sample site is the same content the source round-trip test checks. Import needs an empty site: to start over, run `npm run env:reset && npm run env:fixture`. The reset deletes the local database and uploads.
 
 ## Manually test a static ZIP
 
@@ -139,7 +139,7 @@ The output directory must not already exist. Pass `--request-url=<reachable-word
 
 1. Run Composer install as described above, then `npm ci` and `npm run env:start`.
 2. Open <http://localhost:8890> and sign in as admin / password.
-3. Run `npm run env:reset && npm run env:fixture`, then visit the homepage. It shows the “Welcome to the fixture” cover with Twenty Twenty-Five's default templates and navigation.
+3. Run `npm run env:fixture` (run `npm run env:reset` first if the site already has content), then visit the homepage. It shows the “Welcome to the fixture” cover with Twenty Twenty-Five's default templates and navigation.
 4. Confirm the page and image load. This only tests plugin loading and default-theme rendering—not the Milestone 0 static ZIP acceptance test.
 
 Stop the environment with `npm run env:stop`. `wp-env` keeps its local database and uploads until you run `npm run env:reset`.

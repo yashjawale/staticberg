@@ -12,6 +12,11 @@ namespace Staticberg\Source;
  */
 final class UnsupportedSiteEntities {
 	/**
+	 * Markup of the navigation menu WordPress creates by itself: a list of all pages.
+	 */
+	private const DEFAULT_NAVIGATION = '<!-- wp:page-list /-->';
+
+	/**
 	 * Post types that hold design data, with a plural description for diagnostics.
 	 *
 	 * @return array<string, string> Post type => description.
@@ -45,7 +50,7 @@ final class UnsupportedSiteEntities {
 					'order'       => 'ASC',
 				)
 			) as $post ) {
-				if ( ! $this->is_empty_global_styles( $post ) ) {
+				if ( ! self::is_automatic( $post ) ) {
 					$names[] = rawurldecode( $post->post_name );
 				}
 			}
@@ -73,12 +78,18 @@ final class UnsupportedSiteEntities {
 	}
 
 	/**
-	 * Recognizes the global styles record WordPress creates before anything is customized.
+	 * Recognizes a record WordPress created by itself, holding nothing a user chose, so it can be left out of source.
 	 *
-	 * @param \WP_Post $post A `wp_global_styles` post.
-	 * @return bool Whether the record holds no styles or settings.
+	 * WordPress creates both on demand: a navigation menu the first time a block theme renders a menu with none assigned,
+	 * and an empty global styles record before anything is customized.
+	 *
+	 * @param \WP_Post $post Any post.
+	 * @return bool Whether ignoring the record loses nothing.
 	 */
-	private function is_empty_global_styles( \WP_Post $post ): bool {
+	public static function is_automatic( \WP_Post $post ): bool {
+		if ( 'wp_navigation' === $post->post_type ) {
+			return self::DEFAULT_NAVIGATION === trim( $post->post_content );
+		}
 		if ( 'wp_global_styles' !== $post->post_type ) {
 			return false;
 		}

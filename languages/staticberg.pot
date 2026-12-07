@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-06T16:16:54+00:00\n"
+"POT-Creation-Date: 2026-12-07T10:29:28+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -152,12 +152,12 @@ msgid "Importing requires an administrator who may post unfiltered HTML. With WP
 msgstr ""
 
 #. translators: %s: list of existing content.
-#: src/classes/source/class-importguard.php:65
+#: src/classes/source/class-importguard.php:69
 #, php-format
 msgid "Import needs an empty site, but this site already has content: %s. Reset the site and try again."
 msgstr ""
 
-#: src/classes/source/class-importguard.php:71
+#: src/classes/source/class-importguard.php:75
 msgid "The site still has WordPress's default sample content (Hello world!, Sample Page, Privacy Policy), which import deletes."
 msgstr ""
 
@@ -502,46 +502,46 @@ msgstr ""
 msgid "The %1$s block uses \"%2$s\", a reference to site data that source cannot represent yet."
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:21
+#: src/classes/source/class-unsupportedsiteentities.php:26
 msgid "customized templates"
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:22
+#: src/classes/source/class-unsupportedsiteentities.php:27
 msgid "customized template parts"
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:23
+#: src/classes/source/class-unsupportedsiteentities.php:28
 msgid "customized global styles"
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:24
+#: src/classes/source/class-unsupportedsiteentities.php:29
 msgid "navigation menus"
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:25
+#: src/classes/source/class-unsupportedsiteentities.php:30
 msgid "patterns"
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:26
+#: src/classes/source/class-unsupportedsiteentities.php:31
 msgid "Font Library fonts"
 msgstr ""
 
 #. translators: 1: kind of entity such as "patterns", 2: comma-separated names.
-#: src/classes/source/class-unsupportedsiteentities.php:55
+#: src/classes/source/class-unsupportedsiteentities.php:60
 #, php-format
 msgid "The site has %1$s (%2$s)."
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:63
+#: src/classes/source/class-unsupportedsiteentities.php:68
 msgid "a site logo"
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:64
+#: src/classes/source/class-unsupportedsiteentities.php:69
 msgid "a site icon"
 msgstr ""
 
 #. translators: %s: "a site logo" or "a site icon".
-#: src/classes/source/class-unsupportedsiteentities.php:68
+#: src/classes/source/class-unsupportedsiteentities.php:73
 #, php-format
 msgid "The site has %s."
 msgstr ""

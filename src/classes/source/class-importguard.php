@@ -39,6 +39,10 @@ final class ImportGuard {
 		$sample_ids = array();
 		$blocking   = array();
 		foreach ( $this->existing_posts() as $post ) {
+			// Merely viewing a new site creates some records, which must not make it count as having content.
+			if ( UnsupportedSiteEntities::is_automatic( $post ) ) {
+				continue;
+			}
 			if ( $this->is_untouched_sample( $post ) ) {
 				$sample_ids[] = $post->ID;
 			} else {
