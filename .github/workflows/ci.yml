@@ -71,7 +71,7 @@ jobs:
       - run: npx wp-env run cli wp theme activate twentytwentyfive
       - name: Source export/import round trip
         run: npm run test:source
-      - name: Reset the site and seed the export fixture
+      - name: Reset the site and import the fixture
         run: |
           npm run env:reset
           npm run env:fixture
