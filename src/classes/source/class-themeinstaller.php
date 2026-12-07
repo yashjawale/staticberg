@@ -102,7 +102,7 @@ final class ThemeInstaller {
 			$this->activate( $declaration->slug, $installed ? '' : $target );
 		}
 		// The installed code is now known to be the declared one, so export can reuse the declaration.
-		( new SiteTheme() )->save( $declaration );
+		( new SiteTheme() )->save( $declaration, true );
 
 		return array(
 			'slug'      => $declaration->slug,

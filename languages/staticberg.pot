@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-07T14:36:21+00:00\n"
+"POT-Creation-Date: 2026-12-07T16:30:30+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -247,22 +247,28 @@ msgstr ""
 msgid "The homepage \"page\" and \"postsPage\" apply only when \"show\" is \"page\"."
 msgstr ""
 
-#: src/classes/source/class-sitetheme.php:39
+#: src/classes/source/class-sitetheme.php:40
 msgid "Source supports block themes without a parent theme. Activate one and export again."
 msgstr ""
 
-#: src/classes/source/class-sitetheme.php:57
+#: src/classes/source/class-sitetheme.php:58
 msgid "Pass --theme-source=git together with the other theme options."
 msgstr ""
 
 #. translators: 1: theme slug, 2: commit SHA.
-#: src/classes/source/class-sitetheme.php:72
+#: src/classes/source/class-sitetheme.php:73
 #, php-format
 msgid "The files of the theme \"%1$s\" have changed since it was recorded as GitHub commit %2$s. Pass --theme-source to say where the active theme comes from now."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/source/class-sitetheme.php:115
+#: src/classes/source/class-sitetheme.php:116
+#, php-format
+msgid "The active theme \"%s\" has not been checked against the declared GitHub commit, or has changed since. Run \"wp staticberg install-theme\" with the same --source, which compares them."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/source/class-sitetheme.php:128
 #, php-format
 msgid "The declared theme \"%s\" must be installed and active before import. Run \"wp staticberg install-theme\" with the same --source first."
 msgstr ""

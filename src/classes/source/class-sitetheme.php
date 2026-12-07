@@ -15,8 +15,9 @@ namespace Staticberg\Source;
  */
 final class SiteTheme {
 	/**
-	 * Option mapping theme directory names to `theme`, the declaration in its source form, and
-	 * `files`, a fingerprint of a Git theme's files (empty for other sources).
+	 * Option mapping theme directory names to `theme`, the declaration in its source form; `files`, a
+	 * fingerprint of a Git theme's files (empty for other sources); and `verified`, whether those files
+	 * were compared with the declared package.
 	 *
 	 * @var string
 	 */
@@ -91,7 +92,8 @@ final class SiteTheme {
 	/**
 	 * Requires the declared theme to be active before content is imported.
 	 *
-	 * A Git commit cannot be checked from installed files; installing through Staticberg is what verifies it.
+	 * Installed files do not show which Git commit they are, so a Git theme must be one that theme
+	 * install compared with that commit and that has not changed since. Import stays offline this way.
 	 *
 	 * @param ThemeDeclaration      $declaration Declared theme.
 	 * @param array<string, string> $files       Local theme files from the source.
@@ -105,6 +107,17 @@ final class SiteTheme {
 		}
 		if ( $matches && ThemeDeclaration::LOCAL === $declaration->source ) {
 			$matches = ThemeFiles::digests( $files ) === ThemeFiles::hashes( $theme->get_stylesheet_directory() );
+		}
+		if ( $matches && ThemeDeclaration::GIT === $declaration->source && ! $this->is_verified( $declaration ) ) {
+			throw SourceException::create(
+				'theme_mismatch',
+				sprintf(
+					/* translators: %s: theme slug. */
+					__( 'The active theme "%s" has not been checked against the declared GitHub commit, or has changed since. Run "wp staticberg install-theme" with the same --source, which compares them.', 'staticberg' ),
+					$declaration->slug
+				),
+				SiteSettingsDocument::PATH
+			);
 		}
 
 		if ( ! $matches ) {
@@ -124,21 +137,38 @@ final class SiteTheme {
 	 * Records where an installed theme came from, replacing any earlier record for its directory.
 	 *
 	 * @param ThemeDeclaration $declaration Declaration describing the files now installed.
+	 * @param bool             $verified    Whether the caller compared the installed files with the declared package.
 	 */
-	public function save( ThemeDeclaration $declaration ): void {
+	public function save( ThemeDeclaration $declaration, bool $verified = false ): void {
 		$records                       = (array) get_option( self::OPTION, array() );
 		$records[ $declaration->slug ] = array(
-			'theme' => $declaration->to_array(),
-			'files' => ThemeDeclaration::GIT === $declaration->source ? $this->fingerprint( wp_get_theme( $declaration->slug ) ) : '',
+			'theme'    => $declaration->to_array(),
+			'files'    => ThemeDeclaration::GIT === $declaration->source ? $this->fingerprint( wp_get_theme( $declaration->slug ) ) : '',
+			// Repeating a record, as export does, keeps an earlier check of the same files; a new claim has none.
+			'verified' => $verified || $this->is_verified( $declaration ),
 		);
 		update_option( self::OPTION, $records, false );
+	}
+
+	/**
+	 * Tells whether theme install compared this declaration with the files that are installed now.
+	 *
+	 * @param ThemeDeclaration $declaration Declared theme.
+	 * @return bool True when the record is verified and still describes the files.
+	 */
+	private function is_verified( ThemeDeclaration $declaration ): bool {
+		$record = $this->record( $declaration->slug );
+
+		return ! empty( $record['verified'] )
+			&& $record['theme'] === $declaration->to_array()
+			&& ( ThemeDeclaration::GIT !== $declaration->source || $this->fingerprint( wp_get_theme( $declaration->slug ) ) === $record['files'] );
 	}
 
 	/**
 	 * Looks up the record of one theme directory.
 	 *
 	 * @param string $slug Theme directory name.
-	 * @return array{theme: array<string, string>, files: string}|null The record, or null when there is none.
+	 * @return array{theme: array<string, string>, files: string, verified: bool}|null The record, or null when there is none.
 	 */
 	private function record( string $slug ): ?array {
 		return ( (array) get_option( self::OPTION, array() ) )[ $slug ] ?? null;

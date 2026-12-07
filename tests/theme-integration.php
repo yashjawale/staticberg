@@ -266,6 +266,34 @@ try {
 		}
 	}
 
+	// Import accepts a repository theme only after install-theme has compared it with the commit.
+	staticberg_theme_test_remove_theme();
+	staticberg_source_test_wipe();
+	delete_option( 'staticberg_themes' );
+	$git_source           = $staticberg_tmp . '/git';
+	$theme_directory      = get_theme_root() . '/' . STATICBERG_TEST_THEME;
+	$edited               = staticberg_theme_test_files();
+	$edited['style.css'] .= "\n/* Edited by hand. */\n";
+	staticberg_theme_test_write( $theme_directory, $edited );
+	staticberg_theme_test_refresh();
+	switch_theme( STATICBERG_TEST_THEME );
+	// Naming a commit at export is the user's claim, not a check.
+	( new SourceExporter() )->export( $staticberg_tmp . '/claimed', $requests['git'] );
+	$result = staticberg_source_test_import_code( $git_source );
+	staticberg_source_test_assert( str_starts_with( $result, 'theme_mismatch|' ), 'Import accepted an unchecked repository theme: ' . $result );
+	$result = staticberg_theme_test_install_code( $git_source, false );
+	staticberg_source_test_assert( str_starts_with( $result, 'theme_conflict|' ), 'Install accepted files that are not the commit: ' . $result );
+	// Files put there by hand that do match the commit are recorded without changing the site.
+	staticberg_theme_test_write( $theme_directory, staticberg_theme_test_files() );
+	$result = staticberg_theme_test_install_code( $git_source, false );
+	staticberg_source_test_assert( '' === $result, 'Checking a matching theme failed: ' . $result );
+	staticberg_theme_test_write( $theme_directory, $edited );
+	$result = staticberg_source_test_import_code( $git_source );
+	staticberg_source_test_assert( str_starts_with( $result, 'theme_mismatch|' ), 'Import accepted a repository theme edited after its check: ' . $result );
+	staticberg_theme_test_write( $theme_directory, staticberg_theme_test_files() );
+	$result = staticberg_source_test_import_code( $git_source );
+	staticberg_source_test_assert( '' === $result, 'Import refused a checked repository theme: ' . $result );
+
 	// A theme can be installed straight from a repository, and the next export declares that commit.
 	staticberg_theme_test_remove_theme();
 	staticberg_source_test_wipe();

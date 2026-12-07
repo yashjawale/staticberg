@@ -121,7 +121,7 @@ Source records where the active theme comes from, pinned so a rebuild uses the s
 - A WordPress.org theme is declared at its currently installed version. A GitHub theme whose files have changed since it was recorded stops the export; pass `--theme-source` with the new commit, or another source.
 - To start from a GitHub theme: `wp --user=<administrator> staticberg install-theme --repository=https://github.com/owner/name --commit=<sha> --yes`, with `--subdirectory` and `--slug` if needed. Later exports declare that commit.
 - `install-theme` is the only command that adds theme code to a site, and needs `--yes`. It never replaces an installed theme: a matching one is only activated, a different one is refused.
-- A source must declare a theme, and `import` refuses to run unless that theme is already active.
+- A source must declare a theme, and `import` refuses to run unless that theme is already active. A GitHub theme must also have been checked by `install-theme` and be unchanged since; run it with the same `--source` even if you put the theme there yourself.
 
 See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).
 
