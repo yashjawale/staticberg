@@ -435,6 +435,19 @@ try {
 	wp_delete_user( $editor );
 	staticberg_source_test_assert( str_starts_with( $result, 'forbidden|' ), 'A non-administrator import was not refused: ' . $result );
 
+	// The committed golden fixture imports into an empty site and exports again without any difference.
+	$fixture = dirname( __DIR__ ) . '/fixtures/source';
+	$result  = staticberg_source_test_import_code( $fixture );
+	staticberg_source_test_assert( '' === $result, 'Importing the golden fixture failed: ' . $result );
+	( new SourceExporter() )->export( $staticberg_tmp . '/fixture' );
+	$expected = staticberg_source_test_hashes( $fixture );
+	// The README documents the format and is not part of the source.
+	unset( $expected['README.md'] );
+	$actual  = staticberg_source_test_hashes( $staticberg_tmp . '/fixture' );
+	$changed = array_keys( array_diff_assoc( $expected, $actual ) + array_diff_assoc( $actual, $expected ) );
+	staticberg_source_test_assert( array() === $changed, 'Re-exporting the golden fixture changed: ' . implode( ', ', $changed ) );
+	staticberg_source_test_wipe();
+
 	WP_CLI::success( 'Source export/import integration checks passed.' );
 } finally {
 	SourceFilesystem::remove_tree( $staticberg_tmp );
