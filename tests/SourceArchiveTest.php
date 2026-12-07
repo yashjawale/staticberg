@@ -36,6 +36,45 @@ final class SourceArchiveTest extends SourceFilesTestCase {
 	}
 
 	/**
+	 * Extracts only the entries a mapping keeps, so unsafe entries elsewhere in a package are never touched.
+	 */
+	public function test_extracts_a_mapped_subset(): void {
+		$this->build_zip(
+			function ( \ZipArchive $zip ): void {
+				$zip->addFromString( 'repo-abc/theme/style.css', 'css' );
+				$zip->addFromString( 'repo-abc/bad:name', 'x' );
+			}
+		);
+
+		SourceArchive::extract(
+			$this->directory . '/source.zip',
+			$this->directory . '/extracted',
+			static fn( string $name ): ?string => str_starts_with( $name, 'repo-abc/theme/' ) ? substr( $name, 15 ) : null
+		);
+
+		$this->assertSame( array( 'style.css' ), array_keys( SourceFilesystem::list_files( $this->directory . '/extracted' ) ) );
+	}
+
+	/**
+	 * Validates the mapped path, so a mapping cannot turn an entry into a traversal.
+	 */
+	public function test_extract_validates_mapped_paths(): void {
+		$this->build_zip(
+			function ( \ZipArchive $zip ): void {
+				$zip->addFromString( 'root/../evil.txt', 'evil' );
+			}
+		);
+
+		try {
+			SourceArchive::extract( $this->directory . '/source.zip', $this->directory . '/extracted', static fn( string $name ): string => substr( $name, 5 ) );
+			$this->fail( 'Expected the mapped path to be rejected.' );
+		} catch ( SourceException $exception ) {
+			$this->assertSame( 'invalid_path', $exception->get_error_code() );
+		}
+		$this->assertFileDoesNotExist( $this->directory . '/evil.txt' );
+	}
+
+	/**
 	 * Does not overwrite an existing archive.
 	 */
 	public function test_create_refuses_to_overwrite(): void {

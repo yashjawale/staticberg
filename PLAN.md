@@ -18,6 +18,7 @@ Initial deployment target: GitHub Pages. Cloudflare Pages and other providers co
 
 ## 2. Agreed decisions
 
+- Staticberg is a work in progress with no release yet. The source format, commands, and stored options may change without migrations or backward compatibility; sources written by an earlier milestone may be rejected and need exporting again.
 - Use one static export engine for WordPress downloads and automated builds.
 - Support FSE/block themes only.
 - Baseline: WordPress 7.1, PHP 8.4 or newer, and Twenty Twenty-Five (`twentytwentyfive`). PHP 8.4 is the minimum supported development/runtime version; test against it and the selected current PHP release. Use current stable patch releases within these lines and the current stable Twenty Twenty-Five release at initial setup, then pin exact versions/commits for development and CI; never use floating `latest` for repeatable builds. Broader/older PHP support is not an initial requirement.
@@ -176,7 +177,8 @@ Acceptance (the declared theme is already installed and active):
 
 - The three theme sources declared in `site.json`.
 - One explicit, confirmed CLI command that installs and activates the declared theme, including a local theme. It never replaces an installed theme, and import never installs code implicitly.
-- Export reuses the declaration saved at import. For a first export from an existing site, the user supplies it.
+- Export reuses the declaration saved at import or theme install. With none saved and none supplied, it assumes WordPress.org and warns.
+- The same command can install a theme from a GitHub commit, without a source.
 - Only the local theme source copies theme files into the repository.
 - Declarations must be pinned: an exact WordPress.org version or a full Git commit SHA. Reject `latest`, branch names, and tags with a message saying how to pin.
 
@@ -352,6 +354,8 @@ Illustrative configuration, not yet a frozen schema:
     "timezone": "UTC"
   },
   "theme": {
+    "source": "git",
+    "slug": "docs-theme",
     "repository": "https://github.com/example/docs-theme",
     "commit": "<full-commit-sha>"
   },
@@ -514,3 +518,11 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, and `composer test` (118 tests) pass. `npm run test:source` passes: seed site A, export, import into an emptied site (new IDs), re-export equal, normalized A and B builds equal, ZIP round trip, drafts/private/scheduled/password-protected content excluded, and diagnostics for non-empty site, missing media, unsupported block reference, path collision, unsupported site entity, a non-administrator, and sample content without confirmation; export and import both succeed with WordPress's automatic navigation menu present (it is ignored, like an empty global styles record); importing under a different site URL reproduces the same source; scaled and rotated photos round-trip with every referenced size present (their sizes are renamed on export, because source keeps the `-scaled` or `-rotated` main file). It also imports the golden fixture and checks that re-exporting reproduces it with no diff. `npm run env:fixture` now imports that fixture (replacing the separate HTML seed scripts), and `npm run test:export` builds the imported site. A manual Git check (extract a changed snapshot over a clean checkout) showed a diff of only the edited and deleted files.
 - Known gaps: only published `post` and `page` types, categories, and tags; no menus, templates, patterns, themes, comments, or users (2B/2C). Export fails on, and import refuses, a `wp_navigation` post with any content other than WordPress's automatic page list. Only an upload's main file is exported, so the full-resolution original of a scaled or rotated photo is not kept, and export fails on a reference to a size that is no longer registered. Built-output normalization covers IDs and timestamps for the test content only. CI (`.github/workflows/ci.yml`) runs PHP lint, PHPCS, PHPUnit, admin type and unit checks, the package build, and both wp-env integration tests.
 - Also fixed while restoring `npm run test:export`: under plain permalinks `/robots.txt` was redirected (WordPress treats it as the front page) and the generated 404 route returned 200, so builds failed; the build now fetches `/?robots=1` and a missing `?name=` post in that mode. The test now starts from `/blog/%postname%/` permalinks, which its custom-route diagnostics assume.
+
+### 2B — Themes (on `milestone/2b-themes`)
+
+- Shipped: a `theme` key in `site.json` with a `source` of `wordpress.org` (slug, exact version), `git` (slug, GitHub repository, full commit SHA, optional subdirectory), or `local` (slug; files under `themes/<slug>/`); `wp staticberg install-theme --source=<dir|.zip> --yes`, which downloads or copies into a staging directory, validates, renames into place, and activates; `--theme-source`, `--theme-repository`, `--theme-commit`, and `--theme-subdirectory` on export; `install-theme --repository=<url> --commit=<sha>` (optional `--subdirectory`, `--slug`) for GitHub themes. Import requires the declared theme to be active (local theme files must be identical) and saves the declaration for the next export, as does a theme install. Export with no saved or supplied declaration records the active theme as WordPress.org, warns, and does not save that assumption. Export fails when a saved WordPress.org pin or slug no longer matches the active theme.
+- Decisions: `slug` is required for every source because the install directory appears in built asset URLs. `theme` is required: a source without it, including one exported by 2A, is rejected. The WordPress.org default is not checked against the directory, to keep export offline. Theme installation is CLI-only; there is no admin UI for it. An installed theme is activated only if it matches (version for WordPress.org, file contents for Git and local) and is never replaced. Hidden files and `node_modules` are not exported, installed, or compared. Import still does not require a declared theme to have been installed by Staticberg.
+- Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, and `composer test` (145 tests) pass. `npm run test:theme` passes for all three sources: build site A, export, remove the theme, confirm import refuses and nothing installs without confirmation, install, import, re-export equal, and normalized builds equal; also conflicting, wrong-version, classic, incompatible, and failed-download packages, a non-administrator, and a stale pin. It also installs from a repository and checks the next export declares that commit, and `test:source` checks the WordPress.org default. Downloads are served from fixture ZIPs. `npm run test:source` and `npm run test:export` pass. The CLI commands were run by hand, including a local-theme export of Twenty Twenty-Five. Real WordPress.org and GitHub packages were downloaded once to confirm their URLs and layouts, but not installed from.
+- Known gaps: no child themes, private repositories, or hosts other than GitHub. A Git commit is verified only by `install-theme`: export trusts the supplied SHA, and import checks only the active slug. Git archives over 20,000 entries or the source ZIP size limits are rejected. Theme customizations remain 2C.
+

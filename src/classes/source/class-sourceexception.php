@@ -26,6 +26,11 @@ namespace Staticberg\Source;
  * - `site_not_empty`: import was requested for a site that already has content.
  * - `sample_content_present`: import needs confirmation to remove WordPress's default sample content.
  * - `import_failed`: WordPress rejected a record while importing.
+ * - `theme_required`: the source has no theme declaration, or Git options were given without a theme source.
+ * - `theme_mismatch`: the active theme is not the declared one.
+ * - `theme_conflict`: a different theme is already installed where the declared one belongs.
+ * - `theme_install_failed`: the declared theme could not be downloaded, installed, or activated.
+ * - `confirmation_required`: installing theme code needs the user's confirmation.
  */
 final class SourceException extends \RuntimeException {
 	/**

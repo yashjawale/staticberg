@@ -1,6 +1,6 @@
 <?php
 /**
- * Provides the WP-CLI static build, source export, and source import commands.
+ * Provides the WP-CLI static build, source export, theme install, and source import commands.
  *
  * @package Staticberg
  */
@@ -10,6 +10,7 @@ namespace Staticberg;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceImporter;
+use Staticberg\Source\ThemeInstaller;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -26,6 +27,7 @@ final class CLI {
 			\WP_CLI::add_command( 'staticberg build', array( $this, 'build' ) );
 			\WP_CLI::add_command( 'staticberg export', array( $this, 'export' ) );
 			\WP_CLI::add_command( 'staticberg import', array( $this, 'import' ) );
+			\WP_CLI::add_command( 'staticberg install-theme', array( $this, 'install_theme' ) );
 		}
 	}
 
@@ -76,7 +78,7 @@ final class CLI {
 	}
 
 	/**
-	 * Exports the site as portable source: published posts and pages, categories, tags, referenced media, and core settings.
+	 * Exports the site as portable source: published posts and pages, categories, tags, referenced media, core settings, and the theme declaration.
 	 *
 	 * Drafts, private, scheduled, and password-protected content are never exported. Export fails
 	 * for site features source cannot preserve yet instead of silently dropping them.
@@ -86,10 +88,28 @@ final class CLI {
 	 * --output=<path>
 	 * : New directory, or a new path ending in .zip. It must not already exist.
 	 *
+	 * [--theme-source=<source>]
+	 * : Where the active theme comes from. Defaults to what the last import, theme install, or export recorded, otherwise wordpress.org.
+	 * ---
+	 * options:
+	 *   - wordpress.org
+	 *   - git
+	 *   - local
+	 * ---
+	 *
+	 * [--theme-repository=<url>]
+	 * : GitHub repository URL, for --theme-source=git.
+	 *
+	 * [--theme-commit=<sha>]
+	 * : Full commit SHA of the installed theme, for --theme-source=git.
+	 *
+	 * [--theme-subdirectory=<path>]
+	 * : Theme directory inside the repository, for --theme-source=git.
+	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp staticberg export --output=/tmp/site-source
-	 *     wp staticberg export --output=/tmp/site-source.zip
+	 *     wp staticberg export --output=/tmp/site-source.zip --theme-source=local
 	 *
 	 * @param string[]              $args Positional arguments (unused).
 	 * @param array<string, string> $assoc_args Named command arguments.
@@ -100,8 +120,15 @@ final class CLI {
 			\WP_CLI::error( __( '--output is required.', 'staticberg' ) );
 		}
 
+		$theme = array();
+		foreach ( array( 'source', 'repository', 'commit', 'subdirectory' ) as $field ) {
+			if ( isset( $assoc_args[ 'theme-' . $field ] ) ) {
+				$theme[ $field ] = $assoc_args[ 'theme-' . $field ];
+			}
+		}
+
 		try {
-			$summary = ( new SourceExporter() )->export( $output );
+			$summary = ( new SourceExporter() )->export( $output, array() === $theme ? null : $theme );
 		} catch ( SourceException $exception ) {
 			\WP_CLI::error( $exception->getMessage() );
 			return;
@@ -125,8 +152,82 @@ final class CLI {
 	}
 
 	/**
+	 * Installs and activates the theme a source declares, or one from a GitHub repository.
+	 *
+	 * This is the only command that adds theme code to the site. An installed theme is never
+	 * replaced. Run it as an administrator. Pass either --source or --repository; later exports
+	 * declare the installed theme.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--source=<path>]
+	 * : Source directory or ZIP file whose declared theme to install.
+	 *
+	 * [--repository=<url>]
+	 * : Public GitHub repository to install from, such as https://github.com/owner/name.
+	 *
+	 * [--commit=<sha>]
+	 * : Full commit SHA, required with --repository.
+	 *
+	 * [--subdirectory=<path>]
+	 * : Theme directory inside the repository.
+	 *
+	 * [--slug=<name>]
+	 * : Theme directory to install into. Defaults to the subdirectory or repository name.
+	 *
+	 * [--yes]
+	 * : Confirm installing and activating the theme.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp --user=admin staticberg install-theme --source=/tmp/site-source --yes
+	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --commit=<sha> --yes
+	 *
+	 * @subcommand install-theme
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function install_theme( array $args, array $assoc_args ): void {
+		$source     = $assoc_args['source'] ?? '';
+		$repository = $assoc_args['repository'] ?? '';
+		if ( ( '' === $source ) === ( '' === $repository ) ) {
+			\WP_CLI::error( __( 'Pass either --source or --repository.', 'staticberg' ) );
+		}
+		if ( '' !== $source && array() !== array_intersect_key( $assoc_args, array_flip( array( 'commit', 'subdirectory', 'slug' ) ) ) ) {
+			\WP_CLI::error( __( '--commit, --subdirectory, and --slug apply only with --repository.', 'staticberg' ) );
+		}
+
+		try {
+			$installer = new ThemeInstaller();
+			$confirmed = isset( $assoc_args['yes'] );
+			$result    = '' !== $source
+				? $installer->install( $source, $confirmed )
+				: $installer->install_repository( $repository, $assoc_args['commit'] ?? '', $assoc_args['subdirectory'] ?? '', $assoc_args['slug'] ?? '', $confirmed );
+		} catch ( SourceException $exception ) {
+			// Like import, declining exits nonzero instead of prompting; see import_confirming_sample_removal().
+			$hint = 'confirmation_required' === $exception->get_error_code() ? ' ' . __( 'Re-run with --yes to continue.', 'staticberg' ) : '';
+			\WP_CLI::error( $exception->getMessage() . $hint );
+			return;
+		}
+
+		if ( $result['installed'] ) {
+			/* translators: %s: theme slug. */
+			$message = __( 'Installed and activated the theme "%s".', 'staticberg' );
+		} elseif ( $result['activated'] ) {
+			/* translators: %s: theme slug. */
+			$message = __( 'Activated the already installed theme "%s".', 'staticberg' );
+		} else {
+			/* translators: %s: theme slug. */
+			$message = __( 'The theme "%s" is already installed and active.', 'staticberg' );
+		}
+		\WP_CLI::success( sprintf( $message, $result['slug'] ) );
+	}
+
+	/**
 	 * Imports portable source into an empty site.
 	 *
+	 * The theme declared by the source must already be active; see `wp staticberg install-theme`.
 	 * The site must contain nothing beyond WordPress's untouched sample content, which is deleted
 	 * after confirmation. Run it as an administrator, for example with --user=admin. If an import
 	 * fails midway there is no rollback: reset the site and import again.

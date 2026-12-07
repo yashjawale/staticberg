@@ -9,4 +9,5 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-// Staticberg does not persist plugin-owned data yet, so there is nothing to remove.
+// The theme declaration remembered between source import and export.
+delete_option( 'staticberg_theme' );

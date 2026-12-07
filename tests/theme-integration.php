@@ -1,0 +1,325 @@
+<?php
+/**
+ * Rebuilds a site from each of the three theme sources inside the disposable wp-env site.
+ *
+ * Run with `npm run test:theme`. Package downloads are served from fixture ZIPs built here, never from
+ * WordPress.org or GitHub. The script deletes content like the source integration test, and installs and
+ * removes a theme named `staticberg-test-theme`.
+ *
+ * @package Staticberg\Tests
+ */
+
+use Staticberg\Source\SourceException;
+use Staticberg\Source\SourceExporter;
+use Staticberg\Source\SourceFilesystem;
+use Staticberg\Source\ThemeInstaller;
+
+require_once __DIR__ . '/integration-helpers.php';
+
+const STATICBERG_TEST_THEME  = 'staticberg-test-theme';
+const STATICBERG_TEST_COMMIT = '0123456789abcdef0123456789abcdef01234567';
+
+/**
+ * Provides the files of a tiny block theme with its own PHP, stylesheet, template, and image.
+ *
+ * @param string $version Version header.
+ * @return array<string, string> Theme-relative path => contents.
+ */
+function staticberg_theme_test_files( string $version = '1.2.3' ): array {
+	return array(
+		'style.css'            => "/*\nTheme Name: Staticberg Test Theme\nVersion: {$version}\n*/\nbody { background-image: url(assets/mark.svg); }\n",
+		'theme.json'           => '{"version":3,"settings":{"color":{"palette":[{"slug":"brand","color":"#123456","name":"Brand"}]}}}',
+		'functions.php'        => "<?php\nadd_action( 'wp_enqueue_scripts', static function () { wp_enqueue_style( 'staticberg-test-theme', get_stylesheet_uri(), array(), wp_get_theme()->get( 'Version' ) ); } );\n",
+		'templates/index.html' => '<!-- wp:paragraph {"textColor":"brand"} --><p class="has-brand-color has-text-color">Rendered by the test theme</p><!-- /wp:paragraph --><!-- wp:post-title /--><!-- wp:post-content /-->',
+		'assets/mark.svg'      => '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+	);
+}
+
+/**
+ * Writes theme files into a directory.
+ *
+ * @param string                $directory Target directory.
+ * @param array<string, string> $files     Relative path => contents.
+ */
+function staticberg_theme_test_write( string $directory, array $files ): void {
+	foreach ( $files as $relative => $contents ) {
+		SourceFilesystem::write_file( $directory . '/' . $relative, $contents );
+	}
+}
+
+/**
+ * Builds a ZIP package whose entries all sit under one wrapper directory.
+ *
+ * @param string                $zip_path New ZIP.
+ * @param string                $wrapper  Wrapper directory name.
+ * @param array<string, string> $files    Path inside the wrapper => contents.
+ */
+function staticberg_theme_test_package( string $zip_path, string $wrapper, array $files ): void {
+	$zip = new ZipArchive();
+	staticberg_source_test_assert( true === $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ), 'Could not create a fixture package.' );
+	foreach ( $files as $relative => $contents ) {
+		$zip->addFromString( $wrapper . '/' . $relative, $contents );
+	}
+	$zip->close();
+}
+
+/**
+ * Returns to a clean site: default theme active and the test theme not installed.
+ */
+function staticberg_theme_test_remove_theme(): void {
+	switch_theme( 'twentytwentyfive' );
+	SourceFilesystem::remove_tree( get_theme_root() . '/' . STATICBERG_TEST_THEME );
+	staticberg_theme_test_refresh();
+}
+
+/**
+ * Makes WordPress notice files this process added to or removed from the test theme's directory.
+ */
+function staticberg_theme_test_refresh(): void {
+	search_theme_directories( true );
+	wp_get_theme( STATICBERG_TEST_THEME )->cache_delete();
+}
+
+/**
+ * Runs a theme install and returns the failure code, or '' on success.
+ *
+ * @param string $source    Source directory or ZIP.
+ * @param bool   $confirmed Whether installing is confirmed.
+ * @return string Error code and message joined by `|`.
+ */
+function staticberg_theme_test_install_code( string $source, bool $confirmed = true ): string {
+	try {
+		( new ThemeInstaller() )->install( $source, $confirmed );
+	} catch ( SourceException $exception ) {
+		return $exception->get_error_code() . '|' . $exception->getMessage();
+	}
+
+	return '';
+}
+
+/**
+ * Asserts that a refused install left neither the theme nor staging directories behind.
+ *
+ * @param string $context What was refused.
+ */
+function staticberg_theme_test_assert_nothing_installed( string $context ): void {
+	$leftovers = array_merge( (array) glob( get_theme_root() . '/' . STATICBERG_TEST_THEME ), (array) glob( get_theme_root() . '/.staticberg-theme-*' ) );
+	staticberg_source_test_assert( array() === $leftovers && 'twentytwentyfive' === get_stylesheet(), $context . ' left files behind or changed the active theme.' );
+}
+
+$staticberg_tmp = trailingslashit( get_temp_dir() ) . 'staticberg-theme-test-' . bin2hex( random_bytes( 6 ) );
+SourceFilesystem::make_directory( $staticberg_tmp );
+
+// Serves fixture packages for the two download hosts; anything else there fails instead of reaching the network.
+$staticberg_packages = array();
+$staticberg_serve    = static function ( $response, array $args, string $url ) use ( &$staticberg_packages ) {
+	if ( ! preg_match( '#^https://(downloads\.wordpress\.org|codeload\.github\.com)/#', $url ) ) { // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- A host name in a pattern, not prose.
+		return $response;
+	}
+	if ( ! isset( $staticberg_packages[ $url ] ) ) {
+		return new WP_Error( 'http_request_failed', 'No fixture package for ' . $url );
+	}
+	SourceFilesystem::remove_tree( $args['filename'] );
+	SourceFilesystem::copy_file( $staticberg_packages[ $url ], $args['filename'] );
+
+	return array(
+		'headers'  => array(),
+		'body'     => '',
+		'response' => array(
+			'code'    => 200,
+			'message' => 'OK',
+		),
+		'cookies'  => array(),
+		'filename' => $args['filename'],
+	);
+};
+add_filter( 'pre_http_request', $staticberg_serve, 10, 3 );
+
+try {
+	staticberg_source_test_assert( current_user_can( 'install_themes' ), 'Run this test as an administrator (--user=admin).' );
+	staticberg_source_test_assert( '/%postname%/' === get_option( 'permalink_structure' ), 'Run `npm run test:theme`, which enables /%postname%/ permalinks first.' );
+
+	$org_url = 'https://downloads.wordpress.org/theme/' . STATICBERG_TEST_THEME . '.1.2.3.zip';
+	$git_url = 'https://codeload.github.com/example/themes/zip/' . STATICBERG_TEST_COMMIT;
+	staticberg_theme_test_package( $staticberg_tmp . '/org.zip', STATICBERG_TEST_THEME, staticberg_theme_test_files() );
+	// A repository holds more than the theme, including files that must never be installed.
+	$repository = array(
+		'README.md'      => 'Not part of the theme.',
+		'theme/.env'     => 'SECRET=1',
+		'.github/ci.yml' => 'x',
+	);
+	foreach ( staticberg_theme_test_files() as $relative => $contents ) {
+		$repository[ 'theme/' . $relative ] = $contents;
+	}
+	staticberg_theme_test_package( $staticberg_tmp . '/git.zip', 'themes-' . STATICBERG_TEST_COMMIT, $repository );
+	$staticberg_packages = array(
+		$org_url => $staticberg_tmp . '/org.zip',
+		$git_url => $staticberg_tmp . '/git.zip',
+	);
+
+	$requests = array(
+		'wordpress.org' => array( 'source' => 'wordpress.org' ), // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- The source format's literal identifier, not prose.
+		'git'           => array(
+			'source'       => 'git',
+			'repository'   => 'https://github.com/example/themes',
+			'commit'       => STATICBERG_TEST_COMMIT,
+			'subdirectory' => 'theme',
+		),
+		'local'         => array( 'source' => 'local' ),
+	);
+
+	staticberg_theme_test_write( $staticberg_tmp . '/expected', staticberg_theme_test_files() );
+
+	foreach ( $requests as $kind => $request ) {
+		// Site A: the theme is installed by hand, then content is exported and built.
+		staticberg_theme_test_remove_theme();
+		staticberg_source_test_wipe();
+		$theme_directory = get_theme_root() . '/' . STATICBERG_TEST_THEME;
+		staticberg_theme_test_write( $theme_directory, staticberg_theme_test_files() + array( '.env' => 'SECRET=1' ) );
+		staticberg_theme_test_refresh();
+		switch_theme( STATICBERG_TEST_THEME );
+		staticberg_source_test_insert(
+			array(
+				'post_title'   => 'Themed post',
+				'post_name'    => 'themed-post',
+				'post_content' => '<!-- wp:paragraph --><p>Body</p><!-- /wp:paragraph -->',
+			)
+		);
+		$build_a = staticberg_source_test_build( $staticberg_tmp . '/build-a-' . $kind );
+		staticberg_source_test_assert( str_contains( $build_a['index.html'], 'Rendered by the test theme' ), "{$kind}: site A was not rendered by the test theme." );
+
+		// The local round trip goes through a ZIP so both source forms are installed from.
+		$export_a = $staticberg_tmp . '/' . $kind . ( 'local' === $kind ? '.zip' : '' );
+		( new SourceExporter() )->export( $export_a, $request );
+		$files = 'local' === $kind ? array() : staticberg_source_test_hashes( $export_a );
+		if ( 'local' === $kind ) {
+			Staticberg\Source\SourceArchive::extract( $export_a, $staticberg_tmp . '/local-unpacked' );
+			$files = staticberg_source_test_hashes( $staticberg_tmp . '/local-unpacked' );
+		}
+		$theme_files = array_values( preg_grep( '#^themes/#', array_keys( $files ) ) );
+		$expected    = 'local' === $kind ? array_map( static fn( string $path ): string => 'themes/' . STATICBERG_TEST_THEME . '/' . $path, array_keys( staticberg_theme_test_files() ) ) : array();
+		sort( $expected, SORT_STRING );
+		staticberg_source_test_assert( $theme_files === $expected, "{$kind}: unexpected theme files in source: " . implode( ', ', $theme_files ) );
+
+		// Site B: clean, without the theme. Import refuses to run and installs nothing by itself.
+		staticberg_theme_test_remove_theme();
+		staticberg_source_test_wipe();
+		$result = staticberg_source_test_import_code( $export_a );
+		staticberg_source_test_assert( str_starts_with( $result, 'theme_mismatch|' ), "{$kind}: import without the theme was not refused: {$result}" );
+		staticberg_theme_test_assert_nothing_installed( "{$kind}: import" );
+		$result = staticberg_theme_test_install_code( $export_a, false );
+		staticberg_source_test_assert( str_starts_with( $result, 'confirmation_required|' ), "{$kind}: install ran without confirmation: {$result}" );
+		staticberg_theme_test_assert_nothing_installed( "{$kind}: an unconfirmed install" );
+
+		$result = staticberg_theme_test_install_code( $export_a );
+		staticberg_source_test_assert( '' === $result && STATICBERG_TEST_THEME === get_stylesheet(), "{$kind}: install failed: {$result}" );
+		staticberg_source_test_assert( array_keys( Staticberg\Source\ThemeFiles::list( $theme_directory ) ) === array_keys( Staticberg\Source\ThemeFiles::list( $staticberg_tmp . '/expected' ) ), "{$kind}: the installed theme files are not the declared ones." );
+		staticberg_source_test_assert( ! file_exists( $theme_directory . '/.env' ) && ! file_exists( $theme_directory . '/README.md' ), "{$kind}: files outside the theme were installed." );
+		$result = staticberg_source_test_import_code( $export_a );
+		staticberg_source_test_assert( '' === $result, "{$kind}: import after installing failed: {$result}" );
+
+		// The declaration saved at import is reused, and the rebuilt site matches.
+		( new SourceExporter() )->export( $staticberg_tmp . '/again-' . $kind );
+		staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/again-' . $kind ) === $files, "{$kind}: re-exporting changed the source." );
+		staticberg_source_test_assert_same_build( $build_a, staticberg_source_test_build( $staticberg_tmp . '/build-b-' . $kind ) );
+
+		// An installed theme that matches is only activated; running again changes nothing and needs no confirmation.
+		switch_theme( 'twentytwentyfive' );
+		$outcome = ( new ThemeInstaller() )->install( $export_a, true );
+		staticberg_source_test_assert( false === $outcome['installed'] && true === $outcome['activated'], "{$kind}: a matching installed theme was not simply activated." );
+		$outcome = ( new ThemeInstaller() )->install( $export_a );
+		staticberg_source_test_assert( false === $outcome['installed'] && false === $outcome['activated'], "{$kind}: installing again was not a no-op." );
+
+		// A different installed theme under the same slug is never replaced.
+		$changed = staticberg_theme_test_files( '9.9.9' );
+		staticberg_theme_test_write( $theme_directory, $changed );
+		staticberg_theme_test_refresh();
+		switch_theme( 'twentytwentyfive' );
+		$result = staticberg_theme_test_install_code( $export_a );
+		staticberg_source_test_assert( str_starts_with( $result, 'theme_conflict|' ), "{$kind}: a conflicting theme was not refused: {$result}" );
+		staticberg_source_test_assert( SourceFilesystem::read_file( $theme_directory . '/style.css' ) === $changed['style.css'] && 'twentytwentyfive' === get_stylesheet(), "{$kind}: a refused install changed the theme." );
+
+		// Export must not write a declaration that no longer describes the active theme.
+		if ( 'wordpress.org' === $kind ) {
+			switch_theme( STATICBERG_TEST_THEME );
+			try {
+				( new SourceExporter() )->export( $staticberg_tmp . '/stale' );
+				staticberg_source_test_assert( false, 'Export succeeded with a stale version pin.' );
+			} catch ( SourceException $exception ) {
+				staticberg_source_test_assert( 'theme_mismatch' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
+			}
+			staticberg_source_test_assert( ! file_exists( $staticberg_tmp . '/stale' ), 'A failed export left output behind.' );
+		}
+	}
+
+	// A theme can be installed straight from a repository, and the next export declares that commit.
+	staticberg_theme_test_remove_theme();
+	staticberg_source_test_wipe();
+	delete_option( 'staticberg_theme' );
+	$arguments = array( 'https://github.com/example/themes', STATICBERG_TEST_COMMIT, 'theme', STATICBERG_TEST_THEME );
+	try {
+		( new ThemeInstaller() )->install_repository( ...$arguments );
+		staticberg_source_test_assert( false, 'A repository install ran without confirmation.' );
+	} catch ( SourceException $exception ) {
+		staticberg_source_test_assert( 'confirmation_required' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
+	}
+	staticberg_theme_test_assert_nothing_installed( 'An unconfirmed repository install' );
+	staticberg_source_test_assert( false === get_option( 'staticberg_theme' ), 'A refused install recorded a declaration.' );
+	$outcome = ( new ThemeInstaller() )->install_repository( ...array_merge( $arguments, array( true ) ) );
+	staticberg_source_test_assert( $outcome['installed'] && STATICBERG_TEST_THEME === get_stylesheet(), 'The repository theme was not installed and activated.' );
+	( new SourceExporter() )->export( $staticberg_tmp . '/from-repository' );
+	$declared = Staticberg\Source\SiteSettingsDocument::parse_theme( SourceFilesystem::read_file( $staticberg_tmp . '/from-repository/.staticberg/site.json' ) )->to_array();
+	staticberg_source_test_assert(
+		array(
+			'source'       => 'git',
+			'slug'         => STATICBERG_TEST_THEME,
+			'repository'   => $arguments[0],
+			'commit'       => STATICBERG_TEST_COMMIT,
+			'subdirectory' => 'theme',
+		) === $declared,
+		'Export did not declare the installed repository theme.'
+	);
+
+	// Bad packages fail with a reason and leave nothing behind.
+	staticberg_theme_test_remove_theme();
+	$source    = $staticberg_tmp . '/wordpress.org';
+	$bad_cases = array(
+		'wrong version'    => array( staticberg_theme_test_files( '2.0.0' ), 'theme_install_failed' ),
+		'classic theme'    => array( array_diff_key( staticberg_theme_test_files(), array( 'templates/index.html' => '' ) ), 'unsupported_feature' ),
+		'incompatible PHP' => array( array( 'style.css' => "/*\nTheme Name: Staticberg Test Theme\nVersion: 1.2.3\nRequires PHP: 99.0\n*/" ) + staticberg_theme_test_files(), 'theme_install_failed' ),
+	);
+	foreach ( $bad_cases as $name => list( $files, $code ) ) {
+		staticberg_theme_test_package( $staticberg_tmp . '/bad.zip', STATICBERG_TEST_THEME, $files );
+		$staticberg_packages[ $org_url ] = $staticberg_tmp . '/bad.zip';
+		$result                          = staticberg_theme_test_install_code( $source );
+		staticberg_source_test_assert( str_starts_with( $result, $code . '|' ), "A {$name} package was not refused: {$result}" );
+		staticberg_theme_test_assert_nothing_installed( "A {$name} package" );
+	}
+	unset( $staticberg_packages[ $org_url ] );
+	$result = staticberg_theme_test_install_code( $source );
+	staticberg_source_test_assert( str_starts_with( $result, 'theme_install_failed|' ), 'A failed download was not reported: ' . $result );
+	staticberg_theme_test_assert_nothing_installed( 'A failed download' );
+
+	// Only administrators may add theme code.
+	$editor = wp_insert_user(
+		array(
+			'user_login' => 'staticberg-theme-editor',
+			'user_pass'  => wp_generate_password(),
+			'role'       => 'editor',
+		)
+	);
+	$admin  = get_current_user_id();
+	wp_set_current_user( $editor );
+	$result = staticberg_theme_test_install_code( $source );
+	wp_set_current_user( $admin );
+	wp_delete_user( $editor );
+	staticberg_source_test_assert( str_starts_with( $result, 'forbidden|' ), 'A non-administrator install was not refused: ' . $result );
+
+	staticberg_source_test_wipe();
+	WP_CLI::success( 'Theme install and rebuild integration checks passed.' );
+} finally {
+	remove_filter( 'pre_http_request', $staticberg_serve, 10 );
+	staticberg_theme_test_remove_theme();
+	delete_option( 'staticberg_theme' );
+	SourceFilesystem::remove_tree( $staticberg_tmp );
+}

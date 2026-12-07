@@ -43,16 +43,45 @@ final class SourceReader {
 				'tags'       => array(),
 			);
 
-		$source = new Source(
-			SiteSettingsDocument::parse( SourceFilesystem::read_file( $configuration['site.json'] ) ),
+		$site_json = SourceFilesystem::read_file( $configuration['site.json'] );
+		$settings  = SiteSettingsDocument::parse( $site_json );
+		$theme     = SiteSettingsDocument::parse_theme( $site_json );
+		$source    = new Source(
+			$settings,
 			$taxonomies['categories'],
 			$taxonomies['tags'],
 			$this->read_media( $directory, $configuration['media.json'] ?? null ),
-			$this->read_documents( $directory )
+			$this->read_documents( $directory ),
+			$theme,
+			$this->read_theme( $directory, $theme )
 		);
 		( new SourceValidator() )->validate( $source );
 
 		return $source;
+	}
+
+	/**
+	 * Lists the files of a local theme. Other directories under `themes/` belong to the user and are ignored.
+	 *
+	 * @param string           $directory Source directory.
+	 * @param ThemeDeclaration $theme     Declared theme.
+	 * @return array<string, string> Theme-relative path => absolute path; empty unless the theme is local.
+	 * @throws SourceException With code `missing_reference` when the directory is absent, or a theme validation code.
+	 */
+	private function read_theme( string $directory, ThemeDeclaration $theme ): array {
+		if ( ThemeDeclaration::LOCAL !== $theme->source ) {
+			return array();
+		}
+
+		$path = 'themes/' . $theme->slug;
+		// A symlinked theme directory could point outside the source.
+		if ( ! is_dir( $directory . '/' . $path ) || is_link( $directory . '/themes' ) || is_link( $directory . '/' . $path ) ) {
+			throw SourceException::create( 'missing_reference', __( 'The local theme directory declared in .staticberg/site.json does not exist.', 'staticberg' ), $path );
+		}
+		$files = ThemeFiles::list( $directory . '/' . $path );
+		ThemeFiles::assert_block_theme( $files, $path );
+
+		return $files;
 	}
 
 	/**

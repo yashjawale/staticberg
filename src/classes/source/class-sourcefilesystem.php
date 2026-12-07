@@ -85,25 +85,31 @@ final class SourceFilesystem {
 	/**
 	 * Lists every regular file below a directory, sorted by relative path.
 	 *
-	 * @param string $directory Existing directory.
+	 * @param string        $directory Existing directory.
+	 * @param \Closure|null $included  Receives a relative path; returning false skips the entry and, for a directory, everything in it.
 	 * @return array<string, string> Relative `/`-separated path => absolute path.
 	 * @throws SourceException With code `invalid_path` when the tree contains a symlink or special file.
 	 */
-	public static function list_files( string $directory ): array {
+	public static function list_files( string $directory, ?\Closure $included = null ): array {
 		$files = array();
 		if ( ! is_dir( $directory ) ) {
 			return $files;
 		}
 
 		$prefix   = rtrim( $directory, '/\\' ) . DIRECTORY_SEPARATOR;
-		$iterator = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $directory, \FilesystemIterator::SKIP_DOTS ) );
-		foreach ( $iterator as $entry ) {
-			$relative = str_replace( DIRECTORY_SEPARATOR, '/', substr( $entry->getPathname(), strlen( $prefix ) ) );
+		$relative = static fn( \SplFileInfo $entry ): string => str_replace( DIRECTORY_SEPARATOR, '/', substr( $entry->getPathname(), strlen( $prefix ) ) );
+		$tree     = new \RecursiveDirectoryIterator( $directory, \FilesystemIterator::SKIP_DOTS );
+		if ( null !== $included ) {
+			// Filtering before recursion means a skipped directory is never entered, so symlinks inside it do not matter.
+			$tree = new \RecursiveCallbackFilterIterator( $tree, static fn( \SplFileInfo $entry ): bool => $included( $relative( $entry ) ) );
+		}
+		foreach ( new \RecursiveIteratorIterator( $tree ) as $entry ) {
+			$path = $relative( $entry );
 			// A symlink could point outside the tree, so source trees never contain one.
 			if ( $entry->isLink() || ! $entry->isFile() ) {
-				throw SourceException::create( 'invalid_path', __( 'Symlinks and special files are not allowed in source.', 'staticberg' ), $relative );
+				throw SourceException::create( 'invalid_path', __( 'Symlinks and special files are not allowed in source.', 'staticberg' ), $path );
 			}
-			$files[ $relative ] = $entry->getPathname();
+			$files[ $path ] = $entry->getPathname();
 		}
 		ksort( $files, SORT_STRING );
 

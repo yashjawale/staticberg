@@ -101,6 +101,49 @@ final class SourceReaderTest extends SourceFilesTestCase {
 	}
 
 	/**
+	 * Rejects a source that does not say which theme it was written with.
+	 */
+	public function test_requires_a_theme(): void {
+		$this->copy_fixture();
+		$this->put( '.staticberg/site.json', '{"formatVersion":1,"site":{}}' );
+
+		$this->assert_failure( 'theme_required', '.staticberg/site.json' );
+	}
+
+	/**
+	 * Reads a local theme's files and ignores other directories under themes/.
+	 */
+	public function test_reads_a_local_theme(): void {
+		$this->declare_local_theme();
+		$this->put( 'themes/mine/style.css', '/* Theme Name: Mine */' );
+		$this->put( 'themes/mine/templates/index.html', 'x' );
+		$this->put( 'themes/mine/.env', 'SECRET=1' );
+		$this->put( 'themes/other/notes.txt', 'x' );
+
+		$source = ( new SourceReader() )->read( $this->directory );
+
+		$this->assertSame( array( 'style.css', 'templates/index.html' ), array_keys( $source->theme_files ) );
+	}
+
+	/**
+	 * Names the missing directory of a declared local theme.
+	 */
+	public function test_rejects_missing_local_theme(): void {
+		$this->declare_local_theme();
+
+		$this->assert_failure( 'missing_reference', 'themes/mine' );
+	}
+
+	/**
+	 * Copies the fixture and declares a local theme in it.
+	 */
+	private function declare_local_theme(): void {
+		$this->copy_fixture();
+		$this->put( '.staticberg/site.json', '{"formatVersion":1,"theme":{"source":"local","slug":"mine"}}' );
+		SourceFilesystem::remove_tree( $this->directory . '/content' );
+	}
+
+	/**
 	 * Copies the committed fixture into the test directory.
 	 *
 	 * @return string The directory holding the copy.
