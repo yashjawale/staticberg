@@ -117,8 +117,8 @@ Source records where the active theme comes from, pinned so a rebuild uses the s
 | `git` | A public GitHub repository and a full commit SHA. Branches and tags are rejected. | `--theme-repository`, `--theme-commit`, and optionally `--theme-subdirectory`. |
 | `local` | The theme files, committed under `themes/<slug>/`. Hidden files and `node_modules` are left out. Check that nothing else in the theme is private. | None. |
 
-- Without `--theme-source`, export reuses the declaration saved by the last import, theme install, or export. With none saved it assumes the active theme is from WordPress.org and warns; pass `--theme-source` if it is not.
-- Export fails if a saved WordPress.org declaration no longer matches the active theme; pass `--theme-source` to record the new one. A Git commit cannot be checked against installed files at export, so after updating such a theme, pass the new commit.
+- Staticberg remembers, per theme folder, what an import, theme install, or export recorded. Without `--theme-source`, export uses the record for the active theme, so you can switch themes and back. With no record it assumes WordPress.org and warns; pass `--theme-source` if that is wrong.
+- A WordPress.org theme is declared at its currently installed version. A GitHub theme whose files have changed since it was recorded stops the export; pass `--theme-source` with the new commit, or another source.
 - To start from a GitHub theme: `wp --user=<administrator> staticberg install-theme --repository=https://github.com/owner/name --commit=<sha> --yes`, with `--subdirectory` and `--slug` if needed. Later exports declare that commit.
 - `install-theme` is the only command that adds theme code to a site, and needs `--yes`. It never replaces an installed theme: a matching one is only activated, a different one is refused.
 - A source must declare a theme, and `import` refuses to run unless that theme is already active.

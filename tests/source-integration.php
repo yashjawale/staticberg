@@ -190,11 +190,11 @@ try {
 	staticberg_source_test_seed_private();
 	$export_a = $staticberg_tmp . '/a';
 	// With nothing recorded and no request, the theme is assumed to be from WordPress.org, said so, and not remembered.
-	delete_option( 'staticberg_theme' );
+	delete_option( 'staticberg_themes' );
 	$summary = ( new SourceExporter() )->export( $export_a );
 	staticberg_source_test_assert( 1 === count( preg_grep( '/--theme-source/', $summary['warnings'] ) ), 'An assumed theme source was not reported.' );
 	staticberg_source_test_assert( 'wordpress.org' === Staticberg\Source\SiteSettingsDocument::parse_theme( Staticberg\Source\SourceFilesystem::read_file( $export_a . '/.staticberg/site.json' ) )->source, 'The assumed theme source is not wordpress.org.' ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- The source format's literal identifier, not prose.
-	staticberg_source_test_assert( false === get_option( 'staticberg_theme' ), 'An assumed theme source was remembered.' );
+	staticberg_source_test_assert( false === get_option( 'staticberg_themes' ), 'An assumed theme source was remembered.' );
 	$files_a = staticberg_source_test_hashes( $export_a );
 	staticberg_source_test_assert( array() === array_filter( array_keys( $files_a ), static fn( string $path ): bool => str_contains( $path, 'secret' ) ), 'Draft, private, scheduled, or password-protected content was exported.' );
 	staticberg_source_test_assert( isset( $files_a['content/pages/docs/install.html'], $files_a['content/pages/guides/install.html'] ), 'Same-slug pages under different parents did not both export.' );

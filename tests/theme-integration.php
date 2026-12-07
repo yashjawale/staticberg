@@ -98,6 +98,16 @@ function staticberg_theme_test_install_code( string $source, bool $confirmed = t
 }
 
 /**
+ * Reads the theme an exported source declares.
+ *
+ * @param string $source Source directory.
+ * @return array<string, string> Declaration in its source form.
+ */
+function staticberg_theme_test_declared( string $source ): array {
+	return Staticberg\Source\SiteSettingsDocument::parse_theme( SourceFilesystem::read_file( $source . '/.staticberg/site.json' ) )->to_array();
+}
+
+/**
  * Asserts that a refused install left neither the theme nor staging directories behind.
  *
  * @param string $context What was refused.
@@ -239,12 +249,16 @@ try {
 		staticberg_source_test_assert( str_starts_with( $result, 'theme_conflict|' ), "{$kind}: a conflicting theme was not refused: {$result}" );
 		staticberg_source_test_assert( SourceFilesystem::read_file( $theme_directory . '/style.css' ) === $changed['style.css'] && 'twentytwentyfive' === get_stylesheet(), "{$kind}: a refused install changed the theme." );
 
-		// Export must not write a declaration that no longer describes the active theme.
+		// Export must not repeat a record that no longer describes the theme's files.
+		switch_theme( STATICBERG_TEST_THEME );
 		if ( 'wordpress.org' === $kind ) {
-			switch_theme( STATICBERG_TEST_THEME );
+			( new SourceExporter() )->export( $staticberg_tmp . '/updated' );
+			staticberg_source_test_assert( '9.9.9' === staticberg_theme_test_declared( $staticberg_tmp . '/updated' )['version'], 'The WordPress.org pin did not follow the theme update.' );
+		}
+		if ( 'git' === $kind ) {
 			try {
 				( new SourceExporter() )->export( $staticberg_tmp . '/stale' );
-				staticberg_source_test_assert( false, 'Export succeeded with a stale version pin.' );
+				staticberg_source_test_assert( false, 'Export declared a commit whose files had changed.' );
 			} catch ( SourceException $exception ) {
 				staticberg_source_test_assert( 'theme_mismatch' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
 			}
@@ -255,7 +269,7 @@ try {
 	// A theme can be installed straight from a repository, and the next export declares that commit.
 	staticberg_theme_test_remove_theme();
 	staticberg_source_test_wipe();
-	delete_option( 'staticberg_theme' );
+	delete_option( 'staticberg_themes' );
 	$arguments = array( 'https://github.com/example/themes', STATICBERG_TEST_COMMIT, 'theme', STATICBERG_TEST_THEME );
 	try {
 		( new ThemeInstaller() )->install_repository( ...$arguments );
@@ -264,11 +278,11 @@ try {
 		staticberg_source_test_assert( 'confirmation_required' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
 	}
 	staticberg_theme_test_assert_nothing_installed( 'An unconfirmed repository install' );
-	staticberg_source_test_assert( false === get_option( 'staticberg_theme' ), 'A refused install recorded a declaration.' );
+	staticberg_source_test_assert( false === get_option( 'staticberg_themes' ), 'A refused install recorded a declaration.' );
 	$outcome = ( new ThemeInstaller() )->install_repository( ...array_merge( $arguments, array( true ) ) );
 	staticberg_source_test_assert( $outcome['installed'] && STATICBERG_TEST_THEME === get_stylesheet(), 'The repository theme was not installed and activated.' );
 	( new SourceExporter() )->export( $staticberg_tmp . '/from-repository' );
-	$declared = Staticberg\Source\SiteSettingsDocument::parse_theme( SourceFilesystem::read_file( $staticberg_tmp . '/from-repository/.staticberg/site.json' ) )->to_array();
+	$declared = staticberg_theme_test_declared( $staticberg_tmp . '/from-repository' );
 	staticberg_source_test_assert(
 		array(
 			'source'       => 'git',
@@ -279,6 +293,15 @@ try {
 		) === $declared,
 		'Export did not declare the installed repository theme.'
 	);
+
+	// Another theme activated outside Staticberg is exported as itself, and switching back restores the commit.
+	switch_theme( 'twentytwentyfive' );
+	( new SourceExporter() )->export( $staticberg_tmp . '/switched-away' );
+	$other = staticberg_theme_test_declared( $staticberg_tmp . '/switched-away' );
+	staticberg_source_test_assert( 'wordpress.org' === $other['source'] && 'twentytwentyfive' === $other['slug'], 'The newly active theme was not declared.' ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- The source format's literal identifier, not prose.
+	switch_theme( STATICBERG_TEST_THEME );
+	( new SourceExporter() )->export( $staticberg_tmp . '/switched-back' );
+	staticberg_source_test_assert( staticberg_theme_test_declared( $staticberg_tmp . '/switched-back' ) === $declared, 'Switching back lost the repository declaration.' );
 
 	// Bad packages fail with a reason and leave nothing behind.
 	staticberg_theme_test_remove_theme();
@@ -320,6 +343,6 @@ try {
 } finally {
 	remove_filter( 'pre_http_request', $staticberg_serve, 10 );
 	staticberg_theme_test_remove_theme();
-	delete_option( 'staticberg_theme' );
+	delete_option( 'staticberg_themes' );
 	SourceFilesystem::remove_tree( $staticberg_tmp );
 }

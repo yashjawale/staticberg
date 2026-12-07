@@ -18,7 +18,7 @@ final class SourceExporter {
 	 * Exports the site.
 	 *
 	 * @param string                     $destination   New directory path, or a new path ending in `.zip` for an archive.
-	 * @param array<string, string>|null $theme_request Theme source the user supplies, see {@see SiteTheme::declare()}; null reuses the saved declaration, or assumes WordPress.org.
+	 * @param array<string, string>|null $theme_request Theme source the user supplies, see {@see SiteTheme::declare()}; null uses the active theme's record, or assumes WordPress.org.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, warnings: string[]} Counts and non-fatal warnings.
 	 * @throws SourceException When the site has content source cannot preserve, a reference is broken, two entities collide, or writing fails.
 	 */

@@ -89,7 +89,7 @@ final class CLI {
 	 * : New directory, or a new path ending in .zip. It must not already exist.
 	 *
 	 * [--theme-source=<source>]
-	 * : Where the active theme comes from. Defaults to what the last import, theme install, or export recorded, otherwise wordpress.org.
+	 * : Where the active theme comes from. Defaults to what an import, theme install, or export recorded for the active theme, otherwise wordpress.org.
 	 * ---
 	 * options:
 	 *   - wordpress.org

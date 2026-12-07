@@ -8,24 +8,28 @@
 namespace Staticberg\Source;
 
 /**
- * Remembers the declaration between import and export, and refuses declarations that do not describe the active theme.
+ * Remembers where each theme came from, and refuses records that no longer describe its files.
+ *
+ * Records are kept per theme directory, so switching themes by any means (wp-admin, WP-CLI, or
+ * Staticberg) and back again still exports the right source for whichever theme is active.
  */
 final class SiteTheme {
 	/**
-	 * Option holding the declaration in its source form.
+	 * Option mapping theme directory names to `theme`, the declaration in its source form, and
+	 * `files`, a fingerprint of a Git theme's files (empty for other sources).
 	 *
 	 * @var string
 	 */
-	private const OPTION = 'staticberg_theme';
+	private const OPTION = 'staticberg_themes';
 
 	/**
 	 * Determines the declaration export should write.
 	 *
-	 * A request wins over the saved declaration. With neither, the active theme is assumed to come from
-	 * WordPress.org. The slug and a WordPress.org version come from the active theme, so a request only
-	 * says where that theme comes from.
+	 * A request wins over what is recorded for the active theme. With neither, the active theme is
+	 * assumed to come from WordPress.org. The slug and a WordPress.org version come from the active
+	 * theme, so a request only says where that theme comes from.
 	 *
-	 * @param array<string, string>|null $request `source`, plus `repository`, `commit`, and optional `subdirectory` for Git; null to reuse the saved declaration.
+	 * @param array<string, string>|null $request `source`, plus `repository`, `commit`, and optional `subdirectory` for Git; null to use the record.
 	 * @return ThemeDeclaration Declaration matching the active theme.
 	 * @throws SourceException With code `theme_required`, `theme_mismatch`, `invalid_file`, or `unsupported_feature`.
 	 */
@@ -52,20 +56,22 @@ final class SiteTheme {
 		if ( null !== $request ) {
 			throw SourceException::create( 'theme_required', __( 'Pass --theme-source=git together with the other theme options.', 'staticberg' ) );
 		}
-		if ( ! $this->has_saved() ) {
+
+		$record      = $this->record( $theme->get_stylesheet() );
+		$declaration = null === $record ? null : ThemeDeclaration::from_array( $record['theme'], '' );
+		// A WordPress.org release is identified by its version, so the pin follows theme updates.
+		if ( null === $declaration || ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
 			return $this->declare( array( 'source' => ThemeDeclaration::WORDPRESS_ORG ) );
 		}
-		$saved       = get_option( self::OPTION );
-		$declaration = ThemeDeclaration::from_array( $saved, '' );
-		// A stale pin would rebuild a different theme than the one this content was edited with.
-		if ( $declaration->slug !== $theme->get_stylesheet() || ( ThemeDeclaration::WORDPRESS_ORG === $declaration->source && (string) $theme->get( 'Version' ) !== $declaration->version ) ) {
+		// The directory may since have been edited or filled with another theme, which the commit does not describe.
+		if ( ThemeDeclaration::GIT === $declaration->source && $this->fingerprint( $theme ) !== $record['files'] ) {
 			throw SourceException::create(
 				'theme_mismatch',
 				sprintf(
-					/* translators: 1: active theme slug and version, 2: declared theme slug and version. */
-					__( 'The active theme (%1$s) is not the declared theme (%2$s). Pass --theme-source again to declare the active theme.', 'staticberg' ),
-					trim( $theme->get_stylesheet() . ' ' . $theme->get( 'Version' ) ),
-					trim( $declaration->slug . ' ' . $declaration->version )
+					/* translators: 1: theme slug, 2: commit SHA. */
+					__( 'The files of the theme "%1$s" have changed since it was recorded as GitHub commit %2$s. Pass --theme-source to say where the active theme comes from now.', 'staticberg' ),
+					$declaration->slug,
+					$declaration->commit
 				)
 			);
 		}
@@ -74,12 +80,12 @@ final class SiteTheme {
 	}
 
 	/**
-	 * Tells whether an import, theme install, or export has recorded a declaration.
+	 * Tells whether an import, theme install, or export has recorded where the active theme comes from.
 	 *
-	 * @return bool True when there is one to reuse.
+	 * @return bool True when there is a record to use.
 	 */
 	public function has_saved(): bool {
-		return is_array( get_option( self::OPTION ) );
+		return null !== $this->record( get_stylesheet() );
 	}
 
 	/**
@@ -115,11 +121,36 @@ final class SiteTheme {
 	}
 
 	/**
-	 * Remembers a declaration for the next export.
+	 * Records where an installed theme came from, replacing any earlier record for its directory.
 	 *
-	 * @param ThemeDeclaration $declaration Declaration.
+	 * @param ThemeDeclaration $declaration Declaration describing the files now installed.
 	 */
 	public function save( ThemeDeclaration $declaration ): void {
-		update_option( self::OPTION, $declaration->to_array(), false );
+		$records                       = (array) get_option( self::OPTION, array() );
+		$records[ $declaration->slug ] = array(
+			'theme' => $declaration->to_array(),
+			'files' => ThemeDeclaration::GIT === $declaration->source ? $this->fingerprint( wp_get_theme( $declaration->slug ) ) : '',
+		);
+		update_option( self::OPTION, $records, false );
+	}
+
+	/**
+	 * Looks up the record of one theme directory.
+	 *
+	 * @param string $slug Theme directory name.
+	 * @return array{theme: array<string, string>, files: string}|null The record, or null when there is none.
+	 */
+	private function record( string $slug ): ?array {
+		return ( (array) get_option( self::OPTION, array() ) )[ $slug ] ?? null;
+	}
+
+	/**
+	 * Summarizes a theme's files so a later change to them can be detected.
+	 *
+	 * @param \WP_Theme $theme Installed theme.
+	 * @return string SHA-256 of the file paths and their hashes.
+	 */
+	private function fingerprint( \WP_Theme $theme ): string {
+		return hash( 'sha256', (string) wp_json_encode( ThemeFiles::hashes( $theme->get_stylesheet_directory() ) ) );
 	}
 }
