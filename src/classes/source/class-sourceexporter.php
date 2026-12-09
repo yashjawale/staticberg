@@ -19,18 +19,10 @@ final class SourceExporter {
 	 *
 	 * @param string                     $destination   New directory path, or a new path ending in `.zip` for an archive.
 	 * @param array<string, string>|null $theme_request Theme source the user supplies, see {@see SiteTheme::declare()}; null uses the active theme's record, or assumes WordPress.org.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, warnings: string[]} Counts and non-fatal warnings.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts and non-fatal warnings.
 	 * @throws SourceException When the site has content source cannot preserve, a reference is broken, two entities collide, or writing fails.
 	 */
 	public function export( string $destination, ?array $theme_request = null ): array {
-		$unsupported = ( new UnsupportedSiteEntities() )->find();
-		if ( array() !== $unsupported ) {
-			throw SourceException::create(
-				'unsupported_feature',
-				__( "This site uses features that source cannot preserve yet, so exporting would lose them. Remove them and export again:\n- ", 'staticberg' ) . implode( "\n- ", $unsupported )
-			);
-		}
-
 		$theme = new SiteTheme();
 		// An assumed source is reported and not remembered, so it keeps following the active theme.
 		$assumed     = null === $theme_request && ! $theme->has_saved();
@@ -80,11 +72,12 @@ final class SourceExporter {
 	 *
 	 * @param SourceWriter     $writer Writer for the staging directory.
 	 * @param ThemeDeclaration $theme  Theme declaration to record.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, warnings: string[]} Counts and warnings.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts and warnings.
 	 */
 	private function write_snapshot( SourceWriter $writer, ThemeDeclaration $theme ): array {
 		$uploads = wp_get_upload_dir();
 		$media   = new ExportedMedia( $uploads['basedir'], $uploads['baseurl'] );
+		$fonts   = wp_get_font_dir();
 		$pages   = $this->published( 'page' );
 		$posts   = $this->published( 'post' );
 
@@ -113,7 +106,7 @@ final class SourceExporter {
 			$this->write_document( $writer, $media, $content, $post, ContentDocument::POST, $post_slugs[ $post->ID ] );
 		}
 		// After content, because a navigation menu WordPress made by itself is exported only when content uses it.
-		$design = ( new DesignExporter( $content, $media ) )->write( $writer );
+		$design = ( new DesignExporter( $content, $media, new ExportedFonts( $fonts['basedir'], $fonts['baseurl'] ) ) )->write( $writer );
 
 		$categories = $this->terms( 'category' );
 		$tags       = $this->terms( 'post_tag' );
@@ -144,6 +137,7 @@ final class SourceExporter {
 			'parts'      => $design['parts'],
 			'patterns'   => $design['patterns'],
 			'menus'      => $design['menus'],
+			'fonts'      => $design['fonts'],
 			'warnings'   => $this->warnings(),
 		);
 	}

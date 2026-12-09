@@ -43,7 +43,7 @@ function staticberg_source_test_wipe(): void {
 	// Design records are not searchable, so `any` skips them.
 	foreach ( get_posts(
 		array(
-			'post_type'   => array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_block', 'wp_font_family' ),
+			'post_type'   => array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_block', 'wp_font_family', 'wp_font_face' ),
 			'post_status' => 'any',
 			'numberposts' => -1,
 			'fields'      => 'ids',

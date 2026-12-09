@@ -8,7 +8,7 @@
 namespace Staticberg\Source;
 
 /**
- * Customized templates, template parts, global styles, patterns, and navigation menus, as read from source.
+ * Customized templates, template parts, global styles, patterns, navigation menus, and Font Library fonts, as read from source.
  */
 final readonly class DesignSource {
 	/**
@@ -20,6 +20,8 @@ final readonly class DesignSource {
 	 * @param array<int, array<string, string>>                                                           $pattern_categories Pattern categories; see {@see PatternsDocument}.
 	 * @param array<int, array<string, mixed>>                                                            $patterns           Patterns; see {@see PatternsDocument}.
 	 * @param array<int, array<string, string>>                                                           $menus              Navigation menus; see {@see NavigationDocument}.
+	 * @param array<int, array<string, mixed>>                                                            $font_families      Installed Font Library families; see {@see FontsDocument}.
+	 * @param array<string, string>                                                                       $font_files         Absolute path of each font file, by portable path (`public/design/fonts/...`).
 	 */
 	public function __construct(
 		public array $templates = array(),
@@ -27,7 +29,9 @@ final readonly class DesignSource {
 		public ?\stdClass $global_styles = null,
 		public array $pattern_categories = array(),
 		public array $patterns = array(),
-		public array $menus = array()
+		public array $menus = array(),
+		public array $font_families = array(),
+		public array $font_files = array()
 	) {}
 
 	/**

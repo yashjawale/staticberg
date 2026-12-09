@@ -1,6 +1,6 @@
 <?php
 /**
- * Detects site entities that source cannot preserve yet.
+ * Knows which post types hold design data, and which of their records WordPress made by itself.
  *
  * @package Staticberg
  */
@@ -8,11 +8,9 @@
 namespace Staticberg\Source;
 
 /**
- * Lists design entities stored in the database, and which of them source cannot carry yet.
- *
- * Export fails, rather than silently dropping an entity, for as long as it is on that list.
+ * Describes the design records stored in the database.
  */
-final class UnsupportedSiteEntities {
+final class DesignRecords {
 	/**
 	 * Markup of the navigation menu WordPress creates by itself: a list of all pages.
 	 */
@@ -21,7 +19,7 @@ final class UnsupportedSiteEntities {
 	/**
 	 * Post types that hold design data, with a plural description for diagnostics.
 	 *
-	 * Import counts all of them as content that makes a site non-empty, whether or not source carries them.
+	 * Import counts all of them as content that makes a site non-empty.
 	 *
 	 * @return array<string, string> Post type => description.
 	 */
@@ -34,50 +32,6 @@ final class UnsupportedSiteEntities {
 			'wp_block'         => __( 'patterns', 'staticberg' ),
 			'wp_font_family'   => __( 'Font Library fonts', 'staticberg' ),
 		);
-	}
-
-	/**
-	 * Post types that hold design data source cannot carry yet.
-	 *
-	 * @return array<string, string> Post type => description.
-	 */
-	public static function unsupported_post_types(): array {
-		return array_intersect_key( self::post_types(), array( 'wp_font_family' => true ) );
-	}
-
-	/**
-	 * Finds unsupported entities in the current site.
-	 *
-	 * @return string[] One plain-text line per kind of entity found; empty when the site is fully supported.
-	 */
-	public function find(): array {
-		$problems = array();
-		foreach ( self::unsupported_post_types() as $post_type => $description ) {
-			$names = array();
-			foreach ( get_posts(
-				array(
-					'post_type'   => $post_type,
-					'post_status' => 'publish',
-					'numberposts' => -1,
-					'orderby'     => 'ID',
-					'order'       => 'ASC',
-				)
-			) as $post ) {
-				if ( ! self::is_automatic( $post ) ) {
-					$names[] = rawurldecode( $post->post_name );
-				}
-			}
-			if ( array() !== $names ) {
-				$problems[] = sprintf(
-					/* translators: 1: kind of entity such as "patterns", 2: comma-separated names. */
-					__( 'The site has %1$s (%2$s).', 'staticberg' ),
-					$description,
-					implode( ', ', $names )
-				);
-			}
-		}
-
-		return $problems;
 	}
 
 	/**

@@ -145,12 +145,36 @@ final class SourceValidator {
 			$this->assert_markup( $source, $markup, $file, $known );
 		}
 		if ( null !== $source->design->global_styles ) {
-			// Global styles are JSON, so media references are quoted strings in its text.
-			$this->assert_media( $source, SourceJson::encode_native( $source->design->global_styles ), GlobalStylesDocument::PATH );
+			// Global styles are JSON, so media and font references are quoted strings in its text.
+			$styles = SourceJson::encode_native( $source->design->global_styles );
+			$this->assert_media( $source, $styles, GlobalStylesDocument::PATH );
+			$this->assert_fonts( $source, FontReferences::find_portable( $styles ), GlobalStylesDocument::PATH );
+		}
+		foreach ( $source->design->font_families as $family ) {
+			foreach ( $family['faces'] as $face ) {
+				$local = array_filter( (array) $face['src'], static fn( string $src ): bool => str_starts_with( $src, FontReferences::PREFIX ) );
+				$this->assert_fonts( $source, $local, FontsDocument::PATH . ' (font "' . $family['slug'] . '")' );
+			}
 		}
 		foreach ( SiteSettings::MEDIA_OPTIONS as $key => $option ) {
 			if ( isset( $source->settings[ $key ] ) && ! isset( $source->media[ $source->settings[ $key ] ] ) ) {
 				throw $this->missing( SiteSettingsDocument::PATH, sprintf( /* translators: 1: field name, 2: media path. */ __( 'The "%1$s" is the media file "%2$s", which does not exist.', 'staticberg' ), $key, $source->settings[ $key ] ) );
+			}
+		}
+	}
+
+	/**
+	 * Checks that font files named by source exist.
+	 *
+	 * @param Source   $source Source model.
+	 * @param string[] $paths  Portable font paths.
+	 * @param string   $file   Source path of the referencing file, named in diagnostics.
+	 * @throws SourceException With code `missing_reference` when a path is not a file under `public/design/fonts/`.
+	 */
+	private function assert_fonts( Source $source, array $paths, string $file ): void {
+		foreach ( $paths as $path ) {
+			if ( ! isset( $source->design->font_files[ $path ] ) ) {
+				throw $this->missing( $file, sprintf( /* translators: %s: font path. */ __( 'The font file "%s" does not exist.', 'staticberg' ), $path ) );
 			}
 		}
 	}

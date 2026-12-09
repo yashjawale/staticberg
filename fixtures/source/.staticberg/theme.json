@@ -10,6 +10,37 @@
                     }
                 ]
             }
+        },
+        "typography": {
+            "fontFamilies": {
+                "custom": [
+                    {
+                        "fontFace": [
+                            {
+                                "fontFamily": "Fixture Sans",
+                                "fontStyle": "normal",
+                                "fontWeight": "400",
+                                "src": [
+                                    "public/design/fonts/fixture-sans-400.woff2"
+                                ]
+                            },
+                            {
+                                "fontDisplay": "swap",
+                                "fontFamily": "Fixture Sans",
+                                "fontStyle": "normal",
+                                "fontWeight": "700",
+                                "src": [
+                                    "public/design/fonts/fixture-sans-700.woff2",
+                                    "https://fonts.example/fixture-sans-700.woff"
+                                ]
+                            }
+                        ],
+                        "fontFamily": "Fixture Sans, sans-serif",
+                        "name": "Fixture Sans",
+                        "slug": "fixture-sans"
+                    }
+                ]
+            }
         }
     },
     "styles": {
@@ -37,6 +68,9 @@
                     "text": "#ffe0b0"
                 }
             }
+        },
+        "typography": {
+            "fontFamily": "var:preset|font-family|fixture-sans"
         }
     },
     "version": 3

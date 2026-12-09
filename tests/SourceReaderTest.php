@@ -49,6 +49,48 @@ final class SourceReaderTest extends SourceFilesTestCase {
 	}
 
 	/**
+	 * Reads the fixture's fonts: installed families with local and external sources, and the files they name.
+	 */
+	public function test_reads_the_fixture_fonts(): void {
+		$source = ( new SourceReader() )->read( $this->copy_fixture() );
+
+		$this->assertSame( array( 'fixture-sans' ), array_column( $source->design->font_families, 'slug' ) );
+		$this->assertSame( 'public/design/fonts/fixture-sans-400.woff2', $source->design->font_families[0]['faces'][0]['src'] );
+		$this->assertSame( array( 'public/design/fonts/fixture-sans-700.woff2', 'https://fonts.example/fixture-sans-700.woff' ), $source->design->font_families[0]['faces'][1]['src'] );
+		$this->assertSame( array( 'public/design/fonts/fixture-sans-400.woff2', 'public/design/fonts/fixture-sans-700.woff2' ), array_keys( $source->design->font_files ) );
+		$this->assertSame( 'fixture-sans', $source->design->global_styles->settings->typography->fontFamilies->custom[0]->slug );
+	}
+
+	/**
+	 * Names the file when a font refers to a file that is not in `public/design/fonts/`.
+	 */
+	public function test_rejects_dangling_font_references(): void {
+		$this->copy_fixture();
+		$fonts  = SourceFilesystem::read_file( $this->directory . '/.staticberg/fonts.json' );
+		$styles = SourceFilesystem::read_file( $this->directory . '/.staticberg/theme.json' );
+
+		$this->put( '.staticberg/fonts.json', str_replace( 'fixture-sans-700.woff2', 'gone.woff2', $fonts ) );
+		$this->assert_failure( 'missing_reference', '.staticberg/fonts.json', 'gone.woff2' );
+		$this->put( '.staticberg/fonts.json', $fonts );
+
+		$this->put( '.staticberg/theme.json', str_replace( 'fixture-sans-400.woff2', 'gone.woff2', $styles ) );
+		$this->assert_failure( 'missing_reference', '.staticberg/theme.json', 'gone.woff2' );
+	}
+
+	/**
+	 * Ignores dotfiles that keep an empty fonts directory in Git, and files elsewhere under `public/design/`.
+	 */
+	public function test_font_files_ignore_placeholders(): void {
+		$this->copy_fixture();
+		$this->put( 'public/design/fonts/.gitkeep', '' );
+		$this->put( 'public/design/other/readme.txt', 'x' );
+
+		$source = ( new SourceReader() )->read( $this->directory );
+
+		$this->assertCount( 2, $source->design->font_files );
+	}
+
+	/**
 	 * Gives a template with no details file entry its slug as title.
 	 */
 	public function test_template_without_details_uses_its_slug(): void {

@@ -21,7 +21,7 @@ final class SourceImporter {
 	 *
 	 * @param string $source_path           Source directory, or a ZIP archive of one.
 	 * @param bool   $remove_sample_content Whether to delete WordPress's default sample content, which the caller has confirmed.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int} Counts of imported records.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int} Counts of imported records.
 	 * @throws SourceException With a code describing the first problem; the message names the affected file when there is one.
 	 */
 	public function import( string $source_path, bool $remove_sample_content = false ): array {
@@ -36,13 +36,15 @@ final class SourceImporter {
 	 *
 	 * @param string $directory             Source directory.
 	 * @param bool   $remove_sample_content Whether deleting sample content is confirmed.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int} Counts of imported records.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int} Counts of imported records.
 	 * @throws SourceException When validation or WordPress rejects the source.
 	 */
 	private function import_directory( string $directory, bool $remove_sample_content ): array {
 		$source = ( new SourceReader() )->read( $directory );
 		$media  = new MediaImporter();
 		$media->assert_allowed( $source->media );
+		$fonts = new FontImporter();
+		$fonts->assert_allowed( $source->design->font_files );
 		$theme = new SiteTheme();
 		$theme->assert_active( $source->theme, $source->theme_files );
 		( new ImportGuard() )->prepare( $remove_sample_content );
@@ -51,7 +53,8 @@ final class SourceImporter {
 		$settings->apply_general( $source->settings );
 		$media_ids = $media->import( $source->media, $source->settings['icon'] ?? '' );
 		$settings->apply_media( $source->settings, $media_ids );
-		$term_ids = ( new TermImporter() )->import( $source->categories, $source->tags );
+		$term_ids   = ( new TermImporter() )->import( $source->categories, $source->tags );
+		$font_count = $fonts->import( $source->design->font_files, $source->design->font_families );
 		// Design comes before content because a page may use a custom template, which WordPress checks when the page is inserted.
 		$design   = ( new DesignImporter( $media_ids ) )->import( $source->design );
 		$imported = ( new DocumentImporter( $media_ids, $term_ids ) )->import( $source->documents );
@@ -88,6 +91,7 @@ final class SourceImporter {
 			'parts'      => count( $source->design->parts ),
 			'patterns'   => count( $source->design->patterns ),
 			'menus'      => count( $source->design->menus ),
+			'fonts'      => $font_count,
 		);
 	}
 }

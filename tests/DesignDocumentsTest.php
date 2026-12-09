@@ -9,6 +9,7 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Staticberg\Source\FontsDocument;
 use Staticberg\Source\GlobalStylesDocument;
 use Staticberg\Source\GlobalStylesMedia;
 use Staticberg\Source\NavigationDocument;
@@ -46,6 +47,24 @@ final class DesignDocumentsTest extends TestCase {
 		$this->assertFalse( TemplatesDocument::is_file_slug( 'Upper' ) );
 		$this->assertFalse( TemplatesDocument::is_file_slug( '../x' ) );
 		$this->assertFalse( TemplatesDocument::is_file_slug( '-x' ) );
+	}
+
+	/**
+	 * Round-trips fonts, sorting families by slug and faces by style and weight, and keeping a list of sources a list.
+	 */
+	public function test_fonts_round_trip(): void {
+		$json = '{"formatVersion":1,"families":[{"slug":"lora","name":"Lora","fontFamily":"Lora, serif","faces":[{"src":"public/design/fonts/l.ttf","fontFamily":"Lora","fontWeight":700,"fontStyle":"normal"}]},{"slug":"inter","name":"Inter","fontFamily":"Inter","preview":"https://s.w.org/i.svg","faces":[{"fontFamily":"Inter","fontWeight":"700","src":["public/design/fonts/b.woff2","https://x.example/b.woff"]},{"fontFamily":"Inter","fontWeight":"400","src":"public/design/fonts/a.woff2"}]}]}';
+
+		$parsed     = FontsDocument::parse( $json );
+		$serialized = FontsDocument::serialize( $parsed );
+
+		// Serializing sorts, so what was read in file order must come back sorted and then stay put.
+		$this->assertSame( $serialized, FontsDocument::serialize( FontsDocument::parse( $serialized ) ) );
+		$this->assertSame( 'lora', $parsed[0]['slug'] );
+		$this->assertSame( 'inter', json_decode( $serialized, true )['families'][0]['slug'] );
+		$this->assertSame( array( '400', '700' ), array_column( json_decode( $serialized, true )['families'][0]['faces'], 'fontWeight' ) );
+		$this->assertSame( 700, json_decode( $serialized, true )['families'][1]['faces'][0]['fontWeight'] );
+		$this->assertSame( '', FontsDocument::serialize( array() ) );
 	}
 
 	/**
@@ -118,6 +137,15 @@ final class DesignDocumentsTest extends TestCase {
 			'duplicate pattern'         => array( 'PatternsDocument', '{"formatVersion":1,"patterns":[{"slug":"a","title":"A"},{"slug":"a","title":"B"}]}', 'invalid_file' ),
 			'menu content not a string' => array( 'NavigationDocument', '{"formatVersion":1,"menus":[{"slug":"a","content":5}]}', 'invalid_file' ),
 			'unsupported version'       => array( 'NavigationDocument', '{"formatVersion":2,"menus":[]}', 'invalid_file' ),
+			'font unknown setting'      => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","name":"A","fontFamily":"A","faces":[{"fontFamily":"A","src":"https://x.example/a.woff2","colour":"red"}]}]}', 'invalid_file' ),
+			'font without a source'     => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","name":"A","fontFamily":"A","faces":[{"fontFamily":"A"}]}]}', 'invalid_file' ),
+			'font source elsewhere'     => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","name":"A","fontFamily":"A","faces":[{"fontFamily":"A","src":"public/media/a.woff2"}]}]}', 'invalid_file' ),
+			'font source not a url'     => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","name":"A","fontFamily":"A","faces":[{"fontFamily":"A","src":"data:font/woff2;base64,AA=="}]}]}', 'invalid_file' ),
+			'font source traversal'     => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","name":"A","fontFamily":"A","faces":[{"fontFamily":"A","src":"public/design/fonts/../../x.woff2"}]}]}', 'invalid_path' ),
+			'font source empty list'    => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","name":"A","fontFamily":"A","faces":[{"fontFamily":"A","src":[]}]}]}', 'invalid_file' ),
+			'font setting not a string' => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","name":"A","fontFamily":"A","faces":[{"fontFamily":"A","src":"https://x.example/a.woff2","fontStyle":3}]}]}', 'invalid_file' ),
+			'duplicate font family'     => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","name":"A","fontFamily":"A"},{"slug":"a","name":"B","fontFamily":"B"}]}', 'invalid_file' ),
+			'font without a name'       => array( 'FontsDocument', '{"formatVersion":1,"families":[{"slug":"a","fontFamily":"A"}]}', 'invalid_file' ),
 			'styles are a list'         => array( 'GlobalStylesDocument', '[]', 'invalid_file' ),
 			'styles unknown key'        => array( 'GlobalStylesDocument', '{"version":3,"templateParts":[]}', 'invalid_file' ),
 			'styles version type'       => array( 'GlobalStylesDocument', '{"version":"3"}', 'invalid_file' ),

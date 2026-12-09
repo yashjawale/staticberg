@@ -1,0 +1,28 @@
+{
+    "formatVersion": 1,
+    "families": [
+        {
+            "slug": "fixture-sans",
+            "name": "Fixture Sans",
+            "fontFamily": "Fixture Sans, sans-serif",
+            "faces": [
+                {
+                    "fontFamily": "Fixture Sans",
+                    "fontStyle": "normal",
+                    "fontWeight": "400",
+                    "src": "public/design/fonts/fixture-sans-400.woff2"
+                },
+                {
+                    "fontDisplay": "swap",
+                    "fontFamily": "Fixture Sans",
+                    "fontStyle": "normal",
+                    "fontWeight": "700",
+                    "src": [
+                        "public/design/fonts/fixture-sans-700.woff2",
+                        "https://fonts.example/fixture-sans-700.woff"
+                    ]
+                }
+            ]
+        }
+    ]
+}

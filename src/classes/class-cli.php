@@ -139,8 +139,8 @@ final class CLI {
 		}
 		\WP_CLI::success(
 			sprintf(
-				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: output path. */
-				__( 'Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, and %9$d navigation menus to %10$s.', 'staticberg' ),
+				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: output path. */
+				__( 'Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts to %11$s.', 'staticberg' ),
 				$summary['posts'],
 				$summary['pages'],
 				$summary['categories'],
@@ -150,6 +150,7 @@ final class CLI {
 				$summary['parts'],
 				$summary['patterns'],
 				$summary['menus'],
+				$summary['fonts'],
 				$output
 			)
 		);
@@ -274,8 +275,8 @@ final class CLI {
 
 		\WP_CLI::success(
 			sprintf(
-				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus. */
-				__( 'Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, and %9$d navigation menus.', 'staticberg' ),
+				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts. */
+				__( 'Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts.', 'staticberg' ),
 				$summary['posts'],
 				$summary['pages'],
 				$summary['categories'],
@@ -284,7 +285,8 @@ final class CLI {
 				$summary['templates'],
 				$summary['parts'],
 				$summary['patterns'],
-				$summary['menus']
+				$summary['menus'],
+				$summary['fonts']
 			)
 		);
 	}
@@ -298,7 +300,7 @@ final class CLI {
 	 *
 	 * @param string                $source     Source directory or ZIP.
 	 * @param array<string, string> $assoc_args Named command arguments, which carry `--yes`.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int} Imported counts.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int} Imported counts.
 	 * @throws SourceException When the import fails.
 	 */
 	private function import_confirming_sample_removal( string $source, array $assoc_args ): array {

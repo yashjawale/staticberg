@@ -24,6 +24,7 @@ final class SourceReader {
 		PatternsDocument::PATH,
 		NavigationDocument::PATH,
 		GlobalStylesDocument::PATH,
+		FontsDocument::PATH,
 	);
 
 	/**
@@ -63,7 +64,7 @@ final class SourceReader {
 			$this->read_documents( $directory ),
 			$theme,
 			$this->read_theme( $directory, $theme ),
-			$this->read_design( $configuration )
+			$this->read_design( $directory, $configuration )
 		);
 		( new SourceValidator() )->validate( $source );
 
@@ -71,13 +72,14 @@ final class SourceReader {
 	}
 
 	/**
-	 * Reads the customized templates, template parts, global styles, patterns, and navigation menus.
+	 * Reads the customized templates, template parts, global styles, patterns, navigation menus, and fonts.
 	 *
+	 * @param string                $directory     Source directory.
 	 * @param array<string, string> $configuration Absolute path of each file under `.staticberg/`, by relative path.
 	 * @return DesignSource Design records; empty when source has none.
 	 * @throws SourceException With code `invalid_file` for malformed files or `missing_reference` for details without a file.
 	 */
-	private function read_design( array $configuration ): DesignSource {
+	private function read_design( string $directory, array $configuration ): DesignSource {
 		$details = isset( $configuration['templates.json'] )
 			? TemplatesDocument::parse( SourceFilesystem::read_file( $configuration['templates.json'] ) )
 			: array(
@@ -133,8 +135,28 @@ final class SourceReader {
 			isset( $configuration['theme.json'] ) ? GlobalStylesDocument::parse( SourceFilesystem::read_file( $configuration['theme.json'] ) ) : null,
 			$patterns['categories'],
 			$patterns['patterns'],
-			isset( $configuration['navigation.json'] ) ? NavigationDocument::parse( SourceFilesystem::read_file( $configuration['navigation.json'] ) ) : array()
+			isset( $configuration['navigation.json'] ) ? NavigationDocument::parse( SourceFilesystem::read_file( $configuration['navigation.json'] ) ) : array(),
+			isset( $configuration['fonts.json'] ) ? FontsDocument::parse( SourceFilesystem::read_file( $configuration['fonts.json'] ) ) : array(),
+			$this->read_font_files( $directory )
 		);
+	}
+
+	/**
+	 * Lists the font files under `public/design/fonts/`.
+	 *
+	 * @param string $directory Source directory.
+	 * @return array<string, string> Absolute path of each file, by portable path.
+	 */
+	private function read_font_files( string $directory ): array {
+		$files = array();
+		foreach ( SourceFilesystem::list_files( $directory . '/public/design/fonts' ) as $relative => $absolute ) {
+			// Dotfiles such as .gitkeep keep empty directories in Git and are not fonts.
+			if ( ! str_starts_with( basename( $relative ), '.' ) ) {
+				$files[ FontReferences::PREFIX . $relative ] = $absolute;
+			}
+		}
+
+		return $files;
 	}
 
 	/**

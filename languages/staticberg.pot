@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-09T15:06:15+00:00\n"
+"POT-Creation-Date: 2026-12-09T16:56:28+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -85,59 +85,59 @@ msgstr ""
 msgid "--output is required."
 msgstr ""
 
-#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: output path.
+#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: output path.
 #: src/classes/class-cli.php:143
 #, php-format
-msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, and %9$d navigation menus to %10$s."
+msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts to %11$s."
 msgstr ""
 
-#: src/classes/class-cli.php:203
+#: src/classes/class-cli.php:204
 msgid "Pass either --source or --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:206
+#: src/classes/class-cli.php:207
 msgid "--commit, --subdirectory, and --slug apply only with --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:218
+#: src/classes/class-cli.php:219
 msgid "Re-run with --yes to continue."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:225
+#: src/classes/class-cli.php:226
 #, php-format
 msgid "Installed and activated the theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:228
+#: src/classes/class-cli.php:229
 #, php-format
 msgid "Replaced the theme \"%s\" with the new commit; it is active."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:231
+#: src/classes/class-cli.php:232
 #, php-format
 msgid "Activated the already installed theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:234
+#: src/classes/class-cli.php:235
 #, php-format
 msgid "The theme \"%s\" is already installed and active."
 msgstr ""
 
-#: src/classes/class-cli.php:265
+#: src/classes/class-cli.php:266
 msgid "--source is required."
 msgstr ""
 
-#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus.
-#: src/classes/class-cli.php:278
+#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts.
+#: src/classes/class-cli.php:279
 #, php-format
-msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, and %9$d navigation menus."
+msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts."
 msgstr ""
 
-#: src/classes/class-cli.php:314
+#: src/classes/class-cli.php:316
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
@@ -167,36 +167,61 @@ msgstr ""
 msgid "It refers to a %1$s with ID %2$d that is not exported. Only published items without a password are exported; publish it or remove the reference."
 msgstr ""
 
-#: src/classes/source/class-designexporter.php:102
+#: src/classes/source/class-designexporter.php:111
 msgid "templates"
 msgstr ""
 
-#: src/classes/source/class-designexporter.php:103
+#: src/classes/source/class-designexporter.php:112
 msgid "template parts"
 msgstr ""
 
-#: src/classes/source/class-designexporter.php:104
+#: src/classes/source/class-designexporter.php:113
 msgid "global styles"
 msgstr ""
 
 #. translators: 1: kind of design record, 2: comma-separated theme names.
-#: src/classes/source/class-designexporter.php:117
+#: src/classes/source/class-designexporter.php:126
 #, php-format
 msgid "Customized %1$s of inactive themes (%2$s) are not exported. Activate that theme to export them."
 msgstr ""
 
-#: src/classes/source/class-designexporter.php:176
+#: src/classes/source/class-designexporter.php:185
 msgid "The slug must use only lowercase letters, numbers, hyphens, and underscores to be a file name. Rename the template in the Site Editor."
 msgstr ""
 
 #. translators: %s: slug WordPress chose.
 #: src/classes/source/class-designimporter.php:143
+#: src/classes/source/class-fontimporter.php:128
 #, php-format
 msgid "WordPress cannot use this slug; it would become \"%s\". Rename the item."
 msgstr ""
 
 #: src/classes/source/class-designimporter.php:162
 msgid "WordPress could not create its record of global styles."
+msgstr ""
+
+#: src/classes/source/class-designrecords.php:28
+msgid "customized templates"
+msgstr ""
+
+#: src/classes/source/class-designrecords.php:29
+msgid "customized template parts"
+msgstr ""
+
+#: src/classes/source/class-designrecords.php:30
+msgid "customized global styles"
+msgstr ""
+
+#: src/classes/source/class-designrecords.php:31
+msgid "navigation menus"
+msgstr ""
+
+#: src/classes/source/class-designrecords.php:32
+msgid "patterns"
+msgstr ""
+
+#: src/classes/source/class-designrecords.php:33
+msgid "Font Library fonts"
 msgstr ""
 
 #. translators: %s: slug WordPress chose.
@@ -207,6 +232,18 @@ msgstr ""
 
 #: src/classes/source/class-documentimporter.php:99
 msgid "The date is in the future, so WordPress would schedule the item instead of publishing it."
+msgstr ""
+
+#. translators: %s: font file path.
+#: src/classes/source/class-exportedfonts.php:105
+#, php-format
+msgid "The font file \"%s\" is not a font type the Font Library supports (woff2, woff, ttf, or otf)."
+msgstr ""
+
+#. translators: %s: font file path.
+#: src/classes/source/class-exportedfonts.php:116
+#, php-format
+msgid "It references the font file \"%s\", which does not exist."
 msgstr ""
 
 #. translators: %d: attachment ID.
@@ -225,6 +262,40 @@ msgstr ""
 #: src/classes/source/class-exportedmedia.php:182
 #, php-format
 msgid "It references the resized image \"%s\", which import would not recreate. Insert the image again at a current size."
+msgstr ""
+
+#: src/classes/source/class-fontexporter.php:64
+msgid "A font face has no readable settings. Remove the font in the Font Library and install it again."
+msgstr ""
+
+#: src/classes/source/class-fontimporter.php:30
+msgid "The Font Library only supports woff2, woff, ttf, and otf font files."
+msgstr ""
+
+#: src/classes/source/class-fontimporter.php:49
+msgid "A font file already exists at this path. Reset the site, including its uploads folder, and import again."
+msgstr ""
+
+#. translators: 1: font face setting, 2: font family slug.
+#: src/classes/source/class-fontsdocument.php:134
+#, php-format
+msgid "The \"%1$s\" of a face of the font \"%2$s\" has an unsupported value."
+msgstr ""
+
+#. translators: 1: font face setting, 2: font family slug.
+#: src/classes/source/class-fontsdocument.php:148
+#, php-format
+msgid "A face of the font \"%2$s\" has no \"%1$s\"."
+msgstr ""
+
+#: src/classes/source/class-fontsdocument.php:184
+msgid "A font \"src\" must be an http(s) URL or a file under public/design/fonts/."
+msgstr ""
+
+#. translators: %s: font path.
+#: src/classes/source/class-fontsdocument.php:194
+#, php-format
+msgid "The font path \"%s\" is not a safe, portable path."
 msgstr ""
 
 #: src/classes/source/class-globalstylesdocument.php:44
@@ -408,30 +479,24 @@ msgstr ""
 msgid "The ZIP entry does not match its declared size."
 msgstr ""
 
-#: src/classes/source/class-sourceexporter.php:30
-msgid ""
-"This site uses features that source cannot preserve yet, so exporting would lose them. Remove them and export again:\n"
-"- "
-msgstr ""
-
-#: src/classes/source/class-sourceexporter.php:41
+#: src/classes/source/class-sourceexporter.php:33
 msgid "The destination must be a new path inside an existing directory."
 msgstr ""
 
 #. translators: 1: theme slug, 2: theme version.
-#: src/classes/source/class-sourceexporter.php:69
+#: src/classes/source/class-sourceexporter.php:61
 #, php-format
 msgid "No theme source was given, so \"%1$s\" %2$s was recorded as a WordPress.org theme. If it did not come from there, a rebuild will fail or use different code; export again with --theme-source."
 msgstr ""
 
 #. translators: %s: page title.
-#: src/classes/source/class-sourceexporter.php:198
+#: src/classes/source/class-sourceexporter.php:192
 #, php-format
 msgid "The page \"%s\" has a parent that is not published (or is password protected), so its place in the hierarchy cannot be exported. Publish the parent or remove the page."
 msgstr ""
 
 #. translators: 1: number of items, 2: post type name.
-#: src/classes/source/class-sourceexporter.php:327
+#: src/classes/source/class-sourceexporter.php:321
 #, php-format
 msgid "%1$d published \"%2$s\" item is not exported because custom post types are not supported."
 msgid_plural "%1$d published \"%2$s\" items are not exported because custom post types are not supported."
@@ -439,7 +504,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of plugins.
-#: src/classes/source/class-sourceexporter.php:340
+#: src/classes/source/class-sourceexporter.php:334
 #, php-format
 msgid "%d other plugin is active. Plugins are not part of source, so content that depends on it may not rebuild the same way."
 msgid_plural "%d other plugins are active. Plugins are not part of source, so content that depends on them may not rebuild the same way."
@@ -567,33 +632,33 @@ msgstr ""
 msgid "A path segment is longer than %d bytes."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:39
+#: src/classes/source/class-sourcereader.php:40
 msgid "This is not a Staticberg source: .staticberg/site.json is missing."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:44
+#: src/classes/source/class-sourcereader.php:45
 msgid "This file is not part of the source format supported by this version of Staticberg."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:102
+#: src/classes/source/class-sourcereader.php:104
 msgid "This file describes a template that has no markup file."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:108
+#: src/classes/source/class-sourcereader.php:110
 msgid "The file name must use only lowercase letters, numbers, hyphens, and underscores."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:156
+#: src/classes/source/class-sourcereader.php:178
 msgid "The local theme directory declared in .staticberg/site.json does not exist."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/class-sourcereader.php:189
+#: src/classes/source/class-sourcereader.php:211
 #, php-format
 msgid "The metadata refers to \"%s\", which does not exist."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:214
+#: src/classes/source/class-sourcereader.php:236
 msgid "Only content/posts/<slug>.html and content/pages/<path>.html files are supported."
 msgstr ""
 
@@ -640,20 +705,26 @@ msgid "The reference \"%s\" does not name anything in this source."
 msgstr ""
 
 #. translators: 1: field name, 2: media path.
-#: src/classes/source/class-sourcevalidator.php:153
+#: src/classes/source/class-sourcevalidator.php:161
 #, php-format
 msgid "The \"%1$s\" is the media file \"%2$s\", which does not exist."
 msgstr ""
 
+#. translators: %s: font path.
+#: src/classes/source/class-sourcevalidator.php:177
+#, php-format
+msgid "The font file \"%s\" does not exist."
+msgstr ""
+
 #. translators: %s: media path.
-#: src/classes/source/class-sourcevalidator.php:169
-#: src/classes/source/class-sourcevalidator.php:175
+#: src/classes/source/class-sourcevalidator.php:193
+#: src/classes/source/class-sourcevalidator.php:199
 #, php-format
 msgid "The media file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: page path.
-#: src/classes/source/class-sourcevalidator.php:195
+#: src/classes/source/class-sourcevalidator.php:219
 #, php-format
 msgid "The homepage setting refers to the page \"%s\", which does not exist in content/pages/."
 msgstr ""
@@ -786,36 +857,6 @@ msgstr ""
 #: src/classes/source/class-unsupportedblocks.php:51
 #, php-format
 msgid "The %1$s block uses \"%2$s\" to point at an item that is not a page, post, category, or tag, which source cannot represent yet."
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:30
-msgid "customized templates"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:31
-msgid "customized template parts"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:32
-msgid "customized global styles"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:33
-msgid "navigation menus"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:34
-msgid "patterns"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:35
-msgid "Font Library fonts"
-msgstr ""
-
-#. translators: 1: kind of entity such as "patterns", 2: comma-separated names.
-#: src/classes/source/class-unsupportedsiteentities.php:73
-#, php-format
-msgid "The site has %1$s (%2$s)."
 msgstr ""
 
 #: build/admin/index.js:1

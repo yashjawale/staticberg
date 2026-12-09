@@ -19,10 +19,12 @@ final class DesignExporter {
 	 *
 	 * @param ContentExporter $content Converter for every block markup string.
 	 * @param ExportedMedia   $media   Collector of the uploaded files that design uses.
+	 * @param ExportedFonts   $fonts   Collector of the font files that design uses.
 	 */
 	public function __construct(
 		private readonly ContentExporter $content,
-		private readonly ExportedMedia $media
+		private readonly ExportedMedia $media,
+		private readonly ExportedFonts $fonts
 	) {}
 
 	/**
@@ -55,7 +57,7 @@ final class DesignExporter {
 	 * Navigation menus come last because an automatic menu is exported only when other markup uses it.
 	 *
 	 * @param SourceWriter $writer Snapshot writer.
-	 * @return array{templates: int, parts: int, patterns: int, menus: int} Counts of exported records.
+	 * @return array{templates: int, parts: int, patterns: int, menus: int, fonts: int} Counts of exported records.
 	 * @throws SourceException When a record cannot be represented, a reference is broken, or two entities collide.
 	 */
 	public function write( SourceWriter $writer ): array {
@@ -65,6 +67,12 @@ final class DesignExporter {
 		if ( null !== $styles ) {
 			$writer->write( GlobalStylesDocument::PATH, $styles );
 		}
+		$fonts = ( new FontExporter( $this->fonts ) )->families();
+		if ( array() !== $fonts ) {
+			$writer->write( FontsDocument::PATH, FontsDocument::serialize( $fonts ) );
+		}
+		// After the styles and the families, which are all that refer to font files.
+		$this->fonts->write( $writer );
 		$categories = $this->pattern_categories();
 		$patterns   = $this->patterns();
 		$menus      = $this->menus();
@@ -87,6 +95,7 @@ final class DesignExporter {
 			'parts'     => count( $parts ),
 			'patterns'  => count( $patterns ),
 			'menus'     => count( $menus ),
+			'fonts'     => count( $fonts ),
 		);
 	}
 
@@ -106,7 +115,7 @@ final class DesignExporter {
 			$themes = array();
 			foreach ( self::published( $post_type ) as $post ) {
 				foreach ( (array) wp_get_object_terms( $post->ID, 'wp_theme', array( 'fields' => 'names' ) ) as $theme ) {
-					if ( $theme !== $active && ! ( 'wp_global_styles' === $post_type && UnsupportedSiteEntities::is_automatic( $post ) ) ) {
+					if ( $theme !== $active && ! ( 'wp_global_styles' === $post_type && DesignRecords::is_automatic( $post ) ) ) {
 						$themes[ $theme ] = true;
 					}
 				}
@@ -208,6 +217,8 @@ final class DesignExporter {
 
 		$uploads_url = wp_get_upload_dir()['baseurl'];
 		$file        = GlobalStylesDocument::PATH;
+		// Fonts first: they sit inside the uploads directory, so media conversion would take them for attachments. A font URL is a quoted JSON string, which makes text conversion safe.
+		$styles = GlobalStylesDocument::parse( $this->fonts->to_portable( SourceJson::encode_native( $styles ), $file ) );
 		foreach ( GlobalStylesMedia::find_ids( $styles, $uploads_url ) as $attachment_id ) {
 			$this->media->register_id( $attachment_id, $file );
 		}
@@ -282,7 +293,7 @@ final class DesignExporter {
 	private function menus(): array {
 		$menus = array();
 		foreach ( self::published( 'wp_navigation' ) as $post ) {
-			if ( UnsupportedSiteEntities::is_automatic( $post ) && ! $this->content->is_used( 'navigation', $post->ID ) ) {
+			if ( DesignRecords::is_automatic( $post ) && ! $this->content->is_used( 'navigation', $post->ID ) ) {
 				continue;
 			}
 			$slug    = rawurldecode( $post->post_name );

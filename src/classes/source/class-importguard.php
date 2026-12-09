@@ -41,7 +41,7 @@ final class ImportGuard {
 		$blocking   = array();
 		foreach ( $this->existing_posts() as $post ) {
 			// Merely viewing a new site creates some records, which must not make it count as having content.
-			if ( UnsupportedSiteEntities::is_automatic( $post ) ) {
+			if ( DesignRecords::is_automatic( $post ) ) {
 				$automatic[] = $post;
 				continue;
 			}
@@ -96,7 +96,7 @@ final class ImportGuard {
 	private function existing_posts(): array {
 		return get_posts(
 			array(
-				'post_type'   => array_unique( array_merge( array_values( get_post_types( array( 'public' => true ) ) ), array_keys( UnsupportedSiteEntities::post_types() ) ) ),
+				'post_type'   => array_unique( array_merge( array_values( get_post_types( array( 'public' => true ) ) ), array_keys( DesignRecords::post_types() ) ) ),
 				'post_status' => array_values( array_diff( get_post_stati(), array( 'auto-draft' ) ) ),
 				'numberposts' => -1,
 			)

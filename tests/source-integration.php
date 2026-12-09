@@ -167,6 +167,97 @@ function staticberg_source_test_template( string $post_type, string $slug, strin
 }
 
 /**
+ * Installs two Font Library fonts the way WordPress's REST endpoints store them, and returns the entry that activates one.
+ *
+ * Inter has a local file per face and one face with an external fallback; Lora is installed but not active.
+ *
+ * @return array<string, mixed> The `custom` font family entry that global styles use to activate Inter.
+ */
+function staticberg_source_test_seed_fonts(): array {
+	$directory = wp_font_dir();
+	$install   = static function ( int $family_id, array $settings, array $files ) use ( $directory ): void {
+		foreach ( $files as $name => $bytes ) {
+			SourceFilesystem::write_file( $directory['path'] . '/' . $name, $bytes );
+		}
+		$title   = WP_Font_Utils::get_font_face_slug( $settings );
+		$face_id = staticberg_source_test_insert(
+			array(
+				'post_type'    => 'wp_font_face',
+				'post_parent'  => $family_id,
+				'post_title'   => $title,
+				'post_name'    => sanitize_title( $title ),
+				'post_content' => wp_json_encode( $settings ),
+			)
+		);
+		foreach ( array_keys( $files ) as $name ) {
+			add_post_meta( $face_id, '_wp_font_face_file', $name );
+		}
+	};
+
+	$inter = staticberg_source_test_insert(
+		array(
+			'post_type'    => 'wp_font_family',
+			'post_title'   => 'Inter',
+			'post_name'    => 'inter',
+			'post_content' => wp_json_encode(
+				array(
+					'fontFamily' => 'Inter, sans-serif',
+					'preview'    => 'https://s.w.org/images/fonts/inter.svg',
+				)
+			),
+		)
+	);
+	$faces = array(
+		array(
+			'fontFamily' => 'Inter',
+			'fontStyle'  => 'normal',
+			'fontWeight' => '400',
+			'src'        => $directory['url'] . '/inter-400.woff2',
+		),
+		array(
+			'fontFamily'   => 'Inter',
+			'fontStyle'    => 'normal',
+			'fontWeight'   => '700',
+			'fontDisplay'  => 'swap',
+			'unicodeRange' => 'U+0000-00FF',
+			'src'          => array( $directory['url'] . '/inter-700.woff2', 'https://fonts.example/inter-700.woff' ),
+		),
+	);
+	$install( $inter, $faces[0], array( 'inter-400.woff2' => "wOF2 regular\0" ) );
+	$install( $inter, $faces[1], array( 'inter-700.woff2' => "wOF2 bold\0" ) );
+
+	$lora = staticberg_source_test_insert(
+		array(
+			'post_type'    => 'wp_font_family',
+			'post_title'   => 'Lora "serif"',
+			'post_name'    => 'lora',
+			'post_content' => wp_json_encode( array( 'fontFamily' => 'Lora, serif' ) ),
+		)
+	);
+	$install(
+		$lora,
+		array(
+			'fontFamily' => 'Lora',
+			'fontStyle'  => 'italic',
+			'fontWeight' => '400',
+			'src'        => $directory['url'] . '/lora-italic.ttf',
+		),
+		array( 'lora-italic.ttf' => "ttf italic\0" )
+	);
+
+	// Activating a font copies its faces into global styles, as the editor does.
+	return array(
+		'name'       => 'Inter',
+		'slug'       => 'inter',
+		'fontFamily' => 'Inter, sans-serif',
+		'fontFace'   => array(
+			array_merge( $faces[0], array( 'src' => array( $faces[0]['src'] ) ) ),
+			$faces[1],
+		),
+	);
+}
+
+/**
  * Seeds the design of site A: logo, site icon, patterns, a menu, templates, parts, and global styles, all using database IDs.
  *
  * @param int $attachment_id Attachment ID of the shared test image, used as the logo and inside patterns and styles.
@@ -293,7 +384,8 @@ function staticberg_source_test_seed_design( int $attachment_id, int $docs_page,
 		'version'                     => 3,
 		'isGlobalStylesUserThemeJSON' => true,
 		'settings'                    => array(
-			'color' => array(
+			'typography' => array( 'fontFamilies' => array( 'custom' => array( staticberg_source_test_seed_fonts() ) ) ),
+			'color'      => array(
 				'palette' => array(
 					'custom' => array(
 						array(
@@ -307,6 +399,7 @@ function staticberg_source_test_seed_design( int $attachment_id, int $docs_page,
 		),
 		'styles'                      => array(
 			'color'      => array( 'background' => 'var:preset|color|brand' ),
+			'typography' => array( 'fontFamily' => 'var:preset|font-family|inter' ),
 			'background' => array(
 				'backgroundImage' => array(
 					'url'    => $image_url,
@@ -374,7 +467,7 @@ function staticberg_source_test_seed_private(): void {
  * @param string                $export Exported source directory.
  */
 function staticberg_source_test_assert_design_exported( array $files, string $export ): void {
-	foreach ( array( '.staticberg/templates.json', '.staticberg/templates/single.html', '.staticberg/templates/landing.html', '.staticberg/parts/header.html', '.staticberg/parts/sidebar.html', '.staticberg/patterns.json', '.staticberg/navigation.json', '.staticberg/theme.json' ) as $path ) {
+	foreach ( array( '.staticberg/templates.json', '.staticberg/templates/single.html', '.staticberg/templates/landing.html', '.staticberg/parts/header.html', '.staticberg/parts/sidebar.html', '.staticberg/patterns.json', '.staticberg/navigation.json', '.staticberg/theme.json', '.staticberg/fonts.json', 'public/design/fonts/inter-400.woff2', 'public/design/fonts/inter-700.woff2', 'public/design/fonts/lora-italic.ttf' ) as $path ) {
 		staticberg_source_test_assert( isset( $files[ $path ] ), 'The export is missing ' . $path . '.' );
 	}
 	$read = static fn( string $path ): string => SourceFilesystem::read_file( $export . '/' . $path );
@@ -387,6 +480,10 @@ function staticberg_source_test_assert_design_exported( array $files, string $ex
 	}
 	$styles = $read( '.staticberg/theme.json' );
 	staticberg_source_test_assert( str_contains( $styles, '"id": "public/media/' ) && ! str_contains( $styles, 'isGlobalStylesUserThemeJSON' ), 'Global styles were not exported in portable native form.' );
+	// Fonts are files in the fonts directory, not attachments: both the installed families and the activation in global styles point at them.
+	$fonts = $read( '.staticberg/fonts.json' );
+	staticberg_source_test_assert( str_contains( $fonts, '"src": "public/design/fonts/inter-400.woff2"' ) && str_contains( $fonts, '"public/design/fonts/inter-700.woff2",' ) && str_contains( $fonts, '"https://fonts.example/inter-700.woff"' ), 'Font sources were not made portable, or an external one was changed.' );
+	staticberg_source_test_assert( str_contains( $fonts, '"name": "Lora \\"serif\\""' ) && str_contains( $styles, '"public/design/fonts/inter-400.woff2"' ), 'An installed font that is not active, or the activation of one, was not exported.' );
 	staticberg_source_test_assert( str_contains( $read( '.staticberg/site.json' ), '"logo": "public/media/' ) && str_contains( $read( '.staticberg/site.json' ), '"icon": "public/media/' ), 'The logo and site icon were not exported.' );
 	staticberg_source_test_assert( 'landing' === Staticberg\Source\ContentDocument::parse( 'page', 'home', $read( 'content/pages/home.html' ) )->template, 'The custom page template was not exported.' );
 
@@ -424,6 +521,27 @@ function staticberg_source_test_assert_design_imported(): void {
 	$logo = (int) get_option( 'site_logo' );
 	staticberg_source_test_assert( str_ends_with( (string) get_post_meta( $logo, '_wp_attached_file', true ), 'source-test.png' ), 'The site logo was not imported.' );
 	staticberg_source_test_assert( 'site-icon' === get_post_meta( (int) get_option( 'site_icon' ), '_wp_attachment_context', true ) && str_contains( get_site_icon_url( 32 ), '-32x32.png' ), 'The site icon was not imported with its sizes.' );
+
+	// Installed fonts: records WordPress lists, files in its fonts directory, and the meta that deletes the files with the face.
+	$fonts_dir = wp_get_font_dir();
+	$inter     = get_page_by_path( 'inter', OBJECT, 'wp_font_family' );
+	$lora      = get_page_by_path( 'lora', OBJECT, 'wp_font_family' );
+	staticberg_source_test_assert( $inter instanceof WP_Post && $lora instanceof WP_Post && 'Lora "serif"' === $lora->post_title, 'Font Library families were not imported.' );
+	$faces = get_posts(
+		array(
+			'post_type'   => 'wp_font_face',
+			'post_parent' => $inter->ID,
+			'numberposts' => -1,
+			'orderby'     => 'ID',
+			'order'       => 'ASC',
+		)
+	);
+	staticberg_source_test_assert( 2 === count( $faces ) && 'inter;normal;400;100%;u+0-10ffff' === strtolower( $faces[0]->post_title ), 'Font faces were not imported with the title WordPress gives them.' );
+	$bold = json_decode( $faces[1]->post_content, true );
+	staticberg_source_test_assert( array( $fonts_dir['baseurl'] . '/inter-700.woff2', 'https://fonts.example/inter-700.woff' ) === $bold['src'] && array( 'inter-700.woff2' ) === get_post_meta( $faces[1]->ID, '_wp_font_face_file', false ), 'A face\'s sources or file record were not imported.' );
+	staticberg_source_test_assert( "wOF2 bold\0" === SourceFilesystem::read_file( $fonts_dir['basedir'] . '/inter-700.woff2' ) && is_file( $fonts_dir['basedir'] . '/lora-italic.ttf' ), 'Font files were not copied into the fonts directory.' );
+	$active = wp_get_global_settings( array( 'typography', 'fontFamilies', 'custom' ) );
+	staticberg_source_test_assert( 'inter' === ( $active[0]['slug'] ?? '' ) && array( $fonts_dir['baseurl'] . '/inter-400.woff2' ) === $active[0]['fontFace'][0]['src'], 'The activated font does not point at this site\'s fonts directory.' );
 
 	// The stored record, because WordPress's sanitized view of it drops properties it does not know.
 	$styles = json_decode( WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme() )['post_content'], true );
@@ -473,6 +591,9 @@ try {
 
 	// Site A: export, check what was left out, and build.
 	$build_a = staticberg_source_test_build( $staticberg_tmp . '/build-a' );
+	// The active Font Library font is part of the built site: its files are collected and the page declares them.
+	staticberg_source_test_assert( 2 === count( preg_grep( '#/fonts/inter-(?:400|700)\.woff2$#', array_keys( $build_a ) ) ), 'The built site does not contain the active font files: ' . implode( ', ', array_keys( $build_a ) ) );
+	staticberg_source_test_assert( str_contains( $build_a['index.html'] ?? '', 'font-family:Inter' ) || str_contains( $build_a['index.html'] ?? '', 'font-family: Inter' ), 'The built page does not declare the active font.' );
 	// Rendering the theme header created WordPress's automatic navigation menu, which must not block export.
 	staticberg_source_test_assert( array() !== get_posts( array( 'post_type' => 'wp_navigation' ) ), 'Building did not create the automatic navigation menu.' );
 	staticberg_source_test_seed_private();
@@ -582,24 +703,33 @@ try {
 	$result = staticberg_source_test_import_code( $collision );
 	staticberg_source_test_assert( '' !== $result && str_contains( $result, 'ame.html' ), 'A path collision did not name the file: ' . $result );
 
-	// Features the source cannot preserve yet make export fail instead of silently dropping them.
+	// A font whose file is gone cannot be made portable, so export fails naming the fonts file and leaves nothing behind.
 	staticberg_source_test_wipe();
-	staticberg_source_test_insert(
+	$broken_family = staticberg_source_test_insert(
 		array(
 			'post_type'    => 'wp_font_family',
 			'post_title'   => 'Inter',
 			'post_name'    => 'inter',
-			'post_content' => '{"name":"Inter","slug":"inter","fontFamily":"Inter"}',
+			'post_content' => '{"fontFamily":"Inter"}',
 		)
 	);
-	try {
-		( new SourceExporter() )->export( $staticberg_tmp . '/unsupported-export' );
-		staticberg_source_test_assert( false, 'Export succeeded despite an unsupported site entity.' );
-	} catch ( SourceException $exception ) {
-		staticberg_source_test_assert( 'unsupported_feature' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
-	}
+	staticberg_source_test_insert(
+		array(
+			'post_type'    => 'wp_font_face',
+			'post_parent'  => $broken_family,
+			'post_title'   => 'inter;normal;400;100%;u+0-10ffff',
+			'post_name'    => 'inter-normal-400',
+			'post_content' => wp_json_encode(
+				array(
+					'fontFamily' => 'Inter',
+					'src'        => wp_get_font_dir()['url'] . '/gone.woff2',
+				)
+			),
+		)
+	);
+	$result = staticberg_source_test_export_code( $staticberg_tmp . '/unsupported-export' );
+	staticberg_source_test_assert( str_starts_with( $result, 'missing_reference|' ) && str_contains( $result, '.staticberg/fonts.json' ), 'A missing font file did not fail naming the fonts file: ' . $result );
 	staticberg_source_test_assert( ! file_exists( $staticberg_tmp . '/unsupported-export' ), 'A failed export left output behind.' );
-
 	staticberg_source_test_wipe();
 
 	// Design export refuses what it cannot make portable, naming the file.
@@ -666,6 +796,10 @@ try {
 		'missing_reference|.staticberg/patterns.json'   => array( '.staticberg/patterns.json' => staticberg_source_test_edit( $export_a, '.staticberg/patterns.json', 'source-test.png', 'gone.png' ) ),
 		'missing_reference|.staticberg/theme.json'      => array( '.staticberg/theme.json' => staticberg_source_test_edit( $export_a, '.staticberg/theme.json', 'source-test.png', 'gone.png' ) ),
 		'missing_reference|.staticberg/site.json'       => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '"logo": "public/media/2026/12/source-test.png"', '"logo": "public/media/2026/12/gone.png"' ) ),
+		'missing_reference|.staticberg/fonts.json'      => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', 'inter-400.woff2', 'gone.woff2' ) ),
+		'missing_reference|theme.json'                  => array( '.staticberg/theme.json' => staticberg_source_test_edit( $export_a, '.staticberg/theme.json', 'inter-400.woff2', 'gone.woff2' ) ),
+		'invalid_file|.staticberg/fonts.json'           => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', '"public/design/fonts/lora-italic.ttf"', '"public/media/lora-italic.ttf"' ) ),
+		'unsupported_file|public/design/fonts/run.exe'  => array( 'public/design/fonts/run.exe' => 'MZ' ),
 		'unsupported_file|.staticberg/templates/nested/x.html' => array( '.staticberg/templates/nested/x.html' => 'x' ),
 		'invalid_path|.staticberg/templates/Upper.html' => array( '.staticberg/templates/Upper.html' => 'x' ),
 	);
