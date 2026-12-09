@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-07T10:52:23+00:00\n"
+"POT-Creation-Date: 2026-12-07T16:38:54+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -71,37 +71,73 @@ msgstr ""
 msgid "A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again."
 msgstr ""
 
-#: src/classes/class-cli.php:58
+#: src/classes/class-cli.php:60
 msgid "Both --destination and --output are required."
 msgstr ""
 
 #. translators: 1: number of routes, 2: output directory.
-#: src/classes/class-cli.php:71
+#: src/classes/class-cli.php:73
 #, php-format
 msgid "Exported %1$d routes to %2$s."
 msgstr ""
 
-#: src/classes/class-cli.php:100
+#: src/classes/class-cli.php:120
 msgid "--output is required."
 msgstr ""
 
 #. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: output path.
-#: src/classes/class-cli.php:116
+#: src/classes/class-cli.php:143
 #, php-format
 msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files to %6$s."
 msgstr ""
 
-#: src/classes/class-cli.php:152
+#: src/classes/class-cli.php:199
+msgid "Pass either --source or --repository."
+msgstr ""
+
+#: src/classes/class-cli.php:202
+msgid "--commit, --subdirectory, and --slug apply only with --repository."
+msgstr ""
+
+#: src/classes/class-cli.php:214
+msgid "Re-run with --yes to continue."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/class-cli.php:221
+#, php-format
+msgid "Installed and activated the theme \"%s\"."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/class-cli.php:224
+#, php-format
+msgid "Replaced the theme \"%s\" with the new commit; it is active."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/class-cli.php:227
+#, php-format
+msgid "Activated the already installed theme \"%s\"."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/class-cli.php:230
+#, php-format
+msgid "The theme \"%s\" is already installed and active."
+msgstr ""
+
+#: src/classes/class-cli.php:261
 msgid "--source is required."
 msgstr ""
 
 #. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files.
-#: src/classes/class-cli.php:165
+#: src/classes/class-cli.php:274
 #, php-format
 msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files."
 msgstr ""
 
-#: src/classes/class-cli.php:197
+#: src/classes/class-cli.php:306
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
@@ -201,16 +237,46 @@ msgstr ""
 msgid "The \"postsPerPage\" must be at least 1."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:106
+#: src/classes/source/class-sitesettingsdocument.php:90
+msgid "The source must declare its theme under \"theme\"."
+msgstr ""
+
+#: src/classes/source/class-sitesettingsdocument.php:128
 msgid "The permalink \"structure\" must be empty or start with \"/\"."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:123
+#: src/classes/source/class-sitesettingsdocument.php:145
 msgid "The homepage \"show\" must be \"posts\" or \"page\"."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:130
+#: src/classes/source/class-sitesettingsdocument.php:152
 msgid "The homepage \"page\" and \"postsPage\" apply only when \"show\" is \"page\"."
+msgstr ""
+
+#: src/classes/source/class-sitetheme.php:40
+msgid "Source supports block themes without a parent theme. Activate one and export again."
+msgstr ""
+
+#: src/classes/source/class-sitetheme.php:58
+msgid "Pass --theme-source=git together with the other theme options."
+msgstr ""
+
+#. translators: 1: theme slug, 2: commit SHA.
+#: src/classes/source/class-sitetheme.php:73
+#, php-format
+msgid "The files of the theme \"%1$s\" have changed since it was recorded as GitHub commit %2$s. Pass --theme-source to say where the active theme comes from now."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/source/class-sitetheme.php:116
+#, php-format
+msgid "The active theme \"%s\" has not been checked against the declared GitHub commit, or has changed since. Run \"wp staticberg install-theme\" with the same --source, which compares them."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/source/class-sitetheme.php:128
+#, php-format
+msgid "The declared theme \"%s\" must be installed and active before import. Run \"wp staticberg install-theme\" with the same --source first."
 msgstr ""
 
 #: src/classes/source/class-sourcearchive.php:45
@@ -225,60 +291,70 @@ msgstr ""
 msgid "The ZIP file could not be finished."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:80
+#: src/classes/source/class-sourcearchive.php:81
 msgid "The file is not a readable ZIP archive."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:83
+#: src/classes/source/class-sourcearchive.php:84
 msgid "The extraction directory already exists."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:111
+#: src/classes/source/class-sourcearchive.php:115
+msgid "The source must be an existing directory or ZIP file."
+msgstr ""
+
+#: src/classes/source/class-sourcearchive.php:141
 msgid "The ZIP has no entries or too many entries."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:127
+#: src/classes/source/class-sourcearchive.php:161
 msgid "The ZIP contains the same path twice, possibly differing only in letter case."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:135
+#: src/classes/source/class-sourcearchive.php:169
 msgid "The ZIP contains a symlink or special file."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:142
+#: src/classes/source/class-sourcearchive.php:176
 msgid "The ZIP entry is larger than the extraction limits allow."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:162
+#: src/classes/source/class-sourcearchive.php:199
 msgid "The ZIP entry could not be read."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:169
+#: src/classes/source/class-sourcearchive.php:206
 msgid "The file could not be created."
 msgstr ""
 
-#: src/classes/source/class-sourcearchive.php:177
+#: src/classes/source/class-sourcearchive.php:214
 msgid "The ZIP entry does not match its declared size."
 msgstr ""
 
-#: src/classes/source/class-sourceexporter.php:29
+#: src/classes/source/class-sourceexporter.php:30
 msgid ""
 "This site uses features that source cannot preserve yet, so exporting would lose them. Remove them and export again:\n"
 "- "
 msgstr ""
 
-#: src/classes/source/class-sourceexporter.php:35
+#: src/classes/source/class-sourceexporter.php:41
 msgid "The destination must be a new path inside an existing directory."
 msgstr ""
 
+#. translators: 1: theme slug, 2: theme version.
+#: src/classes/source/class-sourceexporter.php:69
+#, php-format
+msgid "No theme source was given, so \"%1$s\" %2$s was recorded as a WordPress.org theme. If it did not come from there, a rebuild will fail or use different code; export again with --theme-source."
+msgstr ""
+
 #. translators: %s: page title.
-#: src/classes/source/class-sourceexporter.php:146
+#: src/classes/source/class-sourceexporter.php:174
 #, php-format
 msgid "The page \"%s\" has a parent that is not published (or is password protected), so its place in the hierarchy cannot be exported. Publish the parent or remove the page."
 msgstr ""
 
 #. translators: 1: number of items, 2: post type name.
-#: src/classes/source/class-sourceexporter.php:267
+#: src/classes/source/class-sourceexporter.php:295
 #, php-format
 msgid "%1$d published \"%2$s\" item is not exported because custom post types are not supported."
 msgid_plural "%1$d published \"%2$s\" items are not exported because custom post types are not supported."
@@ -286,7 +362,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of plugins.
-#: src/classes/source/class-sourceexporter.php:278
+#: src/classes/source/class-sourceexporter.php:306
 #, php-format
 msgid "%d other plugin is active. Plugins are not part of source, so content that depends on it may not rebuild the same way."
 msgid_plural "%d other plugins are active. Plugins are not part of source, so content that depends on them may not rebuild the same way."
@@ -349,24 +425,20 @@ msgstr ""
 msgid "The path could not be moved into place."
 msgstr ""
 
-#: src/classes/source/class-sourcefilesystem.php:104
+#: src/classes/source/class-sourcefilesystem.php:110
 msgid "Symlinks and special files are not allowed in source."
 msgstr ""
 
-#: src/classes/source/class-sourcefilesystem.php:122
+#: src/classes/source/class-sourcefilesystem.php:128
 msgid "The file could not be deleted."
 msgstr ""
 
-#: src/classes/source/class-sourcefilesystem.php:137
+#: src/classes/source/class-sourcefilesystem.php:143
 msgid "The path could not be deleted."
 msgstr ""
 
-#: src/classes/source/class-sourcefilesystem.php:141
+#: src/classes/source/class-sourcefilesystem.php:147
 msgid "The directory could not be deleted."
-msgstr ""
-
-#: src/classes/source/class-sourceimporter.php:35
-msgid "The source must be an existing directory or ZIP file."
 msgstr ""
 
 #: src/classes/source/class-sourcejson.php:33
@@ -417,13 +489,17 @@ msgstr ""
 msgid "This file is not part of the source format supported by this version of Staticberg."
 msgstr ""
 
+#: src/classes/source/class-sourcereader.php:79
+msgid "The local theme directory declared in .staticberg/site.json does not exist."
+msgstr ""
+
 #. translators: %s: media path.
-#: src/classes/source/class-sourcereader.php:83
+#: src/classes/source/class-sourcereader.php:112
 #, php-format
 msgid "The metadata refers to \"%s\", which does not exist."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:108
+#: src/classes/source/class-sourcereader.php:137
 msgid "Only content/posts/<slug>.html and content/pages/<path>.html files are supported."
 msgstr ""
 
@@ -500,6 +576,82 @@ msgstr ""
 #: src/classes/source/class-taxonomiesdocument.php:136
 #, php-format
 msgid "The category \"%s\" is its own ancestor."
+msgstr ""
+
+#: src/classes/source/class-themedeclaration.php:67
+msgid "The theme \"source\" must be \"wordpress.org\", \"git\", or \"local\"."
+msgstr ""
+
+#: src/classes/source/class-themedeclaration.php:74
+msgid "The theme \"slug\" must be a theme directory name made of letters, numbers, hyphens, underscores, and dots."
+msgstr ""
+
+#: src/classes/source/class-themedeclaration.php:85
+msgid "The theme \"version\" must be one exact release, not \"latest\" or a range. Copy the Version from the theme's style.css, such as \"1.5\"."
+msgstr ""
+
+#: src/classes/source/class-themedeclaration.php:91
+msgid "The theme \"repository\" must be a GitHub URL such as \"https://github.com/owner/name\"."
+msgstr ""
+
+#: src/classes/source/class-themedeclaration.php:95
+msgid "The theme \"commit\" must be a full 40-character lowercase commit SHA, not a branch or tag. Find it with \"git rev-parse <branch-or-tag>^{commit}\"."
+msgstr ""
+
+#: src/classes/source/class-themefiles.php:75
+msgid "This is not a theme: it needs a style.css with a \"Theme Name\" header."
+msgstr ""
+
+#: src/classes/source/class-themefiles.php:78
+msgid "Only block themes are supported, and this theme has no templates/index.html."
+msgstr ""
+
+#: src/classes/source/class-themefiles.php:82
+msgid "Child themes are not supported yet."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:80
+msgid "Only a GitHub theme can be replaced."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:88
+msgid "Installing a theme requires an administrator. With WP-CLI, pass --user=<administrator>."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:94
+#, php-format
+msgid "This replaces the theme \"%1$s\" with the code from %2$s and activates it. Theme code runs on this site, so confirm only if you trust it."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:96
+#, php-format
+msgid "This installs and activates the theme \"%1$s\" from %2$s. Theme code runs on this site, so confirm only if you trust it."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:153
+#, php-format
+msgid "The theme \"%s\" was not replaced: only a theme that install-theme put in place or checked, with unchanged files and no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:155
+#, php-format
+msgid "A different theme is already installed as \"%s\". Remove it yourself and try again, or pass --replace to update a GitHub theme."
+msgstr ""
+
+#. translators: 1: declared version, 2: version found.
+#: src/classes/source/class-themeinstaller.php:271
+#, php-format
+msgid "The downloaded theme is version \"%2$s\", not the declared \"%1$s\"."
+msgstr ""
+
+#. translators: %s: error message.
+#: src/classes/source/class-themeinstaller.php:298
+#, php-format
+msgid "The theme package could not be downloaded: %s"
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:347
+msgid "WordPress did not activate the theme."
 msgstr ""
 
 #. translators: 1: block name, 2: attribute name.

@@ -36,9 +36,10 @@ Common local commands:
 | `npm run check:types` | Type-check the admin UI. |
 | `npm run test:export` | Run WordPress end-to-end export checks (requires wp-env and the imported fixture; sets `/blog/%postname%/` permalinks first). |
 | `npm run test:source` | Run the source export/import round-trip checks (requires wp-env; deletes all content, so run it on a disposable site). |
+| `npm run test:theme` | Install and rebuild from each theme source using local fixture packages (requires wp-env; deletes all content). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; and the two wp-env integration tests. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run env:reset && npm run env:fixture && npm run test:export`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; and the three wp-env integration tests. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run env:reset && npm run env:fixture && npm run test:export`.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
@@ -94,16 +95,34 @@ Local stylesheets are scanned recursively for CSS `url()` and `@import` dependen
 `wp staticberg export` writes a site's public content as a portable source snapshot; `wp staticberg import` recreates it in an empty site. Source entities are identified by slugs and paths, never database IDs, so unchanged content produces no diff.
 
 ```bash
-wp staticberg export --output=./snapshot      # a new directory, or a path ending in .zip
-wp --user=<administrator> staticberg import --source=./snapshot [--yes]   # a directory or a ZIP
+wp staticberg export --output=./snapshot   # a new directory, or a path ending in .zip
+wp --user=<administrator> staticberg install-theme --source=./snapshot --yes
+wp --user=<administrator> staticberg import --source=./snapshot [--yes]  # a directory or a ZIP
 ```
 
-- **Included:** published posts and pages (frontmatter plus native block markup), categories and tags with hierarchy, the media they reference, and core settings (title, tagline, language, timezone, permalinks, front page and posts page, posts per page). Drafts, private, scheduled, and password-protected content are never exported.
+- **Included:** published posts and pages (frontmatter plus native block markup), categories and tags with hierarchy, the media they reference, core settings (title, tagline, language, timezone, permalinks, front page and posts page, posts per page), and the theme declaration. Drafts, private, scheduled, and password-protected content are never exported.
 - **Import** requires an empty site. WordPress's untouched sample content is removed only when you pass `--yes`; without it, import stops and changes nothing. Run it as an administrator (`--user=`), because other users' markup is rewritten by WordPress's KSES filters. If an import fails, reset the site and retry; there is no rollback.
 - **Export fails** instead of losing data when the site uses features this milestone cannot preserve (for example menus, templates, patterns, or custom post types) or when a reference is broken. Messages name the affected file. The menu WordPress creates by itself when a block theme first renders, a plain list of all pages, is ignored; a menu you have changed still stops the export.
-- **Git workflow:** the plugin never runs Git. To update a repository, delete its Staticberg-owned paths (`.staticberg/`, `content/`, `public/`), extract or copy the new snapshot over the checkout, and review `git diff`; only real changes appear.
+- **Git workflow:** the plugin never runs Git. To update a repository, delete its Staticberg-owned paths (`.staticberg/`, `content/`, `public/media/`, `public/design/`, and `themes/<slug>/` for a local theme), extract or copy the new snapshot over the checkout, and review `git diff`; only real changes appear.
 - **Media:** only each upload's main file is exported; WordPress regenerates image sizes on import. For a photo over 2560px or one stored sideways, the main file is WordPress's `-scaled` or `-rotated` copy; the original upload is not exported, and content references are renamed to match.
-- **Limits:** the format is version 1 (`formatVersion` in each JSON file). Comments, users, custom post types, menus, themes, and patterns are not part of it yet.
+- **Limits:** the format is version 1 (`formatVersion` in each JSON file). Comments, users, custom post types, menus, theme customizations, and patterns are not part of it yet.
+
+### Themes
+
+Source records where the active theme comes from, pinned so a rebuild uses the same code. Only block themes without a parent theme are supported.
+
+| `--theme-source` | What is recorded | Extra options |
+| --- | --- | --- |
+| `wordpress.org` | Slug and the active theme's exact version. | None. |
+| `git` | A public GitHub repository and a full commit SHA. Branches and tags are rejected. | `--theme-repository`, `--theme-commit`, and optionally `--theme-subdirectory`. |
+| `local` | The theme files, committed under `themes/<slug>/`. Hidden files and `node_modules` are left out. Check that nothing else in the theme is private. | None. |
+
+- Staticberg remembers, per theme folder, what an import, theme install, or export recorded. Without `--theme-source`, export uses the record for the active theme, so you can switch themes and back. With no record it assumes WordPress.org and warns; pass `--theme-source` if that is wrong.
+- A WordPress.org theme is declared at its currently installed version. A GitHub theme whose files have changed since it was recorded stops the export; pass `--theme-source` with the new commit, or another source.
+- To start from a GitHub theme: `wp --user=<administrator> staticberg install-theme --repository=https://github.com/owner/name --commit=<sha> --yes`, with `--subdirectory` and `--slug` if needed. Later exports declare that commit.
+- `install-theme` is the only command that adds theme code to a site, and needs `--yes`. A matching installed theme is only activated, and a different one is refused.
+- To move a GitHub theme to another commit, add `--replace` (with `--yes`). It replaces only a theme that `install-theme` put in place or checked and that has not changed since; edited files, a Git checkout, hidden files, `node_modules`, or a symlinked folder stop it. If the new commit cannot run, the old one stays. Site Editor changes live in the database, so they are kept and may hide changes the new commit makes to the same templates.
+- A source must declare a theme, and `import` refuses to run unless that theme is already active. A GitHub theme must also have been checked by `install-theme` and be unchanged since; run it with the same `--source` even if you put the theme there yourself.
 
 See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).
 

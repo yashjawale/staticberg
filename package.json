@@ -30,6 +30,7 @@
 		"env:reset": "wp-env reset all && wp-env run cli rm -rf wp-content/uploads && wp-env run cli wp plugin activate staticberg && wp-env run cli wp theme activate twentytwentyfive",
 		"env:fixture": "wp-env run cli wp theme activate twentytwentyfive && wp-env run cli wp --user=admin staticberg import --source=/var/www/html/wp-content/plugins/staticberg/fixtures/source --yes",
 		"test:source": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/source-integration.php",
+		"test:theme": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/theme-integration.php",
 		"test:export": "wp-env run cli wp rewrite structure '/blog/%postname%/' && wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/export-integration.php",
 		"env:stop": "wp-env stop",
 		"env:logs": "wp-env logs"

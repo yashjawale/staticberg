@@ -37,7 +37,7 @@ final class SiteSettingsDocument {
 	 */
 	public static function parse( string $json ): array {
 		$data = SourceJson::decode( $json, self::PATH );
-		SourceFields::assert_keys( $data, array( 'site' ), self::PATH );
+		SourceFields::assert_keys( $data, array( 'site', 'theme' ), self::PATH );
 		$site = SourceFields::mapping( $data, 'site', self::PATH );
 		SourceFields::assert_keys( $site, array( 'title', 'tagline', 'language', 'timezone', 'postsPerPage', 'permalinks', 'homepage' ), self::PATH );
 
@@ -78,13 +78,35 @@ final class SiteSettingsDocument {
 	}
 
 	/**
+	 * Parses the file's theme declaration.
+	 *
+	 * @param string $json File contents.
+	 * @return ThemeDeclaration Declared theme.
+	 * @throws SourceException With code `theme_required` when no theme is declared, or `invalid_file` when the file or the declaration is invalid.
+	 */
+	public static function parse_theme( string $json ): ThemeDeclaration {
+		$data = SourceJson::decode( $json, self::PATH );
+		if ( ! array_key_exists( 'theme', $data ) ) {
+			throw SourceException::create( 'theme_required', __( 'The source must declare its theme under "theme".', 'staticberg' ), self::PATH );
+		}
+
+		return ThemeDeclaration::from_array( SourceFields::mapping( $data, 'theme', self::PATH ) );
+	}
+
+	/**
 	 * Serializes settings as the file's contents.
 	 *
 	 * @param array<string, mixed> $settings Normalized settings, with keys already in their output order.
+	 * @param ThemeDeclaration     $theme    Theme declaration.
 	 * @return string File contents.
 	 */
-	public static function serialize( array $settings ): string {
-		return SourceJson::encode( array( 'site' => $settings ) );
+	public static function serialize( array $settings, ThemeDeclaration $theme ): string {
+		return SourceJson::encode(
+			array(
+				'site'  => $settings,
+				'theme' => $theme->to_array(),
+			)
+		);
 	}
 
 	/**

@@ -70,11 +70,12 @@ final class SourceArchive {
 	 * Extraction is done by hand rather than with `ZipArchive::extractTo()` so entry names, symlinks, and the
 	 * real number of bytes written are all checked. A failed extraction removes the directory it created.
 	 *
-	 * @param string $archive_path Existing ZIP.
-	 * @param string $directory    New directory; it must not exist.
+	 * @param string        $archive_path Existing ZIP.
+	 * @param string        $directory    New directory; it must not exist.
+	 * @param \Closure|null $target       Receives an entry name and returns the path to extract it to, or null to skip it unchecked.
 	 * @throws SourceException With code `invalid_archive` for unsafe or oversized archives, or `io_error` for filesystem failures.
 	 */
-	public static function extract( string $archive_path, string $directory ): void {
+	public static function extract( string $archive_path, string $directory, ?\Closure $target = null ): void {
 		$archive = new \ZipArchive();
 		if ( true !== $archive->open( $archive_path, \ZipArchive::RDONLY ) ) {
 			throw SourceException::create( 'invalid_archive', __( 'The file is not a readable ZIP archive.', 'staticberg' ), $archive_path );
@@ -86,8 +87,8 @@ final class SourceArchive {
 		SourceFilesystem::make_directory( $directory );
 		$complete = false;
 		try {
-			foreach ( self::inspect( $archive ) as $name => $size ) {
-				self::extract_entry( $archive, $name, $size, $directory . '/' . $name );
+			foreach ( self::inspect( $archive, $target ) as $path => $entry ) {
+				self::extract_entry( $archive, $entry['name'], $entry['size'], $directory . '/' . $path );
 			}
 			$complete = true;
 		} finally {
@@ -99,13 +100,42 @@ final class SourceArchive {
 	}
 
 	/**
+	 * Runs a callback on a source given as a directory or as a ZIP, which is unpacked only for the duration.
+	 *
+	 * @param string   $source_path Source directory or ZIP file.
+	 * @param \Closure $use_source  Receives the directory holding the source and returns the result.
+	 * @return mixed Whatever the callback returns.
+	 * @throws SourceException With code `io_error` when the path does not exist, or `invalid_archive` for an unsafe ZIP.
+	 */
+	public static function with_directory( string $source_path, \Closure $use_source ): mixed {
+		if ( is_dir( $source_path ) ) {
+			return $use_source( $source_path );
+		}
+		if ( ! is_file( $source_path ) ) {
+			throw SourceException::create( 'io_error', __( 'The source must be an existing directory or ZIP file.', 'staticberg' ), $source_path );
+		}
+
+		// WordPress's temporary directory honors host configuration; unit tests run without WordPress.
+		$temporary = function_exists( 'get_temp_dir' ) ? get_temp_dir() : sys_get_temp_dir();
+		$extracted = rtrim( $temporary, '/\\' ) . '/staticberg-source-' . bin2hex( random_bytes( 8 ) );
+		try {
+			self::extract( $source_path, $extracted );
+
+			return $use_source( $extracted );
+		} finally {
+			SourceFilesystem::remove_tree( $extracted );
+		}
+	}
+
+	/**
 	 * Validates every entry before anything is written.
 	 *
-	 * @param \ZipArchive $archive Open archive.
-	 * @return array<string, int> Declared size by file entry name; directory entries are implied by file paths.
+	 * @param \ZipArchive   $archive Open archive.
+	 * @param \Closure|null $target  Maps entry names to extraction paths; see {@see self::extract()}.
+	 * @return array<string, array{name: string, size: int}> Entry name and declared size by extraction path; directory entries are implied by file paths.
 	 * @throws SourceException With code `invalid_archive` when an entry is unsafe, duplicated, or too large.
 	 */
-	private static function inspect( \ZipArchive $archive ): array {
+	private static function inspect( \ZipArchive $archive, ?\Closure $target ): array {
 		$count = $archive->count();
 		if ( $count < 1 || $count > self::MAX_ENTRIES ) {
 			throw SourceException::create( 'invalid_archive', __( 'The ZIP has no entries or too many entries.', 'staticberg' ) );
@@ -119,10 +149,14 @@ final class SourceArchive {
 			if ( str_ends_with( $name, '/' ) ) {
 				continue;
 			}
+			$path = null === $target ? $name : $target( $name );
+			if ( null === $path ) {
+				continue;
+			}
 			// A path that is safe on every OS also cannot traverse out of the extraction directory.
-			SourcePath::assert_safe( $name );
+			SourcePath::assert_safe( $path );
 
-			$folded = mb_strtolower( $name );
+			$folded = mb_strtolower( $path );
 			if ( isset( $seen[ $folded ] ) ) {
 				throw SourceException::create( 'invalid_archive', __( 'The ZIP contains the same path twice, possibly differing only in letter case.', 'staticberg' ), $name );
 			}
@@ -141,7 +175,10 @@ final class SourceArchive {
 			if ( $size < 0 || $size > self::MAX_ENTRY_BYTES || $total > self::MAX_TOTAL_BYTES ) {
 				throw SourceException::create( 'invalid_archive', __( 'The ZIP entry is larger than the extraction limits allow.', 'staticberg' ), $name );
 			}
-			$files[ $name ] = $size;
+			$files[ $path ] = array(
+				'name' => $name,
+				'size' => $size,
+			);
 		}
 
 		return $files;

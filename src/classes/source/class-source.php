@@ -19,12 +19,16 @@ final readonly class Source {
 	 * @param array<int, array<string, string>>                                                     $tags       Tag terms.
 	 * @param array<string, array{file: string, alt: string, caption: string, description: string}> $media Uploaded files by portable media path (`public/media/...`), with the absolute path of each file.
 	 * @param ContentDocument[]                                                                     $documents  Posts and pages.
+	 * @param ThemeDeclaration                                                                      $theme      Declared theme.
+	 * @param array<string, string>                                                                 $theme_files Local theme files by theme-relative path; empty for other theme sources.
 	 */
 	public function __construct(
 		public array $settings,
 		public array $categories,
 		public array $tags,
 		public array $media,
-		public array $documents
+		public array $documents,
+		public ThemeDeclaration $theme,
+		public array $theme_files = array()
 	) {}
 }

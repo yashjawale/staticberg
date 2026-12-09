@@ -15,5 +15,10 @@
             "page": "home",
             "postsPage": "blog"
         }
+    },
+    "theme": {
+        "source": "wordpress.org",
+        "slug": "twentytwentyfive",
+        "version": "1.5"
     }
 }

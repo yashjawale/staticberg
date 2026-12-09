@@ -8,7 +8,7 @@
 namespace Staticberg\Source;
 
 /**
- * Writes published posts and pages, taxonomies, referenced media, and core settings to a new directory or ZIP.
+ * Writes published posts and pages, taxonomies, referenced media, core settings, and the theme declaration to a new directory or ZIP.
  *
  * The snapshot is built in a private staging directory next to the destination and moved into place
  * only when complete, so a failed export never leaves a partial result.
@@ -17,11 +17,12 @@ final class SourceExporter {
 	/**
 	 * Exports the site.
 	 *
-	 * @param string $destination New directory path, or a new path ending in `.zip` for an archive.
+	 * @param string                     $destination   New directory path, or a new path ending in `.zip` for an archive.
+	 * @param array<string, string>|null $theme_request Theme source the user supplies, see {@see SiteTheme::declare()}; null uses the active theme's record, or assumes WordPress.org.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, warnings: string[]} Counts and non-fatal warnings.
 	 * @throws SourceException When the site has content source cannot preserve, a reference is broken, two entities collide, or writing fails.
 	 */
-	public function export( string $destination ): array {
+	public function export( string $destination, ?array $theme_request = null ): array {
 		$unsupported = ( new UnsupportedSiteEntities() )->find();
 		if ( array() !== $unsupported ) {
 			throw SourceException::create(
@@ -29,6 +30,11 @@ final class SourceExporter {
 				__( "This site uses features that source cannot preserve yet, so exporting would lose them. Remove them and export again:\n- ", 'staticberg' ) . implode( "\n- ", $unsupported )
 			);
 		}
+
+		$theme = new SiteTheme();
+		// An assumed source is reported and not remembered, so it keeps following the active theme.
+		$assumed     = null === $theme_request && ! $theme->has_saved();
+		$declaration = $theme->declare( $theme_request );
 
 		$parent = realpath( dirname( $destination ) );
 		if ( false === $parent || ! is_dir( $parent ) || file_exists( $destination ) || is_link( $destination ) ) {
@@ -39,7 +45,7 @@ final class SourceExporter {
 
 		try {
 			SourceFilesystem::make_directory( $staging );
-			$summary = $this->write_snapshot( new SourceWriter( $staging ) );
+			$summary = $this->write_snapshot( new SourceWriter( $staging ), $declaration );
 
 			if ( str_ends_with( strtolower( $destination ), '.zip' ) ) {
 				SourceArchive::create( $staging, $staging . '.zip' );
@@ -47,10 +53,23 @@ final class SourceExporter {
 			} else {
 				SourceFilesystem::rename( $staging, $destination );
 			}
+			// Saved only once the snapshot exists, so a failed export never changes what the next one declares.
+			if ( ! $assumed ) {
+				$theme->save( $declaration );
+			}
 		} finally {
 			// After a successful directory export the staging path no longer exists, so this only cleans up failures and ZIP staging.
 			SourceFilesystem::remove_tree( $staging );
 			SourceFilesystem::remove_tree( $staging . '.zip' );
+		}
+
+		if ( $assumed ) {
+			$summary['warnings'][] = sprintf(
+				/* translators: 1: theme slug, 2: theme version. */
+				__( 'No theme source was given, so "%1$s" %2$s was recorded as a WordPress.org theme. If it did not come from there, a rebuild will fail or use different code; export again with --theme-source.', 'staticberg' ),
+				$declaration->slug,
+				$declaration->version
+			);
 		}
 
 		return $summary;
@@ -59,10 +78,11 @@ final class SourceExporter {
 	/**
 	 * Builds every file of the snapshot.
 	 *
-	 * @param SourceWriter $writer Writer for the staging directory.
+	 * @param SourceWriter     $writer Writer for the staging directory.
+	 * @param ThemeDeclaration $theme  Theme declaration to record.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, warnings: string[]} Counts and warnings.
 	 */
-	private function write_snapshot( SourceWriter $writer ): array {
+	private function write_snapshot( SourceWriter $writer, ThemeDeclaration $theme ): array {
 		$uploads = wp_get_upload_dir();
 		$media   = new ExportedMedia( $uploads['basedir'], $uploads['baseurl'] );
 		$pages   = $this->published( 'page' );
@@ -84,7 +104,15 @@ final class SourceExporter {
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
 		}
-		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( ( new SiteSettings() )->read( $page_paths ) ) );
+		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( ( new SiteSettings() )->read( $page_paths ), $theme ) );
+		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
+		if ( ThemeDeclaration::LOCAL === $theme->source ) {
+			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );
+			ThemeFiles::assert_block_theme( $files, 'themes/' . $theme->slug );
+			foreach ( $files as $relative => $absolute ) {
+				$writer->copy( 'themes/' . $theme->slug . '/' . $relative, $absolute );
+			}
+		}
 
 		return array(
 			'posts'      => count( $posts ),
