@@ -36,6 +36,8 @@ final class SourceValidator {
 			}
 		}
 
+		$known = $this->known_entities( $source, $page_paths );
+
 		foreach ( $source->documents as $document ) {
 			$file = $document->file_path();
 			if ( '' !== $document->parent_path() && ! isset( $page_paths[ $document->parent_path() ] ) ) {
@@ -47,35 +49,127 @@ final class SourceValidator {
 			foreach ( array_diff( $document->tags, $tag_slugs ) as $slug ) {
 				throw $this->missing( $file, sprintf( /* translators: %s: tag slug. */ __( 'The tag "%s" is not defined in .staticberg/taxonomies.json.', 'staticberg' ), $slug ) );
 			}
-			$this->assert_media( $source, $document, $file );
-
-			$problems = UnsupportedBlocks::find( $document->content );
-			if ( array() !== $problems ) {
-				throw SourceException::create( 'unsupported_feature', implode( ' ', $problems ), $file );
+			if ( '' !== $document->featured_image && ! isset( $source->media[ $document->featured_image ] ) ) {
+				throw $this->missing( $file, sprintf( /* translators: %s: media path. */ __( 'The featured image "%s" does not exist.', 'staticberg' ), $document->featured_image ) );
 			}
+			$this->assert_markup( $source, $document->content, $file, $known );
 		}
 
+		$this->assert_design( $source, $known );
 		$this->assert_homepage( $source->settings, $page_paths );
 	}
 
 	/**
-	 * Checks that the media a document references exists in source.
+	 * Lists the entities that references in markup can name.
 	 *
-	 * @param Source          $source   Source model.
-	 * @param ContentDocument $document Document to check.
-	 * @param string          $file     Document's source path.
+	 * @param Source              $source     Source model.
+	 * @param array<string, true> $page_paths Set of page paths in source.
+	 * @return array<string, array<string, true>> Sets of source keys by kind, see {@see EntityReferences::KINDS}.
+	 */
+	private function known_entities( Source $source, array $page_paths ): array {
+		$posts = array();
+		foreach ( $source->documents as $document ) {
+			if ( ContentDocument::POST === $document->type ) {
+				$posts[ $document->path ] = true;
+			}
+		}
+
+		return array(
+			'page'       => $page_paths,
+			'post'       => $posts,
+			'category'   => array_fill_keys( array_column( $source->categories, 'slug' ), true ),
+			'tag'        => array_fill_keys( array_column( $source->tags, 'slug' ), true ),
+			'pattern'    => array_fill_keys( array_column( $source->design->patterns, 'slug' ), true ),
+			'navigation' => array_fill_keys( array_column( $source->design->menus, 'slug' ), true ),
+		);
+	}
+
+	/**
+	 * Checks that all block markup is supported and everything it points at exists.
+	 *
+	 * @param Source                             $source  Source model.
+	 * @param string                             $content Block markup.
+	 * @param string                             $file    Source path of the markup, named in diagnostics.
+	 * @param array<string, array<string, true>> $known   Entities that references may name.
+	 * @throws SourceException With code `unsupported_feature` or `missing_reference`.
+	 */
+	private function assert_markup( Source $source, string $content, string $file, array $known ): void {
+		$this->assert_media( $source, $content, $file );
+		$this->assert_references( $content, $file, $known );
+
+		$problems = UnsupportedBlocks::find( $content );
+		if ( array() !== $problems ) {
+			throw SourceException::create( 'unsupported_feature', implode( ' ', $problems ), $file );
+		}
+	}
+
+	/**
+	 * Checks that references to other entities are portable and name an entity in source.
+	 *
+	 * @param string                             $content Block markup.
+	 * @param string                             $file    Source path of the markup.
+	 * @param array<string, array<string, true>> $known   Entities that references may name.
+	 * @throws SourceException With code `unsupported_feature` for a database ID, or `missing_reference` for an unknown entity.
+	 */
+	private function assert_references( string $content, string $file, array $known ): void {
+		foreach ( EntityReferences::find_ids( $content ) as $reference ) {
+			throw SourceException::create(
+				'unsupported_feature',
+				sprintf(
+					/* translators: 1: kind of item such as "page", 2: database ID, 3: kind again. */
+					__( 'It refers to a %1$s by database ID %2$d. Source never contains database IDs; write the reference as "%3$s:<name>" instead.', 'staticberg' ),
+					$reference['kind'],
+					$reference['id'],
+					$reference['kind']
+				),
+				$file
+			);
+		}
+		foreach ( EntityReferences::find_portable( $content ) as $reference ) {
+			[ $kind, $key ] = explode( ':', $reference, 2 );
+			if ( ! isset( $known[ $kind ][ $key ] ) ) {
+				throw $this->missing( $file, sprintf( /* translators: %s: reference such as page:about. */ __( 'The reference "%s" does not name anything in this source.', 'staticberg' ), $reference ) );
+			}
+		}
+	}
+
+	/**
+	 * Checks design records, the logo, and the site icon.
+	 *
+	 * @param Source                             $source Source model.
+	 * @param array<string, array<string, true>> $known  Entities that references may name.
+	 * @throws SourceException With code `missing_reference` or `unsupported_feature`.
+	 */
+	private function assert_design( Source $source, array $known ): void {
+		foreach ( $source->design->markup() as $file => $markup ) {
+			$this->assert_markup( $source, $markup, $file, $known );
+		}
+		if ( null !== $source->design->global_styles ) {
+			// Global styles are JSON, so media references are quoted strings in its text.
+			$this->assert_media( $source, SourceJson::encode_native( $source->design->global_styles ), GlobalStylesDocument::PATH );
+		}
+		foreach ( SiteSettings::MEDIA_OPTIONS as $key => $option ) {
+			if ( isset( $source->settings[ $key ] ) && ! isset( $source->media[ $source->settings[ $key ] ] ) ) {
+				throw $this->missing( SiteSettingsDocument::PATH, sprintf( /* translators: 1: field name, 2: media path. */ __( 'The "%1$s" is the media file "%2$s", which does not exist.', 'staticberg' ), $key, $source->settings[ $key ] ) );
+			}
+		}
+	}
+
+	/**
+	 * Checks the portable media paths written anywhere in a text, whether block markup or JSON.
+	 *
+	 * @param Source $source Source model.
+	 * @param string $text   Text containing portable media references.
+	 * @param string $file   Source path of the text, named in diagnostics.
 	 * @throws SourceException With code `missing_reference` when a referenced file is not in `public/media/`.
 	 */
-	private function assert_media( Source $source, ContentDocument $document, string $file ): void {
-		if ( '' !== $document->featured_image && ! isset( $source->media[ $document->featured_image ] ) ) {
-			throw $this->missing( $file, sprintf( /* translators: %s: media path. */ __( 'The featured image "%s" does not exist.', 'staticberg' ), $document->featured_image ) );
-		}
-		foreach ( MediaReferences::find_portable_ids( $document->content ) as $path ) {
+	private function assert_media( Source $source, string $text, string $file ): void {
+		foreach ( MediaReferences::find_portable_ids( $text ) as $path ) {
 			if ( ! isset( $source->media[ $path ] ) ) {
 				throw $this->missing( $file, sprintf( /* translators: %s: media path. */ __( 'The media file "%s" does not exist.', 'staticberg' ), $path ) );
 			}
 		}
-		foreach ( MediaReferences::find_portable_urls( $document->content ) as $path ) {
+		foreach ( MediaReferences::find_portable_urls( $text ) as $path ) {
 			// A generated size such as photo-1024x683.jpg is satisfied by the main file, photo.jpg.
 			if ( array() === array_filter( MediaReferences::main_file_candidates( $path ), static fn( string $candidate ): bool => isset( $source->media[ $candidate ] ) ) ) {
 				throw $this->missing( $file, sprintf( /* translators: %s: media path. */ __( 'The media file "%s" does not exist.', 'staticberg' ), $path ) );

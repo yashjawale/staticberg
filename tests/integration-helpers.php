@@ -7,6 +7,7 @@
 
 use Staticberg\BuildService;
 use Staticberg\Source\SourceException;
+use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\SourceImporter;
 
@@ -39,9 +40,23 @@ function staticberg_source_test_wipe(): void {
 		wp_delete_post( $post_id, true );
 	}
 	staticberg_source_test_wipe_navigation();
+	// Design records are not searchable, so `any` skips them.
+	foreach ( get_posts(
+		array(
+			'post_type'   => array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_block', 'wp_font_family' ),
+			'post_status' => 'any',
+			'numberposts' => -1,
+			'fields'      => 'ids',
+		)
+	) as $post_id ) {
+		wp_delete_post( $post_id, true );
+	}
+	WP_Theme_JSON_Resolver::clean_cached_data();
+	delete_option( 'site_logo' );
+	delete_option( 'site_icon' );
 	foreach ( get_terms(
 		array(
-			'taxonomy'   => array( 'category', 'post_tag' ),
+			'taxonomy'   => array( 'category', 'post_tag', 'wp_pattern_category' ),
 			'hide_empty' => false,
 		)
 	) as $term ) {
@@ -136,15 +151,13 @@ function staticberg_source_test_build( string $output ): array {
  * @return string Short description for a failure message.
  */
 function staticberg_source_test_first_difference( string $left, string $right ): string {
-	$left_lines  = explode( "\n", $left );
-	$right_lines = explode( "\n", $right );
-	foreach ( $left_lines as $index => $line ) {
-		if ( ( $right_lines[ $index ] ?? null ) !== $line ) {
-			return 'A: ' . substr( $line, 0, 300 ) . ' | B: ' . substr( $right_lines[ $index ] ?? '', 0, 300 );
-		}
+	$length = min( strlen( $left ), strlen( $right ) );
+	for ( $position = 0; $position < $length && $left[ $position ] === $right[ $position ]; ++$position ) {
+		continue;
 	}
+	$start = max( 0, $position - 80 );
 
-	return 'B has extra lines';
+	return 'A: ' . substr( $left, $start, 240 ) . ' | B: ' . substr( $right, $start, 240 );
 }
 
 /**
@@ -159,6 +172,22 @@ function staticberg_source_test_import_code( string $source, bool $confirm_sampl
 		( new SourceImporter() )->import( $source, $confirm_sample );
 	} catch ( SourceException $exception ) {
 		return $exception->get_error_code() . '|' . $exception->getMessage();
+	}
+
+	return '';
+}
+
+/**
+ * Runs an export and returns the failure code, or '' on success.
+ *
+ * @param string $destination New directory.
+ * @return string Error code and message joined by `|`.
+ */
+function staticberg_source_test_export_code( string $destination ): string {
+	try {
+		( new SourceExporter() )->export( $destination );
+	} catch ( SourceException $exception ) {
+		return $exception->get_error_code() . '|' . $exception->getMessage() . '|' . $exception->get_source_path();
 	}
 
 	return '';

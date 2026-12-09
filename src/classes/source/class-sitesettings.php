@@ -12,13 +12,24 @@ namespace Staticberg\Source;
  */
 final class SiteSettings {
 	/**
+	 * Settings that name a media file, mapped to the option holding its attachment ID.
+	 *
+	 * @var array<string, string>
+	 */
+	public const MEDIA_OPTIONS = array(
+		'logo' => 'site_logo',
+		'icon' => 'site_icon',
+	);
+
+	/**
 	 * Reads the current settings.
 	 *
 	 * @param array<int, string> $page_paths Source path of each exported page, by page ID.
+	 * @param ExportedMedia      $media      Collector that receives the logo and site icon, which source carries as media files.
 	 * @return array<string, mixed> Normalized settings with keys in output order.
-	 * @throws SourceException With code `missing_reference` when the front page or posts page is not an exported page.
+	 * @throws SourceException With code `missing_reference` when the front page, posts page, logo, or site icon cannot be exported.
 	 */
-	public function read( array $page_paths ): array {
+	public function read( array $page_paths, ExportedMedia $media ): array {
 		$permalinks = array( 'structure' => (string) get_option( 'permalink_structure' ) );
 		foreach ( array(
 			'categoryBase' => 'category_base',
@@ -53,7 +64,7 @@ final class SiteSettings {
 			}
 		}
 
-		return array(
+		$settings = array(
 			// WordPress HTML-escapes these two options when saving, so decoding them is the exact inverse and keeps source readable.
 			'title'        => wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ),
 			'tagline'      => wp_specialchars_decode( (string) get_option( 'blogdescription' ), ENT_QUOTES ),
@@ -63,6 +74,28 @@ final class SiteSettings {
 			'permalinks'   => $permalinks,
 			'homepage'     => $homepage,
 		);
+		foreach ( self::MEDIA_OPTIONS as $key => $option ) {
+			$attachment_id = (int) get_option( $option );
+			if ( $attachment_id > 0 ) {
+				$settings[ $key ] = $media->register_id( $attachment_id, SiteSettingsDocument::PATH );
+			}
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Applies the logo and site icon once their files are in the media library.
+	 *
+	 * @param array<string, mixed> $settings  Normalized settings.
+	 * @param array<string, int>   $media_ids Attachment IDs by portable media path.
+	 */
+	public function apply_media( array $settings, array $media_ids ): void {
+		foreach ( self::MEDIA_OPTIONS as $key => $option ) {
+			if ( isset( $settings[ $key ] ) ) {
+				update_option( $option, $media_ids[ $settings[ $key ] ] );
+			}
+		}
 	}
 
 	/**

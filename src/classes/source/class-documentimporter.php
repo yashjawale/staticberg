@@ -8,7 +8,9 @@
 namespace Staticberg\Source;
 
 /**
- * Creates published posts and pages, resolving source references to this site's IDs and URLs.
+ * Creates published posts and pages, resolving media references to this site's IDs and URLs.
+ *
+ * References to other entities stay portable here and are completed by {@see ReferenceResolver}.
  */
 final class DocumentImporter {
 	/**
@@ -26,7 +28,7 @@ final class DocumentImporter {
 	 * Imports documents, pages before posts and parents before children.
 	 *
 	 * @param ContentDocument[] $documents Posts and pages.
-	 * @return array<string, int> Page IDs by page path.
+	 * @return array{pages: array<string, int>, posts: array<string, int>} Page IDs by page path and post IDs by slug.
 	 * @throws SourceException With code `import_failed` when WordPress rejects or alters a record.
 	 */
 	public function import( array $documents ): array {
@@ -37,14 +39,20 @@ final class DocumentImporter {
 		);
 
 		$page_ids = array();
+		$post_ids = array();
 		foreach ( $documents as $document ) {
 			$post_id = $this->insert( $document, $page_ids[ $document->parent_path() ] ?? 0 );
 			if ( ContentDocument::PAGE === $document->type ) {
 				$page_ids[ $document->path ] = $post_id;
+			} else {
+				$post_ids[ $document->path ] = $post_id;
 			}
 		}
 
-		return $page_ids;
+		return array(
+			'pages' => $page_ids,
+			'posts' => $post_ids,
+		);
 	}
 
 	/**

@@ -19,6 +19,7 @@ namespace Staticberg\Source;
  * - `postsPerPage`: integer of at least 1.
  * - `permalinks`: `structure` (empty for plain permalinks), `categoryBase`, `tagBase`.
  * - `homepage`: `show` (`posts` or `page`), and for `page`, optional `page` and `postsPage` page paths.
+ * - `logo`, `icon`: portable media paths (`public/media/...`) of the site logo and the site icon.
  */
 final class SiteSettingsDocument {
 	/**
@@ -39,7 +40,7 @@ final class SiteSettingsDocument {
 		$data = SourceJson::decode( $json, self::PATH );
 		SourceFields::assert_keys( $data, array( 'site', 'theme' ), self::PATH );
 		$site = SourceFields::mapping( $data, 'site', self::PATH );
-		SourceFields::assert_keys( $site, array( 'title', 'tagline', 'language', 'timezone', 'postsPerPage', 'permalinks', 'homepage' ), self::PATH );
+		SourceFields::assert_keys( $site, array( 'title', 'tagline', 'language', 'timezone', 'postsPerPage', 'permalinks', 'homepage', 'logo', 'icon' ), self::PATH );
 
 		$settings = array();
 		foreach ( array( 'title', 'tagline' ) as $key ) {
@@ -72,6 +73,24 @@ final class SiteSettingsDocument {
 		}
 		if ( isset( $site['homepage'] ) ) {
 			$settings['homepage'] = self::parse_homepage( SourceFields::mapping( $site, 'homepage', self::PATH ) );
+		}
+		foreach ( array( 'logo', 'icon' ) as $key ) {
+			if ( isset( $site[ $key ] ) ) {
+				$settings[ $key ] = SourceFields::string( $site, $key, self::PATH, true );
+				if ( ! str_starts_with( $settings[ $key ], MediaReferences::PREFIX ) ) {
+					throw SourceException::create(
+						'invalid_file',
+						sprintf(
+							/* translators: 1: field name, 2: required path prefix. */
+							__( 'The "%1$s" must be a path under "%2$s".', 'staticberg' ),
+							$key,
+							MediaReferences::PREFIX
+						),
+						self::PATH
+					);
+				}
+				SourcePath::assert_safe( $settings[ $key ] );
+			}
 		}
 
 		return $settings;

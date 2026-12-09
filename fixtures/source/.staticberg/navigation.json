@@ -1,0 +1,10 @@
+{
+    "formatVersion": 1,
+    "menus": [
+        {
+            "slug": "main-menu",
+            "title": "Main menu",
+            "content": "<!-- wp:navigation-link {\"label\":\"About\",\"type\":\"page\",\"id\":\"page:about\",\"url\":\"/about/\",\"kind\":\"post-type\"} /--><!-- wp:navigation-submenu {\"label\":\"Docs\",\"type\":\"page\",\"id\":\"page:docs\",\"url\":\"/docs/\",\"kind\":\"post-type\"} --><!-- wp:navigation-link {\"label\":\"Install\",\"type\":\"page\",\"id\":\"page:docs/install\",\"url\":\"/docs/install/\",\"kind\":\"post-type\"} /--><!-- /wp:navigation-submenu --><!-- wp:navigation-link {\"label\":\"World news\",\"type\":\"category\",\"id\":\"category:world\",\"url\":\"/topics/news/world/\",\"kind\":\"taxonomy\"} /--><!-- wp:navigation-link {\"label\":\"Welcome\",\"type\":\"post\",\"id\":\"post:welcome\",\"url\":\"/welcome/\",\"kind\":\"post-type\"} /-->"
+        }
+    ]
+}

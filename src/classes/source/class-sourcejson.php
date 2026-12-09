@@ -66,4 +66,19 @@ final class SourceJson {
 			throw SourceException::create( 'invalid_file', __( 'The data could not be encoded as JSON.', 'staticberg' ), '', $exception );
 		}
 	}
+
+	/**
+	 * Encodes data in a native WordPress JSON shape, which has no `formatVersion` of its own.
+	 *
+	 * @param mixed $data Decoded data, with objects as `stdClass` so an empty object stays one.
+	 * @return string File contents ending in a newline.
+	 * @throws SourceException With code `invalid_file` when the data cannot be encoded.
+	 */
+	public static function encode_native( mixed $data ): string {
+		try {
+			return json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR ) . "\n"; // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Source files need exact, deterministic flags and must be encodable without loading WordPress.
+		} catch ( \JsonException $exception ) {
+			throw SourceException::create( 'invalid_file', __( 'The data could not be encoded as JSON.', 'staticberg' ), '', $exception );
+		}
+	}
 }

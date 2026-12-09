@@ -37,10 +37,12 @@ final class ImportGuard {
 		}
 
 		$sample_ids = array();
+		$automatic  = array();
 		$blocking   = array();
 		foreach ( $this->existing_posts() as $post ) {
 			// Merely viewing a new site creates some records, which must not make it count as having content.
 			if ( UnsupportedSiteEntities::is_automatic( $post ) ) {
+				$automatic[] = $post;
 				continue;
 			}
 			if ( $this->is_untouched_sample( $post ) ) {
@@ -51,7 +53,7 @@ final class ImportGuard {
 		}
 		foreach ( get_terms(
 			array(
-				'taxonomy'   => array( 'category', 'post_tag' ),
+				'taxonomy'   => array( 'category', 'post_tag', 'wp_pattern_category' ),
 				'hide_empty' => false,
 			)
 		) as $term ) {
@@ -77,6 +79,12 @@ final class ImportGuard {
 
 		foreach ( $sample_ids as $post_id ) {
 			wp_delete_post( $post_id, true );
+		}
+		foreach ( $automatic as $post ) {
+			// Source may define a menu with the same slug, which WordPress would otherwise rename. Global styles are kept: import fills that record.
+			if ( 'wp_navigation' === $post->post_type ) {
+				wp_delete_post( $post->ID, true );
+			}
 		}
 	}
 

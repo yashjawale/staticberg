@@ -14,7 +14,9 @@
             "show": "page",
             "page": "home",
             "postsPage": "blog"
-        }
+        },
+        "logo": "public/media/2026/10/photo.png",
+        "icon": "public/media/2026/10/icon.png"
     },
     "theme": {
         "source": "wordpress.org",

@@ -1,0 +1,43 @@
+{
+    "settings": {
+        "color": {
+            "palette": {
+                "custom": [
+                    {
+                        "color": "#aa3300",
+                        "name": "Brand",
+                        "slug": "brand"
+                    }
+                ]
+            }
+        }
+    },
+    "styles": {
+        "background": {
+            "backgroundImage": {
+                "id": "public/media/2026/10/photo.png",
+                "source": "file",
+                "url": "public/media/2026/10/photo.png"
+            }
+        },
+        "blocks": {
+            "core/paragraph": {
+                "typography": {
+                    "fontSize": "1.1rem"
+                }
+            }
+        },
+        "color": {
+            "background": "var:preset|color|brand",
+            "text": "#ffffff"
+        },
+        "elements": {
+            "link": {
+                "color": {
+                    "text": "#ffe0b0"
+                }
+            }
+        }
+    },
+    "version": 3
+}

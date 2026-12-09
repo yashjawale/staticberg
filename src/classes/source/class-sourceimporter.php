@@ -21,7 +21,7 @@ final class SourceImporter {
 	 *
 	 * @param string $source_path           Source directory, or a ZIP archive of one.
 	 * @param bool   $remove_sample_content Whether to delete WordPress's default sample content, which the caller has confirmed.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int} Counts of imported records.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int} Counts of imported records.
 	 * @throws SourceException With a code describing the first problem; the message names the affected file when there is one.
 	 */
 	public function import( string $source_path, bool $remove_sample_content = false ): array {
@@ -36,7 +36,7 @@ final class SourceImporter {
 	 *
 	 * @param string $directory             Source directory.
 	 * @param bool   $remove_sample_content Whether deleting sample content is confirmed.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int} Counts of imported records.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int} Counts of imported records.
 	 * @throws SourceException When validation or WordPress rejects the source.
 	 */
 	private function import_directory( string $directory, bool $remove_sample_content ): array {
@@ -49,10 +49,28 @@ final class SourceImporter {
 
 		$settings = new SiteSettings();
 		$settings->apply_general( $source->settings );
-		$media_ids = $media->import( $source->media );
-		$term_ids  = ( new TermImporter() )->import( $source->categories, $source->tags );
-		$page_ids  = ( new DocumentImporter( $media_ids, $term_ids ) )->import( $source->documents );
+		$media_ids = $media->import( $source->media, $source->settings['icon'] ?? '' );
+		$settings->apply_media( $source->settings, $media_ids );
+		$term_ids = ( new TermImporter() )->import( $source->categories, $source->tags );
+		// Design comes before content because a page may use a custom template, which WordPress checks when the page is inserted.
+		$design   = ( new DesignImporter( $media_ids ) )->import( $source->design );
+		$imported = ( new DocumentImporter( $media_ids, $term_ids ) )->import( $source->documents );
+		$page_ids = $imported['pages'];
 		$settings->apply_homepage( $source->settings, $page_ids );
+
+		// Every entity exists now, so references between them (pages, patterns, menus, terms) can become database IDs.
+		$references = $design['ids'];
+		foreach ( array(
+			'page'     => $page_ids,
+			'post'     => $imported['posts'],
+			'category' => $term_ids['category'],
+			'tag'      => $term_ids['post_tag'],
+		) as $kind => $by_key ) {
+			foreach ( $by_key as $key => $id ) {
+				$references[ $kind . ':' . $key ] = $id;
+			}
+		}
+		( new ReferenceResolver( $references ) )->resolve( array_merge( array_values( $page_ids ), array_values( $imported['posts'] ), $design['posts'] ) );
 		// The next export of this site reuses the declaration, so the user does not have to supply it again.
 		$theme->save( $source->theme );
 		// Do not flush here: taxonomies were registered at `init` without rewrite support because the permalink
@@ -61,11 +79,15 @@ final class SourceImporter {
 		delete_option( 'rewrite_rules' );
 
 		return array(
-			'posts'      => count( $source->documents ) - count( $page_ids ),
+			'posts'      => count( $imported['posts'] ),
 			'pages'      => count( $page_ids ),
 			'categories' => count( $source->categories ),
 			'tags'       => count( $source->tags ),
 			'media'      => count( $media_ids ),
+			'templates'  => count( $source->design->templates ),
+			'parts'      => count( $source->design->parts ),
+			'patterns'   => count( $source->design->patterns ),
+			'menus'      => count( $source->design->menus ),
 		);
 	}
 }

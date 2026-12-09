@@ -63,6 +63,18 @@ final class AssetReferenceExtractorTest extends TestCase {
 	}
 
 	/**
+	 * Stops an unquoted CSS URL at its closing parenthesis, as in custom CSS saved in global styles.
+	 */
+	public function test_unquoted_inline_css_url_excludes_its_closing_parenthesis(): void {
+		$html = '<style>a { background: url(https://site.test/wp-content/uploads/a.png); }</style>';
+
+		$this->assertSame(
+			array( 'https://site.test/wp-content/uploads/a.png' ),
+			( new AssetReferenceExtractor() )->extract( $html )
+		);
+	}
+
+	/**
 	 * Collects explicit downloadable links without treating ordinary navigation as an asset.
 	 */
 	public function test_extracts_downloadable_links(): void {

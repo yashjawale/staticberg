@@ -8,7 +8,9 @@
 namespace Staticberg\Source;
 
 /**
- * Lists design entities stored in the database. Export fails, rather than silently dropping them, until a later milestone carries them.
+ * Lists design entities stored in the database, and which of them source cannot carry yet.
+ *
+ * Export fails, rather than silently dropping an entity, for as long as it is on that list.
  */
 final class UnsupportedSiteEntities {
 	/**
@@ -18,6 +20,8 @@ final class UnsupportedSiteEntities {
 
 	/**
 	 * Post types that hold design data, with a plural description for diagnostics.
+	 *
+	 * Import counts all of them as content that makes a site non-empty, whether or not source carries them.
 	 *
 	 * @return array<string, string> Post type => description.
 	 */
@@ -33,13 +37,22 @@ final class UnsupportedSiteEntities {
 	}
 
 	/**
+	 * Post types that hold design data source cannot carry yet.
+	 *
+	 * @return array<string, string> Post type => description.
+	 */
+	public static function unsupported_post_types(): array {
+		return array_intersect_key( self::post_types(), array( 'wp_font_family' => true ) );
+	}
+
+	/**
 	 * Finds unsupported entities in the current site.
 	 *
 	 * @return string[] One plain-text line per kind of entity found; empty when the site is fully supported.
 	 */
 	public function find(): array {
 		$problems = array();
-		foreach ( self::post_types() as $post_type => $description ) {
+		foreach ( self::unsupported_post_types() as $post_type => $description ) {
 			$names = array();
 			foreach ( get_posts(
 				array(
@@ -61,16 +74,6 @@ final class UnsupportedSiteEntities {
 					$description,
 					implode( ', ', $names )
 				);
-			}
-		}
-
-		foreach ( array(
-			'site_logo' => __( 'a site logo', 'staticberg' ),
-			'site_icon' => __( 'a site icon', 'staticberg' ),
-		) as $option => $description ) {
-			if ( (int) get_option( $option ) > 0 ) {
-				/* translators: %s: "a site logo" or "a site icon". */
-				$problems[] = sprintf( __( 'The site has %s.', 'staticberg' ), $description );
 			}
 		}
 

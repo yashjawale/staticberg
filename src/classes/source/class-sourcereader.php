@@ -16,7 +16,15 @@ final class SourceReader {
 	 *
 	 * @var string[]
 	 */
-	private const CONFIGURATION_FILES = array( SiteSettingsDocument::PATH, TaxonomiesDocument::PATH, MediaDocument::PATH );
+	private const CONFIGURATION_FILES = array(
+		SiteSettingsDocument::PATH,
+		TaxonomiesDocument::PATH,
+		MediaDocument::PATH,
+		TemplatesDocument::PATH,
+		PatternsDocument::PATH,
+		NavigationDocument::PATH,
+		GlobalStylesDocument::PATH,
+	);
 
 	/**
 	 * Reads and validates a source directory.
@@ -31,7 +39,8 @@ final class SourceReader {
 			throw SourceException::create( 'invalid_file', __( 'This is not a Staticberg source: .staticberg/site.json is missing.', 'staticberg' ), SiteSettingsDocument::PATH );
 		}
 		foreach ( array_keys( $configuration ) as $name ) {
-			if ( ! in_array( '.staticberg/' . $name, self::CONFIGURATION_FILES, true ) ) {
+			// Template and part markup files sit in subdirectories; every other file is one of the shared JSON files.
+			if ( ! in_array( '.staticberg/' . $name, self::CONFIGURATION_FILES, true ) && 1 !== preg_match( '#^(?:templates|parts)/[^/]+\.html$#', $name ) ) {
 				throw SourceException::create( 'unsupported_file', __( 'This file is not part of the source format supported by this version of Staticberg.', 'staticberg' ), '.staticberg/' . $name );
 			}
 		}
@@ -53,11 +62,79 @@ final class SourceReader {
 			$this->read_media( $directory, $configuration['media.json'] ?? null ),
 			$this->read_documents( $directory ),
 			$theme,
-			$this->read_theme( $directory, $theme )
+			$this->read_theme( $directory, $theme ),
+			$this->read_design( $configuration )
 		);
 		( new SourceValidator() )->validate( $source );
 
 		return $source;
+	}
+
+	/**
+	 * Reads the customized templates, template parts, global styles, patterns, and navigation menus.
+	 *
+	 * @param array<string, string> $configuration Absolute path of each file under `.staticberg/`, by relative path.
+	 * @return DesignSource Design records; empty when source has none.
+	 * @throws SourceException With code `invalid_file` for malformed files or `missing_reference` for details without a file.
+	 */
+	private function read_design( array $configuration ): DesignSource {
+		$details = isset( $configuration['templates.json'] )
+			? TemplatesDocument::parse( SourceFilesystem::read_file( $configuration['templates.json'] ) )
+			: array(
+				TemplatesDocument::TEMPLATE => array(),
+				TemplatesDocument::PART     => array(),
+			);
+
+		$files = array(
+			TemplatesDocument::TEMPLATE => array(),
+			TemplatesDocument::PART     => array(),
+		);
+		foreach ( $configuration as $relative => $absolute ) {
+			if ( preg_match( '#^(templates|parts)/([^/]+)\.html$#', $relative, $match ) ) {
+				$files[ $match[1] ][ $match[2] ] = $absolute;
+			}
+		}
+
+		$records = array();
+		foreach ( $files as $kind => $paths ) {
+			// Details may describe only files that exist, since the markup is the template itself.
+			foreach ( array_diff_key( $details[ $kind ], $paths ) as $slug => $unused ) {
+				throw SourceException::create( 'missing_reference', __( 'This file describes a template that has no markup file.', 'staticberg' ), TemplatesDocument::PATH . ' (' . $kind . ' "' . $slug . '")' );
+			}
+			$records[ $kind ] = array();
+			foreach ( $paths as $slug => $absolute ) {
+				$slug = (string) $slug;
+				if ( ! TemplatesDocument::is_file_slug( $slug ) ) {
+					throw SourceException::create( 'invalid_path', __( 'The file name must use only lowercase letters, numbers, hyphens, and underscores.', 'staticberg' ), TemplatesDocument::file_path( $kind, $slug ) );
+				}
+				$records[ $kind ][ $slug ]          = ( $details[ $kind ][ $slug ] ?? array() ) + array(
+					'title'       => $slug,
+					'description' => '',
+					'suggestion'  => false,
+					'area'        => '',
+				);
+				$records[ $kind ][ $slug ]['title'] = '' === $records[ $kind ][ $slug ]['title'] ? $slug : $records[ $kind ][ $slug ]['title'];
+				// Files end with a newline that is not part of the markup, as in content documents.
+				$markup                               = SourceFilesystem::read_file( $absolute );
+				$records[ $kind ][ $slug ]['content'] = str_ends_with( $markup, "\n" ) ? substr( $markup, 0, -1 ) : $markup;
+			}
+		}
+
+		$patterns = isset( $configuration['patterns.json'] )
+			? PatternsDocument::parse( SourceFilesystem::read_file( $configuration['patterns.json'] ) )
+			: array(
+				'categories' => array(),
+				'patterns'   => array(),
+			);
+
+		return new DesignSource(
+			$records[ TemplatesDocument::TEMPLATE ],
+			$records[ TemplatesDocument::PART ],
+			isset( $configuration['theme.json'] ) ? GlobalStylesDocument::parse( SourceFilesystem::read_file( $configuration['theme.json'] ) ) : null,
+			$patterns['categories'],
+			$patterns['patterns'],
+			isset( $configuration['navigation.json'] ) ? NavigationDocument::parse( SourceFilesystem::read_file( $configuration['navigation.json'] ) ) : array()
+		);
 	}
 
 	/**

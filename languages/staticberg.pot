@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-07T16:38:54+00:00\n"
+"POT-Creation-Date: 2026-12-09T15:06:15+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -85,59 +85,59 @@ msgstr ""
 msgid "--output is required."
 msgstr ""
 
-#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: output path.
+#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: output path.
 #: src/classes/class-cli.php:143
 #, php-format
-msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files to %6$s."
+msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, and %9$d navigation menus to %10$s."
 msgstr ""
 
-#: src/classes/class-cli.php:199
+#: src/classes/class-cli.php:203
 msgid "Pass either --source or --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:202
+#: src/classes/class-cli.php:206
 msgid "--commit, --subdirectory, and --slug apply only with --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:214
+#: src/classes/class-cli.php:218
 msgid "Re-run with --yes to continue."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:221
+#: src/classes/class-cli.php:225
 #, php-format
 msgid "Installed and activated the theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:224
+#: src/classes/class-cli.php:228
 #, php-format
 msgid "Replaced the theme \"%s\" with the new commit; it is active."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:227
+#: src/classes/class-cli.php:231
 #, php-format
 msgid "Activated the already installed theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:230
+#: src/classes/class-cli.php:234
 #, php-format
 msgid "The theme \"%s\" is already installed and active."
 msgstr ""
 
-#: src/classes/class-cli.php:261
+#: src/classes/class-cli.php:265
 msgid "--source is required."
 msgstr ""
 
-#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files.
-#: src/classes/class-cli.php:274
+#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus.
+#: src/classes/class-cli.php:278
 #, php-format
-msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files."
+msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, and %9$d navigation menus."
 msgstr ""
 
-#: src/classes/class-cli.php:306
+#: src/classes/class-cli.php:314
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
@@ -161,13 +161,51 @@ msgstr ""
 msgid "The \"date\" must be a quoted RFC 3339 timestamp with a timezone, such as \"2026-10-18T10:00:00Z\"."
 msgstr ""
 
+#. translators: 1: kind of item such as "page", 2: its database ID.
+#: src/classes/source/class-contentexporter.php:65
+#, php-format
+msgid "It refers to a %1$s with ID %2$d that is not exported. Only published items without a password are exported; publish it or remove the reference."
+msgstr ""
+
+#: src/classes/source/class-designexporter.php:102
+msgid "templates"
+msgstr ""
+
+#: src/classes/source/class-designexporter.php:103
+msgid "template parts"
+msgstr ""
+
+#: src/classes/source/class-designexporter.php:104
+msgid "global styles"
+msgstr ""
+
+#. translators: 1: kind of design record, 2: comma-separated theme names.
+#: src/classes/source/class-designexporter.php:117
+#, php-format
+msgid "Customized %1$s of inactive themes (%2$s) are not exported. Activate that theme to export them."
+msgstr ""
+
+#: src/classes/source/class-designexporter.php:176
+msgid "The slug must use only lowercase letters, numbers, hyphens, and underscores to be a file name. Rename the template in the Site Editor."
+msgstr ""
+
 #. translators: %s: slug WordPress chose.
-#: src/classes/source/class-documentimporter.php:88
+#: src/classes/source/class-designimporter.php:143
+#, php-format
+msgid "WordPress cannot use this slug; it would become \"%s\". Rename the item."
+msgstr ""
+
+#: src/classes/source/class-designimporter.php:162
+msgid "WordPress could not create its record of global styles."
+msgstr ""
+
+#. translators: %s: slug WordPress chose.
+#: src/classes/source/class-documentimporter.php:96
 #, php-format
 msgid "WordPress cannot use this filename as a slug; it would become \"%s\". Rename the file."
 msgstr ""
 
-#: src/classes/source/class-documentimporter.php:91
+#: src/classes/source/class-documentimporter.php:99
 msgid "The date is in the future, so WordPress would schedule the item instead of publishing it."
 msgstr ""
 
@@ -189,17 +227,38 @@ msgstr ""
 msgid "It references the resized image \"%s\", which import would not recreate. Insert the image again at a current size."
 msgstr ""
 
+#: src/classes/source/class-globalstylesdocument.php:44
+#: src/classes/source/class-sourcejson.php:33
+msgid "The file is not valid JSON."
+msgstr ""
+
+#: src/classes/source/class-globalstylesdocument.php:47
+#: src/classes/source/class-sourcejson.php:36
+msgid "The file must contain a JSON object."
+msgstr ""
+
+#: src/classes/source/class-globalstylesdocument.php:53
+msgid "The \"version\" must be an integer."
+msgstr ""
+
+#. translators: %s: field name.
+#: src/classes/source/class-globalstylesdocument.php:61
+#: src/classes/source/class-sourcefields.php:139
+#, php-format
+msgid "The \"%s\" field must be an object."
+msgstr ""
+
 #: src/classes/source/class-importguard.php:36
 msgid "Importing requires an administrator who may post unfiltered HTML. With WP-CLI, pass --user=<administrator>."
 msgstr ""
 
 #. translators: %s: list of existing content.
-#: src/classes/source/class-importguard.php:69
+#: src/classes/source/class-importguard.php:71
 #, php-format
 msgid "Import needs an empty site, but this site already has content: %s. Reset the site and try again."
 msgstr ""
 
-#: src/classes/source/class-importguard.php:75
+#: src/classes/source/class-importguard.php:77
 msgid "The site still has WordPress's default sample content (Hello world!, Sample Page, Privacy Policy), which import deletes."
 msgstr ""
 
@@ -215,41 +274,59 @@ msgstr ""
 msgid "WordPress does not allow uploading files of this type."
 msgstr ""
 
-#: src/classes/source/class-mediaimporter.php:51
+#: src/classes/source/class-mediaimporter.php:52
 msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
 msgstr ""
 
+#. translators: %s: pattern slug.
+#: src/classes/source/class-patternsdocument.php:67
+#, php-format
+msgid "The \"sync\" of the pattern \"%s\" must be \"synced\" or \"unsynced\"."
+msgstr ""
+
+#. translators: 1: pattern slug, 2: category slug.
+#: src/classes/source/class-patternsdocument.php:79
+#, php-format
+msgid "The pattern \"%1$s\" uses the category \"%2$s\", which is not defined in \"categories\"."
+msgstr ""
+
 #. translators: %s: page title.
-#: src/classes/source/class-sitesettings.php:44
+#: src/classes/source/class-sitesettings.php:55
 #, php-format
 msgid "The homepage setting uses the page \"%s\", which is not a published page without a password."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:54
+#: src/classes/source/class-sitesettingsdocument.php:55
 msgid "The \"language\" must be a locale such as \"en-US\"."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:61
+#: src/classes/source/class-sitesettingsdocument.php:62
 msgid "The \"timezone\" must be a named zone such as \"Europe/Paris\" or a UTC offset such as \"+05:30\"."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:67
+#: src/classes/source/class-sitesettingsdocument.php:68
 msgid "The \"postsPerPage\" must be at least 1."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:90
+#. translators: 1: field name, 2: required path prefix.
+#: src/classes/source/class-sitesettingsdocument.php:85
+#, php-format
+msgid "The \"%1$s\" must be a path under \"%2$s\"."
+msgstr ""
+
+#: src/classes/source/class-sitesettingsdocument.php:109
 msgid "The source must declare its theme under \"theme\"."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:128
+#: src/classes/source/class-sitesettingsdocument.php:147
 msgid "The permalink \"structure\" must be empty or start with \"/\"."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:145
+#: src/classes/source/class-sitesettingsdocument.php:164
 msgid "The homepage \"show\" must be \"posts\" or \"page\"."
 msgstr ""
 
-#: src/classes/source/class-sitesettingsdocument.php:152
+#: src/classes/source/class-sitesettingsdocument.php:171
 msgid "The homepage \"page\" and \"postsPage\" apply only when \"show\" is \"page\"."
 msgstr ""
 
@@ -348,13 +425,13 @@ msgid "No theme source was given, so \"%1$s\" %2$s was recorded as a WordPress.o
 msgstr ""
 
 #. translators: %s: page title.
-#: src/classes/source/class-sourceexporter.php:174
+#: src/classes/source/class-sourceexporter.php:198
 #, php-format
 msgid "The page \"%s\" has a parent that is not published (or is password protected), so its place in the hierarchy cannot be exported. Publish the parent or remove the page."
 msgstr ""
 
 #. translators: 1: number of items, 2: post type name.
-#: src/classes/source/class-sourceexporter.php:295
+#: src/classes/source/class-sourceexporter.php:327
 #, php-format
 msgid "%1$d published \"%2$s\" item is not exported because custom post types are not supported."
 msgid_plural "%1$d published \"%2$s\" items are not exported because custom post types are not supported."
@@ -362,7 +439,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of plugins.
-#: src/classes/source/class-sourceexporter.php:306
+#: src/classes/source/class-sourceexporter.php:340
 #, php-format
 msgid "%d other plugin is active. Plugins are not part of source, so content that depends on it may not rebuild the same way."
 msgid_plural "%d other plugins are active. Plugins are not part of source, so content that depends on them may not rebuild the same way."
@@ -400,9 +477,25 @@ msgid "The \"%s\" field must be a list of non-empty strings."
 msgstr ""
 
 #. translators: %s: field name.
-#: src/classes/source/class-sourcefields.php:139
+#: src/classes/source/class-sourcefields.php:165
 #, php-format
-msgid "The \"%s\" field must be an object."
+msgid "The \"%s\" field must be true or false."
+msgstr ""
+
+#. translators: %s: field name.
+#: src/classes/source/class-sourcefields.php:191
+#, php-format
+msgid "The \"%s\" field must be a list of objects."
+msgstr ""
+
+#: src/classes/source/class-sourcefields.php:212
+msgid "A slug cannot contain a slash."
+msgstr ""
+
+#. translators: %s: slug.
+#: src/classes/source/class-sourcefields.php:232
+#, php-format
+msgid "The slug \"%s\" is used twice."
 msgstr ""
 
 #: src/classes/source/class-sourcefilesystem.php:24
@@ -441,14 +534,6 @@ msgstr ""
 msgid "The directory could not be deleted."
 msgstr ""
 
-#: src/classes/source/class-sourcejson.php:33
-msgid "The file is not valid JSON."
-msgstr ""
-
-#: src/classes/source/class-sourcejson.php:36
-msgid "The file must contain a JSON object."
-msgstr ""
-
 #. translators: %d: supported format version.
 #: src/classes/source/class-sourcejson.php:43
 #, php-format
@@ -456,6 +541,7 @@ msgid "The \"formatVersion\" must be %d, the only version this plugin understand
 msgstr ""
 
 #: src/classes/source/class-sourcejson.php:66
+#: src/classes/source/class-sourcejson.php:81
 msgid "The data could not be encoded as JSON."
 msgstr ""
 
@@ -481,25 +567,33 @@ msgstr ""
 msgid "A path segment is longer than %d bytes."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:31
+#: src/classes/source/class-sourcereader.php:39
 msgid "This is not a Staticberg source: .staticberg/site.json is missing."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:35
+#: src/classes/source/class-sourcereader.php:44
 msgid "This file is not part of the source format supported by this version of Staticberg."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:79
+#: src/classes/source/class-sourcereader.php:102
+msgid "This file describes a template that has no markup file."
+msgstr ""
+
+#: src/classes/source/class-sourcereader.php:108
+msgid "The file name must use only lowercase letters, numbers, hyphens, and underscores."
+msgstr ""
+
+#: src/classes/source/class-sourcereader.php:156
 msgid "The local theme directory declared in .staticberg/site.json does not exist."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/class-sourcereader.php:112
+#: src/classes/source/class-sourcereader.php:189
 #, php-format
 msgid "The metadata refers to \"%s\", which does not exist."
 msgstr ""
 
-#: src/classes/source/class-sourcereader.php:137
+#: src/classes/source/class-sourcereader.php:214
 msgid "Only content/posts/<slug>.html and content/pages/<path>.html files are supported."
 msgstr ""
 
@@ -510,38 +604,56 @@ msgid "This file has the same slug as %s, ignoring letter case."
 msgstr ""
 
 #. translators: %s: page path.
-#: src/classes/source/class-sourcevalidator.php:42
+#: src/classes/source/class-sourcevalidator.php:44
 #, php-format
 msgid "The parent page \"%s\" does not exist; add content/pages/<path>.html for it."
 msgstr ""
 
 #. translators: %s: category slug.
-#: src/classes/source/class-sourcevalidator.php:45
+#: src/classes/source/class-sourcevalidator.php:47
 #, php-format
 msgid "The category \"%s\" is not defined in .staticberg/taxonomies.json."
 msgstr ""
 
 #. translators: %s: tag slug.
-#: src/classes/source/class-sourcevalidator.php:48
+#: src/classes/source/class-sourcevalidator.php:50
 #, php-format
 msgid "The tag \"%s\" is not defined in .staticberg/taxonomies.json."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/class-sourcevalidator.php:71
+#: src/classes/source/class-sourcevalidator.php:53
 #, php-format
 msgid "The featured image \"%s\" does not exist."
 msgstr ""
 
+#. translators: 1: kind of item such as "page", 2: database ID, 3: kind again.
+#: src/classes/source/class-sourcevalidator.php:120
+#, php-format
+msgid "It refers to a %1$s by database ID %2$d. Source never contains database IDs; write the reference as \"%3$s:<name>\" instead."
+msgstr ""
+
+#. translators: %s: reference such as page:about.
+#: src/classes/source/class-sourcevalidator.php:131
+#, php-format
+msgid "The reference \"%s\" does not name anything in this source."
+msgstr ""
+
+#. translators: 1: field name, 2: media path.
+#: src/classes/source/class-sourcevalidator.php:153
+#, php-format
+msgid "The \"%1$s\" is the media file \"%2$s\", which does not exist."
+msgstr ""
+
 #. translators: %s: media path.
-#: src/classes/source/class-sourcevalidator.php:75
-#: src/classes/source/class-sourcevalidator.php:81
+#: src/classes/source/class-sourcevalidator.php:169
+#: src/classes/source/class-sourcevalidator.php:175
 #, php-format
 msgid "The media file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: page path.
-#: src/classes/source/class-sourcevalidator.php:101
+#: src/classes/source/class-sourcevalidator.php:195
 #, php-format
 msgid "The homepage setting refers to the page \"%s\", which does not exist in content/pages/."
 msgstr ""
@@ -576,6 +688,16 @@ msgstr ""
 #: src/classes/source/class-taxonomiesdocument.php:136
 #, php-format
 msgid "The category \"%s\" is its own ancestor."
+msgstr ""
+
+#: src/classes/source/class-templatesdocument.php:92
+msgid "The \"area\" must be a slug such as \"header\" or \"footer\"."
+msgstr ""
+
+#. translators: %s: template slug.
+#: src/classes/source/class-templatesdocument.php:147
+#, php-format
+msgid "The slug \"%s\" must use only lowercase letters, numbers, hyphens, and underscores."
 msgstr ""
 
 #: src/classes/source/class-themedeclaration.php:67
@@ -655,53 +777,45 @@ msgid "WordPress did not activate the theme."
 msgstr ""
 
 #. translators: 1: block name, 2: attribute name.
-#: src/classes/source/class-unsupportedblocks.php:41
+#: src/classes/source/class-unsupportedblocks.php:40
 #, php-format
 msgid "The %1$s block uses \"%2$s\", a reference to site data that source cannot represent yet."
 msgstr ""
 
-#: src/classes/source/class-unsupportedsiteentities.php:26
-msgid "customized templates"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:27
-msgid "customized template parts"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:28
-msgid "customized global styles"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:29
-msgid "navigation menus"
+#. translators: 1: block name, 2: attribute name.
+#: src/classes/source/class-unsupportedblocks.php:51
+#, php-format
+msgid "The %1$s block uses \"%2$s\" to point at an item that is not a page, post, category, or tag, which source cannot represent yet."
 msgstr ""
 
 #: src/classes/source/class-unsupportedsiteentities.php:30
-msgid "patterns"
+msgid "customized templates"
 msgstr ""
 
 #: src/classes/source/class-unsupportedsiteentities.php:31
+msgid "customized template parts"
+msgstr ""
+
+#: src/classes/source/class-unsupportedsiteentities.php:32
+msgid "customized global styles"
+msgstr ""
+
+#: src/classes/source/class-unsupportedsiteentities.php:33
+msgid "navigation menus"
+msgstr ""
+
+#: src/classes/source/class-unsupportedsiteentities.php:34
+msgid "patterns"
+msgstr ""
+
+#: src/classes/source/class-unsupportedsiteentities.php:35
 msgid "Font Library fonts"
 msgstr ""
 
 #. translators: 1: kind of entity such as "patterns", 2: comma-separated names.
-#: src/classes/source/class-unsupportedsiteentities.php:60
-#, php-format
-msgid "The site has %1$s (%2$s)."
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:68
-msgid "a site logo"
-msgstr ""
-
-#: src/classes/source/class-unsupportedsiteentities.php:69
-msgid "a site icon"
-msgstr ""
-
-#. translators: %s: "a site logo" or "a site icon".
 #: src/classes/source/class-unsupportedsiteentities.php:73
 #, php-format
-msgid "The site has %s."
+msgid "The site has %1$s (%2$s)."
 msgstr ""
 
 #: build/admin/index.js:1

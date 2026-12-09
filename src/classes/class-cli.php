@@ -78,7 +78,7 @@ final class CLI {
 	}
 
 	/**
-	 * Exports the site as portable source: published posts and pages, categories, tags, referenced media, core settings, and the theme declaration.
+	 * Exports the site as portable source: published posts and pages, categories, tags, referenced media, core settings, design customizations, and the theme declaration.
 	 *
 	 * Drafts, private, scheduled, and password-protected content are never exported. Export fails
 	 * for site features source cannot preserve yet instead of silently dropping them.
@@ -139,13 +139,17 @@ final class CLI {
 		}
 		\WP_CLI::success(
 			sprintf(
-				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: output path. */
-				__( 'Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files to %6$s.', 'staticberg' ),
+				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: output path. */
+				__( 'Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, and %9$d navigation menus to %10$s.', 'staticberg' ),
 				$summary['posts'],
 				$summary['pages'],
 				$summary['categories'],
 				$summary['tags'],
 				$summary['media'],
+				$summary['templates'],
+				$summary['parts'],
+				$summary['patterns'],
+				$summary['menus'],
 				$output
 			)
 		);
@@ -270,13 +274,17 @@ final class CLI {
 
 		\WP_CLI::success(
 			sprintf(
-				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files. */
-				__( 'Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files.', 'staticberg' ),
+				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus. */
+				__( 'Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, and %9$d navigation menus.', 'staticberg' ),
 				$summary['posts'],
 				$summary['pages'],
 				$summary['categories'],
 				$summary['tags'],
-				$summary['media']
+				$summary['media'],
+				$summary['templates'],
+				$summary['parts'],
+				$summary['patterns'],
+				$summary['menus']
 			)
 		);
 	}
@@ -290,7 +298,7 @@ final class CLI {
 	 *
 	 * @param string                $source     Source directory or ZIP.
 	 * @param array<string, string> $assoc_args Named command arguments, which carry `--yes`.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int} Imported counts.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int} Imported counts.
 	 * @throws SourceException When the import fails.
 	 */
 	private function import_confirming_sample_removal( string $source, array $assoc_args ): array {
