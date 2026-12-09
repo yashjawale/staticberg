@@ -154,8 +154,8 @@ final class CLI {
 	/**
 	 * Installs and activates the theme a source declares, or one from a GitHub repository.
 	 *
-	 * This is the only command that adds theme code to the site. An installed theme is never
-	 * replaced. Run it as an administrator. Pass either --source or --repository; later exports
+	 * This is the only command that adds theme code to the site. An installed theme is replaced
+	 * only with --replace. Run it as an administrator. Pass either --source or --repository; later exports
 	 * declare the installed theme.
 	 *
 	 * ## OPTIONS
@@ -175,13 +175,17 @@ final class CLI {
 	 * [--slug=<name>]
 	 * : Theme directory to install into. Defaults to the subdirectory or repository name.
 	 *
+	 * [--replace]
+	 * : Update a GitHub theme to another commit. Refused if its files were changed since it was installed.
+	 *
 	 * [--yes]
-	 * : Confirm installing and activating the theme.
+	 * : Confirm installing, replacing, and activating the theme.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp --user=admin staticberg install-theme --source=/tmp/site-source --yes
 	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --commit=<sha> --yes
+	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --commit=<new-sha> --replace --yes
 	 *
 	 * @subcommand install-theme
 	 *
@@ -201,9 +205,10 @@ final class CLI {
 		try {
 			$installer = new ThemeInstaller();
 			$confirmed = isset( $assoc_args['yes'] );
+			$replace   = isset( $assoc_args['replace'] );
 			$result    = '' !== $source
-				? $installer->install( $source, $confirmed )
-				: $installer->install_repository( $repository, $assoc_args['commit'] ?? '', $assoc_args['subdirectory'] ?? '', $assoc_args['slug'] ?? '', $confirmed );
+				? $installer->install( $source, $confirmed, $replace )
+				: $installer->install_repository( $repository, $assoc_args['commit'] ?? '', $assoc_args['subdirectory'] ?? '', $assoc_args['slug'] ?? '', $confirmed, $replace );
 		} catch ( SourceException $exception ) {
 			// Like import, declining exits nonzero instead of prompting; see import_confirming_sample_removal().
 			$hint = 'confirmation_required' === $exception->get_error_code() ? ' ' . __( 'Re-run with --yes to continue.', 'staticberg' ) : '';
@@ -214,6 +219,9 @@ final class CLI {
 		if ( $result['installed'] ) {
 			/* translators: %s: theme slug. */
 			$message = __( 'Installed and activated the theme "%s".', 'staticberg' );
+		} elseif ( $result['replaced'] ) {
+			/* translators: %s: theme slug. */
+			$message = __( 'Replaced the theme "%s" with the new commit; it is active.', 'staticberg' );
 		} elseif ( $result['activated'] ) {
 			/* translators: %s: theme slug. */
 			$message = __( 'Activated the already installed theme "%s".', 'staticberg' );

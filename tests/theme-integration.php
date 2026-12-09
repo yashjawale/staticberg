@@ -331,6 +331,68 @@ try {
 	( new SourceExporter() )->export( $staticberg_tmp . '/switched-back' );
 	staticberg_source_test_assert( staticberg_theme_test_declared( $staticberg_tmp . '/switched-back' ) === $declared, 'Switching back lost the repository declaration.' );
 
+	// Moving to another commit needs --replace, and only an untouched install is replaced.
+	$next_commit = str_repeat( 'b', 40 );
+	$next_url    = 'https://codeload.github.com/example/themes/zip/' . $next_commit;
+	$next        = array( $arguments[0], $next_commit, 'theme', STATICBERG_TEST_THEME );
+	$old_files   = staticberg_theme_test_files();
+	$new_files   = staticberg_theme_test_files( '1.3.0' );
+	$package     = static function ( array $files ) use ( $staticberg_tmp, $next_commit ): void {
+		$entries = array();
+		foreach ( $files as $relative => $contents ) {
+			$entries[ 'theme/' . $relative ] = $contents;
+		}
+		staticberg_theme_test_package( $staticberg_tmp . '/next.zip', 'themes-' . $next_commit, $entries );
+	};
+	$package( $new_files );
+	$staticberg_packages[ $next_url ] = $staticberg_tmp . '/next.zip';
+	$theme_directory                  = get_theme_root() . '/' . STATICBERG_TEST_THEME;
+	$attempt                          = static function ( bool $confirmed, bool $replace ) use ( $next ): string {
+		try {
+			( new ThemeInstaller() )->install_repository( ...array_merge( $next, array( $confirmed, $replace ) ) );
+		} catch ( SourceException $exception ) {
+			return $exception->get_error_code();
+		}
+
+		return '';
+	};
+	$assert_kept                      = static function ( string $context ) use ( $theme_directory, $old_files ): void {
+		staticberg_source_test_assert( SourceFilesystem::read_file( $theme_directory . '/style.css' ) === $old_files['style.css'] && STATICBERG_TEST_THEME === get_stylesheet(), $context . ' changed the installed theme.' );
+		staticberg_source_test_assert( array() === (array) glob( get_theme_root() . '/.staticberg-theme-*' ), $context . ' left staging directories behind.' );
+	};
+
+	staticberg_source_test_assert( 'theme_conflict' === $attempt( true, false ), 'Another commit was installed without --replace.' );
+	staticberg_source_test_assert( 'confirmation_required' === $attempt( false, true ), 'A replace ran without confirmation.' );
+	$assert_kept( 'A refused replace' );
+	// Hidden files are not compared, so deleting them would be silent data loss.
+	SourceFilesystem::write_file( $theme_directory . '/.git/HEAD', 'ref: refs/heads/work' );
+	staticberg_source_test_assert( 'theme_conflict' === $attempt( true, true ) && file_exists( $theme_directory . '/.git/HEAD' ), 'A Git checkout was replaced.' );
+	SourceFilesystem::remove_tree( $theme_directory . '/.git' );
+	SourceFilesystem::write_file( $theme_directory . '/notes.txt', 'Unpushed work.' );
+	staticberg_source_test_assert( 'theme_conflict' === $attempt( true, true ) && file_exists( $theme_directory . '/notes.txt' ), 'An edited theme was replaced.' );
+	SourceFilesystem::remove_tree( $theme_directory . '/notes.txt' );
+
+	$package( array( 'style.css' => "/*\nTheme Name: Staticberg Test Theme\nRequires PHP: 99.0\n*/" ) + $new_files );
+	staticberg_source_test_assert( 'theme_install_failed' === $attempt( true, true ), 'An incompatible commit was accepted.' );
+	$assert_kept( 'A failed replace' );
+
+	$package( $new_files );
+	$outcome = ( new ThemeInstaller() )->install_repository( ...array_merge( $next, array( true, true ) ) );
+	staticberg_source_test_assert( $outcome['replaced'] && ! $outcome['installed'], 'The theme was not replaced.' );
+	staticberg_source_test_assert( SourceFilesystem::read_file( $theme_directory . '/style.css' ) === $new_files['style.css'] && STATICBERG_TEST_THEME === get_stylesheet(), 'The new commit is not the active theme.' );
+	staticberg_source_test_assert( array() === (array) glob( get_theme_root() . '/.staticberg-theme-*' ), 'Replacing left staging directories behind.' );
+	( new SourceExporter() )->export( $staticberg_tmp . '/replaced' );
+	$declared_commit = staticberg_theme_test_declared( $staticberg_tmp . '/replaced' )['commit'];
+	staticberg_source_test_assert( $next_commit === $declared_commit, 'Export did not declare the new commit.' );
+	$result = staticberg_theme_test_install_code( $staticberg_tmp . '/wordpress.org' );
+	staticberg_source_test_assert( str_starts_with( $result, 'theme_conflict|' ), 'A WordPress.org source overwrote a repository theme: ' . $result );
+	try {
+		( new ThemeInstaller() )->install( $staticberg_tmp . '/wordpress.org', true, true );
+		staticberg_source_test_assert( false, 'A WordPress.org theme was replaced.' );
+	} catch ( SourceException $exception ) {
+		staticberg_source_test_assert( 'unsupported_feature' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
+	}
+
 	// Bad packages fail with a reason and leave nothing behind.
 	staticberg_theme_test_remove_theme();
 	$source    = $staticberg_tmp . '/wordpress.org';

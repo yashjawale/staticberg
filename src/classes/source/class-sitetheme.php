@@ -134,6 +134,20 @@ final class SiteTheme {
 	}
 
 	/**
+	 * Tells whether an installed theme is an untouched GitHub install, whose files can be fetched again.
+	 *
+	 * @param string $slug Theme directory name.
+	 * @return bool True when theme install checked a commit and the files have not changed since.
+	 */
+	public function is_untouched_git_theme( string $slug ): bool {
+		$record = $this->record( $slug );
+
+		return ! empty( $record['verified'] )
+			&& ThemeDeclaration::GIT === $record['theme']['source']
+			&& $this->fingerprint( wp_get_theme( $slug ) ) === $record['files'];
+	}
+
+	/**
 	 * Records where an installed theme came from, replacing any earlier record for its directory.
 	 *
 	 * @param ThemeDeclaration $declaration Declaration describing the files now installed.

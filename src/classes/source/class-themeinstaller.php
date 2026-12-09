@@ -10,8 +10,9 @@ namespace Staticberg\Source;
 /**
  * The only place source handling puts code on the site, and only when explicitly confirmed.
  *
- * An installed theme is never replaced: it is activated when it matches the declaration and refused
- * otherwise. A new theme is validated in a private staging directory and then renamed into place.
+ * An installed theme that matches the declaration is only activated, and a different one is refused.
+ * The exception is an explicit replace of an untouched GitHub install with another commit. New files
+ * are validated in a private staging directory and then renamed into place.
  */
 final class ThemeInstaller {
 	/**
@@ -19,15 +20,16 @@ final class ThemeInstaller {
 	 *
 	 * @param string $source_path Source directory, or a ZIP archive of one.
 	 * @param bool   $confirmed   Whether the user agreed to install and activate theme code.
-	 * @return array{slug: string, installed: bool, activated: bool} What changed.
-	 * @throws SourceException With code `confirmation_required`, `theme_conflict`, `theme_install_failed`, `forbidden`, or a source validation code.
+	 * @param bool   $replace     Whether an untouched GitHub theme may be replaced with the declared commit.
+	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
+	 * @throws SourceException With code `confirmation_required`, `theme_conflict`, `theme_install_failed`, `forbidden`, `unsupported_feature`, or a source validation code.
 	 */
-	public function install( string $source_path, bool $confirmed = false ): array {
+	public function install( string $source_path, bool $confirmed = false, bool $replace = false ): array {
 		return SourceArchive::with_directory(
 			$source_path,
-			function ( string $directory ) use ( $confirmed ): array {
+			function ( string $directory ) use ( $confirmed, $replace ): array {
 				$source = ( new SourceReader() )->read( $directory );
-				return $this->install_declared( $source->theme, $source->theme_files, $confirmed );
+				return $this->install_declared( $source->theme, $source->theme_files, $confirmed, $replace );
 			}
 		);
 	}
@@ -40,10 +42,11 @@ final class ThemeInstaller {
 	 * @param string $subdirectory Theme directory within the repository, or empty for its root.
 	 * @param string $slug         Directory to install into; empty uses the subdirectory or repository name.
 	 * @param bool   $confirmed    Whether the user agreed to install and activate theme code.
-	 * @return array{slug: string, installed: bool, activated: bool} What changed.
+	 * @param bool   $replace      Whether an untouched GitHub theme in that directory may be replaced.
+	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
 	 * @throws SourceException With code `invalid_file` for an unusable request, or as for {@see self::install()}.
 	 */
-	public function install_repository( string $repository, string $commit, string $subdirectory = '', string $slug = '', bool $confirmed = false ): array {
+	public function install_repository( string $repository, string $commit, string $subdirectory = '', string $slug = '', bool $confirmed = false, bool $replace = false ): array {
 		if ( '' === $slug ) {
 			$slug = '' === $subdirectory ? (string) preg_replace( '/\.git$/', '', basename( $repository ) ) : basename( $subdirectory );
 		}
@@ -58,7 +61,7 @@ final class ThemeInstaller {
 			''
 		);
 
-		return $this->install_declared( $declaration, array(), $confirmed );
+		return $this->install_declared( $declaration, array(), $confirmed, $replace );
 	}
 
 	/**
@@ -67,35 +70,40 @@ final class ThemeInstaller {
 	 * @param ThemeDeclaration      $declaration Declared theme.
 	 * @param array<string, string> $local_files Files of a local theme.
 	 * @param bool                  $confirmed   Whether the user confirmed.
-	 * @return array{slug: string, installed: bool, activated: bool} What changed.
+	 * @param bool                  $replace     Whether replacing was asked for.
+	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
 	 * @throws SourceException When the theme cannot be installed or activated.
 	 */
-	private function install_declared( ThemeDeclaration $declaration, array $local_files, bool $confirmed ): array {
+	private function install_declared( ThemeDeclaration $declaration, array $local_files, bool $confirmed, bool $replace ): array {
+		// Only a GitHub commit can be swapped safely; WordPress updates its own directory's themes.
+		if ( $replace && ThemeDeclaration::GIT !== $declaration->source ) {
+			throw SourceException::create( 'unsupported_feature', __( 'Only a GitHub theme can be replaced.', 'staticberg' ) );
+		}
 		$this->refresh( $declaration->slug );
 		$target    = get_theme_root() . '/' . $declaration->slug;
 		$installed = file_exists( $target ) || is_link( $target ) || wp_get_theme( $declaration->slug )->exists();
 		$active    = get_stylesheet() === $declaration->slug;
 
-		if ( ! current_user_can( 'switch_themes' ) || ( ! $installed && ! current_user_can( 'install_themes' ) ) ) {
+		if ( ! current_user_can( 'switch_themes' ) || ( ( ! $installed || $replace ) && ! current_user_can( 'install_themes' ) ) ) {
 			throw SourceException::create( 'forbidden', __( 'Installing a theme requires an administrator. With WP-CLI, pass --user=<administrator>.', 'staticberg' ) );
 		}
 		// Changing the site needs consent, given after seeing where the code comes from. Verifying an active theme changes nothing.
-		if ( ! $confirmed && ! ( $installed && $active ) ) {
-			throw SourceException::create(
-				'confirmation_required',
-				sprintf(
-					/* translators: 1: theme slug, 2: where the theme comes from. */
-					__( 'This installs and activates the theme "%1$s" from %2$s. Theme code runs on this site, so confirm only if you trust it.', 'staticberg' ),
-					$declaration->slug,
-					$this->origin( $declaration )
-				)
-			);
+		if ( ! $confirmed && ( $replace || ! ( $installed && $active ) ) ) {
+			$message = $replace && $installed
+				/* translators: 1: theme slug, 2: where the theme comes from. */
+				? __( 'This replaces the theme "%1$s" with the code from %2$s and activates it. Theme code runs on this site, so confirm only if you trust it.', 'staticberg' )
+				/* translators: 1: theme slug, 2: where the theme comes from. */
+				: __( 'This installs and activates the theme "%1$s" from %2$s. Theme code runs on this site, so confirm only if you trust it.', 'staticberg' );
+			throw SourceException::create( 'confirmation_required', sprintf( $message, $declaration->slug, $this->origin( $declaration ) ) );
 		}
 
-		if ( $installed ) {
-			$this->assert_matches( $declaration, $local_files );
-		} else {
+		$replaced = false;
+		if ( ! $installed ) {
 			$this->place( $declaration, $local_files, $target );
+		} elseif ( $replace && $this->can_replace( $declaration->slug, $target ) ) {
+			$replaced = $this->replace( $declaration, $target );
+		} else {
+			$this->assert_matches( $declaration, $local_files, $replace );
 		}
 
 		if ( ! $active ) {
@@ -107,6 +115,7 @@ final class ThemeInstaller {
 		return array(
 			'slug'      => $declaration->slug,
 			'installed' => ! $installed,
+			'replaced'  => $replaced,
 			'activated' => ! $active,
 		);
 	}
@@ -119,9 +128,10 @@ final class ThemeInstaller {
 	 *
 	 * @param ThemeDeclaration      $declaration Declared theme.
 	 * @param array<string, string> $local_files Files of a local theme.
+	 * @param bool                  $replace     Whether replacing was asked for but is not safe.
 	 * @throws SourceException With code `theme_conflict` when the installed theme differs.
 	 */
-	private function assert_matches( ThemeDeclaration $declaration, array $local_files ): void {
+	private function assert_matches( ThemeDeclaration $declaration, array $local_files, bool $replace ): void {
 		$theme = wp_get_theme( $declaration->slug );
 		if ( ! $theme->exists() ) {
 			$matches = false;
@@ -138,15 +148,79 @@ final class ThemeInstaller {
 		}
 
 		if ( ! $matches ) {
-			throw SourceException::create(
-				'theme_conflict',
-				sprintf(
-					/* translators: %s: theme slug. */
-					__( 'A different theme is already installed as "%s", and Staticberg never replaces an installed theme. Remove it yourself and try again.', 'staticberg' ),
-					$declaration->slug
-				)
-			);
+			$message = $replace
+				/* translators: %s: theme slug. */
+				? __( 'The theme "%s" was not replaced: only a theme that install-theme put in place or checked, with unchanged files and no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again.', 'staticberg' )
+				/* translators: %s: theme slug. */
+				: __( 'A different theme is already installed as "%s". Remove it yourself and try again, or pass --replace to update a GitHub theme.', 'staticberg' );
+			throw SourceException::create( 'theme_conflict', sprintf( $message, $declaration->slug ) );
 		}
+	}
+
+	/**
+	 * Tells whether deleting an installed theme's directory would lose nothing.
+	 *
+	 * @param string $slug   Theme directory name.
+	 * @param string $target Its path.
+	 * @return bool True for an unchanged GitHub install holding only the files that were compared.
+	 */
+	private function can_replace( string $slug, string $target ): bool {
+		if ( is_link( $target ) || ! is_dir( $target ) ) {
+			return false;
+		}
+		// Comparisons skip hidden files and node_modules, so their presence (a Git checkout, say) is checked separately.
+		$skipped = false;
+		SourceFilesystem::list_files(
+			$target,
+			static function ( string $relative ) use ( &$skipped ): bool {
+				$included = ThemeFiles::is_included( $relative );
+				$skipped  = $skipped || ! $included;
+
+				return $included;
+			}
+		);
+
+		return ! $skipped && ( new SiteTheme() )->is_untouched_git_theme( $slug );
+	}
+
+	/**
+	 * Swaps an installed theme's files for the declared ones, restoring them if the new ones cannot run.
+	 *
+	 * @param ThemeDeclaration $declaration Git declaration.
+	 * @param string           $target      Installed theme directory.
+	 * @return bool False when the installed files already are the declared ones.
+	 * @throws SourceException When the new theme is unusable or cannot be moved into place.
+	 */
+	private function replace( ThemeDeclaration $declaration, string $target ): bool {
+		$suffix  = bin2hex( random_bytes( 8 ) );
+		$staging = dirname( $target ) . '/.staticberg-theme-' . $suffix;
+		$backup  = $staging . '-previous';
+		try {
+			$this->stage( $declaration, array(), $staging );
+			if ( ThemeFiles::hashes( $staging ) === ThemeFiles::hashes( $target ) ) {
+				return false;
+			}
+
+			SourceFilesystem::rename( $target, $backup );
+			$swapped = false;
+			try {
+				SourceFilesystem::rename( $staging, $target );
+				$this->refresh( $declaration->slug );
+				$this->assert_runnable( $declaration->slug );
+				$swapped = true;
+			} finally {
+				if ( ! $swapped ) {
+					SourceFilesystem::remove_tree( $target );
+					SourceFilesystem::rename( $backup, $target );
+					$this->refresh( $declaration->slug );
+				}
+			}
+			SourceFilesystem::remove_tree( $backup );
+		} finally {
+			SourceFilesystem::remove_tree( $staging );
+		}
+
+		return true;
 	}
 
 	/**
@@ -258,20 +332,35 @@ final class ThemeInstaller {
 	 * @throws SourceException With code `theme_install_failed`.
 	 */
 	private function activate( string $slug, string $new_path ): void {
-		// switch_theme() does not check that the theme exists or can run, so a broken one would blank the site.
-		$theme = wp_get_theme( $slug );
-		$error = $theme->exists() ? validate_theme_requirements( $slug ) : $theme->errors();
-		if ( is_wp_error( $error ) ) {
+		try {
+			$this->assert_runnable( $slug );
+		} catch ( SourceException $exception ) {
 			if ( '' !== $new_path ) {
 				SourceFilesystem::remove_tree( $new_path );
 				$this->refresh( $slug );
 			}
-			throw SourceException::create( 'theme_install_failed', wp_strip_all_tags( $error->get_error_message() ), $slug );
+			throw $exception;
 		}
 
 		switch_theme( $slug );
 		if ( get_stylesheet() !== $slug ) {
 			throw SourceException::create( 'theme_install_failed', __( 'WordPress did not activate the theme.', 'staticberg' ), $slug );
+		}
+	}
+
+	/**
+	 * Requires an installed theme to be usable on this site.
+	 *
+	 * Neither is checked by switch_theme(), so a broken theme would blank the site.
+	 *
+	 * @param string $slug Theme directory name.
+	 * @throws SourceException With code `theme_install_failed`.
+	 */
+	private function assert_runnable( string $slug ): void {
+		$theme = wp_get_theme( $slug );
+		$error = $theme->exists() ? validate_theme_requirements( $slug ) : $theme->errors();
+		if ( is_wp_error( $error ) ) {
+			throw SourceException::create( 'theme_install_failed', wp_strip_all_tags( $error->get_error_message() ), $slug );
 		}
 	}
 

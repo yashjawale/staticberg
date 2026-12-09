@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-07T16:30:30+00:00\n"
+"POT-Creation-Date: 2026-12-07T16:38:54+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -91,47 +91,53 @@ msgstr ""
 msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files to %6$s."
 msgstr ""
 
-#: src/classes/class-cli.php:195
+#: src/classes/class-cli.php:199
 msgid "Pass either --source or --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:198
+#: src/classes/class-cli.php:202
 msgid "--commit, --subdirectory, and --slug apply only with --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:209
+#: src/classes/class-cli.php:214
 msgid "Re-run with --yes to continue."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:216
+#: src/classes/class-cli.php:221
 #, php-format
 msgid "Installed and activated the theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:219
+#: src/classes/class-cli.php:224
+#, php-format
+msgid "Replaced the theme \"%s\" with the new commit; it is active."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/class-cli.php:227
 #, php-format
 msgid "Activated the already installed theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:222
+#: src/classes/class-cli.php:230
 #, php-format
 msgid "The theme \"%s\" is already installed and active."
 msgstr ""
 
-#: src/classes/class-cli.php:253
+#: src/classes/class-cli.php:261
 msgid "--source is required."
 msgstr ""
 
 #. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files.
-#: src/classes/class-cli.php:266
+#: src/classes/class-cli.php:274
 #, php-format
 msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, and %5$d media files."
 msgstr ""
 
-#: src/classes/class-cli.php:298
+#: src/classes/class-cli.php:306
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
@@ -605,34 +611,46 @@ msgid "Child themes are not supported yet."
 msgstr ""
 
 #: src/classes/source/class-themeinstaller.php:80
+msgid "Only a GitHub theme can be replaced."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:88
 msgid "Installing a theme requires an administrator. With WP-CLI, pass --user=<administrator>."
 msgstr ""
 
-#. translators: 1: theme slug, 2: where the theme comes from.
-#: src/classes/source/class-themeinstaller.php:88
+#: src/classes/source/class-themeinstaller.php:94
+#, php-format
+msgid "This replaces the theme \"%1$s\" with the code from %2$s and activates it. Theme code runs on this site, so confirm only if you trust it."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:96
 #, php-format
 msgid "This installs and activates the theme \"%1$s\" from %2$s. Theme code runs on this site, so confirm only if you trust it."
 msgstr ""
 
-#. translators: %s: theme slug.
-#: src/classes/source/class-themeinstaller.php:145
+#: src/classes/source/class-themeinstaller.php:153
 #, php-format
-msgid "A different theme is already installed as \"%s\", and Staticberg never replaces an installed theme. Remove it yourself and try again."
+msgid "The theme \"%s\" was not replaced: only a theme that install-theme put in place or checked, with unchanged files and no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again."
+msgstr ""
+
+#: src/classes/source/class-themeinstaller.php:155
+#, php-format
+msgid "A different theme is already installed as \"%s\". Remove it yourself and try again, or pass --replace to update a GitHub theme."
 msgstr ""
 
 #. translators: 1: declared version, 2: version found.
-#: src/classes/source/class-themeinstaller.php:197
+#: src/classes/source/class-themeinstaller.php:271
 #, php-format
 msgid "The downloaded theme is version \"%2$s\", not the declared \"%1$s\"."
 msgstr ""
 
 #. translators: %s: error message.
-#: src/classes/source/class-themeinstaller.php:224
+#: src/classes/source/class-themeinstaller.php:298
 #, php-format
 msgid "The theme package could not be downloaded: %s"
 msgstr ""
 
-#: src/classes/source/class-themeinstaller.php:274
+#: src/classes/source/class-themeinstaller.php:347
 msgid "WordPress did not activate the theme."
 msgstr ""
 
