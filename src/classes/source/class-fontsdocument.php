@@ -16,7 +16,7 @@ namespace Staticberg\Source;
  * portable path under `public/design/fonts/` for a file WordPress hosts, or an external URL that stays external.
  *
  * Which of the installed fonts are active is not recorded here: active fonts are listed in
- * `.staticberg/theme.json` under `settings.typography.fontFamilies.custom`.
+ * `.staticberg/global-styles.json` under `settings.typography.fontFamilies.custom`.
  */
 final class FontsDocument {
 	/**

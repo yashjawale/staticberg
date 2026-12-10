@@ -467,7 +467,7 @@ function staticberg_source_test_seed_private(): void {
  * @param string                $export Exported source directory.
  */
 function staticberg_source_test_assert_design_exported( array $files, string $export ): void {
-	foreach ( array( '.staticberg/templates.json', '.staticberg/templates/single.html', '.staticberg/templates/landing.html', '.staticberg/parts/header.html', '.staticberg/parts/sidebar.html', '.staticberg/patterns.json', '.staticberg/navigation.json', '.staticberg/theme.json', '.staticberg/fonts.json', 'public/design/fonts/inter-400.woff2', 'public/design/fonts/inter-700.woff2', 'public/design/fonts/lora-italic.ttf' ) as $path ) {
+	foreach ( array( '.staticberg/templates.json', '.staticberg/templates/single.html', '.staticberg/templates/landing.html', '.staticberg/parts/header.html', '.staticberg/parts/sidebar.html', '.staticberg/patterns.json', '.staticberg/navigation.json', '.staticberg/global-styles.json', '.staticberg/fonts.json', 'public/design/fonts/inter-400.woff2', 'public/design/fonts/inter-700.woff2', 'public/design/fonts/lora-italic.ttf' ) as $path ) {
 		staticberg_source_test_assert( isset( $files[ $path ] ), 'The export is missing ' . $path . '.' );
 	}
 	$read = static fn( string $path ): string => SourceFilesystem::read_file( $export . '/' . $path );
@@ -478,7 +478,7 @@ function staticberg_source_test_assert_design_exported( array $files, string $ex
 	foreach ( array( '\\"id\\":\\"page:docs\\"', '\\"id\\":\\"category:world\\"', '\\"id\\":\\"post:hello-source\\"' ) as $reference ) {
 		staticberg_source_test_assert( str_contains( $read( '.staticberg/navigation.json' ), $reference ), 'The menu does not contain ' . $reference . '.' );
 	}
-	$styles = $read( '.staticberg/theme.json' );
+	$styles = $read( '.staticberg/global-styles.json' );
 	staticberg_source_test_assert( str_contains( $styles, '"id": "public/media/' ) && ! str_contains( $styles, 'isGlobalStylesUserThemeJSON' ), 'Global styles were not exported in portable native form.' );
 	// Fonts are files in the fonts directory, not attachments: both the installed families and the activation in global styles point at them.
 	$fonts = $read( '.staticberg/fonts.json' );
@@ -790,18 +790,18 @@ try {
 
 	// Design source that cannot be imported fails before the site changes, naming the file.
 	$design_failures = array(
-		'missing_reference|.staticberg/templates.json'  => array( '.staticberg/templates.json' => staticberg_source_test_edit( $export_a, '.staticberg/templates.json', '"slug": "sidebar"', '"slug": "nowhere"' ) ),
+		'missing_reference|.staticberg/templates.json'     => array( '.staticberg/templates.json' => staticberg_source_test_edit( $export_a, '.staticberg/templates.json', '"slug": "sidebar"', '"slug": "nowhere"' ) ),
 		'missing_reference|.staticberg/templates/single.html' => array( '.staticberg/templates/single.html' => staticberg_source_test_edit( $export_a, '.staticberg/templates/single.html', 'pattern:callout', 'pattern:nope' ) ),
 		'unsupported_feature|.staticberg/parts/header.html' => array( '.staticberg/parts/header.html' => staticberg_source_test_edit( $export_a, '.staticberg/parts/header.html', '"ref":"navigation:main-menu"', '"ref":7' ) ),
-		'missing_reference|.staticberg/patterns.json'   => array( '.staticberg/patterns.json' => staticberg_source_test_edit( $export_a, '.staticberg/patterns.json', 'source-test.png', 'gone.png' ) ),
-		'missing_reference|.staticberg/theme.json'      => array( '.staticberg/theme.json' => staticberg_source_test_edit( $export_a, '.staticberg/theme.json', 'source-test.png', 'gone.png' ) ),
-		'missing_reference|.staticberg/site.json'       => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '"logo": "public/media/2026/12/source-test.png"', '"logo": "public/media/2026/12/gone.png"' ) ),
-		'missing_reference|.staticberg/fonts.json'      => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', 'inter-400.woff2', 'gone.woff2' ) ),
-		'missing_reference|theme.json'                  => array( '.staticberg/theme.json' => staticberg_source_test_edit( $export_a, '.staticberg/theme.json', 'inter-400.woff2', 'gone.woff2' ) ),
-		'invalid_file|.staticberg/fonts.json'           => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', '"public/design/fonts/lora-italic.ttf"', '"public/media/lora-italic.ttf"' ) ),
-		'unsupported_file|public/design/fonts/run.exe'  => array( 'public/design/fonts/run.exe' => 'MZ' ),
+		'missing_reference|.staticberg/patterns.json'      => array( '.staticberg/patterns.json' => staticberg_source_test_edit( $export_a, '.staticberg/patterns.json', 'source-test.png', 'gone.png' ) ),
+		'missing_reference|.staticberg/global-styles.json' => array( '.staticberg/global-styles.json' => staticberg_source_test_edit( $export_a, '.staticberg/global-styles.json', 'source-test.png', 'gone.png' ) ),
+		'missing_reference|.staticberg/site.json'          => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '"logo": "public/media/2026/12/source-test.png"', '"logo": "public/media/2026/12/gone.png"' ) ),
+		'missing_reference|.staticberg/fonts.json'         => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', 'inter-400.woff2', 'gone.woff2' ) ),
+		'missing_reference|global-styles.json'             => array( '.staticberg/global-styles.json' => staticberg_source_test_edit( $export_a, '.staticberg/global-styles.json', 'inter-400.woff2', 'gone.woff2' ) ),
+		'invalid_file|.staticberg/fonts.json'              => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', '"public/design/fonts/lora-italic.ttf"', '"public/media/lora-italic.ttf"' ) ),
+		'unsupported_file|public/design/fonts/run.exe'     => array( 'public/design/fonts/run.exe' => 'MZ' ),
 		'unsupported_file|.staticberg/templates/nested/x.html' => array( '.staticberg/templates/nested/x.html' => 'x' ),
-		'invalid_path|.staticberg/templates/Upper.html' => array( '.staticberg/templates/Upper.html' => 'x' ),
+		'invalid_path|.staticberg/templates/Upper.html'    => array( '.staticberg/templates/Upper.html' => 'x' ),
 	);
 	foreach ( $design_failures as $expected => $changes ) {
 		staticberg_source_test_variant( $export_a, $staticberg_tmp . '/design-' . md5( $expected ), $changes );

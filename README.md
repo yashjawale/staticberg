@@ -105,7 +105,7 @@ wp --user=<administrator> staticberg import --source=./snapshot [--yes]  # a dir
 - **Export fails** instead of losing data when a reference is broken: a template, pattern, or menu that points at an unpublished page or menu, media that is not in the media library, or a menu link to something other than a page, post, category, or tag; and a font face whose file is missing. Messages name the affected file. The menu WordPress creates by itself when a block theme first renders, a plain list of all pages, is left out unless a template or part uses it.
 - **Git workflow:** the plugin never runs Git. To update a repository, delete its Staticberg-owned paths (`.staticberg/`, `content/`, `public/media/`, `public/design/`, and `themes/<slug>/` for a local theme), extract or copy the new snapshot over the checkout, and review `git diff`; only real changes appear.
 - **Media:** only each upload's main file is exported; WordPress regenerates image sizes on import. For a photo over 2560px or one stored sideways, the main file is WordPress's `-scaled` or `-rotated` copy; the original upload is not exported, and content references are renamed to match.
-- **Limits:** the format is version 1 (`formatVersion` in each JSON file, except `.staticberg/theme.json`, which is WordPress's own `theme.json` shape). Comments, users, and custom post types are not part of it yet. Published custom post type items are skipped with a warning.
+- **Limits:** the format is version 1 (`formatVersion` in each JSON file, except `.staticberg/global-styles.json`, which is WordPress's own `theme.json` shape). Comments, users, and custom post types are not part of it yet. Published custom post type items are skipped with a warning.
 
 ### Themes
 

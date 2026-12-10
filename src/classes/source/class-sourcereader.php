@@ -132,7 +132,7 @@ final class SourceReader {
 		return new DesignSource(
 			$records[ TemplatesDocument::TEMPLATE ],
 			$records[ TemplatesDocument::PART ],
-			isset( $configuration['theme.json'] ) ? GlobalStylesDocument::parse( SourceFilesystem::read_file( $configuration['theme.json'] ) ) : null,
+			isset( $configuration['global-styles.json'] ) ? GlobalStylesDocument::parse( SourceFilesystem::read_file( $configuration['global-styles.json'] ) ) : null,
 			$patterns['categories'],
 			$patterns['patterns'],
 			isset( $configuration['navigation.json'] ) ? NavigationDocument::parse( SourceFilesystem::read_file( $configuration['navigation.json'] ) ) : array(),

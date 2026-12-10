@@ -67,14 +67,14 @@ final class SourceReaderTest extends SourceFilesTestCase {
 	public function test_rejects_dangling_font_references(): void {
 		$this->copy_fixture();
 		$fonts  = SourceFilesystem::read_file( $this->directory . '/.staticberg/fonts.json' );
-		$styles = SourceFilesystem::read_file( $this->directory . '/.staticberg/theme.json' );
+		$styles = SourceFilesystem::read_file( $this->directory . '/.staticberg/global-styles.json' );
 
 		$this->put( '.staticberg/fonts.json', str_replace( 'fixture-sans-700.woff2', 'gone.woff2', $fonts ) );
 		$this->assert_failure( 'missing_reference', '.staticberg/fonts.json', 'gone.woff2' );
 		$this->put( '.staticberg/fonts.json', $fonts );
 
-		$this->put( '.staticberg/theme.json', str_replace( 'fixture-sans-400.woff2', 'gone.woff2', $styles ) );
-		$this->assert_failure( 'missing_reference', '.staticberg/theme.json', 'gone.woff2' );
+		$this->put( '.staticberg/global-styles.json', str_replace( 'fixture-sans-400.woff2', 'gone.woff2', $styles ) );
+		$this->assert_failure( 'missing_reference', '.staticberg/global-styles.json', 'gone.woff2' );
 	}
 
 	/**
@@ -141,16 +141,16 @@ final class SourceReaderTest extends SourceFilesTestCase {
 	public function test_rejects_dangling_design_references(): void {
 		$this->copy_fixture();
 		$menu     = SourceFilesystem::read_file( $this->directory . '/.staticberg/navigation.json' );
-		$styles   = SourceFilesystem::read_file( $this->directory . '/.staticberg/theme.json' );
+		$styles   = SourceFilesystem::read_file( $this->directory . '/.staticberg/global-styles.json' );
 		$settings = SourceFilesystem::read_file( $this->directory . '/.staticberg/site.json' );
 
 		$this->put( '.staticberg/navigation.json', str_replace( 'page:about', 'page:nowhere', $menu ) );
 		$this->assert_failure( 'missing_reference', '.staticberg/navigation.json', 'page:nowhere' );
 		$this->put( '.staticberg/navigation.json', $menu );
 
-		$this->put( '.staticberg/theme.json', str_replace( 'photo.png', 'gone.png', $styles ) );
-		$this->assert_failure( 'missing_reference', '.staticberg/theme.json', 'gone.png' );
-		$this->put( '.staticberg/theme.json', $styles );
+		$this->put( '.staticberg/global-styles.json', str_replace( 'photo.png', 'gone.png', $styles ) );
+		$this->assert_failure( 'missing_reference', '.staticberg/global-styles.json', 'gone.png' );
+		$this->put( '.staticberg/global-styles.json', $styles );
 
 		$this->put( '.staticberg/site.json', str_replace( '"icon": "public/media/2026/10/icon.png"', '"icon": "public/media/2026/10/gone.png"', $settings ) );
 		$this->assert_failure( 'missing_reference', '.staticberg/site.json', 'gone.png' );

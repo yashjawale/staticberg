@@ -1,6 +1,6 @@
 <?php
 /**
- * The `.staticberg/theme.json` source file.
+ * The `.staticberg/global-styles.json` source file.
  *
  * @package Staticberg
  */
@@ -21,7 +21,7 @@ final class GlobalStylesDocument {
 	 *
 	 * @var string
 	 */
-	public const PATH = '.staticberg/theme.json';
+	public const PATH = '.staticberg/global-styles.json';
 
 	/**
 	 * Marker WordPress stores in its user global styles record.
