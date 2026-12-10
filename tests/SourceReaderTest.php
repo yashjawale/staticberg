@@ -131,8 +131,14 @@ final class SourceReaderTest extends SourceFilesTestCase {
 		$this->put( '.staticberg/templates/single.html', '<img src="public/media/2026/10/gone.png"/>' );
 		$this->assert_failure( 'missing_reference', '.staticberg/templates/single.html', 'gone.png' );
 
-		$this->put( '.staticberg/templates/single.html', '<!-- wp:latest-posts {"categories":[3]} /-->' );
+		$this->put( '.staticberg/templates/single.html', '<!-- wp:latest-posts {"selectedAuthor":3} /-->' );
 		$this->assert_failure( 'unsupported_feature', '.staticberg/templates/single.html', 'core/latest-posts' );
+
+		// IDs nested in a Query Loop are references too: a raw one is rejected, and a portable one must exist.
+		$this->put( '.staticberg/templates/single.html', '<!-- wp:query {"query":{"taxQuery":{"include":{"category":[3]}}}} --><!-- /wp:query -->' );
+		$this->assert_failure( 'unsupported_feature', '.staticberg/templates/single.html', 'database ID 3' );
+		$this->put( '.staticberg/templates/single.html', '<!-- wp:query {"query":{"taxQuery":{"include":{"category":["category:nope"]}}}} --><!-- /wp:query -->' );
+		$this->assert_failure( 'missing_reference', '.staticberg/templates/single.html', 'category:nope' );
 	}
 
 	/**

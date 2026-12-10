@@ -16,9 +16,12 @@ namespace Staticberg\Source;
  * - URLs: `src="public/media/2026/10/photo.jpg"` replaces `src="https://site/wp-content/uploads/2026/10/photo.jpg"`.
  * - Block attributes: `{"id":"public/media/2026/10/photo.jpg"}` replaces `{"id":123}`.
  * - Image classes: `wp-image-public/media/2026/10/photo.jpg` replaces `wp-image-123`.
+ * - Galleries from before WordPress 5.9, which list their images in the `core/gallery` `ids` attribute and in a
+ *   `data-id` on each image: `{"ids":["public/media/2026/10/photo.jpg"]}` and `data-id="public/media/2026/10/photo.jpg"`.
  *
  * Only quoted or parenthesized values are rewritten, so visible text that mentions a URL is left alone.
- * Edits are text substitutions, never a parse and re-serialize, so unrelated markup is preserved exactly.
+ * Edits are text substitutions, never a parse and re-serialize, so unrelated markup is preserved exactly; only a
+ * gallery's `ids` list is re-encoded, on its own, as WordPress encodes it (see {@see BlockAttributes}).
  */
 final class MediaReferences {
 	/**
@@ -62,6 +65,7 @@ final class MediaReferences {
 			if ( is_int( $id ) ) {
 				$ids[] = $id;
 			}
+			$ids = array_merge( $ids, array_filter( self::gallery_ids( $block['name'], $block['attributes'] ), 'is_int' ) );
 		}
 		if ( preg_match_all( '/\bwp-image-(\d+)\b/', $content, $classes ) ) {
 			$ids = array_merge( $ids, array_map( 'intval', $classes[1] ) );
@@ -100,20 +104,36 @@ final class MediaReferences {
 		$content = preg_replace_callback(
 			BlockComments::DELIMITER,
 			static function ( array $block ) use ( $paths_by_id ): string {
-				$found = self::id_attribute( $block['name'], $block['attrs'] );
-				if ( null === $found || ! isset( $paths_by_id[ $found['id'] ] ) ) {
-					return $block[0];
+				$attrs = self::convert_gallery_ids( $block['name'], $block['attrs'], static fn( mixed $id ): ?string => is_int( $id ) ? ( $paths_by_id[ $id ] ?? null ) : null );
+				$found = self::id_attribute( $block['name'], $attrs );
+				if ( null !== $found && isset( $paths_by_id[ $found['id'] ] ) ) {
+					$attrs = (string) preg_replace_callback(
+						'/"' . $found['key'] . '"\s*:\s*' . $found['id'] . '(?![\d.])/',
+						static fn(): string => '"' . $found['key'] . '":"' . $paths_by_id[ $found['id'] ] . '"',
+						$attrs,
+						1
+					);
 				}
-				$attrs = preg_replace_callback(
-					'/"' . $found['key'] . '"\s*:\s*' . $found['id'] . '(?![\d.])/',
-					static fn(): string => '"' . $found['key'] . '":"' . $paths_by_id[ $found['id'] ] . '"',
-					$block['attrs'],
-					1
-				);
 
-				return str_replace( $block['attrs'], (string) $attrs, $block[0] );
+				return str_replace( $block['attrs'], $attrs, $block[0] );
 			},
 			$content
+		);
+		// Before the classes change: a gallery image's `data-id` is recognized by matching its `wp-image-<ID>` class.
+		$content = preg_replace_callback(
+			'/<img\b[^>]*>/i',
+			static function ( array $tag ) use ( $paths_by_id ): string {
+				if ( 1 !== preg_match( '/\bwp-image-(\d+)\b/', $tag[0], $class ) || ! isset( $paths_by_id[ (int) $class[1] ] ) ) {
+					return $tag[0];
+				}
+
+				return (string) preg_replace_callback(
+					'/\bdata-id=(["\'])' . $class[1] . '\1/',
+					static fn( array $found ): string => 'data-id=' . $found[1] . $paths_by_id[ (int) $class[1] ] . $found[1],
+					$tag[0]
+				);
+			},
+			(string) $content
 		);
 		$content = preg_replace_callback(
 			'/\bwp-image-(\d+)\b/',
@@ -138,8 +158,17 @@ final class MediaReferences {
 		$prefix = preg_quote( self::PREFIX, '#' );
 		preg_match_all( '#"(?:id|mediaId)"\s*:\s*"(' . $prefix . '[^"]+)"#', $content, $attributes );
 		preg_match_all( '#\bwp-image-(' . $prefix . '[^\s"\'<>]+)#', $content, $classes );
+		preg_match_all( '#\bdata-id=["\'](' . $prefix . '[^"\']+)["\']#', $content, $data_ids );
+		$galleries = array();
+		foreach ( BlockComments::find( $content ) as $block ) {
+			foreach ( self::gallery_ids( $block['name'], $block['attributes'] ) as $id ) {
+				if ( is_string( $id ) && str_starts_with( $id, self::PREFIX ) ) {
+					$galleries[] = $id;
+				}
+			}
+		}
 
-		return array_values( array_unique( array_merge( $attributes[1], $classes[1] ) ) );
+		return array_values( array_unique( array_merge( $attributes[1], $classes[1], $data_ids[1], $galleries ) ) );
 	}
 
 	/**
@@ -187,12 +216,62 @@ final class MediaReferences {
 			static fn( array $found ): string => isset( $ids_by_path[ $found[1] ] ) ? 'wp-image-' . $ids_by_path[ $found[1] ] : $found[0],
 			(string) $content
 		);
+		$content = preg_replace_callback(
+			'#\bdata-id=(["\'])(' . $prefix . '[^"\']+)\1#',
+			static fn( array $found ): string => isset( $ids_by_path[ $found[2] ] ) ? 'data-id=' . $found[1] . $ids_by_path[ $found[2] ] . $found[1] : $found[0],
+			(string) $content
+		);
+		// Before the URLs below, which would otherwise turn the gallery's paths into upload URLs.
+		$content = preg_replace_callback(
+			BlockComments::DELIMITER,
+			static fn( array $block ): string => str_replace(
+				$block['attrs'],
+				self::convert_gallery_ids( $block['name'], $block['attrs'], static fn( mixed $path ): ?int => is_string( $path ) ? ( $ids_by_path[ $path ] ?? null ) : null ),
+				$block[0]
+			),
+			(string) $content
+		);
 
 		return (string) preg_replace_callback(
 			'#(?<=["\'(])' . $prefix . '#',
 			static fn(): string => rtrim( $uploads_url, '/' ) . '/',
 			(string) $content
 		);
+	}
+
+	/**
+	 * Reads the `ids` of a gallery from before WordPress 5.9.
+	 *
+	 * @param string               $name       Block name, with or without the `core/` namespace.
+	 * @param array<string, mixed> $attributes Decoded attributes.
+	 * @return array<int, mixed> The listed values: attachment IDs, or media paths in source. Empty for other blocks.
+	 */
+	private static function gallery_ids( string $name, array $attributes ): array {
+		return 'core/gallery' === BlockComments::qualify( $name ) && is_array( $attributes['ids'] ?? null ) ? $attributes['ids'] : array();
+	}
+
+	/**
+	 * Converts the items of a gallery's `ids` attribute.
+	 *
+	 * @param string   $name    Block name as written.
+	 * @param string   $attrs   Raw JSON attributes.
+	 * @param callable $convert Receives one item and returns its replacement, or null to keep it.
+	 * @return string The attributes, with only `ids` re-encoded when an item changed.
+	 */
+	private static function convert_gallery_ids( string $name, string $attrs, callable $convert ): string {
+		$attributes = 'core/gallery' === BlockComments::qualify( $name ) ? json_decode( $attrs, true ) : null;
+		$changes    = array();
+		foreach ( is_array( $attributes ) ? self::gallery_ids( $name, $attributes ) : array() as $index => $item ) {
+			$value = $convert( $item );
+			if ( null !== $value ) {
+				$changes[] = array(
+					'path'  => array( $index ),
+					'value' => $value,
+				);
+			}
+		}
+
+		return array() === $changes ? $attrs : BlockAttributes::set( $attrs, 'ids', $changes );
 	}
 
 	/**

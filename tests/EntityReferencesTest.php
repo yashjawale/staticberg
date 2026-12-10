@@ -60,6 +60,42 @@ final class EntityReferencesTest extends TestCase {
 	}
 
 	/**
+	 * Converts IDs nested in lists and objects, re-encoding only the attribute that holds them.
+	 */
+	public function test_round_trips_nested_ids(): void {
+		$content = '<!-- wp:latest-posts {"postsToShow":3,"categories":[{"id":3,"value":"Q\u0026A \u003cb\u003e"},{"id":"5","value":"PHP"}]} /-->'
+			. '<!-- wp:latest-posts {"categories":"3"} /-->'
+			. '<!-- wp:query {"queryId":1, "query":{"perPage":3,"postType":"page","exclude":[7],"parents":[7],"search":"a\u003cb","taxQuery":{"include":{"category":[3]},"exclude":{"post_tag":[5]}},"tagIds":[5]}} --><!-- /wp:query -->'
+			. '<!-- wp:query {"query":{"exclude":[9],"categoryIds":[3],"taxQuery":{"category":[3],"post_tag":[]},"inherit":false,"empty":{}}} --><!-- /wp:query -->';
+		$maps    = self::MAPS;
+		// A second category, whose ID is written as a digit string; WordPress casts it, so it is an ID too.
+		$maps['category'][5] = 'php-cat';
+
+		$portable = EntityReferences::to_portable( $content, $maps );
+
+		$this->assertStringContainsString( '"categories":[{"id":"category:日本語","value":"Q\u0026A \u003cb\u003e"},{"id":"category:php-cat","value":"PHP"}]', $portable );
+		$this->assertStringContainsString( '{"categories":"category:日本語"}', $portable );
+		// Only `query` was re-encoded, so the space after "queryId":1, is kept.
+		$this->assertStringContainsString( '{"queryId":1, "query":{"perPage":3,"postType":"page","exclude":["page:docs/install"],"parents":["page:docs/install"],"search":"a\u003cb","taxQuery":{"include":{"category":["category:日本語"]},"exclude":{"post_tag":["tag:php"]}},"tagIds":["tag:php"]}}', $portable );
+		$this->assertStringContainsString( '"exclude":["post:hello"],"categoryIds":["category:日本語"],"taxQuery":{"category":["category:日本語"],"post_tag":[]},"inherit":false,"empty":{}', $portable );
+		$this->assertSame( array(), EntityReferences::find_ids( $portable ) );
+		$this->assertSame( array( 'category:日本語', 'category:php-cat', 'page:docs/install', 'tag:php', 'post:hello' ), EntityReferences::find_portable( $portable ) );
+
+		$restored = EntityReferences::to_wordpress(
+			$portable,
+			array(
+				'category:日本語'      => 3,
+				'category:php-cat'  => 5,
+				'page:docs/install' => 7,
+				'tag:php'           => 5,
+				'post:hello'        => 9,
+			)
+		);
+		// The digit string comes back as a number, except the legacy single category, which WordPress needs as a string.
+		$this->assertSame( str_replace( '{"id":"5","value":"PHP"}', '{"id":5,"value":"PHP"}', $content ), $restored );
+	}
+
+	/**
 	 * Finds IDs only in attributes known to hold one, so unrelated numbers and blocks are untouched.
 	 */
 	public function test_ignores_unrelated_blocks_and_values(): void {

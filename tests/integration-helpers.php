@@ -129,7 +129,7 @@ function staticberg_source_test_build( string $output ): array {
 		$contents = SourceFilesystem::read_file( $absolute );
 		if ( preg_match( '/\.(html|xml|json|txt)$/', $relative ) ) {
 			// IDs and publish times legitimately differ between the two sites; everything else must match.
-			$contents = (string) preg_replace( '#(wp-image-|postid-|page-id-|parent-pageid-|attachment-|post-|page-|category-|tag-|term-|\?p=|\?page_id=|"id":|/wp/v2/\w+/|name="comment_post_ID" value=")\d+#', '$1N', $contents );
+			$contents = (string) preg_replace( '#(wp-image-|postid-|page-id-|parent-pageid-|attachment-|post-|page-|category-|tag-|term-|\?p=|\?page_id=|"id":|/wp/v2/\w+/|name="comment_post_ID" value="|data-id=")\d+#', '$1N', $contents );
 			$contents = (string) preg_replace( '#<(pubDate|lastBuildDate|updated|lastmod)>[^<]*</\1>#', '<$1>T</$1>', $contents );
 			if ( preg_match_all( '#<url>.*?</url>#', $contents, $urls ) ) {
 				// Sitemaps list entries in database ID order, which differs between the sites.
