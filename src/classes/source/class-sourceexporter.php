@@ -138,7 +138,7 @@ final class SourceExporter {
 			'patterns'   => $design['patterns'],
 			'menus'      => $design['menus'],
 			'fonts'      => $design['fonts'],
-			'warnings'   => $this->warnings(),
+			'warnings'   => array_merge( $this->warnings(), $design['warnings'] ),
 		);
 	}
 

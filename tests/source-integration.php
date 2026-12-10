@@ -602,6 +602,8 @@ try {
 	delete_option( 'staticberg_themes' );
 	$summary = ( new SourceExporter() )->export( $export_a );
 	staticberg_source_test_assert( 1 === count( preg_grep( '/--theme-source/', $summary['warnings'] ) ), 'An assumed theme source was not reported.' );
+	// The active Inter has an external fallback file; the installed but inactive Lora is not loaded by the site, so it is not reported.
+	staticberg_source_test_assert( array( 'The font "Inter" loads files from fonts.example, which are not copied into source. The published site will depend on that server.' ) === array_values( preg_grep( '/^The font /', $summary['warnings'] ) ), 'The external font was not reported exactly once: ' . implode( ' | ', $summary['warnings'] ) );
 	staticberg_source_test_assert( 'wordpress.org' === Staticberg\Source\SiteSettingsDocument::parse_theme( Staticberg\Source\SourceFilesystem::read_file( $export_a . '/.staticberg/site.json' ) )->source, 'The assumed theme source is not wordpress.org.' ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- The source format's literal identifier, not prose.
 	staticberg_source_test_assert( false === get_option( 'staticberg_themes' ), 'An assumed theme source was remembered.' );
 	$files_a = staticberg_source_test_hashes( $export_a );

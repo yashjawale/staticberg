@@ -57,15 +57,17 @@ final class DesignExporter {
 	 * Navigation menus come last because an automatic menu is exported only when other markup uses it.
 	 *
 	 * @param SourceWriter $writer Snapshot writer.
-	 * @return array{templates: int, parts: int, patterns: int, menus: int, fonts: int} Counts of exported records.
+	 * @return array{templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts of exported records and non-fatal warnings.
 	 * @throws SourceException When a record cannot be represented, a reference is broken, or two entities collide.
 	 */
 	public function write( SourceWriter $writer ): array {
 		$templates = $this->write_templates( $writer, 'wp_template', TemplatesDocument::TEMPLATE );
 		$parts     = $this->write_templates( $writer, 'wp_template_part', TemplatesDocument::PART );
 		$styles    = $this->global_styles();
+		$warnings  = array();
 		if ( null !== $styles ) {
 			$writer->write( GlobalStylesDocument::PATH, $styles );
+			$warnings = self::external_font_warnings( GlobalStylesDocument::parse( $styles ) );
 		}
 		$fonts = ( new FontExporter( $this->fonts ) )->families();
 		if ( array() !== $fonts ) {
@@ -96,7 +98,30 @@ final class DesignExporter {
 			'patterns'  => count( $patterns ),
 			'menus'     => count( $menus ),
 			'fonts'     => count( $fonts ),
+			'warnings'  => $warnings,
 		);
+	}
+
+	/**
+	 * Reports the active fonts that the published site will download from another server.
+	 *
+	 * Such files are kept as URLs rather than copied into source, so the site depends on that server.
+	 *
+	 * @param \stdClass $styles Exported global styles.
+	 * @return string[] Plain-text warnings, one per font family.
+	 */
+	private static function external_font_warnings( \stdClass $styles ): array {
+		$warnings = array();
+		foreach ( GlobalStylesDocument::external_fonts( $styles ) as $family => $hosts ) {
+			$warnings[] = sprintf(
+				/* translators: 1: font family name, 2: comma-separated host names. */
+				__( 'The font "%1$s" loads files from %2$s, which are not copied into source. The published site will depend on that server.', 'staticberg' ),
+				$family,
+				implode( ', ', $hosts )
+			);
+		}
+
+		return $warnings;
 	}
 
 	/**

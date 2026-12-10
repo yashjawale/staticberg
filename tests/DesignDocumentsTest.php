@@ -170,6 +170,30 @@ final class DesignDocumentsTest extends TestCase {
 	}
 
 	/**
+	 * Lists the hosts of active fonts' external files, per family, for every origin and per-block fonts.
+	 */
+	public function test_global_styles_external_fonts(): void {
+		$styles = GlobalStylesDocument::parse(
+			'{"settings":{"typography":{"fontFamilies":{"custom":['
+			. '{"name":"Inter","slug":"inter","fontFace":[{"src":["public/design/fonts/inter.woff2","HTTPS://CDN.example:8443/inter.woff","https://b.example/x"]},{"src":"https://cdn.example/bold.woff"}]},'
+			. '{"name":"Local","fontFace":[{"src":"public/design/fonts/local.woff2"}]},'
+			. '{"slug":"no-faces","fontFamily":"Arial"}'
+			. '],"theme":[{"slug":"theme-font","fontFace":[{"src":["file:./assets/a.woff2"]},{"src":["http://theme.example/a.woff2"]}]}]}},'
+			. '"blocks":{"core/heading":{"typography":{"fontFamilies":{"custom":[{"name":"Heading","fontFace":[{"src":"https://h.example/h.woff2"}]}]}}}}}}'
+		);
+
+		$this->assertSame(
+			array(
+				'Heading'    => array( 'h.example' ),
+				'Inter'      => array( 'b.example', 'cdn.example' ),
+				'theme-font' => array( 'theme.example' ),
+			),
+			GlobalStylesDocument::external_fonts( $styles )
+		);
+		$this->assertSame( array(), GlobalStylesDocument::external_fonts( GlobalStylesDocument::parse( '{"styles":{}}' ) ) );
+	}
+
+	/**
 	 * Converts WordPress's stored record to source form and back.
 	 */
 	public function test_global_styles_record_conversion(): void {

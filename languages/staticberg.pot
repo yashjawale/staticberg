@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-09T16:56:28+00:00\n"
+"POT-Creation-Date: 2026-12-10T13:56:21+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -167,25 +167,31 @@ msgstr ""
 msgid "It refers to a %1$s with ID %2$d that is not exported. Only published items without a password are exported; publish it or remove the reference."
 msgstr ""
 
-#: src/classes/source/class-designexporter.php:111
+#. translators: 1: font family name, 2: comma-separated host names.
+#: src/classes/source/class-designexporter.php:118
+#, php-format
+msgid "The font \"%1$s\" loads files from %2$s, which are not copied into source. The published site will depend on that server."
+msgstr ""
+
+#: src/classes/source/class-designexporter.php:136
 msgid "templates"
 msgstr ""
 
-#: src/classes/source/class-designexporter.php:112
+#: src/classes/source/class-designexporter.php:137
 msgid "template parts"
 msgstr ""
 
-#: src/classes/source/class-designexporter.php:113
+#: src/classes/source/class-designexporter.php:138
 msgid "global styles"
 msgstr ""
 
 #. translators: 1: kind of design record, 2: comma-separated theme names.
-#: src/classes/source/class-designexporter.php:126
+#: src/classes/source/class-designexporter.php:151
 #, php-format
 msgid "Customized %1$s of inactive themes (%2$s) are not exported. Activate that theme to export them."
 msgstr ""
 
-#: src/classes/source/class-designexporter.php:185
+#: src/classes/source/class-designexporter.php:210
 msgid "The slug must use only lowercase letters, numbers, hyphens, and underscores to be a file name. Rename the template in the Site Editor."
 msgstr ""
 

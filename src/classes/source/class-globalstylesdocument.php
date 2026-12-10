@@ -120,6 +120,65 @@ final class GlobalStylesDocument {
 	}
 
 	/**
+	 * Lists the font families that load files from another server.
+	 *
+	 * Only families declared in the styles' settings are listed: those are what WordPress prints `@font-face`
+	 * rules for, so they are what the published site downloads. A local file is a `public/design/fonts/`
+	 * path by then and a theme file uses `file:`, so any http(s) URL is external.
+	 *
+	 * @param \stdClass $styles Parsed styles, with font URLs already portable.
+	 * @return array<string, string[]> Sorted host names by family name.
+	 */
+	public static function external_fonts( \stdClass $styles ): array {
+		$settings = isset( $styles->settings ) && $styles->settings instanceof \stdClass ? $styles->settings : new \stdClass();
+		$scopes   = array( $settings );
+		// Fonts can also be declared for a single block type.
+		if ( isset( $settings->blocks ) && $settings->blocks instanceof \stdClass ) {
+			foreach ( get_object_vars( $settings->blocks ) as $block ) {
+				if ( $block instanceof \stdClass ) {
+					$scopes[] = $block;
+				}
+			}
+		}
+
+		$hosts = array();
+		foreach ( $scopes as $scope ) {
+			$origins = $scope->typography->fontFamilies ?? null;
+			if ( ! $origins instanceof \stdClass ) {
+				continue;
+			}
+			// Origins such as `custom` and `theme`, each a list of families.
+			foreach ( get_object_vars( $origins ) as $families ) {
+				foreach ( is_array( $families ) ? $families : array() as $family ) {
+					// As an array, because theme.json's camelCase keys are not valid snake_case property names.
+					$family = $family instanceof \stdClass ? get_object_vars( $family ) : array();
+					if ( ! isset( $family['fontFace'] ) || ! is_array( $family['fontFace'] ) ) {
+						continue;
+					}
+					$name = (string) ( $family['name'] ?? $family['slug'] ?? $family['fontFamily'] ?? '' );
+					foreach ( $family['fontFace'] as $face ) {
+						foreach ( (array) ( $face->src ?? array() ) as $src ) {
+							if ( is_string( $src ) && 1 === preg_match( '#^https?://([^/?\#:]+)#i', $src, $match ) ) {
+								$hosts[ $name ][ strtolower( $match[1] ) ] = true;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		ksort( $hosts, SORT_STRING );
+		return array_map(
+			static function ( array $names ): array {
+				$names = array_keys( $names );
+				sort( $names, SORT_STRING );
+				return $names;
+			},
+			$hosts
+		);
+	}
+
+	/**
 	 * Sorts object keys at every depth and keeps list order, which is meaningful.
 	 *
 	 * @param mixed $node Decoded JSON.
