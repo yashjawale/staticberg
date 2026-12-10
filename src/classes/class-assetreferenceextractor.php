@@ -81,7 +81,8 @@ final class AssetReferenceExtractor {
 			if ( in_array( $tag, array( 'script', 'style' ), true ) ) {
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native textContent property in camelCase.
 				$inline_content = $element->textContent;
-				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\']+#', $inline_content, $inline_urls );
+				// Parentheses and semicolons end a URL, so `url(https://site/wp-content/a.png);` in custom CSS is not read as `a.png);`.
+				preg_match_all( '#https?://[^/\s"\']+/(?:wp-content|wp-includes)/[^\s"\'();]+#', $inline_content, $inline_urls );
 				$assets = array_merge( $assets, $inline_urls[0] );
 				if ( 'style' === $tag ) {
 					$assets = array_merge( $assets, ( new CssReferenceExtractor() )->extract( $inline_content ) );

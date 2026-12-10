@@ -1,0 +1,25 @@
+{
+    "formatVersion": 1,
+    "templates": [
+        {
+            "slug": "landing",
+            "title": "Landing page",
+            "description": "A page with a hero."
+        },
+        {
+            "slug": "single",
+            "title": "Single post"
+        }
+    ],
+    "parts": [
+        {
+            "slug": "header",
+            "title": "Site header",
+            "area": "header"
+        },
+        {
+            "slug": "sidebar",
+            "title": "Sidebar"
+        }
+    ]
+}

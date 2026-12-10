@@ -6,15 +6,22 @@ This directory is the golden fixture for the portable source format. Importing i
 
 | Path | Contents |
 | --- | --- |
-| `.staticberg/site.json` | Core settings under `site`: `title`, `tagline`, `language` (`en-US`), `timezone` (name or `+05:30` offset), `postsPerPage`, `permalinks` (`structure`, `categoryBase`, `tagBase`), `homepage` (`show` of `posts` or `page`, plus `page` and `postsPage` page paths). The required `theme` key declares the theme; see below. |
+| `.staticberg/site.json` | Core settings under `site`: `title`, `tagline`, `language` (`en-US`), `timezone` (name or `+05:30` offset), `postsPerPage`, `permalinks` (`structure`, `categoryBase`, `tagBase`), `homepage` (`show` of `posts` or `page`, plus `page` and `postsPage` page paths), and the media paths of the site `logo` and site `icon`. The required `theme` key declares the theme; see below. |
 | `.staticberg/taxonomies.json` | `categories` and `tags`, each term `{slug, name, description, parent}`. Only categories have parents. Terms are sorted by slug. |
 | `.staticberg/media.json` | Optional `alt`, `caption`, and `description` per media path. Omitted when no upload has metadata. |
 | `content/posts/<slug>.html` | A published post. |
 | `content/pages/<path>.html` | A published page; the path mirrors the hierarchy, so `docs/install.html` is the child `install` of `docs`, which also needs `docs.html`. |
+| `.staticberg/templates.json` | Details of customized templates (`templates`) and template parts (`parts`): each `{slug, title, description, ...}`, a template with `suggestion: true` when WordPress offered it as a suggestion, a part with its `area` (`header`, `footer`, or another registered area; empty means uncategorized). Sorted by slug. |
+| `.staticberg/templates/<slug>.html`, `.staticberg/parts/<slug>.html` | The block markup of a customized template or part. Slugs use lowercase letters, numbers, hyphens, and underscores. A file without an entry in `templates.json` takes its slug as title. |
+| `.staticberg/global-styles.json` | The Site Editor's global styles changes, in WordPress's native `theme.json` shape (`version`, `settings`, `styles`) and only what was changed, not a copy of the theme's file. Keys are sorted. It has no `formatVersion`; a `$schema` key is accepted and dropped. |
+| `.staticberg/patterns.json` | `categories` (`{slug, name, description}`) and `patterns` (`{slug, title, description, sync, categories, content}`). `sync` is `synced` or `unsynced`; a partially synced pattern is a synced one whose markup marks overridable blocks. `content` is exact block markup. |
+| `.staticberg/navigation.json` | `menus`, each `{slug, title, content}` with exact block markup. |
+| `.staticberg/fonts.json` | `families` of Font Library fonts, each `{slug, name, fontFamily, preview, faces}`. A face holds the settings WordPress stores for it, named as in `theme.json` (`fontFamily`, `fontStyle`, `fontWeight`, `src`, and the optional `fontDisplay`, `unicodeRange`, and similar). Each `src` is a `public/design/fonts/<file>` path or an external URL. Which fonts are active is in `.staticberg/global-styles.json`. |
 | `themes/<slug>/` | Files of a `local` theme. Absent for other theme sources. |
+| `public/design/fonts/<file>` | Font files of the Library fonts that are installed or active, stored as they are in WordPress's fonts directory. Only `woff2`, `woff`, `ttf`, and `otf` files are accepted. |
 | `public/media/<year>/<month>/<file>` | Uploads referenced by content. Only the main file is stored (for a large or sideways photo, the `-scaled` or `-rotated` copy); WordPress regenerates sizes, named after that file. |
 
-Every JSON file has `"formatVersion": 1`. Unknown keys and unknown files under `.staticberg/` are rejected rather than ignored.
+Every JSON file except `.staticberg/global-styles.json` has `"formatVersion": 1`. Unknown keys and unknown files under `.staticberg/` are rejected rather than ignored.
 
 ## Theme declaration
 
@@ -53,7 +60,12 @@ The slug comes from the filename, never from a database ID. Block markup is kept
 
 - Media in content is written as `public/media/<path>` in URLs, in a block's `"id"` attribute, and in `wp-image-<id>` classes; import turns them back into the new site's upload URLs and IDs.
 - Links to the site itself are root-relative (`/about/`), so the authoring URL does not matter.
+- Other entities are named, never numbered, as `kind:key`: `pattern:<slug>` and `navigation:<slug>` (a `core/block` or `core/navigation` block's `"ref"`), `page:<path>`, `post:<slug>`, `category:<slug>`, `tag:<slug>` (a menu link's `"id"`, and `core/page-list`'s `"parentPageID"`). Import resolves them to the new site's IDs once everything exists. Validation rejects a reference to something that is not in source, and a plain database ID.
+- Media in templates, parts, patterns, menus, and global styles uses the same `public/media/<path>` form as in content, including `"id"` next to a `"url"` in `global-styles.json`. The logo and the site icon are media files too. Design images are ordinary media-library files, so they live in `public/media/`, not `public/design/`.
+- Font Library font files are written as `public/design/fonts/<file>` in `.staticberg/fonts.json` (the installed families and faces) and in `.staticberg/global-styles.json` (the fonts that are active, under `settings.typography.fontFamilies.custom`); import copies them into the site's fonts directory and turns them back into URLs. A font that is hosted elsewhere keeps its URL. The two `.woff2` files here hold placeholder bytes, which is enough to test copying and building but not a usable font.
 
 ## What this fixture covers
+
+The design: a customized single-post template and a custom `landing` page template (used by the home page), a header part with a menu and a sidebar part, a synced, an unsynced, and a partially synced pattern in a category, a menu linking to pages, a child page, a category, and a post, global styles with a palette, a background image, and an active font, a logo and site icon, and an installed Font Library family with a local file per face and an external fallback.
 
 Nested pages with the same slug under different parents (`docs/install`, `guides/install`); a front page and posts page; a category hierarchy with a custom category base and an HTML-entity description; non-ASCII slugs (`日本語`); a post with escaped block attributes, quotes, and backslashes; a cover block, images, and a featured image that use a media file; and a WordPress.org theme declaration. The other two theme sources are exercised by `npm run test:theme`.

@@ -145,4 +145,95 @@ final class SourceFields {
 
 		return $value;
 	}
+
+	/**
+	 * Reads a boolean field.
+	 *
+	 * @param array<string, mixed> $data      Decoded mapping.
+	 * @param string               $key       Field name.
+	 * @param string               $file_path Source path for diagnostics.
+	 * @return bool Field value; false when absent.
+	 * @throws SourceException With code `invalid_file` when the field is not a boolean.
+	 */
+	public static function bool( array $data, string $key, string $file_path ): bool {
+		$value = $data[ $key ] ?? false;
+		if ( ! is_bool( $value ) ) {
+			throw SourceException::create(
+				'invalid_file',
+				sprintf(
+					/* translators: %s: field name. */
+					__( 'The "%s" field must be true or false.', 'staticberg' ),
+					$key
+				),
+				$file_path
+			);
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Reads a list of objects.
+	 *
+	 * @param array<string, mixed> $data      Decoded mapping.
+	 * @param string               $key       Field name.
+	 * @param string               $file_path Source path for diagnostics.
+	 * @return array<int, array<string, mixed>> The entries; empty when absent.
+	 * @throws SourceException With code `invalid_file` when the field is not a list of objects.
+	 */
+	public static function entries( array $data, string $key, string $file_path ): array {
+		$value = $data[ $key ] ?? array();
+		if ( ! is_array( $value ) || ! array_is_list( $value ) || array() !== array_filter( $value, static fn( mixed $entry ): bool => ! is_array( $entry ) || ( array() !== $entry && array_is_list( $entry ) ) ) ) {
+			throw SourceException::create(
+				'invalid_file',
+				sprintf(
+					/* translators: %s: field name. */
+					__( 'The "%s" field must be a list of objects.', 'staticberg' ),
+					$key
+				),
+				$file_path
+			);
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Reads the `slug` that identifies an entry.
+	 *
+	 * @param array<string, mixed> $entry     Decoded entry.
+	 * @param string               $file_path Source path for diagnostics.
+	 * @return string Slug.
+	 * @throws SourceException With code `invalid_file` when it is missing or contains a slash.
+	 */
+	public static function slug( array $entry, string $file_path ): string {
+		$slug = self::string( $entry, 'slug', $file_path, true );
+		if ( str_contains( $slug, '/' ) ) {
+			throw SourceException::create( 'invalid_file', __( 'A slug cannot contain a slash.', 'staticberg' ), $file_path );
+		}
+
+		return $slug;
+	}
+
+	/**
+	 * Rejects an entry whose slug is already taken.
+	 *
+	 * @param array<string, mixed> $entries   Entries found so far, by slug.
+	 * @param string               $slug      Slug of the next entry.
+	 * @param string               $file_path Source path for diagnostics.
+	 * @throws SourceException With code `invalid_file` when the slug repeats.
+	 */
+	public static function assert_unique( array $entries, string $slug, string $file_path ): void {
+		if ( isset( $entries[ $slug ] ) ) {
+			throw SourceException::create(
+				'invalid_file',
+				sprintf(
+					/* translators: %s: slug. */
+					__( 'The slug "%s" is used twice.', 'staticberg' ),
+					$slug
+				),
+				$file_path
+			);
+		}
+	}
 }

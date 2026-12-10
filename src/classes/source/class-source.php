@@ -21,6 +21,7 @@ final readonly class Source {
 	 * @param ContentDocument[]                                                                     $documents  Posts and pages.
 	 * @param ThemeDeclaration                                                                      $theme      Declared theme.
 	 * @param array<string, string>                                                                 $theme_files Local theme files by theme-relative path; empty for other theme sources.
+	 * @param DesignSource                                                                          $design     Customized templates, parts, global styles, patterns, and navigation menus.
 	 */
 	public function __construct(
 		public array $settings,
@@ -29,6 +30,7 @@ final readonly class Source {
 		public array $media,
 		public array $documents,
 		public ThemeDeclaration $theme,
-		public array $theme_files = array()
+		public array $theme_files = array(),
+		public DesignSource $design = new DesignSource()
 	) {}
 }

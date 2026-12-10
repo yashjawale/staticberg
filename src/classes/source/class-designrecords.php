@@ -1,6 +1,6 @@
 <?php
 /**
- * Detects site entities that source cannot preserve yet.
+ * Knows which post types hold design data, and which of their records WordPress made by itself.
  *
  * @package Staticberg
  */
@@ -8,9 +8,9 @@
 namespace Staticberg\Source;
 
 /**
- * Lists design entities stored in the database. Export fails, rather than silently dropping them, until a later milestone carries them.
+ * Describes the design records stored in the database.
  */
-final class UnsupportedSiteEntities {
+final class DesignRecords {
 	/**
 	 * Markup of the navigation menu WordPress creates by itself: a list of all pages.
 	 */
@@ -18,6 +18,8 @@ final class UnsupportedSiteEntities {
 
 	/**
 	 * Post types that hold design data, with a plural description for diagnostics.
+	 *
+	 * Import counts all of them as content that makes a site non-empty.
 	 *
 	 * @return array<string, string> Post type => description.
 	 */
@@ -30,51 +32,6 @@ final class UnsupportedSiteEntities {
 			'wp_block'         => __( 'patterns', 'staticberg' ),
 			'wp_font_family'   => __( 'Font Library fonts', 'staticberg' ),
 		);
-	}
-
-	/**
-	 * Finds unsupported entities in the current site.
-	 *
-	 * @return string[] One plain-text line per kind of entity found; empty when the site is fully supported.
-	 */
-	public function find(): array {
-		$problems = array();
-		foreach ( self::post_types() as $post_type => $description ) {
-			$names = array();
-			foreach ( get_posts(
-				array(
-					'post_type'   => $post_type,
-					'post_status' => 'publish',
-					'numberposts' => -1,
-					'orderby'     => 'ID',
-					'order'       => 'ASC',
-				)
-			) as $post ) {
-				if ( ! self::is_automatic( $post ) ) {
-					$names[] = rawurldecode( $post->post_name );
-				}
-			}
-			if ( array() !== $names ) {
-				$problems[] = sprintf(
-					/* translators: 1: kind of entity such as "patterns", 2: comma-separated names. */
-					__( 'The site has %1$s (%2$s).', 'staticberg' ),
-					$description,
-					implode( ', ', $names )
-				);
-			}
-		}
-
-		foreach ( array(
-			'site_logo' => __( 'a site logo', 'staticberg' ),
-			'site_icon' => __( 'a site icon', 'staticberg' ),
-		) as $option => $description ) {
-			if ( (int) get_option( $option ) > 0 ) {
-				/* translators: %s: "a site logo" or "a site icon". */
-				$problems[] = sprintf( __( 'The site has %s.', 'staticberg' ), $description );
-			}
-		}
-
-		return $problems;
 	}
 
 	/**

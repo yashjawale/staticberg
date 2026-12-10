@@ -14,12 +14,11 @@ final class UnsupportedBlocks {
 	/**
 	 * Block attributes (dot-separated for nested values) that store database IDs of entities source does not carry.
 	 *
+	 * References to patterns, menus, pages, posts, and terms are portable; see {@see EntityReferences}.
+	 *
 	 * @var array<string, string[]>
 	 */
 	private const REFERENCES = array(
-		'core/block'        => array( 'ref' ),
-		'core/navigation'   => array( 'ref' ),
-		'core/page-list'    => array( 'parentPageID' ),
 		'core/latest-posts' => array( 'categories', 'selectedAuthor' ),
 		'core/gallery'      => array( 'ids' ),
 		'core/query'        => array( 'query.taxQuery', 'query.author' ),
@@ -44,6 +43,15 @@ final class UnsupportedBlocks {
 					);
 				}
 			}
+		}
+
+		foreach ( EntityReferences::find_unsupported( $content ) as $reference ) {
+			$problems[] = sprintf(
+				/* translators: 1: block name, 2: attribute name. */
+				__( 'The %1$s block uses "%2$s" to point at an item that is not a page, post, category, or tag, which source cannot represent yet.', 'staticberg' ),
+				$reference['block'],
+				$reference['key']
+			);
 		}
 
 		return array_values( array_unique( $problems ) );

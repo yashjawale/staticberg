@@ -1,0 +1,34 @@
+{
+    "formatVersion": 1,
+    "categories": [
+        {
+            "slug": "banners",
+            "name": "Banners",
+            "description": "Large banners"
+        }
+    ],
+    "patterns": [
+        {
+            "slug": "byline",
+            "title": "Byline",
+            "sync": "synced",
+            "content": "<!-- wp:paragraph {\"metadata\":{\"bindings\":{\"__default\":{\"source\":\"core/pattern-overrides\"}},\"name\":\"Byline text\"}} --><p>By the Staticberg team</p><!-- /wp:paragraph -->"
+        },
+        {
+            "slug": "callout",
+            "title": "Callout",
+            "sync": "unsynced",
+            "content": "<!-- wp:paragraph {\"className\":\"callout \\\"quoted\\\" \\\\ name\"} --><p class=\"callout &quot;quoted&quot; \\ name\">Copy of \"this\" text, with a back\\slash.</p><!-- /wp:paragraph -->"
+        },
+        {
+            "slug": "hero",
+            "title": "Hero",
+            "description": "A large image.",
+            "sync": "synced",
+            "categories": [
+                "banners"
+            ],
+            "content": "<!-- wp:image {\"id\":\"public/media/2026/10/photo.png\",\"sizeSlug\":\"large\"} --><figure class=\"wp-block-image size-large\"><img src=\"public/media/2026/10/photo.png\" alt=\"Colored squares\" class=\"wp-image-public/media/2026/10/photo.png\"/></figure><!-- /wp:image -->"
+        }
+    ]
+}

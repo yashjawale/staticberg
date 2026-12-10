@@ -8,7 +8,7 @@
 namespace Staticberg\Source;
 
 /**
- * Writes published posts and pages, taxonomies, referenced media, core settings, and the theme declaration to a new directory or ZIP.
+ * Writes published posts and pages, taxonomies, referenced media, core settings, design customizations, and the theme declaration to a new directory or ZIP.
  *
  * The snapshot is built in a private staging directory next to the destination and moved into place
  * only when complete, so a failed export never leaves a partial result.
@@ -19,18 +19,10 @@ final class SourceExporter {
 	 *
 	 * @param string                     $destination   New directory path, or a new path ending in `.zip` for an archive.
 	 * @param array<string, string>|null $theme_request Theme source the user supplies, see {@see SiteTheme::declare()}; null uses the active theme's record, or assumes WordPress.org.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, warnings: string[]} Counts and non-fatal warnings.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts and non-fatal warnings.
 	 * @throws SourceException When the site has content source cannot preserve, a reference is broken, two entities collide, or writing fails.
 	 */
 	public function export( string $destination, ?array $theme_request = null ): array {
-		$unsupported = ( new UnsupportedSiteEntities() )->find();
-		if ( array() !== $unsupported ) {
-			throw SourceException::create(
-				'unsupported_feature',
-				__( "This site uses features that source cannot preserve yet, so exporting would lose them. Remove them and export again:\n- ", 'staticberg' ) . implode( "\n- ", $unsupported )
-			);
-		}
-
 		$theme = new SiteTheme();
 		// An assumed source is reported and not remembered, so it keeps following the active theme.
 		$assumed     = null === $theme_request && ! $theme->has_saved();
@@ -80,31 +72,52 @@ final class SourceExporter {
 	 *
 	 * @param SourceWriter     $writer Writer for the staging directory.
 	 * @param ThemeDeclaration $theme  Theme declaration to record.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, warnings: string[]} Counts and warnings.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts and warnings.
 	 */
 	private function write_snapshot( SourceWriter $writer, ThemeDeclaration $theme ): array {
 		$uploads = wp_get_upload_dir();
 		$media   = new ExportedMedia( $uploads['basedir'], $uploads['baseurl'] );
+		$fonts   = wp_get_font_dir();
 		$pages   = $this->published( 'page' );
 		$posts   = $this->published( 'post' );
 
 		$page_paths = $this->page_paths( $pages );
+		$post_slugs = array();
+		foreach ( $posts as $post ) {
+			$post_slugs[ $post->ID ] = rawurldecode( $post->post_name );
+		}
+		// Every kind of entity that markup can point at, so database IDs in markup become portable references.
+		$content = new ContentExporter(
+			$media,
+			array(
+				'page'     => $page_paths,
+				'post'     => $post_slugs,
+				'category' => $this->term_slugs_by_id( 'category' ),
+				'tag'      => $this->term_slugs_by_id( 'post_tag' ),
+			) + DesignExporter::reference_maps(),
+			$uploads['baseurl'],
+			home_url()
+		);
+
 		foreach ( $pages as $page ) {
-			$this->write_document( $writer, $media, $page, ContentDocument::PAGE, $page_paths[ $page->ID ] );
+			$this->write_document( $writer, $media, $content, $page, ContentDocument::PAGE, $page_paths[ $page->ID ] );
 		}
 		foreach ( $posts as $post ) {
-			$this->write_document( $writer, $media, $post, ContentDocument::POST, rawurldecode( $post->post_name ) );
+			$this->write_document( $writer, $media, $content, $post, ContentDocument::POST, $post_slugs[ $post->ID ] );
 		}
+		// After content, because a navigation menu WordPress made by itself is exported only when content uses it.
+		$design = ( new DesignExporter( $content, $media, new ExportedFonts( $fonts['basedir'], $fonts['baseurl'] ) ) )->write( $writer );
 
 		$categories = $this->terms( 'category' );
 		$tags       = $this->terms( 'post_tag' );
 		$writer->write( TaxonomiesDocument::PATH, TaxonomiesDocument::serialize( $categories, $tags ) );
 
+		$settings       = ( new SiteSettings() )->read( $page_paths, $media );
 		$media_metadata = MediaDocument::serialize( $media->write( $writer ) );
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
 		}
-		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( ( new SiteSettings() )->read( $page_paths ), $theme ) );
+		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme ) );
 		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
 		if ( ThemeDeclaration::LOCAL === $theme->source ) {
 			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );
@@ -120,7 +133,12 @@ final class SourceExporter {
 			'categories' => count( $categories ),
 			'tags'       => count( $tags ),
 			'media'      => count( $media->paths_by_id() ),
-			'warnings'   => $this->warnings(),
+			'templates'  => $design['templates'],
+			'parts'      => $design['parts'],
+			'patterns'   => $design['patterns'],
+			'menus'      => $design['menus'],
+			'fonts'      => $design['fonts'],
+			'warnings'   => array_merge( $this->warnings(), $design['warnings'] ),
 		);
 	}
 
@@ -187,29 +205,17 @@ final class SourceExporter {
 	/**
 	 * Converts one post or page and writes it.
 	 *
-	 * @param SourceWriter  $writer Snapshot writer.
-	 * @param ExportedMedia $media  Collector of referenced media.
-	 * @param \WP_Post      $post   Post or page to export.
-	 * @param string        $type   Either {@see ContentDocument::POST} or {@see ContentDocument::PAGE}.
-	 * @param string        $path   Slug or page path.
+	 * @param SourceWriter    $writer  Snapshot writer.
+	 * @param ExportedMedia   $media   Collector of referenced media.
+	 * @param ContentExporter $content Converter of block markup.
+	 * @param \WP_Post        $post    Post or page to export.
+	 * @param string          $type    Either {@see ContentDocument::POST} or {@see ContentDocument::PAGE}.
+	 * @param string          $path    Slug or page path.
 	 * @throws SourceException When the content cannot be represented or a reference is broken.
 	 */
-	private function write_document( SourceWriter $writer, ExportedMedia $media, \WP_Post $post, string $type, string $path ): void {
-		$file        = ContentDocument::file_path_for( $type, $path );
-		$uploads_url = wp_get_upload_dir()['baseurl'];
-		$content     = $post->post_content;
-
-		$problems = UnsupportedBlocks::find( $content );
-		if ( array() !== $problems ) {
-			throw SourceException::create( 'unsupported_feature', implode( ' ', $problems ), $file );
-		}
-		foreach ( MediaReferences::find_ids( $content ) as $attachment_id ) {
-			$media->register_id( $attachment_id, $file );
-		}
-		foreach ( MediaReferences::find_upload_paths( $content, $uploads_url ) as $upload_path ) {
-			$media->register_url( $upload_path, $file );
-		}
-		$content = SiteLinks::to_portable( MediaReferences::to_portable( $content, $uploads_url, $media->paths_by_id(), $media->renamed() ), home_url() );
+	private function write_document( SourceWriter $writer, ExportedMedia $media, ContentExporter $content, \WP_Post $post, string $type, string $path ): void {
+		$file   = ContentDocument::file_path_for( $type, $path );
+		$markup = $content->to_portable( $post->post_content, $file );
 
 		$thumbnail_id = (int) get_post_thumbnail_id( $post );
 		$gmt          = '0000-00-00 00:00:00' === $post->post_date_gmt ? get_gmt_from_date( $post->post_date ) : $post->post_date_gmt;
@@ -224,7 +230,7 @@ final class SourceExporter {
 			(string) get_page_template_slug( $post ),
 			0 < $thumbnail_id ? $media->register_id( $thumbnail_id, $file ) : '',
 			(int) $post->menu_order,
-			$content
+			$markup
 		);
 
 		$writer->write( $file, $document->serialize() );
@@ -240,6 +246,26 @@ final class SourceExporter {
 	private function term_slugs( int $post_id, string $taxonomy ): array {
 		$slugs = array_map( 'rawurldecode', wp_get_object_terms( $post_id, $taxonomy, array( 'fields' => 'slugs' ) ) );
 		sort( $slugs, SORT_STRING );
+
+		return $slugs;
+	}
+
+	/**
+	 * Maps the IDs of a taxonomy's terms to their slugs, for references in markup.
+	 *
+	 * @param string $taxonomy Either `category` or `post_tag`.
+	 * @return array<int, string> Decoded slug by term ID.
+	 */
+	private function term_slugs_by_id( string $taxonomy ): array {
+		$slugs = array();
+		foreach ( get_terms(
+			array(
+				'taxonomy'   => $taxonomy,
+				'hide_empty' => false,
+			)
+		) as $term ) {
+			$slugs[ $term->term_id ] = rawurldecode( $term->slug );
+		}
 
 		return $slugs;
 	}
@@ -298,6 +324,8 @@ final class SourceExporter {
 				);
 			}
 		}
+
+		$warnings = array_merge( $warnings, DesignExporter::inactive_theme_records() );
 
 		$other_plugins = array_diff( (array) get_option( 'active_plugins', array() ), array( plugin_basename( dirname( __DIR__, 3 ) . '/staticberg.php' ) ) );
 		if ( array() !== $other_plugins ) {
