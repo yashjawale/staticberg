@@ -21,8 +21,13 @@ namespace Staticberg\Source;
  * - `core/block` `ref` (a pattern) and `core/navigation` `ref`.
  * - `core/page-list` `parentPageID`.
  * - `id` of `core/navigation-link` and `core/navigation-submenu`, whose `kind` and `type` attributes say what it points at.
+ * - Each `id` in `core/latest-posts` `categories`.
+ * - In `core/query` `query`: the items of `exclude` (of the queried post type), `parents` (pages), the legacy
+ *   `categoryIds` and `tagIds`, and the term lists of `taxQuery`, both `{"category":[…]}` and the newer
+ *   `{"include":{"category":[…]},"exclude":{"post_tag":[…]}}`.
  *
- * As with media references, edits are text substitutions on the block delimiter, never a parse and re-serialize.
+ * Edits never reformat the block: only the attribute that holds a converted ID is re-encoded, the way WordPress
+ * encodes it (see {@see BlockAttributes}); everything else is left as written.
  */
 final class EntityReferences {
 	/**
@@ -41,11 +46,12 @@ final class EntityReferences {
 	public static function find_ids( string $content ): array {
 		$found = array();
 		foreach ( BlockComments::find( $content ) as $block ) {
-			foreach ( self::slots( $block['name'], $block['attributes'] ) as $slot ) {
-				if ( null !== $slot['kind'] && is_int( $block['attributes'][ $slot['key'] ] ) ) {
-					$found[ $slot['kind'] . ':' . $block['attributes'][ $slot['key'] ] ] = array(
-						'kind' => $slot['kind'],
-						'id'   => $block['attributes'][ $slot['key'] ],
+			foreach ( self::locations( $block['name'], $block['attributes'] ) as $location ) {
+				$id = self::as_id( $location['value'] );
+				if ( null !== $location['kind'] && null !== $id ) {
+					$found[ $location['kind'] . ':' . $id ] = array(
+						'kind' => $location['kind'],
+						'id'   => $id,
 					);
 				}
 			}
@@ -63,10 +69,9 @@ final class EntityReferences {
 	public static function find_portable( string $content ): array {
 		$found = array();
 		foreach ( BlockComments::find( $content ) as $block ) {
-			foreach ( self::slots( $block['name'], $block['attributes'] ) as $slot ) {
-				$value = $block['attributes'][ $slot['key'] ];
-				if ( is_string( $value ) && self::is_reference( $value ) ) {
-					$found[ $value ] = $value;
+			foreach ( self::locations( $block['name'], $block['attributes'] ) as $location ) {
+				if ( is_string( $location['value'] ) && self::is_reference( $location['value'] ) ) {
+					$found[ $location['value'] ] = $location['value'];
 				}
 			}
 		}
@@ -78,17 +83,18 @@ final class EntityReferences {
 	 * Lists references to entities that source cannot name, such as a menu link to a custom post type.
 	 *
 	 * @param string $content Block markup.
-	 * @return array<int, array{block: string, key: string}> Block name and attribute, in document order.
+	 * @return array<int, array{block: string, key: string}> Block name and attribute (dot-separated when nested, without list indexes), in document order.
 	 */
 	public static function find_unsupported( string $content ): array {
 		$found = array();
 		foreach ( BlockComments::find( $content ) as $block ) {
-			foreach ( self::slots( $block['name'], $block['attributes'] ) as $slot ) {
-				// A string value is already portable, so only a database ID can be unsupported.
-				if ( null === $slot['kind'] && is_int( $block['attributes'][ $slot['key'] ] ) ) {
-					$found[ $block['name'] . '.' . $slot['key'] ] = array(
+			foreach ( self::locations( $block['name'], $block['attributes'] ) as $location ) {
+				// A reference is already portable, so only a database ID can be unsupported.
+				if ( null === $location['kind'] && null !== self::as_id( $location['value'] ) ) {
+					$key                                  = implode( '.', array_filter( $location['path'], 'is_string' ) );
+					$found[ $block['name'] . '.' . $key ] = array(
 						'block' => $block['name'],
-						'key'   => $slot['key'],
+						'key'   => $key,
 					);
 				}
 			}
@@ -107,31 +113,12 @@ final class EntityReferences {
 	 * @return string Portable block markup.
 	 */
 	public static function to_portable( string $content, array $maps ): string {
-		return (string) preg_replace_callback(
-			BlockComments::DELIMITER,
-			static function ( array $block ) use ( $maps ): string {
-				$attributes = json_decode( $block['attrs'], true );
-				if ( ! is_array( $attributes ) ) {
-					return $block[0];
-				}
-				$attrs = $block['attrs'];
-				foreach ( self::slots( BlockComments::qualify( $block['name'] ), $attributes ) as $slot ) {
-					$id = $attributes[ $slot['key'] ];
-					if ( null === $slot['kind'] || ! is_int( $id ) || ! isset( $maps[ $slot['kind'] ][ $id ] ) ) {
-						continue;
-					}
-					$replacement = '"' . $slot['key'] . '":' . self::json_string( $slot['kind'] . ':' . $maps[ $slot['kind'] ][ $id ] );
-					$attrs       = (string) preg_replace_callback(
-						'/"' . preg_quote( $slot['key'], '/' ) . '"\s*:\s*' . $id . '(?![\d.])/',
-						static fn(): string => $replacement,
-						$attrs,
-						1
-					);
-				}
-
-				return str_replace( $block['attrs'], $attrs, $block[0] );
-			},
-			$content
+		return self::rewrite(
+			$content,
+			static function ( ?string $kind, mixed $value ) use ( $maps ): ?string {
+				$id = self::as_id( $value );
+				return null !== $kind && null !== $id && isset( $maps[ $kind ][ $id ] ) ? $kind . ':' . $maps[ $kind ][ $id ] : null;
+			}
 		);
 	}
 
@@ -143,32 +130,66 @@ final class EntityReferences {
 	 * @return string Block markup for the importing site; references missing from the map are left unchanged.
 	 */
 	public static function to_wordpress( string $content, array $ids ): string {
+		return self::rewrite(
+			$content,
+			static fn( ?string $kind, mixed $value ): ?int => is_string( $value ) && isset( $ids[ $value ] ) ? $ids[ $value ] : null
+		);
+	}
+
+	/**
+	 * Replaces the values at every reference location that a callback converts.
+	 *
+	 * @param string   $content Block markup.
+	 * @param callable $convert Receives the location's kind (null when source cannot name it) and its value; returns the new value, or null to keep it.
+	 * @return string The markup with only the attributes that changed re-encoded.
+	 */
+	private static function rewrite( string $content, callable $convert ): string {
 		return (string) preg_replace_callback(
 			BlockComments::DELIMITER,
-			static function ( array $block ) use ( $ids ): string {
+			static function ( array $block ) use ( $convert ): string {
 				$attributes = json_decode( $block['attrs'], true );
 				if ( ! is_array( $attributes ) ) {
 					return $block[0];
 				}
-				$attrs = $block['attrs'];
-				foreach ( self::slots( BlockComments::qualify( $block['name'] ), $attributes ) as $slot ) {
-					$value = $attributes[ $slot['key'] ];
-					if ( ! is_string( $value ) || ! isset( $ids[ $value ] ) ) {
-						continue;
+				// Changes grouped by top-level attribute, which is the unit that gets re-encoded.
+				$changes = array();
+				foreach ( self::locations( BlockComments::qualify( $block['name'] ), $attributes ) as $location ) {
+					$value = $convert( $location['kind'], $location['value'] );
+					if ( is_int( $value ) && $location['string'] ) {
+						$value = (string) $value;
 					}
-					$replacement = '"' . $slot['key'] . '":' . $ids[ $value ];
-					$attrs       = (string) preg_replace_callback(
-						'/"' . preg_quote( $slot['key'], '/' ) . '"\s*:\s*"(?:[^"\\\\]|\\\\.)*"/',
-						static fn(): string => $replacement,
-						$attrs,
-						1
-					);
+					if ( null !== $value ) {
+						$path              = $location['path'];
+						$key               = (string) array_shift( $path );
+						$changes[ $key ][] = array(
+							'path'  => $path,
+							'value' => $value,
+						);
+					}
+				}
+				$attrs = $block['attrs'];
+				foreach ( $changes as $key => $key_changes ) {
+					$attrs = BlockAttributes::set( $attrs, $key, $key_changes );
 				}
 
 				return str_replace( $block['attrs'], $attrs, $block[0] );
 			},
 			$content
 		);
+	}
+
+	/**
+	 * Reads a value as a database ID.
+	 *
+	 * @param mixed $value Attribute value.
+	 * @return int|null The ID for a positive integer or a string of digits, as WordPress casts them; otherwise null.
+	 */
+	private static function as_id( mixed $value ): ?int {
+		if ( is_string( $value ) && 1 === preg_match( '/^[0-9]+$/', $value ) ) {
+			$value = (int) $value;
+		}
+
+		return is_int( $value ) && $value > 0 ? $value : null;
 	}
 
 	/**
@@ -184,43 +205,123 @@ final class EntityReferences {
 	}
 
 	/**
-	 * Lists the attributes of a block that point at another entity.
+	 * Lists the values in a block's attributes that point at another entity.
 	 *
 	 * @param string               $name       Qualified block name.
 	 * @param array<string, mixed> $attributes Decoded block attributes.
-	 * @return array<int, array{key: string, kind: string|null}> Attribute name and the kind of entity it names, or null for an entity source cannot name.
+	 * @return array<int, array{path: array<int, string|int>, kind: string|null, value: mixed, string: bool}> Where each value is (object keys and list indexes), the kind of entity it names or null when source cannot name it, the value, and whether WordPress needs the ID as a string. Empty values are left out.
 	 */
-	private static function slots( string $name, array $attributes ): array {
+	private static function locations( string $name, array $attributes ): array {
 		$slots = array();
 		switch ( $name ) {
 			case 'core/block':
-				$slots[] = array(
-					'key'  => 'ref',
-					'kind' => 'pattern',
-				);
+				$slots[] = array( array( 'ref' ), 'pattern' );
 				break;
 			case 'core/navigation':
-				$slots[] = array(
-					'key'  => 'ref',
-					'kind' => 'navigation',
-				);
+				$slots[] = array( array( 'ref' ), 'navigation' );
 				break;
 			case 'core/page-list':
-				$slots[] = array(
-					'key'  => 'parentPageID',
-					'kind' => 'page',
-				);
+				$slots[] = array( array( 'parentPageID' ), 'page' );
 				break;
 			case 'core/navigation-link':
 			case 'core/navigation-submenu':
-				$slots[] = array(
-					'key'  => 'id',
-					'kind' => self::link_kind( $attributes ),
-				);
+				$slots[] = array( array( 'id' ), self::link_kind( $attributes ) );
+				break;
+			case 'core/latest-posts':
+				$categories = $attributes['categories'] ?? null;
+				if ( is_array( $categories ) ) {
+					foreach ( $categories as $index => $category ) {
+						$slots[] = array( array( 'categories', $index, 'id' ), 'category' );
+					}
+				} else {
+					// The legacy form: one ID as a string, which WordPress migrates when rendering only while it is a string.
+					$slots[] = array( array( 'categories' ), 'category', true );
+				}
+				break;
+			case 'core/query':
+				$slots = self::query_slots( $attributes['query'] ?? null );
 				break;
 		}
 
-		return array_values( array_filter( $slots, static fn( array $slot ): bool => isset( $attributes[ $slot['key'] ] ) && ! in_array( $attributes[ $slot['key'] ], array( 0, '', null ), true ) ) );
+		$locations = array();
+		foreach ( $slots as $slot ) {
+			$value = self::at( $attributes, $slot[0] );
+			if ( ! in_array( $value, array( 0, '', null ), true ) ) {
+				$locations[] = array(
+					'path'   => $slot[0],
+					'kind'   => $slot[1],
+					'value'  => $value,
+					'string' => $slot[2] ?? false,
+				);
+			}
+		}
+
+		return $locations;
+	}
+
+	/**
+	 * Lists the reference slots of a Query Loop's `query` attribute.
+	 *
+	 * @param mixed $query Decoded `query` attribute.
+	 * @return array<int, array{0: array<int, string|int>, 1: string|null}> Path and kind of each slot.
+	 */
+	private static function query_slots( mixed $query ): array {
+		if ( ! is_array( $query ) ) {
+			return array();
+		}
+		$post_type = is_string( $query['postType'] ?? null ) ? $query['postType'] : 'post';
+		$lists     = array(
+			array( array( 'query', 'exclude' ), self::post_kind( $post_type ) ),
+			// WordPress uses `parents` only for hierarchical types, of which source has pages.
+			array( array( 'query', 'parents' ), 'page' === $post_type ? 'page' : null ),
+			array( array( 'query', 'categoryIds' ), 'category' ),
+			array( array( 'query', 'tagIds' ), 'tag' ),
+		);
+
+		$tax_query = $query['taxQuery'] ?? null;
+		if ( is_array( $tax_query ) ) {
+			// As in WordPress: any key other than `include` and `exclude` means the older form, keyed by taxonomy.
+			$groups = array() !== array_diff( array_keys( $tax_query ), array( 'include', 'exclude' ) )
+				? array( array( array( 'query', 'taxQuery' ), $tax_query ) )
+				: array(
+					array( array( 'query', 'taxQuery', 'include' ), $tax_query['include'] ?? null ),
+					array( array( 'query', 'taxQuery', 'exclude' ), $tax_query['exclude'] ?? null ),
+				);
+			foreach ( $groups as list( $path, $taxonomies ) ) {
+				foreach ( is_array( $taxonomies ) ? array_keys( $taxonomies ) : array() as $taxonomy ) {
+					$lists[] = array( array_merge( $path, array( (string) $taxonomy ) ), self::term_kind( (string) $taxonomy ) );
+				}
+			}
+		}
+
+		$slots = array();
+		foreach ( $lists as list( $path, $kind ) ) {
+			$items = self::at( array( 'query' => $query ), $path );
+			foreach ( is_array( $items ) ? array_keys( $items ) : array() as $index ) {
+				$slots[] = array( array_merge( $path, array( $index ) ), $kind );
+			}
+		}
+
+		return $slots;
+	}
+
+	/**
+	 * Reads a nested value.
+	 *
+	 * @param array<string, mixed>   $attributes Decoded attributes.
+	 * @param array<int, string|int> $path       Object keys and list indexes.
+	 * @return mixed The value, or null when the path does not exist.
+	 */
+	private static function at( array $attributes, array $path ): mixed {
+		$node = $attributes;
+		foreach ( $path as $step ) {
+			if ( ! is_array( $node ) || ! array_key_exists( $step, $node ) ) {
+				return null;
+			}
+			$node = $node[ $step ];
+		}
+
+		return $node;
 	}
 
 	/**
@@ -233,28 +334,39 @@ final class EntityReferences {
 		$kind = $attributes['kind'] ?? '';
 		$type = $attributes['type'] ?? '';
 		if ( 'post-type' === $kind ) {
-			return array(
-				'page' => 'page',
-				'post' => 'post',
-			)[ $type ] ?? null;
+			return self::post_kind( $type );
 		}
 		if ( 'taxonomy' === $kind ) {
-			return array(
-				'category' => 'category',
-				'tag'      => 'tag',
-			)[ $type ] ?? null;
+			return self::term_kind( $type );
 		}
 
 		return null;
 	}
 
 	/**
-	 * Encodes a string as JSON the way block attributes are written, keeping slashes and non-ASCII text readable.
+	 * Gives the reference kind of a post type.
 	 *
-	 * @param string $value Text.
-	 * @return string JSON string literal.
+	 * @param mixed $post_type Post type name.
+	 * @return string|null `page` or `post`, or null for a type source does not carry.
 	 */
-	private static function json_string( string $value ): string {
-		return (string) json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Must run without WordPress and match how block attributes are serialized.
+	private static function post_kind( mixed $post_type ): ?string {
+		return is_string( $post_type ) ? array(
+			'page' => 'page',
+			'post' => 'post',
+		)[ $post_type ] ?? null : null;
+	}
+
+	/**
+	 * Gives the reference kind of a taxonomy.
+	 *
+	 * @param mixed $taxonomy Taxonomy name; menu links say `tag` where queries say `post_tag`.
+	 * @return string|null `category` or `tag`, or null for a taxonomy source does not carry.
+	 */
+	private static function term_kind( mixed $taxonomy ): ?string {
+		return is_string( $taxonomy ) ? array(
+			'category' => 'category',
+			'tag'      => 'tag',
+			'post_tag' => 'tag',
+		)[ $taxonomy ] ?? null : null;
 	}
 }

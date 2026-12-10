@@ -14,14 +14,15 @@ final class UnsupportedBlocks {
 	/**
 	 * Block attributes (dot-separated for nested values) that store database IDs of entities source does not carry.
 	 *
-	 * References to patterns, menus, pages, posts, and terms are portable; see {@see EntityReferences}.
+	 * References to patterns, menus, pages, posts, and terms are portable (see {@see EntityReferences}), and so
+	 * are media (see {@see MediaReferences}).
 	 *
 	 * @var array<string, string[]>
 	 */
 	private const REFERENCES = array(
-		'core/latest-posts' => array( 'categories', 'selectedAuthor' ),
-		'core/gallery'      => array( 'ids' ),
-		'core/query'        => array( 'query.taxQuery', 'query.author' ),
+		// Source has no users, so an author filter cannot be carried.
+		'core/latest-posts' => array( 'selectedAuthor' ),
+		'core/query'        => array( 'query.author' ),
 	);
 
 	/**

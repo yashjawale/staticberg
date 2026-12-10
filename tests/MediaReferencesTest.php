@@ -48,6 +48,63 @@ final class MediaReferencesTest extends TestCase {
 	}
 
 	/**
+	 * Converts a gallery from before WordPress 5.9, which lists its images in `ids` and in each image's `data-id`.
+	 */
+	public function test_round_trips_a_legacy_gallery(): void {
+		$gallery  = static fn( string $uploads, int $first, int $second, string $ids ): string => '<!-- wp:gallery {"ids":' . $ids . ',"linkTo":"none"} -->'
+			. '<figure class="wp-block-gallery columns-2"><ul class="blocks-gallery-grid">'
+			. '<li class="blocks-gallery-item"><figure><img src="' . $uploads . '/2026/10/photo-1024x683.jpg" alt="" data-id="' . $first . '" data-full-url="' . $uploads . '/2026/10/photo.jpg" class="wp-image-' . $first . '"/></figure></li>'
+			. '<li class="blocks-gallery-item"><figure><img src="' . $uploads . '/2026/10/other.png" alt="" data-id="' . $second . '" class="wp-image-' . $second . '"/></figure></li>'
+			. '</ul></figure><!-- /wp:gallery -->';
+		$original = $gallery( self::UPLOADS, 123, 124, '[123,124]' );
+		$this->assertSame( array( 123, 124 ), MediaReferences::find_ids( $original ) );
+
+		$portable = MediaReferences::to_portable(
+			$original,
+			self::UPLOADS,
+			array(
+				123 => self::PATH,
+				124 => 'public/media/2026/10/other.png',
+			)
+		);
+
+		$this->assertStringContainsString( '{"ids":["' . self::PATH . '","public/media/2026/10/other.png"],"linkTo":"none"}', $portable );
+		$this->assertStringContainsString( 'data-id="' . self::PATH . '" data-full-url="' . self::PATH . '" class="wp-image-' . self::PATH . '"', $portable );
+		$this->assertStringNotContainsString( '123', $portable );
+		$this->assertSame( array( self::PATH, 'public/media/2026/10/other.png' ), MediaReferences::find_portable_ids( $portable ) );
+
+		$restored = MediaReferences::to_wordpress(
+			$portable,
+			'https://other.test/uploads',
+			array(
+				self::PATH                       => 7,
+				'public/media/2026/10/other.png' => 8,
+			)
+		);
+		$this->assertSame( $gallery( 'https://other.test/uploads', 7, 8, '[7,8]' ), $restored );
+	}
+
+	/**
+	 * Leaves a `data-id` alone unless the same image's class names it as an attachment.
+	 */
+	public function test_ignores_unrelated_data_ids(): void {
+		$content = '<div data-id="5"></div><img data-id="6" class="wp-image-7" src="x.png"/>';
+
+		$portable = MediaReferences::to_portable(
+			$content,
+			self::UPLOADS,
+			array(
+				5 => self::PATH,
+				6 => self::PATH,
+				7 => self::PATH,
+			)
+		);
+
+		// Only the class changes: the div is not an image, and the image's data-id names another attachment.
+		$this->assertSame( str_replace( 'wp-image-7', 'wp-image-' . self::PATH, $content ), $portable );
+	}
+
+	/**
 	 * Matches URLs authored over http against an https site and keeps surrounding markup exact.
 	 */
 	public function test_ignores_url_scheme_and_preserves_unrelated_escaped_attributes(): void {

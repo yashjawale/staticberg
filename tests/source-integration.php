@@ -86,7 +86,7 @@ function staticberg_source_test_seed(): void {
 			'parent' => $news['term_id'],
 		)
 	);
-	wp_insert_term( 'PHP', 'post_tag', array( 'slug' => 'php' ) );
+	$php   = wp_insert_term( 'PHP', 'post_tag', array( 'slug' => 'php' ) );
 
 	// Same slug under two parents must survive; the posts page and front page are real pages.
 	$docs   = staticberg_source_test_insert(
@@ -101,6 +101,14 @@ function staticberg_source_test_seed(): void {
 			'post_type'  => 'page',
 			'post_title' => 'Guides',
 			'post_name'  => 'guides',
+		)
+	);
+	// Created with the other top-level pages, as import does, so both sites list routes in the same ID order; its content comes later.
+	$lists = staticberg_source_test_insert(
+		array(
+			'post_type'  => 'page',
+			'post_title' => 'Lists',
+			'post_name'  => 'lists',
 		)
 	);
 	foreach ( array( $docs, $guides ) as $parent_id ) {
@@ -135,6 +143,19 @@ function staticberg_source_test_seed(): void {
 		)
 	);
 	set_post_thumbnail( $post_id, $attachment_id );
+
+	// IDs nested in block attributes: post lists filtered by term, page and post, and a gallery saved before WordPress 5.9.
+	$template = '<!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template -->';
+	wp_update_post(
+		array(
+			'ID'           => $lists,
+			'post_content' => '<!-- wp:latest-posts {"categories":[{"id":' . $world['term_id'] . ',"value":"World"}]} /-->'
+				. '<!-- wp:query {"queryId":1,"query":{"perPage":5,"postType":"post","inherit":false,"taxQuery":{"category":[' . $world['term_id'] . ']}}} --><div class="wp-block-query">' . $template . '</div><!-- /wp:query -->'
+				. '<!-- wp:query {"queryId":2,"query":{"perPage":5,"postType":"post","inherit":false,"exclude":[' . $post_id . '],"taxQuery":{"include":{"post_tag":[' . $php['term_id'] . ']}}}} --><div class="wp-block-query">' . $template . '</div><!-- /wp:query -->'
+				. '<!-- wp:query {"queryId":3,"query":{"perPage":5,"postType":"page","inherit":false,"parents":[' . $docs . ']}} --><div class="wp-block-query">' . $template . '</div><!-- /wp:query -->'
+				. '<!-- wp:gallery {"ids":[' . $attachment_id . '],"linkTo":"none"} --><figure class="wp-block-gallery columns-1"><ul class="blocks-gallery-grid"><li class="blocks-gallery-item"><figure><img src="' . $url . '" alt="" data-id="' . $attachment_id . '" class="wp-image-' . $attachment_id . '"/></figure></li></ul></figure><!-- /wp:gallery -->',
+		)
+	);
 
 	staticberg_source_test_seed_design( $attachment_id, $docs, $world['term_id'], $post_id, $front );
 }
@@ -486,6 +507,10 @@ function staticberg_source_test_assert_design_exported( array $files, string $ex
 	staticberg_source_test_assert( str_contains( $fonts, '"name": "Lora \\"serif\\""' ) && str_contains( $styles, '"public/design/fonts/inter-400.woff2"' ), 'An installed font that is not active, or the activation of one, was not exported.' );
 	staticberg_source_test_assert( str_contains( $read( '.staticberg/site.json' ), '"logo": "public/media/' ) && str_contains( $read( '.staticberg/site.json' ), '"icon": "public/media/' ), 'The logo and site icon were not exported.' );
 	staticberg_source_test_assert( 'landing' === Staticberg\Source\ContentDocument::parse( 'page', 'home', $read( 'content/pages/home.html' ) )->template, 'The custom page template was not exported.' );
+	$lists = $read( 'content/pages/lists.html' );
+	foreach ( array( '"categories":[{"id":"category:world","value":"World"}]', '"taxQuery":{"category":["category:world"]}', '"exclude":["post:hello-source"],"taxQuery":{"include":{"post_tag":["tag:php"]}}', '"parents":["page:docs"]', '{"ids":["public/media/', 'data-id="public/media/' ) as $reference ) {
+		staticberg_source_test_assert( str_contains( $lists, $reference ), 'A nested reference was not made portable: ' . $reference . ' in ' . $lists );
+	}
 
 	// Nothing the authoring site chose to call itself, and no number that is a database ID, may reach source.
 	$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
@@ -511,6 +536,21 @@ function staticberg_source_test_assert_design_imported(): void {
 	$menu = get_page_by_path( 'main-menu', OBJECT, 'wp_navigation' );
 	$docs = get_page_by_path( 'docs' );
 	staticberg_source_test_assert( str_contains( $menu->post_content, '"id":' . $docs->ID . ',' ) && str_contains( $header->content, '"ref":' . $menu->ID . '}' ), 'Menu references were not resolved to this site\'s IDs.' );
+
+	// Nested references in content, resolved to this site's IDs in WordPress's own encoding.
+	$lists = get_page_by_path( 'lists' )->post_content;
+	$world = get_term_by( 'slug', 'world', 'category' )->term_id;
+	$image = (int) get_page_by_path( 'source-test', OBJECT, 'attachment' )->ID;
+	foreach ( array(
+		'"categories":[{"id":' . $world . ',"value":"World"}]',
+		'"taxQuery":{"category":[' . $world . ']}',
+		'"exclude":[' . get_page_by_path( 'hello-source', OBJECT, 'post' )->ID . '],"taxQuery":{"include":{"post_tag":[' . get_term_by( 'slug', 'php', 'post_tag' )->term_id . ']}}',
+		'"parents":[' . $docs->ID . ']',
+		'{"ids":[' . $image . '],"linkTo":"none"}',
+		'data-id="' . $image . '" class="wp-image-' . $image . '"',
+	) as $expected ) {
+		staticberg_source_test_assert( str_contains( $lists, $expected ), 'A nested reference was not resolved: ' . $expected . ' in ' . $lists );
+	}
 	$hero = get_page_by_path( 'hero', OBJECT, 'wp_block' );
 	staticberg_source_test_assert( str_contains( get_page_by_path( 'hello-source', OBJECT, 'post' )->post_content, '"ref":' . $hero->ID . '}' ), 'A pattern reference in a post was not resolved.' );
 	staticberg_source_test_assert( 'unsynced' === get_post_meta( get_page_by_path( 'callout', OBJECT, 'wp_block' )->ID, 'wp_pattern_sync_status', true ) && '' === get_post_meta( $hero->ID, 'wp_pattern_sync_status', true ), 'Pattern sync status was not imported.' );
@@ -690,7 +730,8 @@ try {
 		}
 	}
 	$result = staticberg_source_test_import_code( $missing );
-	staticberg_source_test_assert( str_starts_with( $result, 'missing_reference|' ) && str_contains( $result, 'hello-source' ), 'A missing media file did not name the referencing file: ' . $result );
+	// Pages are checked before posts, so the first file to name is the page that also uses the image.
+	staticberg_source_test_assert( str_starts_with( $result, 'missing_reference|content/pages/lists.html' ), 'A missing media file did not name the referencing file: ' . $result );
 
 	$unsupported = $staticberg_tmp . '/unsupported';
 	SourceFilesystem::copy_file( $export_a . '/.staticberg/site.json', $unsupported . '/.staticberg/site.json' );
