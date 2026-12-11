@@ -65,7 +65,7 @@ final class AssetCollector {
 	private function collect_references( array $assets, string $source_url, string $output_dir, ?string $request_url, string $reference_base, ?string $destination_url ): array {
 		$source = wp_parse_url( $source_url );
 		if ( ! is_array( $source ) || empty( $source['host'] ) || ! is_dir( $output_dir ) || ! wp_is_writable( $output_dir ) ) {
-			throw new RenderException( 'Asset collection received an invalid source URL or output directory.', 8 );
+			throw new RenderException( 'invalid_asset_target', 'Asset collection received an invalid source URL or output directory.' );
 		}
 
 		$copied      = array();
@@ -140,7 +140,7 @@ final class AssetCollector {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a fetched CSS file to discover its nested resources.
 		$css = file_get_contents( $destination );
 		if ( false === $css ) {
-			throw new RenderException( 'A copied stylesheet could not be read for its dependencies.', 34 );
+			throw new RenderException( 'output_io_failed', 'A copied stylesheet could not be read for its dependencies.' );
 		}
 
 		$stylesheet_url = $this->get_asset_url( $asset, $source, $reference_base );
@@ -156,7 +156,7 @@ final class AssetCollector {
 			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Rewrite CSS in the private build staging directory.
 			if ( false === file_put_contents( $destination, $css, LOCK_EX ) ) {
-				throw new RenderException( 'A copied stylesheet could not be rewritten for static output.', 35 );
+				throw new RenderException( 'output_io_failed', 'A copied stylesheet could not be rewritten for static output.' );
 			}
 		}
 	}
@@ -260,26 +260,26 @@ final class AssetCollector {
 			)
 		);
 		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-			throw new RenderException( 'A required local homepage asset could not be retrieved.', 10 );
+			throw new RenderException( 'asset_request_failed', 'A required local asset could not be retrieved.' );
 		}
 		$body            = (string) wp_remote_retrieve_body( $response );
 		$content_length  = wp_remote_retrieve_header( $response, 'content-length' );
 		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
 		// A capped response can look successful; reject it when its declared size proves the body was truncated.
 		if ( strlen( $body ) > self::MAX_ASSET_BYTES || ( null !== $reported_length && $reported_length > self::MAX_ASSET_BYTES ) || ( strlen( $body ) === self::MAX_ASSET_BYTES && null === $reported_length ) ) {
-			throw new RenderException( 'A required local asset exceeded the maximum supported size.', 37 );
+			throw new RenderException( 'asset_too_large', 'A required local asset exceeded the maximum supported size.' );
 		}
 
 		$destination = trailingslashit( $output_dir ) . $relative_path;
 		if ( ! wp_mkdir_p( dirname( $destination ) ) ) {
-			throw new RenderException( 'The output directory for a local asset could not be created.', 11 );
+			throw new RenderException( 'output_io_failed', 'The output directory for a local asset could not be created.' );
 		}
 
 		// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write fetched assets to private build output without interactive WP_Filesystem credentials.
 		$bytes = file_put_contents( $destination, $body, LOCK_EX );
 		if ( false === $bytes ) {
-			throw new RenderException( 'A required local homepage asset could not be written.', 12 );
+			throw new RenderException( 'output_io_failed', 'A required local asset could not be written.' );
 		}
 	}
 
@@ -365,7 +365,7 @@ final class AssetCollector {
 		}
 		$pieces = explode( '/', ltrim( $path, '/' ) );
 		if ( '' === $path || str_contains( $path, "\0" ) || str_contains( $path, '\\' ) || str_contains( $path, ':' ) || in_array( '..', $pieces, true ) || in_array( '.', $pieces, true ) ) {
-			throw new RenderException( 'A local asset URL contains an unsafe path.', 13 );
+			throw new RenderException( 'unsafe_asset_path', 'A local asset URL contains an unsafe path.' );
 		}
 
 		return implode( '/', $pieces );

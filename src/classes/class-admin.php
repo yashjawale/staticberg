@@ -263,25 +263,14 @@ final class Admin {
 		}
 
 		// Convert stable internal codes to safe presentation categories; do not expose exception text in admin responses.
-		if ( in_array( $exception->get_error_code(), array( '1', '2' ), true ) ) {
-			return 'render_failed';
-		}
-		if ( '5' === $exception->get_error_code() ) {
-			return 'invalid_url';
-		}
-		if ( in_array( $exception->get_error_code(), array( '3', '4', '9', '28', '29', '32', '33' ), true ) ) {
-			return 'unsupported_content';
-		}
-		if ( '10' === $exception->get_error_code() ) {
-			return 'missing_asset';
-		}
-		if ( '13' === $exception->get_error_code() ) {
-			return 'unsafe_asset';
-		}
-		if ( in_array( $exception->get_error_code(), array( '36', '37' ), true ) ) {
-			return 'response_too_large';
-		}
-
-		return 'build_failed';
+		return match ( $exception->get_error_code() ) {
+			'render_request_failed', 'unexpected_status' => 'render_failed',
+			'invalid_site_url' => 'invalid_url',
+			'unsupported_content_type', 'empty_response', 'invalid_html', 'invalid_xml' => 'unsupported_content',
+			'asset_request_failed' => 'missing_asset',
+			'unsafe_asset_path' => 'unsafe_asset',
+			'response_too_large', 'asset_too_large' => 'response_too_large',
+			default => 'build_failed',
+		};
 	}
 }

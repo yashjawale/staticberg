@@ -25,7 +25,7 @@ final class SitemapIndexProcessor {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 		if ( ! $loaded ) {
-			throw new RenderException( 'The sitemap index could not be parsed.', 29 );
+			throw new RenderException( 'invalid_xml', 'The sitemap index could not be parsed.' );
 		}
 
 		$urls  = array();

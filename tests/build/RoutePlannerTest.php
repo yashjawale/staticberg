@@ -83,32 +83,42 @@ final class RoutePlannerTest extends TestCase {
 	 * Rejects routes that escape the output root.
 	 */
 	public function test_rejects_path_traversal_routes(): void {
-		$this->expectException( RenderException::class );
-		$this->expectExceptionCode( 25 );
-
-		( new RoutePlanner() )->plan( 'https://author.test/', array( 'https://author.test/%2e%2e/private/' ) );
+		$this->assert_render_error( 'unsafe_route_path', static fn() => ( new RoutePlanner() )->plan( 'https://author.test/', array( 'https://author.test/%2e%2e/private/' ) ) );
 	}
 
 	/**
 	 * Rejects routes on another host rather than silently exporting them.
 	 */
 	public function test_rejects_external_routes(): void {
-		$this->expectException( RenderException::class );
-		$this->expectExceptionCode( 24 );
-
-		( new RoutePlanner() )->plan( 'https://author.test/', array( 'https://external.test/page/' ) );
+		$this->assert_render_error( 'route_outside_site', static fn() => ( new RoutePlanner() )->plan( 'https://author.test/', array( 'https://external.test/page/' ) ) );
 	}
 
 	/**
 	 * Rejects distinct route URLs that normalize to the same output file.
 	 */
 	public function test_rejects_output_path_collisions(): void {
-		$this->expectException( RenderException::class );
-		$this->expectExceptionCode( 26 );
-
-		( new RoutePlanner() )->plan(
-			'https://author.test/',
-			array( 'https://author.test/about', 'https://author.test/about/' )
+		$this->assert_render_error(
+			'route_collision',
+			static fn() => ( new RoutePlanner() )->plan(
+				'https://author.test/',
+				array( 'https://author.test/about', 'https://author.test/about/' )
+			)
 		);
+	}
+
+	/**
+	 * Asserts that a call fails with a RenderException carrying the given code.
+	 *
+	 * @param string   $error_code Expected stable error code.
+	 * @param \Closure $call       Call expected to throw.
+	 */
+	private function assert_render_error( string $error_code, \Closure $call ): void {
+		try {
+			$call();
+		} catch ( RenderException $exception ) {
+			$this->assertSame( $error_code, $exception->get_error_code() );
+			return;
+		}
+		$this->fail( 'Expected a RenderException with code ' . $error_code . '.' );
 	}
 }

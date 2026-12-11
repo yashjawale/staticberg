@@ -29,7 +29,7 @@ final class AssetReferenceExtractor {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 		if ( ! $loaded ) {
-			throw new RenderException( 'The rendered HTML could not be parsed for assets.', 9 );
+			throw new RenderException( 'invalid_html', 'The rendered HTML could not be parsed for assets.' );
 		}
 
 		$assets = array();
@@ -110,7 +110,7 @@ final class AssetReferenceExtractor {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 		if ( ! $loaded ) {
-			throw new RenderException( 'The rendered XML feed could not be parsed for assets.', 32 );
+			throw new RenderException( 'invalid_xml', 'The rendered XML feed could not be parsed for assets.' );
 		}
 
 		$assets = array();

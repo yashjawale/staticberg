@@ -18,8 +18,8 @@ final class RenderExceptionTest extends TestCase {
 	 * Confirms an exception exposes its machine-readable code.
 	 */
 	public function test_error_code_is_stable_and_readable(): void {
-		$exception = new RenderException( 'Request failed.', 1 );
+		$exception = new RenderException( 'render_request_failed', 'Request failed.' );
 
-		$this->assertSame( '1', $exception->get_error_code() );
+		$this->assertSame( 'render_request_failed', $exception->get_error_code() );
 	}
 }

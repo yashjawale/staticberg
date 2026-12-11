@@ -27,7 +27,7 @@ final class SitemapDocumentProcessor {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 		if ( ! $loaded ) {
-			throw new RenderException( 'A sitemap child could not be parsed.', 29 );
+			throw new RenderException( 'invalid_xml', 'A sitemap child could not be parsed.' );
 		}
 
 		$routes  = array_fill_keys( $route_paths, true );

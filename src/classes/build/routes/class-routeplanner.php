@@ -22,14 +22,14 @@ final class RoutePlanner {
 	public function plan( string $site_url, array $urls ): array {
 		$site = UrlParser::parse( $site_url );
 		if ( ! is_array( $site ) || empty( $site['host'] ) ) {
-			throw new RenderException( 'The WordPress homepage URL is invalid.', 24 );
+			throw new RenderException( 'invalid_site_url', 'The WordPress site URL is invalid.' );
 		}
 
 		$routes = array();
 		foreach ( array_unique( $urls ) as $url ) {
 			$parts = UrlParser::parse( $url );
 			if ( ! is_array( $parts ) || strtolower( $parts['host'] ?? '' ) !== strtolower( $site['host'] ) ) {
-				throw new RenderException( 'A published route could not be mapped to the WordPress site.', 24 );
+				throw new RenderException( 'route_outside_site', 'A published route could not be mapped to the WordPress site.' );
 			}
 
 			// WordPress subdirectory prefixes belong to the authoring install, not the published route tree.
@@ -58,7 +58,7 @@ final class RoutePlanner {
 			}
 			$segments = '' === $relative ? array() : explode( '/', $relative );
 			if ( str_contains( $relative, '\\' ) || str_contains( $relative, "\0" ) || in_array( '.', $segments, true ) || in_array( '..', $segments, true ) ) {
-				throw new RenderException( 'A published route contains an unsafe output path.', 25 );
+				throw new RenderException( 'unsafe_route_path', 'A published route contains an unsafe output path.' );
 			}
 
 			// Keep machine-readable endpoints as files; serve page routes through directory indexes.
@@ -67,7 +67,7 @@ final class RoutePlanner {
 				? $relative
 				: ( '' === $relative ? '' : $relative . '/' ) . 'index.html';
 			if ( isset( $routes[ $output_path ] ) ) {
-				throw new RenderException( 'Two published routes map to the same static output path.', 26 );
+				throw new RenderException( 'route_collision', 'Two published routes map to the same static output path.' );
 			}
 
 			$routes[ $output_path ] = array(

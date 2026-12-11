@@ -187,7 +187,7 @@ function staticberg_export_test_assert_response_size_limits(): void {
 		try {
 			\Staticberg\Build\Renderer::get_instance()->render_document( home_url( '/staticberg-oversized-page/' ) );
 		} catch ( \Staticberg\Build\RenderException $exception ) {
-			$page_failed = '36' === $exception->get_error_code();
+			$page_failed = 'response_too_large' === $exception->get_error_code();
 		}
 		try {
 			\Staticberg\Build\AssetCollector::get_instance()->collect(
@@ -196,7 +196,7 @@ function staticberg_export_test_assert_response_size_limits(): void {
 				$output_directory
 			);
 		} catch ( \Staticberg\Build\RenderException $exception ) {
-			$asset_failed = '37' === $exception->get_error_code();
+			$asset_failed = 'asset_too_large' === $exception->get_error_code();
 		}
 	} finally {
 		remove_filter( 'pre_http_request', $filter, 10 );
@@ -250,7 +250,7 @@ try {
 		\Staticberg\Build\Renderer::get_instance()->render_document( get_term_link( $empty_category_id, 'category' ) );
 		$empty_archive_renders = true;
 	} catch ( \Staticberg\Build\RenderException $exception ) {
-		$empty_archive_renders = '2' !== $exception->get_error_code();
+		$empty_archive_renders = 'unexpected_status' !== $exception->get_error_code();
 	}
 	staticberg_export_test_assert( $empty_archive_renders, 'WordPress did not render the empty category archive successfully.' );
 	$taxonomy_registration  = register_taxonomy(
@@ -374,7 +374,7 @@ try {
 	} finally {
 		remove_filter( 'pre_http_request', $failed_page_filter, 10 );
 	}
-	staticberg_export_test_assert( '2' === $failed_build_code && ! file_exists( $failed_output_dir ), 'A failed required route did not fail and clean the partial output tree.' );
+	staticberg_export_test_assert( 'unexpected_status' === $failed_build_code && ! file_exists( $failed_output_dir ), 'A failed required route did not fail and clean the partial output tree.' );
 	$occupied_output_dir = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-occupied-' . wp_generate_password( 12, false );
 	wp_mkdir_p( $occupied_output_dir );
 	staticberg_export_test_write_file( $occupied_output_dir . '/keep.txt', 'existing user output' );
@@ -384,7 +384,7 @@ try {
 	} catch ( \Staticberg\Build\RenderException $exception ) {
 		$occupied_build_code = $exception->get_error_code();
 	}
-	staticberg_export_test_assert( '14' === $occupied_build_code && is_file( $occupied_output_dir . '/keep.txt' ), 'A build collided with or removed an existing output directory.' );
+	staticberg_export_test_assert( 'invalid_output_path' === $occupied_build_code && is_file( $occupied_output_dir . '/keep.txt' ), 'A build collided with or removed an existing output directory.' );
 	staticberg_export_test_remove_tree( $occupied_output_dir );
 
 	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Author archive</a><!-- /wp:html -->';
