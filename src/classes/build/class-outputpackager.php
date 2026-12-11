@@ -7,6 +7,9 @@
 
 namespace Staticberg\Build;
 
+use Staticberg\Source\SourceArchive;
+use Staticberg\Source\SourceException;
+use Staticberg\Source\SourceFilesystem;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -19,61 +22,23 @@ final class OutputPackager {
 	 * Creates an archive containing the output directory's files at its root.
 	 *
 	 * @param string $output_dir Completed static output directory.
-	 * @param string $archive_path New archive path.
-	 * @return void
-	 * @throws RenderException When output is invalid or archive creation fails.
-	 * @throws \Throwable When an unexpected archive operation fails.
+	 * @param string $archive_path New archive path; a failed archive is removed.
+	 * @throws RenderException With `empty_output`, `unsafe_output_path` for a symlink or special file, or `zip_failed`.
 	 */
 	public function create_zip( string $output_dir, string $archive_path ): void {
-		if ( ! class_exists( '\\ZipArchive' ) || ! is_dir( $output_dir ) || file_exists( $archive_path ) ) {
+		if ( ! is_dir( $output_dir ) ) {
 			throw new RenderException( 'zip_failed', 'Static output cannot be packaged as a ZIP archive.' );
 		}
 
-		$archive = new \ZipArchive();
-		if ( true !== $archive->open( $archive_path, \ZipArchive::CREATE | \ZipArchive::EXCL ) ) {
-			throw new RenderException( 'zip_failed', 'The ZIP archive could not be opened for writing.' );
-		}
-
 		try {
-			$root       = realpath( $output_dir );
-			$iterator   = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $output_dir, \FilesystemIterator::SKIP_DOTS ) );
-			$file_count = 0;
-			foreach ( $iterator as $file ) {
-				if ( ! $file->isFile() || $file->isLink() ) {
-					continue;
-				}
-				$path = $file->getRealPath();
-				if ( false === $root || false === $path || ! str_starts_with( $path, trailingslashit( $root ) ) ) {
-					throw new RenderException( 'unsafe_output_path', 'The static output contains a file outside its allowed directory.' );
-				}
-				$relative_path = ltrim( substr( $path, strlen( trailingslashit( $root ) ) ), '/\\' );
-				if ( ! $archive->addFile( $path, $relative_path ) ) {
-					throw new RenderException( 'zip_failed', 'A static output file could not be added to the ZIP archive.' );
-				}
-				++$file_count;
-			}
-
-			if ( 0 === $file_count ) {
+			// ZipArchive writes no file at all for an empty archive, so an empty build must fail here rather than look packaged.
+			if ( array() === SourceFilesystem::list_files( $output_dir ) ) {
 				throw new RenderException( 'empty_output', 'The static output directory is empty.' );
 			}
-		} catch ( \Throwable $exception ) {
-			$archive->close();
-			if ( file_exists( $archive_path ) ) {
-				wp_delete_file( $archive_path );
-			}
-			if ( $exception instanceof RenderException ) {
-				throw $exception;
-			}
-			// Preserve the internal cause; it is not rendered to a user here.
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The exception is chained for diagnostics and its message is not rendered.
-			throw new RenderException( 'zip_failed', 'The static output ZIP could not be completed.', $exception );
-		}
-
-		if ( ! $archive->close() ) {
-			if ( file_exists( $archive_path ) ) {
-				wp_delete_file( $archive_path );
-			}
-			throw new RenderException( 'zip_failed', 'The static output ZIP could not be finalized.' );
+			SourceArchive::create( $output_dir, $archive_path );
+		} catch ( SourceException $exception ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin never renders exception text.
+			throw new RenderException( 'invalid_path' === $exception->get_error_code() ? 'unsafe_output_path' : 'zip_failed', $exception->getMessage(), $exception );
 		}
 	}
 }

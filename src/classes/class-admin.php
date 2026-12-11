@@ -10,6 +10,8 @@ namespace Staticberg;
 use Staticberg\Build\BuildService;
 use Staticberg\Build\OutputPackager;
 use Staticberg\Build\RenderException;
+use Staticberg\Source\SourceException;
+use Staticberg\Source\SourceFilesystem;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -147,8 +149,12 @@ final class Admin {
 			OutputPackager::get_instance()->create_zip( $output_dir, $archive );
 		} catch ( \Throwable $exception ) {
 			$error_code = $this->get_actionable_export_error_code( $exception );
-		} finally {
-			$this->remove_tree( $output_dir );
+		}
+		try {
+			SourceFilesystem::remove_tree( $output_dir );
+		} catch ( SourceException $exception ) {
+			// The build's own failure, if any, is the more useful diagnostic; otherwise do not hide a failed cleanup.
+			$error_code = '' === $error_code ? 'build_failed' : $error_code;
 		}
 
 		if ( '' !== $error_code ) {
@@ -171,33 +177,6 @@ final class Admin {
 		}
 
 		exit;
-	}
-
-	/**
-	 * Removes a temporary export tree, including nested directories.
-	 *
-	 * @param string $path Temporary root path.
-	 */
-	private function remove_tree( string $path ): void {
-		if ( ! is_dir( $path ) ) {
-			return;
-		}
-		$iterator = new \RecursiveIteratorIterator(
-			new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ),
-			\RecursiveIteratorIterator::CHILD_FIRST
-		);
-		foreach ( $iterator as $entry ) {
-			if ( $entry->isDir() && ! $entry->isLink() ) {
-				// This tree was created under this request's unique temporary path.
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove a directory created inside this request's private temporary build tree.
-				rmdir( $entry->getPathname() );
-			} else {
-				wp_delete_file( $entry->getPathname() );
-			}
-		}
-		// This tree was created under this request's unique temporary path.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove the private temporary build root created for this request.
-		rmdir( $path );
 	}
 
 	/**
