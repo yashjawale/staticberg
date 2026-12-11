@@ -7,6 +7,8 @@
 
 namespace Staticberg;
 
+use Staticberg\Build\BuildService;
+use Staticberg\Build\RenderException;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceImporter;

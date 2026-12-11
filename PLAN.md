@@ -416,6 +416,8 @@ Start with modules inside one WordPress plugin, not separately published package
 | Admin/CLI adapters | Permissions, progress, arguments, and presentation. |
 | CI bootstrap | Provision dependencies and invoke the same plugin commands. |
 
+Code layout (refactor after milestone 2C): the entry points `Plugin`, `Admin`, and `Cli` live directly in `src/classes/`. The build modules (route planner, renderer, asset collector/rewriter, build service, packaging) live in `src/classes/build/` under the `Staticberg\Build` namespace. Source schema and the WordPress adapter live in `src/classes/source/` under `Staticberg\Source`. Subdirectories group classes by area (`build/routes`, `build/assets`, `build/documents`, `build/urls`; `source/format`, `source/blocks`, `source/content`, `source/settings`, `source/media`, `source/fonts`, `source/design`, `source/theme`). Those areas are folders only, not namespaces: Composer's classmap does not need paths to match namespaces, and closely linked source classes don't each need many `use` imports.
+
 The exporter starts from the current WordPress site. Import is an optional preceding step, not something required for every admin download.
 
 Keep deployment outside the renderer. Initially GitHub Actions handles uploading and publishing the completed directory.
