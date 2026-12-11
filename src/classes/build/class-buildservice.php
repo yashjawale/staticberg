@@ -220,8 +220,9 @@ final class BuildService {
 	private function filter_xml( array $route, string $xml, array $planned_paths ): array {
 		$warnings     = array();
 		$child_routes = array();
+		$filter       = new XmlRouteFilter();
 		if ( isset( $route['feed_alias'] ) ) {
-			$feed = ( new FeedDocumentProcessor() )->process( $xml, home_url( '/' ), $planned_paths );
+			$feed = $filter->filter_feed( $xml, home_url( '/' ), $planned_paths );
 			$xml  = $feed['xml'];
 			if ( $feed['removed'] > 0 ) {
 				$warnings[] = array(
@@ -233,8 +234,8 @@ final class BuildService {
 		if ( str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
 			$child_routes = $this->discover_sitemap_children( $xml );
 		}
-		if ( preg_match( SitemapIndexProcessor::POST_SITEMAP_PATTERN, $route['url'] ) ) {
-			$sitemap = ( new SitemapDocumentProcessor() )->process( $xml, home_url( '/' ), $planned_paths );
+		if ( preg_match( XmlRouteFilter::POST_SITEMAP_PATTERN, $route['url'] ) ) {
+			$sitemap = $filter->filter_sitemap( $xml, home_url( '/' ), $planned_paths );
 			$xml     = $sitemap['xml'];
 			if ( $sitemap['removed'] > 0 ) {
 				$warnings[] = array(
@@ -491,7 +492,7 @@ final class BuildService {
 	 * @throws RenderException When the sitemap index cannot be parsed.
 	 */
 	private function discover_sitemap_children( string &$xml ): array {
-		$index = ( new SitemapIndexProcessor() )->process( $xml );
+		$index = ( new XmlRouteFilter() )->filter_sitemap_index( $xml );
 		$xml   = $index['xml'];
 
 		return empty( $index['urls'] ) ? array() : ( new RoutePlanner() )->plan( home_url( '/' ), $index['urls'] );

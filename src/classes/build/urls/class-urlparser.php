@@ -98,4 +98,43 @@ final class UrlParser {
 
 		return ! isset( $url['port'] ) && ! isset( $site['port'] );
 	}
+
+	/**
+	 * Resolves a reference path against a base path the way a browser does.
+	 *
+	 * Dot segments are removed (percent-encoded dots included), a `..` above the root stays at the root, and a trailing
+	 * slash is kept. The caller adds the origin, query, and fragment, because each caller treats those differently.
+	 *
+	 * @param string $reference_path Path of the reference, relative or root-relative.
+	 * @param string $base_path      Path of the page or stylesheet that holds the reference.
+	 * @return string Absolute path beginning with `/`.
+	 */
+	public static function resolve_path( string $reference_path, string $base_path ): string {
+		$segments = array();
+		if ( ! str_starts_with( $reference_path, '/' ) ) {
+			// A relative reference starts from the base's directory, not the base file.
+			$directory = str_ends_with( $base_path, '/' ) ? $base_path : dirname( $base_path ) . '/';
+			$segments  = array_values( array_filter( explode( '/', trim( $directory, '/' ) ), 'strlen' ) );
+		}
+
+		foreach ( explode( '/', $reference_path ) as $segment ) {
+			// Compare decoded so `%2e%2e` cannot slip past as an ordinary name; the emitted segment stays as written.
+			$decoded = rawurldecode( $segment );
+			if ( '' === $decoded || '.' === $decoded ) {
+				continue;
+			}
+			if ( '..' === $decoded ) {
+				array_pop( $segments );
+				continue;
+			}
+			$segments[] = $segment;
+		}
+
+		$resolved = '/' . implode( '/', $segments );
+		if ( str_ends_with( $reference_path, '/' ) && ! str_ends_with( $resolved, '/' ) ) {
+			$resolved .= '/';
+		}
+
+		return $resolved;
+	}
 }
