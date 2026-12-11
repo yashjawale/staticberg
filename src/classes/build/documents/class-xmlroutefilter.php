@@ -20,16 +20,15 @@ final class XmlRouteFilter {
 	/**
 	 * Keeps RSS/RDF items and Atom entries only when their linked route is exported.
 	 *
-	 * @param string   $xml         WordPress feed XML.
-	 * @param string   $site_url    WordPress site URL.
-	 * @param string[] $route_paths Planned output route paths.
+	 * @param string              $xml           WordPress feed XML.
+	 * @param string              $site_url      WordPress site URL.
+	 * @param array<string, true> $planned_paths Planned output route paths, as keys.
 	 * @return array{xml: string, removed: int} Filtered XML and the number of removed entries.
 	 * @throws RenderException When the feed cannot be parsed.
 	 */
-	public function filter_feed( string $xml, string $site_url, array $route_paths ): array {
+	public function filter_feed( string $xml, string $site_url, array $planned_paths ): array {
 		$document = Markup::load_xml( $xml ) ?? throw new RenderException( 'invalid_xml', 'A site feed could not be parsed.' );
 
-		$routes  = array_fill_keys( $route_paths, true );
 		$xpath   = new \DOMXPath( $document );
 		$removed = 0;
 		foreach ( iterator_to_array( $xpath->query( '//*[local-name()="item" or local-name()="entry"]' ) ) as $entry ) {
@@ -42,7 +41,7 @@ final class XmlRouteFilter {
 				$url = $entry instanceof \DOMElement ? $entry->getAttributeNS( self::RDF_NAMESPACE, 'about' ) : '';
 			}
 
-			if ( ! $this->is_exported( $site_url, $routes, $url ) ) {
+			if ( ! $this->is_exported( $site_url, $planned_paths, $url ) ) {
 				$this->remove( $entry );
 				++$removed;
 			}
@@ -51,7 +50,7 @@ final class XmlRouteFilter {
 		// RDF feeds duplicate item URLs in rdf:Seq, so filter those references alongside item nodes; they are not counted as removed entries.
 		foreach ( iterator_to_array( $xpath->query( '//*[local-name()="li"]' ) ) as $reference ) {
 			$url = $reference instanceof \DOMElement ? $reference->getAttributeNS( self::RDF_NAMESPACE, 'resource' ) : '';
-			if ( '' !== $url && ! $this->is_exported( $site_url, $routes, $url ) ) {
+			if ( '' !== $url && ! $this->is_exported( $site_url, $planned_paths, $url ) ) {
 				$this->remove( $reference );
 			}
 		}
@@ -65,21 +64,20 @@ final class XmlRouteFilter {
 	/**
 	 * Keeps sitemap `<url>` entries only when their location is an exported route.
 	 *
-	 * @param string   $xml         Child sitemap XML.
-	 * @param string   $site_url    WordPress site URL.
-	 * @param string[] $route_paths Planned output route paths.
+	 * @param string              $xml           Child sitemap XML.
+	 * @param string              $site_url      WordPress site URL.
+	 * @param array<string, true> $planned_paths Planned output route paths, as keys.
 	 * @return array{xml: string, removed: int} Filtered XML and the number of removed locations.
 	 * @throws RenderException When the sitemap cannot be parsed.
 	 */
-	public function filter_sitemap( string $xml, string $site_url, array $route_paths ): array {
+	public function filter_sitemap( string $xml, string $site_url, array $planned_paths ): array {
 		$document = Markup::load_xml( $xml ) ?? throw new RenderException( 'invalid_xml', 'A sitemap child could not be parsed.' );
 
-		$routes  = array_fill_keys( $route_paths, true );
 		$xpath   = new \DOMXPath( $document );
 		$removed = 0;
 		foreach ( iterator_to_array( $xpath->query( '//*[local-name()="url"]' ) ) as $entry ) {
 			$location = $xpath->query( './*[local-name()="loc"]', $entry )->item( 0 );
-			if ( ! $location instanceof \DOMNode || ! $this->is_exported( $site_url, $routes, $this->get_text( $location ) ) ) {
+			if ( ! $location instanceof \DOMNode || ! $this->is_exported( $site_url, $planned_paths, $this->get_text( $location ) ) ) {
 				$this->remove( $entry );
 				++$removed;
 			}
@@ -128,15 +126,15 @@ final class XmlRouteFilter {
 	/**
 	 * Tells whether a URL maps to a route that is part of the build.
 	 *
-	 * @param string              $site_url WordPress site URL.
-	 * @param array<string, true> $routes   Planned output paths, as keys.
-	 * @param string              $url      Entry URL from the document.
+	 * @param string              $site_url      WordPress site URL.
+	 * @param array<string, true> $planned_paths Planned output paths, as keys.
+	 * @param string              $url           Entry URL from the document.
 	 * @return bool True when the URL is a same-site route with planned output.
 	 */
-	private function is_exported( string $site_url, array $routes, string $url ): bool {
+	private function is_exported( string $site_url, array $planned_paths, string $url ): bool {
 		$route = ( new RoutePlanner() )->plan_one( $site_url, $url );
 
-		return null !== $route && isset( $routes[ $route['path'] ] );
+		return null !== $route && isset( $planned_paths[ $route['path'] ] );
 	}
 
 	/**

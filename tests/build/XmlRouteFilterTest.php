@@ -21,7 +21,7 @@ final class XmlRouteFilterTest extends TestCase {
 	public function test_removes_unexported_rdf_entries_and_sequence_references(): void {
 		$xml = '<?xml version="1.0"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><channel><items><rdf:Seq><rdf:li rdf:resource="https://author.test/public/"/><rdf:li rdf:resource="https://author.test/private/"/></rdf:Seq></items></channel><item rdf:about="https://author.test/public/"><link>https://author.test/public/</link></item><item rdf:about="https://author.test/private/"><link>https://author.test/private/</link></item></rdf:RDF>';
 
-		$result = ( new XmlRouteFilter() )->filter_feed( $xml, 'https://author.test/', array( 'public/index.html' ) );
+		$result = ( new XmlRouteFilter() )->filter_feed( $xml, 'https://author.test/', array( 'public/index.html' => true ) );
 
 		$this->assertSame( 1, $result['removed'] );
 		$this->assertStringContainsString( 'https://author.test/public/', $result['xml'] );
@@ -36,7 +36,7 @@ final class XmlRouteFilterTest extends TestCase {
 	public function test_removes_private_and_unsupported_locations(): void {
 		$xml = '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://author.test/public/</loc></url><url><loc>https://author.test/private/</loc></url><url><loc>https://external.test/elsewhere/</loc></url></urlset>';
 
-		$result = ( new XmlRouteFilter() )->filter_sitemap( $xml, 'https://author.test/', array( 'public/index.html' ) );
+		$result = ( new XmlRouteFilter() )->filter_sitemap( $xml, 'https://author.test/', array( 'public/index.html' => true ) );
 
 		$this->assertSame( 2, $result['removed'] );
 		$this->assertStringContainsString( 'https://author.test/public/', $result['xml'] );
@@ -71,7 +71,7 @@ final class XmlRouteFilterTest extends TestCase {
 	public function test_filters_atom_entries_by_link_attribute(): void {
 		$xml = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><link href="https://author.test/public/"/></entry><entry><link href="https://author.test/private/"/></entry><entry><title>No link</title></entry></feed>';
 
-		$result = ( new XmlRouteFilter() )->filter_feed( $xml, 'https://author.test/', array( 'public/index.html' ) );
+		$result = ( new XmlRouteFilter() )->filter_feed( $xml, 'https://author.test/', array( 'public/index.html' => true ) );
 
 		$this->assertSame( 2, $result['removed'] );
 		$this->assertStringContainsString( 'https://author.test/public/', $result['xml'] );
@@ -84,7 +84,7 @@ final class XmlRouteFilterTest extends TestCase {
 	public function test_removes_sitemap_entries_without_a_usable_location(): void {
 		$xml = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://author.test/public/</loc></url><url><lastmod>2026-01-01</lastmod></url><url><loc> </loc></url></urlset>';
 
-		$result = ( new XmlRouteFilter() )->filter_sitemap( $xml, 'https://author.test/', array( 'public/index.html' ) );
+		$result = ( new XmlRouteFilter() )->filter_sitemap( $xml, 'https://author.test/', array( 'public/index.html' => true ) );
 
 		$this->assertSame( 2, $result['removed'] );
 	}

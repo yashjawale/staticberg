@@ -21,9 +21,9 @@ final class RouteLinkDiagnostics {
 	/**
 	 * Scans rendered HTML and returns diagnostics for unsupported internal links.
 	 *
-	 * @param string   $html Rendered route HTML, updated when unexported post links are removed.
-	 * @param string   $route Static output path containing the link.
-	 * @param string[] $planned_paths Static paths included in the current route plan.
+	 * @param string              $html Rendered route HTML, updated when unexported post links are removed.
+	 * @param string              $route Static output path containing the link.
+	 * @param array<string, true> $planned_paths Static paths included in the current route plan, as keys.
 	 * @return list<array{code: string, route: string}> Unsupported-link diagnostics.
 	 */
 	public function inspect( string &$html, string $route, array $planned_paths ): array {
@@ -53,7 +53,7 @@ final class RouteLinkDiagnostics {
 				if ( $linked_post instanceof \WP_Post ) {
 					$linked_url   = get_permalink( $linked_post );
 					$linked_route = ( new RoutePlanner() )->plan_one( home_url( '/' ), $linked_url );
-					if ( null === $linked_route || ! in_array( $linked_route['path'], $planned_paths, true ) ) {
+					if ( null === $linked_route || ! isset( $planned_paths[ $linked_route['path'] ] ) ) {
 						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
 						if ( 'href' === $attribute && in_array( strtolower( $element->tagName ), array( 'a', 'link' ), true ) ) {
 							$element->removeAttribute( 'href' );
