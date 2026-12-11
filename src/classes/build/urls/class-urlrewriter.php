@@ -66,17 +66,9 @@ final class UrlRewriter {
 			if ( $element->hasAttribute( 'style' ) ) {
 				$element->setAttribute( 'style', $this->rewrite_css( $element->getAttribute( 'style' ), $source_url, $destination_url, $reference_url ) );
 			}
-			if ( 'meta' === $tag_name && $element->hasAttribute( 'content' ) ) {
-				$metadata_name = $element->getAttribute( 'property' );
-				if ( '' === $metadata_name ) {
-					$metadata_name = $element->getAttribute( 'name' );
-				}
-				$metadata_name = strtolower( $metadata_name );
-				if ( in_array( $metadata_name, array( 'og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src' ), true ) ) {
-					$element->setAttribute( 'content', $this->rewrite_url( $element->getAttribute( 'content' ), $source, $destination_base, $reference_url ) );
-				}
+			if ( 'meta' === $tag_name && Markup::is_image_metadata( $element ) ) {
+				$element->setAttribute( 'content', $this->rewrite_url( $element->getAttribute( 'content' ), $source, $destination_base, $reference_url ) );
 			}
-
 			if ( in_array( $tag_name, array( 'script', 'style' ), true ) ) {
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native childNodes property in camelCase.
 				foreach ( $element->childNodes as $child ) {
@@ -313,17 +305,14 @@ final class UrlRewriter {
 		if ( str_starts_with( $url, '?' ) ) {
 			$query_args = array();
 			parse_str( substr( $url, 1 ), $query_args );
-			$paged      = QueryRouteMapper::take_paged( $query_args );
-			$query_path = ( new QueryRouteMapper() )->map( $query_args );
+			$resolved   = ( new QueryRouteMapper() )->resolve( $query_args );
+			$paged      = $resolved['paged'];
+			$query_path = $resolved['path'];
 			if ( null === $query_path ) {
-				if ( $paged <= 1 || ! empty( $query_args ) || null === $reference_url ) {
+				if ( $paged <= 1 || ! empty( $resolved['remaining'] ) || null === $reference_url ) {
 					return $url;
 				}
-				try {
-					$current_route = ( new RoutePlanner() )->plan( home_url( '/' ), array( $reference_url ) )[0] ?? null;
-				} catch ( RenderException $exception ) {
-					$current_route = null;
-				}
+				$current_route = ( new RoutePlanner() )->plan_one( home_url( '/' ), $reference_url );
 				if ( null === $current_route ) {
 					return $url;
 				}
@@ -360,14 +349,15 @@ final class UrlRewriter {
 		if ( isset( $parts['query'] ) ) {
 			parse_str( $parts['query'], $query_args );
 		}
-		$paged            = QueryRouteMapper::take_paged( $query_args );
-		$query_route_path = ( new QueryRouteMapper() )->map( $query_args );
+		$resolved         = ( new QueryRouteMapper() )->resolve( $query_args );
+		$paged            = $resolved['paged'];
+		$query_route_path = $resolved['path'];
 		if ( null !== $query_route_path ) {
 			$path = '' === $query_route_path ? '/' : '/' . $query_route_path . '/';
 		}
 
 		$rewritten = $destination_base . '/' . ltrim( $path, '/' );
-		if ( $paged > 1 && ( null !== $query_route_path || empty( $query_args ) ) ) {
+		if ( $paged > 1 && ( null !== $query_route_path || empty( $resolved['remaining'] ) ) ) {
 			$rewritten = rtrim( $rewritten, '/' ) . '/page/' . $paged . '/';
 		} elseif ( null === $query_route_path && isset( $parts['query'] ) ) {
 			$rewritten .= '?' . $parts['query'];
@@ -471,17 +461,14 @@ final class UrlRewriter {
 	 */
 	private function rewrite_srcset( string $srcset, array $source, string $destination_base, ?string $reference_url = null ): string {
 		// Commas are part of data URLs; leave this source set intact rather than corrupting its candidates.
-		if ( preg_match( '/(?:^|,)\s*data:/i', $srcset ) ) {
+		$candidates = Markup::parse_srcset( $srcset );
+		if ( null === $candidates ) {
 			return $srcset;
 		}
 
 		$entries = array();
-		foreach ( explode( ',', $srcset ) as $candidate ) {
-			$parts = preg_split( '/\s+/', trim( $candidate ), 2 );
-			if ( empty( $parts[0] ) ) {
-				continue;
-			}
-			$entries[] = $this->rewrite_url( $parts[0], $source, $destination_base, $reference_url ) . ( isset( $parts[1] ) ? ' ' . $parts[1] : '' );
+		foreach ( $candidates as $candidate ) {
+			$entries[] = $this->rewrite_url( $candidate['url'], $source, $destination_base, $reference_url ) . ( '' !== $candidate['descriptor'] ? ' ' . $candidate['descriptor'] : '' );
 		}
 
 		return implode( ', ', $entries );

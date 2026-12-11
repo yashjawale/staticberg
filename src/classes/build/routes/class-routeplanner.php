@@ -25,6 +25,27 @@ final class RoutePlanner {
 	);
 
 	/**
+	 * Maps one URL to its output route, or null when it cannot be an exported route.
+	 *
+	 * Feed and sitemap entries may point anywhere, so a URL that would make `plan()` throw is treated as "not a route".
+	 *
+	 * @param string $site_url WordPress homepage URL.
+	 * @param string $url      URL to map.
+	 * @return array{url: string, path: string}|null Planned route record, or null for an external, unsafe, or empty URL.
+	 */
+	public function plan_one( string $site_url, string $url ): ?array {
+		if ( '' === trim( $url ) ) {
+			return null;
+		}
+
+		try {
+			return $this->plan( $site_url, array( trim( $url ) ) )[0] ?? null;
+		} catch ( RenderException $exception ) {
+			return null;
+		}
+	}
+
+	/**
 	 * Maps same-site route URLs to directory-index output paths.
 	 *
 	 * @param string   $site_url WordPress homepage URL.
@@ -52,10 +73,10 @@ final class RoutePlanner {
 			if ( isset( $parts['query'] ) ) {
 				parse_str( $parts['query'], $query );
 			}
-			$paged      = QueryRouteMapper::take_paged( $query );
-			$query_path = ( new QueryRouteMapper() )->map( $query );
-			if ( null !== $query_path ) {
-				$relative = $query_path;
+			$resolved = ( new QueryRouteMapper() )->resolve( $query );
+			$paged    = $resolved['paged'];
+			if ( null !== $resolved['path'] ) {
+				$relative = $resolved['path'];
 			}
 			// Query-style URLs have no static-host routing semantics; serialize supported routes to stable paths.
 			if ( $paged > 1 ) {

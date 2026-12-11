@@ -7,6 +7,7 @@
 
 namespace Staticberg\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Staticberg\Build\RenderException;
 use Staticberg\Build\RoutePlanner;
@@ -120,5 +121,42 @@ final class RoutePlannerTest extends TestCase {
 			return;
 		}
 		$this->fail( 'Expected a RenderException with code ' . $error_code . '.' );
+	}
+
+	/**
+	 * Treats URLs that cannot be routes as absent rather than as failures, so feed and sitemap filters can drop them.
+	 *
+	 * @param string $url URL that does not map to an exported route.
+	 */
+	#[DataProvider( 'unroutable_urls' )]
+	public function test_plan_one_returns_null_for_unroutable_urls( string $url ): void {
+		$this->assertNull( ( new RoutePlanner() )->plan_one( 'https://author.test/', $url ) );
+	}
+
+	/**
+	 * Maps a routable URL to the same record `plan()` produces, ignoring surrounding whitespace from XML text nodes.
+	 */
+	public function test_plan_one_maps_a_routable_url(): void {
+		$this->assertSame(
+			array(
+				'url'  => 'https://author.test/about/',
+				'path' => 'about/index.html',
+			),
+			( new RoutePlanner() )->plan_one( 'https://author.test/', "  https://author.test/about/\n" )
+		);
+	}
+
+	/**
+	 * Lists URLs that are empty, external, or unsafe.
+	 *
+	 * @return array<string, array{string}> URL cases.
+	 */
+	public static function unroutable_urls(): array {
+		return array(
+			'empty'    => array( '' ),
+			'blank'    => array( "  \n" ),
+			'external' => array( 'https://elsewhere.test/about/' ),
+			'unsafe'   => array( 'https://author.test/a/../b/' ),
+		);
 	}
 }

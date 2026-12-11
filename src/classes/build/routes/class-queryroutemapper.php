@@ -12,18 +12,26 @@ namespace Staticberg\Build;
  */
 final class QueryRouteMapper {
 	/**
-	 * Removes the `paged` argument from route query arguments and returns its page number.
+	 * Splits a route query into its page number and the static path of what is left.
 	 *
-	 * @param array<string, mixed> $query Parsed query arguments; `paged` is removed.
-	 * @return int Page number when it is greater than 1, otherwise 0.
+	 * Callers use this instead of pairing `paged` handling with `map()` themselves, so every route
+	 * reader agrees on which page number is valid.
+	 *
+	 * @param array<string, mixed> $query Parsed query arguments.
+	 * @return array{path: string|null, paged: int, remaining: array<string, mixed>} Static path (null when unmapped), page number (0 unless greater than 1), and the query arguments without `paged`.
 	 */
-	public static function take_paged( array &$query ): int {
-		$paged = isset( $query['paged'] ) && ctype_digit( (string) $query['paged'] ) && (int) $query['paged'] > 1
+	public function resolve( array $query ): array {
+		// A `paged[]=2` array value would raise an array-to-string warning, so only strings are considered.
+		$paged = isset( $query['paged'] ) && is_string( $query['paged'] ) && ctype_digit( $query['paged'] ) && (int) $query['paged'] > 1
 			? (int) $query['paged']
 			: 0;
 		unset( $query['paged'] );
 
-		return $paged;
+		return array(
+			'path'      => $this->map( $query ),
+			'paged'     => $paged,
+			'remaining' => $query,
+		);
 	}
 
 	/**

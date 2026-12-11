@@ -32,7 +32,7 @@ final class RouteLinkDiagnostics {
 			return array();
 		}
 
-		$site_host = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+		$site_host = strtolower( (string) UrlParser::parse( home_url( '/' ), PHP_URL_HOST ) );
 		$warnings  = array();
 		$modified  = false;
 		$xpath     = new \DOMXPath( $document );
@@ -51,12 +51,8 @@ final class RouteLinkDiagnostics {
 			if ( $linked_post_id > 0 ) {
 				$linked_post = get_post( $linked_post_id );
 				if ( $linked_post instanceof \WP_Post ) {
-					$linked_url = get_permalink( $linked_post );
-					try {
-						$linked_route = ( new RoutePlanner() )->plan( home_url( '/' ), array( $linked_url ) )[0] ?? null;
-					} catch ( RenderException $exception ) {
-						$linked_route = null;
-					}
+					$linked_url   = get_permalink( $linked_post );
+					$linked_route = ( new RoutePlanner() )->plan_one( home_url( '/' ), $linked_url );
 					if ( null === $linked_route || ! in_array( $linked_route['path'], $planned_paths, true ) ) {
 						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
 						if ( 'href' === $attribute && in_array( strtolower( $element->tagName ), array( 'a', 'link' ), true ) ) {
@@ -80,11 +76,11 @@ final class RouteLinkDiagnostics {
 					$code = 'unsupported_date_archive_link';
 				} else {
 					// Feed endpoints are exported separately; their query-style URLs are valid even though they are not content routes.
-					$route_query = $query;
-					unset( $route_query['paged'] );
+					$resolved       = ( new QueryRouteMapper() )->resolve( $query );
+					$route_query    = $resolved['remaining'];
 					$supported_feed = array( 'feed' ) === array_keys( $route_query )
-						&& in_array( (string) $route_query['feed'], array( '', 'rss2', 'rss', 'rdf', 'atom' ), true );
-					if ( ! empty( $route_query ) && ! $supported_feed && null === ( new QueryRouteMapper() )->map( $route_query ) ) {
+						&& isset( RoutePlanner::FEED_ALIASES[ (string) $route_query['feed'] ] );
+					if ( ! empty( $route_query ) && ! $supported_feed && null === $resolved['path'] ) {
 						$code = 'unsupported_internal_route_link';
 					}
 				}
@@ -122,7 +118,7 @@ final class RouteLinkDiagnostics {
 	 * @return string Diagnostic code, or an empty string for supported/unknown paths.
 	 */
 	private function get_unsupported_path_link_code( string $path ): string {
-		$site_path = trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+		$site_path = trim( (string) UrlParser::parse( home_url( '/' ), PHP_URL_PATH ), '/' );
 		$path      = trim( rawurldecode( $path ), '/' );
 		if ( '' !== $site_path && ( $path === $site_path || str_starts_with( $path, $site_path . '/' ) ) ) {
 			$path = ltrim( substr( $path, strlen( $site_path ) ), '/' );

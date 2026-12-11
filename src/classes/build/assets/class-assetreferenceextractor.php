@@ -47,27 +47,16 @@ final class AssetReferenceExtractor {
 					$assets[] = $element->getAttribute( 'href' );
 				}
 			}
-			if ( 'meta' === $tag && $element->hasAttribute( 'content' ) ) {
-				$name = $element->getAttribute( 'property' );
-				if ( '' === $name ) {
-					$name = $element->getAttribute( 'name' );
-				}
-				$name = strtolower( $name );
-				if ( in_array( $name, array( 'og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src' ), true ) ) {
-					$assets[] = $element->getAttribute( 'content' );
-				}
+			if ( 'meta' === $tag && Markup::is_image_metadata( $element ) ) {
+				$assets[] = $element->getAttribute( 'content' );
 			}
 			if ( $element->hasAttribute( 'poster' ) ) {
 				$assets[] = $element->getAttribute( 'poster' );
 			}
 			foreach ( array( 'srcset', 'imagesrcset' ) as $srcset_attribute ) {
-				// A data URL contains a comma, so splitting its candidate list would create false asset URLs.
-				if ( $element->hasAttribute( $srcset_attribute ) && ! preg_match( '/(?:^|,)\s*data:/i', $element->getAttribute( $srcset_attribute ) ) ) {
-					foreach ( explode( ',', $element->getAttribute( $srcset_attribute ) ) as $candidate ) {
-						$parts = preg_split( '/\s+/', trim( $candidate ), 2 );
-						if ( ! empty( $parts[0] ) ) {
-							$assets[] = $parts[0];
-						}
+				if ( $element->hasAttribute( $srcset_attribute ) ) {
+					foreach ( Markup::parse_srcset( $element->getAttribute( $srcset_attribute ) ) ?? array() as $candidate ) {
+						$assets[] = $candidate['url'];
 					}
 				}
 			}

@@ -24,6 +24,7 @@ final class SitemapDocumentProcessor {
 		$document = Markup::load_xml( $xml ) ?? throw new RenderException( 'invalid_xml', 'A sitemap child could not be parsed.' );
 
 		$routes  = array_fill_keys( $route_paths, true );
+		$planner = new RoutePlanner();
 		$xpath   = new \DOMXPath( $document );
 		$removed = 0;
 		foreach ( iterator_to_array( $xpath->query( '//*[local-name()="url"]' ) ) as $entry ) {
@@ -35,12 +36,8 @@ final class SitemapDocumentProcessor {
 				continue;
 			}
 
-			try {
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
-				$route = ( new RoutePlanner() )->plan( $site_url, array( trim( $location->textContent ) ) )[0] ?? null;
-			} catch ( RenderException $exception ) {
-				$route = null;
-			}
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
+			$route = $planner->plan_one( $site_url, $location->textContent );
 			if ( null === $route || ! isset( $routes[ $route['path'] ] ) ) {
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase parentNode property.
 				$entry->parentNode?->removeChild( $entry );
