@@ -1,6 +1,6 @@
 <?php
 /**
- * Parses URLs consistently in WordPress and standalone test contexts.
+ * Parses and assembles URLs consistently in WordPress and standalone test contexts.
  *
  * @package Staticberg
  */
@@ -8,7 +8,8 @@
 namespace Staticberg\Build;
 
 /**
- * Uses WordPress URL normalization when available, with a native parser fallback.
+ * Uses WordPress URL normalization when available, with a native parser fallback, and holds the small URL
+ * operations the build pipeline repeats: assembling parsed parts, comparing sites, and removing install prefixes.
  */
 final class UrlParser {
 	/**
@@ -26,5 +27,75 @@ final class UrlParser {
 		// The fallback keeps pure URL-processing services testable without booting WordPress.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- Use the native parser when WordPress is unavailable in standalone tests.
 		return parse_url( $url, $component );
+	}
+
+	/**
+	 * Formats the host and optional port of parsed URL parts, as used in a Host header.
+	 *
+	 * @param array<string, mixed> $parts Parsed URL with a host.
+	 * @return string `host` or `host:port`.
+	 */
+	public static function authority( array $parts ): string {
+		return $parts['host'] . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' );
+	}
+
+	/**
+	 * Formats the origin of parsed URL parts.
+	 *
+	 * @param array<string, mixed> $parts          Parsed URL with a host.
+	 * @param string               $default_scheme Scheme to use when the parts have none.
+	 * @return string `scheme://host[:port]` without a trailing slash.
+	 */
+	public static function origin( array $parts, string $default_scheme = 'https' ): string {
+		return ( $parts['scheme'] ?? $default_scheme ) . '://' . self::authority( $parts );
+	}
+
+	/**
+	 * Formats the path and query of parsed URL parts; the fragment is left out.
+	 *
+	 * @param array<string, mixed> $parts Parsed URL.
+	 * @return string Path, `/` when empty, followed by `?query` when present.
+	 */
+	public static function path_and_query( array $parts ): string {
+		return ( $parts['path'] ?? '/' ) . ( isset( $parts['query'] ) ? '?' . $parts['query'] : '' );
+	}
+
+	/**
+	 * Removes a WordPress subdirectory install's path prefix, since routes and assets are rooted at the site.
+	 *
+	 * @param string $path      URL path.
+	 * @param string $base_path Site path, such as `/blog` or `/blog/`; empty for a root install.
+	 * @return string The path below the site, or the unchanged path when it is outside it. Empty when the path is the site root without a slash.
+	 */
+	public static function strip_base_path( string $path, string $base_path ): string {
+		$base_path = rtrim( $base_path, '/' );
+		if ( '' !== $base_path && ( $path === $base_path || str_starts_with( $path, $base_path . '/' ) ) ) {
+			return substr( $path, strlen( $base_path ) );
+		}
+
+		return $path;
+	}
+
+	/**
+	 * Checks whether a parsed URL targets the same host and port as the site; a relative URL always does.
+	 *
+	 * @param array<string, mixed> $url  Parsed URL to check.
+	 * @param array<string, mixed> $site Parsed WordPress site URL.
+	 * @return bool Whether the URL is local to the site.
+	 */
+	public static function is_same_site( array $url, array $site ): bool {
+		if ( ! isset( $url['host'] ) ) {
+			return true;
+		}
+		if ( strtolower( $url['host'] ) !== strtolower( $site['host'] ) ) {
+			return false;
+		}
+
+		// Scheme differences alone do not make a same-host resource external; explicit port differences still do.
+		if ( isset( $url['port'], $site['port'] ) ) {
+			return (int) $url['port'] === (int) $site['port'];
+		}
+
+		return ! isset( $url['port'] ) && ! isset( $site['port'] );
 	}
 }

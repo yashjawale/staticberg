@@ -27,12 +27,8 @@ final class RouteLinkDiagnostics {
 	 * @return list<array{code: string, route: string}> Unsupported-link diagnostics.
 	 */
 	public function inspect( string &$html, string $route, array $planned_paths ): array {
-		$previous = libxml_use_internal_errors( true );
-		$document = new \DOMDocument( '1.0', 'UTF-8' );
-		$loaded   = $document->loadHTML( $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-		if ( ! $loaded ) {
+		$document = Markup::load_html( $html );
+		if ( null === $document ) {
 			return array();
 		}
 
