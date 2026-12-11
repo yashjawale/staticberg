@@ -12,6 +12,19 @@ namespace Staticberg\Build;
  */
 final class RoutePlanner {
 	/**
+	 * Static XML file written next to each WordPress feed, keyed by feed format; `''` is the default feed at `/feed/`.
+	 *
+	 * Some static hosts serve directory indexes as HTML, so feed discovery links point at these files instead.
+	 */
+	public const FEED_ALIASES = array(
+		''     => 'feed.xml',
+		'rss2' => 'feed-rss2.xml',
+		'rss'  => 'feed-rss.xml',
+		'rdf'  => 'feed-rdf.xml',
+		'atom' => 'feed-atom.xml',
+	);
+
+	/**
 	 * Maps same-site route URLs to directory-index output paths.
 	 *
 	 * @param string   $site_url WordPress homepage URL.
@@ -33,21 +46,13 @@ final class RoutePlanner {
 			}
 
 			// WordPress subdirectory prefixes belong to the authoring install, not the published route tree.
-			$base_path = rtrim( $site['path'] ?? '', '/' );
-			$path      = $parts['path'] ?? '/';
-			if ( '' !== $base_path && ( $path === $base_path || str_starts_with( $path, $base_path . '/' ) ) ) {
-				$path = substr( $path, strlen( $base_path ) );
-			}
-
+			$path     = UrlParser::strip_base_path( $parts['path'] ?? '/', $site['path'] ?? '' );
 			$relative = trim( rawurldecode( $path ), '/' );
 			$query    = array();
 			if ( isset( $parts['query'] ) ) {
 				parse_str( $parts['query'], $query );
 			}
-			$paged = isset( $query['paged'] ) && ctype_digit( (string) $query['paged'] ) && (int) $query['paged'] > 1
-				? (int) $query['paged']
-				: 0;
-			unset( $query['paged'] );
+			$paged      = QueryRouteMapper::take_paged( $query );
 			$query_path = ( new QueryRouteMapper() )->map( $query );
 			if ( null !== $query_path ) {
 				$relative = $query_path;

@@ -21,14 +21,7 @@ final class FeedDocumentProcessor {
 	 * @throws RenderException When the feed cannot be parsed.
 	 */
 	public function process( string $xml, string $site_url, array $route_paths ): array {
-		$previous = libxml_use_internal_errors( true );
-		$document = new \DOMDocument( '1.0', 'UTF-8' );
-		$loaded   = $document->loadXML( $xml, LIBXML_NONET | LIBXML_NOBLANKS );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-		if ( ! $loaded ) {
-			throw new RenderException( 'invalid_xml', 'A site feed could not be parsed.' );
-		}
+		$document = Markup::load_xml( $xml ) ?? throw new RenderException( 'invalid_xml', 'A site feed could not be parsed.' );
 
 		$routes  = array_fill_keys( $route_paths, true );
 		$xpath   = new \DOMXPath( $document );

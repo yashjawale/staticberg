@@ -7,6 +7,8 @@
 
 namespace Staticberg\Build;
 
+use Staticberg\Source\SourceException;
+use Staticberg\Source\SourceFilesystem;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -33,7 +35,6 @@ final class BuildService {
 	 * @param string|null $request_url     Optional reachable endpoint for the WordPress HTTP renderer.
 	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>, warnings: list<array{code: string, route: string}>} Build summary.
 	 * @throws RenderException When rendering, collection, rewriting, or output writing fails.
-	 * @throws \Throwable When an unexpected build operation fails.
 	 */
 	public function build( string $destination_url, string $output_dir, ?string $request_url = null ): array {
 		if ( file_exists( $output_dir ) || ! wp_mkdir_p( dirname( $output_dir ) ) ) {
@@ -46,17 +47,11 @@ final class BuildService {
 		}
 
 		try {
-			$renderer    = Renderer::get_instance();
-			$request_url = $renderer->get_request_url( $request_url );
-			$assets      = array();
-			$route_queue = $this->discover_routes();
-			// Without rewrite rules any path renders the front page, so ask for a missing post by name to get WordPress's real 404.
-			$missing_slug  = 'staticberg-static-export-404-' . wp_generate_uuid4();
-			$route_queue[] = array(
-				'url'          => '' === (string) get_option( 'permalink_structure' ) ? home_url( '/?name=' . $missing_slug ) : home_url( '/' . $missing_slug . '/' ),
-				'path'         => '404.html',
-				'expected_404' => true,
-			);
+			$renderer      = Renderer::get_instance();
+			$request_url   = $renderer->get_request_url( $request_url );
+			$assets        = array();
+			$route_queue   = $this->discover_routes();
+			$route_queue[] = $this->get_not_found_route();
 			$route_index   = 0;
 			$routes        = array();
 			$warnings      = array();
@@ -100,90 +95,37 @@ final class BuildService {
 					}
 					throw $exception;
 				}
-				$html = $document['body'];
+				$html   = $document['body'];
+				$is_xml = str_contains( $document['content_type'], 'xml' );
 				if ( str_contains( $document['content_type'], 'html' ) ) {
-					$planned_paths = $this->get_planned_paths( $route_queue, $routes );
-					foreach ( $this->get_link_diagnostics()->inspect( $html, $route['path'], $planned_paths ) as $link_warning ) {
-						$warnings[] = $link_warning;
-					}
-					if ( preg_match( '/(?:\?|&|&amp;)query-[^=&#\s]+-page=/i', $html ) ) {
-						$warnings[] = array(
-							'code'  => 'unsupported_independent_pagination',
-							'route' => $route['path'],
-						);
-					}
-					if ( preg_match( '/class=["\'][^"\']*post-page-numbers/i', $html ) ) {
-						$warnings[] = array(
-							'code'  => 'unsupported_multipage_content',
-							'route' => $route['path'],
-						);
-					}
-					foreach ( AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) as $asset ) {
-						$assets[] = $asset;
-					}
+					array_push( $warnings, ...$this->inspect_html( $html, $route['path'], $this->get_planned_paths( $route_queue, $routes ) ) );
+					array_push( $assets, ...AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
 					$html = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases );
 				} else {
-					if ( isset( $route['feed_alias'] ) && str_contains( $document['content_type'], 'xml' ) ) {
-						$planned_paths = $this->get_planned_paths( $route_queue, $routes );
-						$feed          = ( new FeedDocumentProcessor() )->process( $html, home_url( '/' ), $planned_paths );
-						$html          = $feed['xml'];
-						if ( $feed['removed'] > 0 ) {
-							$warnings[] = array(
-								'code'  => 'unsupported_feed_entries_filtered',
-								'route' => $route['path'],
-							);
-						}
+					if ( $is_xml ) {
+						$filtered = $this->filter_xml( $route, $html, $this->get_planned_paths( $route_queue, $routes ) );
+						$html     = $filtered['xml'];
+						array_push( $warnings, ...$filtered['warnings'] );
+						// Sitemap indexes discover child routes at render time; enqueue them for the same build pass.
+						array_push( $route_queue, ...$filtered['child_routes'] );
 					}
 					if ( isset( $route['feed_alias'] ) ) {
-						foreach ( AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) as $asset ) {
-							$assets[] = $asset;
-						}
+						array_push( $assets, ...AssetCollector::get_instance()->collect_xml( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
 					}
-					if ( str_contains( $document['content_type'], 'xml' ) && str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
-						// Sitemap indexes discover child routes at render time; enqueue them for the same build pass.
-						foreach ( $this->discover_sitemap_children( $html ) as $child_route ) {
-							$route_queue[] = $child_route;
-						}
-					}
-					if ( str_contains( $document['content_type'], 'xml' ) && preg_match( '#/wp-sitemap-posts-(?:post|page)-[0-9]+\.xml$#', $route['url'] ) ) {
-						$planned_paths = $this->get_planned_paths( $route_queue, $routes );
-						$sitemap       = ( new SitemapDocumentProcessor() )->process( $html, home_url( '/' ), $planned_paths );
-						$html          = $sitemap['xml'];
-						if ( $sitemap['removed'] > 0 ) {
-							$warnings[] = array(
-								'code'  => 'unsupported_sitemap_urls_filtered',
-								'route' => $route['path'],
-							);
-						}
-					}
-					$html = str_contains( $document['content_type'], 'xml' )
+					$html = $is_xml
 						? UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases )
 						: UrlRewriter::get_instance()->rewrite_text( $html, home_url( '/' ), $destination_url );
 				}
-				$target = trailingslashit( $output_dir ) . $route['path'];
-				if ( ! wp_mkdir_p( dirname( $target ) ) ) {
-					throw new RenderException( 'output_io_failed', 'A route output directory could not be created.' );
-				}
-				// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write to the private build staging directory without interactive WP_Filesystem credentials.
-				if ( false === file_put_contents( $target, $html, LOCK_EX ) ) {
-					throw new RenderException( 'output_io_failed', 'A rendered route could not be written to static output.' );
-				}
+				SourceFilesystem::write_file( trailingslashit( $output_dir ) . $route['path'], $html );
 				if ( isset( $route['feed_alias'] ) ) {
 					// Some static hosts serve directory indexes as HTML; the explicit XML alias preserves the feed content type.
-					$alias = trailingslashit( $output_dir ) . $route['feed_alias'];
-					// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the feed alias to the private build output directory.
-					if ( false === file_put_contents( $alias, $html, LOCK_EX ) ) {
-						throw new RenderException( 'output_io_failed', 'A feed XML alias could not be written to static output.' );
-					}
+					SourceFilesystem::write_file( trailingslashit( $output_dir ) . $route['feed_alias'], $html );
 					$routes[] = array(
 						'url'  => $route['url'],
 						'path' => $route['feed_alias'],
 					);
 				}
-				unset( $route['optional'] );
-				unset( $route['expected_404'], $route['fetch_url'] );
+				unset( $route['optional'], $route['expected_404'], $route['fetch_url'] );
 				$routes[] = $route;
 			}
 
@@ -193,11 +135,7 @@ final class BuildService {
 				'assets'        => array_values( array_unique( $assets ) ),
 				'warnings'      => $warnings,
 			);
-			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the build manifest to the private build output directory.
-			if ( false === file_put_contents( trailingslashit( $output_dir ) . 'staticberg-manifest.json', wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ), LOCK_EX ) ) {
-				throw new RenderException( 'output_io_failed', 'The route manifest could not be written to static output.' );
-			}
+			SourceFilesystem::write_file( trailingslashit( $output_dir ) . 'staticberg-manifest.json', (string) wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 
 			return array(
 				'output_directory' => $output_dir,
@@ -207,14 +145,110 @@ final class BuildService {
 				'warnings'         => $warnings,
 			);
 		} catch ( \Throwable $exception ) {
-			$this->remove_output_directory( $output_dir );
+			try {
+				SourceFilesystem::remove_tree( $output_dir );
+			} catch ( SourceException $cleanup ) {
+				// A partial tree left at the requested path could be mistaken for a complete site, so that outranks the original failure, which stays chained.
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin never renders exception text.
+				throw new RenderException( 'output_io_failed', 'The build failed, and its partial output could not be removed: ' . $cleanup->getMessage(), $exception );
+			}
 			if ( $exception instanceof RenderException ) {
 				throw $exception;
+			}
+			if ( $exception instanceof SourceException ) {
+				// Output writes go through SourceFilesystem; keep its message, which names the path that failed.
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin never renders exception text.
+				throw new RenderException( 'output_io_failed', $exception->getMessage(), $exception );
 			}
 			// Preserve the internal cause; it is not rendered to a user here.
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the internal cause for diagnostics; it is not displayed to users.
 			throw new RenderException( 'build_failed', 'The static site build failed.', $exception );
 		}
+	}
+
+	/**
+	 * Creates the route that renders WordPress's 404 template into `404.html`.
+	 *
+	 * @return array{url: string, path: string, expected_404: true} Route for a URL that cannot exist.
+	 */
+	private function get_not_found_route(): array {
+		// Without rewrite rules any path renders the front page, so ask for a missing post by name to get WordPress's real 404.
+		$missing_slug = 'staticberg-static-export-404-' . wp_generate_uuid4();
+
+		return array(
+			'url'          => '' === (string) get_option( 'permalink_structure' ) ? home_url( '/?name=' . $missing_slug ) : home_url( '/' . $missing_slug . '/' ),
+			'path'         => '404.html',
+			'expected_404' => true,
+		);
+	}
+
+	/**
+	 * Reports unsupported features in a rendered page and removes links to unexported posts.
+	 *
+	 * @param string   $html          Rendered page HTML; links to omitted posts are removed.
+	 * @param string   $route_path    Static output path of the page.
+	 * @param string[] $planned_paths Static paths included in this build.
+	 * @return list<array{code: string, route: string}> Diagnostics for the build manifest.
+	 */
+	private function inspect_html( string &$html, string $route_path, array $planned_paths ): array {
+		$warnings = $this->get_link_diagnostics()->inspect( $html, $route_path, $planned_paths );
+		if ( preg_match( '/(?:\?|&|&amp;)query-[^=&#\s]+-page=/i', $html ) ) {
+			$warnings[] = array(
+				'code'  => 'unsupported_independent_pagination',
+				'route' => $route_path,
+			);
+		}
+		if ( preg_match( '/class=["\'][^"\']*post-page-numbers/i', $html ) ) {
+			$warnings[] = array(
+				'code'  => 'unsupported_multipage_content',
+				'route' => $route_path,
+			);
+		}
+
+		return $warnings;
+	}
+
+	/**
+	 * Filters a feed or sitemap to entries for exported routes, and finds the child sitemaps a sitemap index lists.
+	 *
+	 * @param array{url: string, path: string, feed_alias?: string} $route         Route that rendered the XML.
+	 * @param string                                                $xml           Rendered XML.
+	 * @param string[]                                              $planned_paths Static paths included in this build.
+	 * @return array{xml: string, warnings: list<array{code: string, route: string}>, child_routes: list<array{url: string, path: string}>} Filtered XML, diagnostics, and child sitemap routes to enqueue.
+	 * @throws RenderException When the XML cannot be parsed.
+	 */
+	private function filter_xml( array $route, string $xml, array $planned_paths ): array {
+		$warnings     = array();
+		$child_routes = array();
+		if ( isset( $route['feed_alias'] ) ) {
+			$feed = ( new FeedDocumentProcessor() )->process( $xml, home_url( '/' ), $planned_paths );
+			$xml  = $feed['xml'];
+			if ( $feed['removed'] > 0 ) {
+				$warnings[] = array(
+					'code'  => 'unsupported_feed_entries_filtered',
+					'route' => $route['path'],
+				);
+			}
+		}
+		if ( str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
+			$child_routes = $this->discover_sitemap_children( $xml );
+		}
+		if ( preg_match( SitemapIndexProcessor::POST_SITEMAP_PATTERN, $route['url'] ) ) {
+			$sitemap = ( new SitemapDocumentProcessor() )->process( $xml, home_url( '/' ), $planned_paths );
+			$xml     = $sitemap['xml'];
+			if ( $sitemap['removed'] > 0 ) {
+				$warnings[] = array(
+					'code'  => 'unsupported_sitemap_urls_filtered',
+					'route' => $route['path'],
+				);
+			}
+		}
+
+		return array(
+			'xml'          => $xml,
+			'warnings'     => $warnings,
+			'child_routes' => $child_routes,
+		);
 	}
 
 	/**
@@ -398,9 +432,8 @@ final class BuildService {
 
 		global $wp_rewrite;
 		$pagination_base = is_object( $wp_rewrite ) ? $wp_rewrite->pagination_base : 'page';
-		$path            = trailingslashit( untrailingslashit( $archive_url ) . '/' . $pagination_base . '/' . $page );
 
-		return $path;
+		return trailingslashit( untrailingslashit( $archive_url ) . '/' . $pagination_base . '/' . $page );
 	}
 
 	/**
@@ -409,16 +442,9 @@ final class BuildService {
 	 * @return list<array{url: string, path: string, feed_alias: string}> WordPress feed routes and static XML aliases.
 	 */
 	private function get_feed_routes(): array {
-		$feeds  = array(
-			''     => array( 'feed/index.html', 'feed.xml' ),
-			'rss2' => array( 'feed/rss2/index.html', 'feed-rss2.xml' ),
-			'rss'  => array( 'feed/rss/index.html', 'feed-rss.xml' ),
-			'rdf'  => array( 'feed/rdf/index.html', 'feed-rdf.xml' ),
-			'atom' => array( 'feed/atom/index.html', 'feed-atom.xml' ),
-		);
 		$routes = array();
 		$seen   = array();
-		foreach ( $feeds as $format => $output ) {
+		foreach ( RoutePlanner::FEED_ALIASES as $format => $alias ) {
 			$url = '' === $format ? get_feed_link() : get_feed_link( $format );
 			if ( isset( $seen[ $url ] ) ) {
 				continue;
@@ -426,8 +452,8 @@ final class BuildService {
 			$seen[ $url ] = true;
 			$routes[]     = array(
 				'url'        => $url,
-				'path'       => $output[0],
-				'feed_alias' => $output[1],
+				'path'       => '' === $format ? 'feed/index.html' : 'feed/' . $format . '/index.html',
+				'feed_alias' => $alias,
 				'optional'   => true,
 			);
 		}
@@ -469,33 +495,5 @@ final class BuildService {
 		$xml   = $index['xml'];
 
 		return empty( $index['urls'] ) ? array() : ( new RoutePlanner() )->plan( home_url( '/' ), $index['urls'] );
-	}
-
-	/**
-	 * Removes files created by this failed build.
-	 *
-	 * @param string $directory Build directory.
-	 */
-	private function remove_output_directory( string $directory ): void {
-		if ( ! is_dir( $directory ) ) {
-			return;
-		}
-
-		$iterator = new \RecursiveIteratorIterator(
-			new \RecursiveDirectoryIterator( $directory, \FilesystemIterator::SKIP_DOTS ),
-			\RecursiveIteratorIterator::CHILD_FIRST
-		);
-		foreach ( $iterator as $entry ) {
-			if ( $entry->isDir() && ! $entry->isLink() ) {
-				// Build output contains only files created by this service.
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove a directory created inside this failed build's private output tree.
-				rmdir( $entry->getPathname() );
-			} else {
-				wp_delete_file( $entry->getPathname() );
-			}
-		}
-		// Build output contains only files created by this service.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove the private output root created by this failed build.
-		rmdir( $directory );
 	}
 }

@@ -123,33 +123,6 @@ function staticberg_export_test_snapshot( string $directory ): array {
 }
 
 /**
- * Removes one integration output tree created by this test.
- *
- * @param string $directory Test-created output directory.
- */
-function staticberg_export_test_remove_tree( string $directory ): void {
-	if ( ! is_dir( $directory ) ) {
-		return;
-	}
-	$iterator = new RecursiveIteratorIterator(
-		new RecursiveDirectoryIterator( $directory, FilesystemIterator::SKIP_DOTS ),
-		RecursiveIteratorIterator::CHILD_FIRST
-	);
-	foreach ( $iterator as $entry ) {
-		if ( $entry->isDir() && ! $entry->isLink() ) {
-			// This is a temporary output tree created only by this integration test.
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove only test-created temporary output directories.
-			rmdir( $entry->getPathname() );
-		} else {
-			wp_delete_file( $entry->getPathname() );
-		}
-	}
-	// This is the temporary output root created only by this integration test.
-	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove only the test-created temporary output root.
-	rmdir( $directory );
-}
-
-/**
  * Verifies oversized route and asset responses fail rather than being staged truncated.
  *
  * @throws RuntimeException When either size limit is not enforced.
@@ -200,7 +173,7 @@ function staticberg_export_test_assert_response_size_limits(): void {
 		}
 	} finally {
 		remove_filter( 'pre_http_request', $filter, 10 );
-		staticberg_export_test_remove_tree( $output_directory );
+		\Staticberg\Source\SourceFilesystem::remove_tree( $output_directory );
 	}
 	staticberg_export_test_assert( $page_failed, 'An oversized rendered route response was not rejected.' );
 	staticberg_export_test_assert( $asset_failed, 'An oversized local asset response was not rejected.' );
@@ -385,7 +358,7 @@ try {
 		$occupied_build_code = $exception->get_error_code();
 	}
 	staticberg_export_test_assert( 'invalid_output_path' === $occupied_build_code && is_file( $occupied_output_dir . '/keep.txt' ), 'A build collided with or removed an existing output directory.' );
-	staticberg_export_test_remove_tree( $occupied_output_dir );
+	\Staticberg\Source\SourceFilesystem::remove_tree( $occupied_output_dir );
 
 	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Author archive</a><!-- /wp:html -->';
 	$fixture_post_id = wp_insert_post(
@@ -753,12 +726,12 @@ try {
 		$wp_rewrite->set_permalink_structure( $original_permalink_structure );
 	}
 	foreach ( $output_dirs as $output_dir ) {
-		staticberg_export_test_remove_tree( $output_dir );
+		\Staticberg\Source\SourceFilesystem::remove_tree( $output_dir );
 	}
 	foreach ( $archive_paths as $archive_path ) {
 		wp_delete_file( $archive_path );
 	}
-	staticberg_export_test_remove_tree( $fixture_root );
+	\Staticberg\Source\SourceFilesystem::remove_tree( $fixture_root );
 }
 
 WP_CLI::success( 'Multi-page export integration checks passed for root and project destinations.' );
