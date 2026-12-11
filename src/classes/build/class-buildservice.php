@@ -7,6 +7,8 @@
 
 namespace Staticberg\Build;
 
+use Staticberg\Source\SourceException;
+use Staticberg\Source\SourceFilesystem;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -33,7 +35,6 @@ final class BuildService {
 	 * @param string|null $request_url     Optional reachable endpoint for the WordPress HTTP renderer.
 	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>, warnings: list<array{code: string, route: string}>} Build summary.
 	 * @throws RenderException When rendering, collection, rewriting, or output writing fails.
-	 * @throws \Throwable When an unexpected build operation fails.
 	 */
 	public function build( string $destination_url, string $output_dir, ?string $request_url = null ): array {
 		if ( file_exists( $output_dir ) || ! wp_mkdir_p( dirname( $output_dir ) ) ) {
@@ -115,23 +116,10 @@ final class BuildService {
 						? UrlRewriter::get_instance()->rewrite_xml( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases )
 						: UrlRewriter::get_instance()->rewrite_text( $html, home_url( '/' ), $destination_url );
 				}
-				$target = trailingslashit( $output_dir ) . $route['path'];
-				if ( ! wp_mkdir_p( dirname( $target ) ) ) {
-					throw new RenderException( 'output_io_failed', 'A route output directory could not be created.' );
-				}
-				// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write to the private build staging directory without interactive WP_Filesystem credentials.
-				if ( false === file_put_contents( $target, $html, LOCK_EX ) ) {
-					throw new RenderException( 'output_io_failed', 'A rendered route could not be written to static output.' );
-				}
+				SourceFilesystem::write_file( trailingslashit( $output_dir ) . $route['path'], $html );
 				if ( isset( $route['feed_alias'] ) ) {
 					// Some static hosts serve directory indexes as HTML; the explicit XML alias preserves the feed content type.
-					$alias = trailingslashit( $output_dir ) . $route['feed_alias'];
-					// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the feed alias to the private build output directory.
-					if ( false === file_put_contents( $alias, $html, LOCK_EX ) ) {
-						throw new RenderException( 'output_io_failed', 'A feed XML alias could not be written to static output.' );
-					}
+					SourceFilesystem::write_file( trailingslashit( $output_dir ) . $route['feed_alias'], $html );
 					$routes[] = array(
 						'url'  => $route['url'],
 						'path' => $route['feed_alias'],
@@ -147,11 +135,7 @@ final class BuildService {
 				'assets'        => array_values( array_unique( $assets ) ),
 				'warnings'      => $warnings,
 			);
-			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the build manifest to the private build output directory.
-			if ( false === file_put_contents( trailingslashit( $output_dir ) . 'staticberg-manifest.json', wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ), LOCK_EX ) ) {
-				throw new RenderException( 'output_io_failed', 'The route manifest could not be written to static output.' );
-			}
+			SourceFilesystem::write_file( trailingslashit( $output_dir ) . 'staticberg-manifest.json', (string) wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 
 			return array(
 				'output_directory' => $output_dir,
@@ -161,9 +145,20 @@ final class BuildService {
 				'warnings'         => $warnings,
 			);
 		} catch ( \Throwable $exception ) {
-			$this->remove_output_directory( $output_dir );
+			try {
+				SourceFilesystem::remove_tree( $output_dir );
+			} catch ( SourceException $cleanup ) {
+				// A partial tree left at the requested path could be mistaken for a complete site, so that outranks the original failure, which stays chained.
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin never renders exception text.
+				throw new RenderException( 'output_io_failed', 'The build failed, and its partial output could not be removed: ' . $cleanup->getMessage(), $exception );
+			}
 			if ( $exception instanceof RenderException ) {
 				throw $exception;
+			}
+			if ( $exception instanceof SourceException ) {
+				// Output writes go through SourceFilesystem; keep its message, which names the path that failed.
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin never renders exception text.
+				throw new RenderException( 'output_io_failed', $exception->getMessage(), $exception );
 			}
 			// Preserve the internal cause; it is not rendered to a user here.
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the internal cause for diagnostics; it is not displayed to users.
@@ -500,33 +495,5 @@ final class BuildService {
 		$xml   = $index['xml'];
 
 		return empty( $index['urls'] ) ? array() : ( new RoutePlanner() )->plan( home_url( '/' ), $index['urls'] );
-	}
-
-	/**
-	 * Removes files created by this failed build.
-	 *
-	 * @param string $directory Build directory.
-	 */
-	private function remove_output_directory( string $directory ): void {
-		if ( ! is_dir( $directory ) ) {
-			return;
-		}
-
-		$iterator = new \RecursiveIteratorIterator(
-			new \RecursiveDirectoryIterator( $directory, \FilesystemIterator::SKIP_DOTS ),
-			\RecursiveIteratorIterator::CHILD_FIRST
-		);
-		foreach ( $iterator as $entry ) {
-			if ( $entry->isDir() && ! $entry->isLink() ) {
-				// Build output contains only files created by this service.
-				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove a directory created inside this failed build's private output tree.
-				rmdir( $entry->getPathname() );
-			} else {
-				wp_delete_file( $entry->getPathname() );
-			}
-		}
-		// Build output contains only files created by this service.
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Remove the private output root created by this failed build.
-		rmdir( $directory );
 	}
 }
