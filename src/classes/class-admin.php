@@ -7,6 +7,9 @@
 
 namespace Staticberg;
 
+use Staticberg\Build\BuildService;
+use Staticberg\Build\OutputPackager;
+use Staticberg\Build\RenderException;
 use Staticberg\Traits\Singleton;
 
 /**

@@ -5,7 +5,7 @@
  * @package Staticberg\Tests
  */
 
-use Staticberg\BuildService;
+use Staticberg\Build\BuildService;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;

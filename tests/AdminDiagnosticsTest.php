@@ -10,7 +10,7 @@ namespace Staticberg\Tests;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Staticberg\Admin;
-use Staticberg\RenderException;
+use Staticberg\Build\RenderException;
 
 /**
  * Verifies common export failures map to useful, safe error categories.
