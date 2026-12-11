@@ -144,38 +144,7 @@ final class EntityReferences {
 	 * @return string The markup with only the attributes that changed re-encoded.
 	 */
 	private static function rewrite( string $content, callable $convert ): string {
-		return (string) preg_replace_callback(
-			BlockComments::DELIMITER,
-			static function ( array $block ) use ( $convert ): string {
-				$attributes = json_decode( $block['attrs'], true );
-				if ( ! is_array( $attributes ) ) {
-					return $block[0];
-				}
-				// Changes grouped by top-level attribute, which is the unit that gets re-encoded.
-				$changes = array();
-				foreach ( self::locations( BlockComments::qualify( $block['name'] ), $attributes ) as $location ) {
-					$value = $convert( $location['kind'], $location['value'] );
-					if ( is_int( $value ) && $location['string'] ) {
-						$value = (string) $value;
-					}
-					if ( null !== $value ) {
-						$path              = $location['path'];
-						$key               = (string) array_shift( $path );
-						$changes[ $key ][] = array(
-							'path'  => $path,
-							'value' => $value,
-						);
-					}
-				}
-				$attrs = $block['attrs'];
-				foreach ( $changes as $key => $key_changes ) {
-					$attrs = BlockAttributes::set( $attrs, $key, $key_changes );
-				}
-
-				return str_replace( $block['attrs'], $attrs, $block[0] );
-			},
-			$content
-		);
+		return BlockComments::rewrite( $content, static fn( string $name, array $attributes ): array => self::locations( $name, $attributes ), $convert );
 	}
 
 	/**

@@ -174,4 +174,45 @@ final class MediaReferencesTest extends TestCase {
 		);
 		$this->assertSame( array( 'public/media/a/photo.png' ), MediaReferences::main_file_candidates( 'public/media/a/photo.png' ) );
 	}
+
+	/**
+	 * Rewrites only the top-level attribute that holds the ID, and keeps the rest of the comment as written.
+	 */
+	public function test_rewrites_only_the_media_attribute_and_keeps_spacing(): void {
+		$content  = '<!-- wp:image { "id" : 22 , "style":{"id":22} } /-->';
+		$portable = MediaReferences::to_portable( $content, self::UPLOADS, array( 22 => self::PATH ) );
+
+		$this->assertSame( '<!-- wp:image { "id" : "' . self::PATH . '" , "style":{"id":22} } /-->', $portable );
+	}
+
+	/**
+	 * Round-trips a file whose name WordPress escapes inside block attributes (`&` and `--`).
+	 */
+	public function test_round_trips_a_file_name_that_block_attributes_escape(): void {
+		$path     = 'public/media/2026/10/a&b--c.jpg';
+		$portable = MediaReferences::to_portable( '<!-- wp:image {"id":24} /-->', self::UPLOADS, array( 24 => $path ) );
+
+		$this->assertSame( array( $path ), MediaReferences::find_portable_ids( $portable ) );
+		$this->assertSame( '<!-- wp:image {"id":9} /-->', MediaReferences::to_wordpress( $portable, self::UPLOADS, array( $path => 9 ) ) );
+	}
+
+	/**
+	 * Reads and restores the same `id` form in design JSON, which is not block markup.
+	 */
+	public function test_restores_ids_in_design_json_outside_block_comments(): void {
+		$json = '{"background":{"backgroundImage":{"id": "' . self::PATH . '","url":"' . self::PATH . '"}}}';
+
+		$this->assertSame( array( self::PATH ), MediaReferences::find_portable_ids( $json ) );
+		$this->assertStringContainsString( '"id":9,', MediaReferences::to_wordpress( $json, self::UPLOADS, array( self::PATH => 9 ) ) );
+	}
+
+	/**
+	 * Leaves ID attributes of other blocks and non-integer IDs alone.
+	 */
+	public function test_ignores_unknown_blocks_and_non_integer_ids(): void {
+		$content = '<!-- wp:acme/slider {"id":20} /--><!-- wp:image {"id":"21"} /--><!-- wp:image {"id":12.5} /-->';
+
+		$this->assertSame( array(), MediaReferences::find_ids( $content ) );
+		$this->assertSame( $content, MediaReferences::to_portable( $content, self::UPLOADS, array( 20 => self::PATH ) ) );
+	}
 }
