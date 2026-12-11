@@ -12,6 +12,21 @@ namespace Staticberg\Build;
  */
 final class QueryRouteMapper {
 	/**
+	 * Removes the `paged` argument from route query arguments and returns its page number.
+	 *
+	 * @param array<string, mixed> $query Parsed query arguments; `paged` is removed.
+	 * @return int Page number when it is greater than 1, otherwise 0.
+	 */
+	public static function take_paged( array &$query ): int {
+		$paged = isset( $query['paged'] ) && ctype_digit( (string) $query['paged'] ) && (int) $query['paged'] > 1
+			? (int) $query['paged']
+			: 0;
+		unset( $query['paged'] );
+
+		return $paged;
+	}
+
+	/**
 	 * Converts a supported WordPress route query into a path without leading or trailing slashes.
 	 *
 	 * @param array<string, mixed> $query Route query arguments without pagination.

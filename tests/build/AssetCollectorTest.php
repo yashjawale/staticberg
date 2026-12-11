@@ -24,4 +24,43 @@ final class AssetCollectorTest extends TestCase {
 
 		$this->assertSame( 'wp-content/themes/example/style.css', $path );
 	}
+
+	/**
+	 * Keeps the site's port on root-relative assets, so stylesheet and manifest references resolve on the same site.
+	 */
+	public function test_absolute_asset_urls_keep_the_site_port(): void {
+		$collector = AssetCollector::get_instance();
+		$method    = ( new \ReflectionClass( $collector ) )->getMethod( 'get_absolute_url' );
+		$source    = array(
+			'scheme' => 'http',
+			'host'   => 'localhost',
+			'port'   => 8888,
+			'path'   => '/',
+		);
+
+		$this->assertSame(
+			'http://localhost:8888/site.webmanifest?ver=1',
+			$method->invoke(
+				$collector,
+				array(
+					'path'  => '/site.webmanifest',
+					'query' => 'ver=1',
+				),
+				$source
+			)
+		);
+		$this->assertSame(
+			'https://localhost:8888/style.css',
+			$method->invoke(
+				$collector,
+				array(
+					'scheme' => 'https',
+					'host'   => 'localhost',
+					'port'   => 8888,
+					'path'   => '/style.css',
+				),
+				$source
+			)
+		);
+	}
 }

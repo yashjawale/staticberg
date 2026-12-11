@@ -7,6 +7,7 @@
 
 namespace Staticberg\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Staticberg\Build\UrlRewriter;
 
@@ -105,6 +106,46 @@ final class UrlRewriterTest extends TestCase {
 		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rss.xml"', $rewritten );
 		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rdf.xml"', $rewritten );
 		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rss2.xml"', $rewritten );
+	}
+
+	/**
+	 * Pins how a feed discovery URL's path and `feed` query argument choose a static alias.
+	 *
+	 * @param string      $site_url WordPress site URL.
+	 * @param string      $href     Feed discovery URL.
+	 * @param string|null $expected Expected alias filename, or null when the link is removed.
+	 */
+	#[DataProvider( 'feed_discovery_provider' )]
+	public function test_maps_feed_discovery_variants( string $site_url, string $href, ?string $expected ): void {
+		$html = '<link rel="alternate" type="application/rss+xml" href="' . $href . '">';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, $site_url, 'https://pages.test/project/' );
+
+		if ( null === $expected ) {
+			$this->assertStringNotContainsString( '<link', $rewritten );
+			return;
+		}
+		$this->assertStringContainsString( 'href="https://pages.test/project/' . $expected . '"', $rewritten );
+	}
+
+	/**
+	 * Provides feed discovery URLs and the alias each one maps to.
+	 *
+	 * @return array<string, array{string, string, string|null}> Test cases.
+	 */
+	public static function feed_discovery_provider(): array {
+		return array(
+			'query rss2 on home'        => array( 'http://author.test/', 'http://author.test/?feed=rss2', 'feed.xml' ),
+			'query atom on home'        => array( 'http://author.test/', 'http://author.test/?feed=atom', 'feed-atom.xml' ),
+			'query rss2 on feed path'   => array( 'http://author.test/', 'http://author.test/feed/?feed=rss2', 'feed.xml' ),
+			'query rss2 on atom path'   => array( 'http://author.test/', 'http://author.test/feed/atom/?feed=rss2', 'feed-rss2.xml' ),
+			'query atom on rss2 path'   => array( 'http://author.test/', 'http://author.test/feed/rss2/?feed=atom', 'feed-atom.xml' ),
+			'pretty path without slash' => array( 'http://author.test/', 'http://author.test/feed/rdf', 'feed-rdf.xml' ),
+			'subdirectory install'      => array( 'http://author.test/wp/', 'http://author.test/wp/feed/atom/', 'feed-atom.xml' ),
+			'unknown query format'      => array( 'http://author.test/', 'http://author.test/?feed=comments-rss2', null ),
+			'unknown path format'       => array( 'http://author.test/', 'http://author.test/feed/json/', null ),
+			'nested feed path'          => array( 'http://author.test/', 'http://author.test/feed/atom/extra/', null ),
+		);
 	}
 
 	/**

@@ -23,14 +23,7 @@ final class AssetReferenceExtractor {
 			return array();
 		}
 
-		$previous = libxml_use_internal_errors( true );
-		$document = new \DOMDocument( '1.0', 'UTF-8' );
-		$loaded   = $document->loadHTML( $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-		if ( ! $loaded ) {
-			throw new RenderException( 'invalid_html', 'The rendered HTML could not be parsed for assets.' );
-		}
+		$document = Markup::load_html( $html ) ?? throw new RenderException( 'invalid_html', 'The rendered HTML could not be parsed for assets.' );
 
 		$assets = array();
 		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
@@ -104,14 +97,7 @@ final class AssetReferenceExtractor {
 	 * @throws RenderException When the XML cannot be parsed.
 	 */
 	public function extract_xml( string $xml ): array {
-		$previous = libxml_use_internal_errors( true );
-		$document = new \DOMDocument( '1.0', 'UTF-8' );
-		$loaded   = $document->loadXML( $xml, LIBXML_NONET | LIBXML_NOBLANKS );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-		if ( ! $loaded ) {
-			throw new RenderException( 'invalid_xml', 'The rendered XML feed could not be parsed for assets.' );
-		}
+		$document = Markup::load_xml( $xml ) ?? throw new RenderException( 'invalid_xml', 'The rendered XML feed could not be parsed for assets.' );
 
 		$assets = array();
 		$xpath  = new \DOMXPath( $document );

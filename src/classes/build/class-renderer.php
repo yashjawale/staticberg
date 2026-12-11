@@ -33,19 +33,12 @@ final class Renderer {
 		$endpoint   = $this->get_request_url( $request_url, $site_url );
 		$route      = wp_parse_url( $url );
 		$endpoint   = wp_parse_url( $endpoint );
-		$target_url = is_array( $route ) && is_array( $endpoint )
-			? ( $endpoint['scheme'] ?? 'http' ) . '://' . $endpoint['host'] . ( isset( $endpoint['port'] ) ? ':' . $endpoint['port'] : '' ) . ( $route['path'] ?? '/' ) . ( isset( $route['query'] ) ? '?' . $route['query'] : '' )
+		$target_url = is_array( $route ) && is_array( $endpoint ) && ! empty( $endpoint['host'] )
+			? UrlParser::origin( $endpoint, 'http' ) . UrlParser::path_and_query( $route )
 			: '';
-		$site_host  = wp_parse_url( $site_url, PHP_URL_HOST );
-		$site_port  = wp_parse_url( $site_url, PHP_URL_PORT );
-
-		if ( ! is_string( $site_host ) || '' === $site_host ) {
+		$site       = wp_parse_url( $site_url );
+		if ( ! is_array( $site ) || empty( $site['host'] ) ) {
 			throw new RenderException( 'invalid_site_url', 'The WordPress site URL is invalid.' );
-		}
-
-		$host_header = $site_host;
-		if ( is_int( $site_port ) ) {
-			$host_header .= ':' . $site_port;
 		}
 
 		$response = wp_remote_get(
@@ -56,7 +49,7 @@ final class Renderer {
 				'limit_response_size' => self::MAX_RESPONSE_BYTES,
 				'headers'             => array(
 					'Accept' => 'text/html, application/xml, text/xml, application/rss+xml, application/atom+xml, application/rdf+xml',
-					'Host'   => $host_header,
+					'Host'   => UrlParser::authority( $site ),
 				),
 			)
 		);
@@ -77,11 +70,8 @@ final class Renderer {
 			throw new RenderException( 'unsupported_content_type', 'The rendered route response has an unsupported content type.' );
 		}
 
-		$html            = (string) wp_remote_retrieve_body( $response );
-		$content_length  = wp_remote_retrieve_header( $response, 'content-length' );
-		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
-		// WordPress may silently cap the body; Content-Length detects truncation when the returned body is exactly at that cap.
-		if ( strlen( $html ) > self::MAX_RESPONSE_BYTES || ( null !== $reported_length && $reported_length > self::MAX_RESPONSE_BYTES ) || ( strlen( $html ) === self::MAX_RESPONSE_BYTES && null === $reported_length ) ) {
+		$html = (string) wp_remote_retrieve_body( $response );
+		if ( self::exceeds_size_limit( $response, self::MAX_RESPONSE_BYTES ) ) {
 			throw new RenderException( 'response_too_large', 'The rendered route response exceeded the maximum supported size.' );
 		}
 		if ( '' === trim( $html ) ) {
@@ -92,6 +82,24 @@ final class Renderer {
 			'body'         => $html,
 			'content_type' => $media_type,
 		);
+	}
+
+	/**
+	 * Checks whether a response was larger than a size limit passed as `limit_response_size`.
+	 *
+	 * WordPress silently truncates the body at that limit, so a body exactly at the limit is only trusted when
+	 * Content-Length proves it is complete.
+	 *
+	 * @param array<string, mixed> $response Successful `wp_remote_get()` response.
+	 * @param int                  $limit    Maximum accepted body size in bytes.
+	 * @return bool Whether the body is, or may have been truncated from, a larger response.
+	 */
+	public static function exceeds_size_limit( array $response, int $limit ): bool {
+		$length          = strlen( (string) wp_remote_retrieve_body( $response ) );
+		$content_length  = wp_remote_retrieve_header( $response, 'content-length' );
+		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
+
+		return $length > $limit || ( null !== $reported_length && $reported_length > $limit ) || ( $length === $limit && null === $reported_length );
 	}
 
 	/**

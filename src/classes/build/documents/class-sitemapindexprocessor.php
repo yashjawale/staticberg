@@ -11,6 +11,9 @@ namespace Staticberg\Build;
  * Keeps sitemap entries aligned with the routes supported by the exporter.
  */
 final class SitemapIndexProcessor {
+	/** Matches the URL or path of a post or page sitemap, the only child sitemaps with exported routes. */
+	public const POST_SITEMAP_PATTERN = '#/wp-sitemap-posts-(?:post|page)-[0-9]+\.xml$#';
+
 	/**
 	 * Removes unsupported child sitemaps and returns supported sitemap URLs.
 	 *
@@ -19,14 +22,7 @@ final class SitemapIndexProcessor {
 	 * @throws RenderException When the sitemap index cannot be parsed.
 	 */
 	public function process( string $xml ): array {
-		$previous = libxml_use_internal_errors( true );
-		$document = new \DOMDocument( '1.0', 'UTF-8' );
-		$loaded   = $document->loadXML( $xml, LIBXML_NONET | LIBXML_NOBLANKS );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-		if ( ! $loaded ) {
-			throw new RenderException( 'invalid_xml', 'The sitemap index could not be parsed.' );
-		}
+		$document = Markup::load_xml( $xml ) ?? throw new RenderException( 'invalid_xml', 'The sitemap index could not be parsed.' );
 
 		$urls  = array();
 		$xpath = new \DOMXPath( $document );
@@ -40,7 +36,7 @@ final class SitemapIndexProcessor {
 			$url  = $location->textContent;
 			$path = (string) UrlParser::parse( $url, PHP_URL_PATH );
 			// Only page/post sitemaps have routes in this exporter; archive maps would point to missing output.
-			if ( preg_match( '#/wp-sitemap-posts-(post|page)-[0-9]+\.xml$#', $path ) ) {
+			if ( preg_match( self::POST_SITEMAP_PATTERN, $path ) ) {
 				$urls[] = $url;
 				continue;
 			}
