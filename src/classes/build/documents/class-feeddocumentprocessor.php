@@ -27,7 +27,7 @@ final class FeedDocumentProcessor {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 		if ( ! $loaded ) {
-			throw new RenderException( 'A site feed could not be parsed.', 28 );
+			throw new RenderException( 'invalid_xml', 'A site feed could not be parsed.' );
 		}
 
 		$routes  = array_fill_keys( $route_paths, true );

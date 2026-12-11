@@ -37,12 +37,12 @@ final class BuildService {
 	 */
 	public function build( string $destination_url, string $output_dir, ?string $request_url = null ): array {
 		if ( file_exists( $output_dir ) || ! wp_mkdir_p( dirname( $output_dir ) ) ) {
-			throw new RenderException( 'The build output path must be a new writable directory.', 14 );
+			throw new RenderException( 'invalid_output_path', 'The build output path must be a new writable directory.' );
 		}
 		// Exclusive directory creation prevents concurrent builds from sharing one output tree.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Atomic creation of a private build directory prevents concurrent output collisions.
 		if ( ! mkdir( $output_dir, 0755 ) ) {
-			throw new RenderException( 'The build output path must be a new writable directory.', 14 );
+			throw new RenderException( 'invalid_output_path', 'The build output path must be a new writable directory.' );
 		}
 
 		try {
@@ -72,7 +72,7 @@ final class BuildService {
 					$documents[ $optional_route['url'] ] = $renderer->render_document( $optional_route['url'], $request_url );
 					$feed_aliases[]                      = basename( $optional_route['feed_alias'] );
 				} catch ( RenderException $exception ) {
-					if ( '2' !== $exception->get_error_code() ) {
+					if ( 'unexpected_status' !== $exception->get_error_code() ) {
 						throw $exception;
 					}
 					$missing_feeds[ $optional_route['url'] ] = true;
@@ -91,7 +91,7 @@ final class BuildService {
 				try {
 					$document = $documents[ $route['url'] ] ?? $renderer->render_document( $route['fetch_url'] ?? $route['url'], $request_url, ! empty( $route['expected_404'] ) );
 				} catch ( RenderException $exception ) {
-					if ( ! empty( $route['optional'] ) && '2' === $exception->get_error_code() ) {
+					if ( ! empty( $route['optional'] ) && 'unexpected_status' === $exception->get_error_code() ) {
 						$warnings[] = array(
 							'code'  => 'optional_route_not_found',
 							'route' => $route['path'],
@@ -162,12 +162,12 @@ final class BuildService {
 				}
 				$target = trailingslashit( $output_dir ) . $route['path'];
 				if ( ! wp_mkdir_p( dirname( $target ) ) ) {
-					throw new RenderException( 'A route output directory could not be created.', 15 );
+					throw new RenderException( 'output_io_failed', 'A route output directory could not be created.' );
 				}
 				// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write to the private build staging directory without interactive WP_Filesystem credentials.
 				if ( false === file_put_contents( $target, $html, LOCK_EX ) ) {
-					throw new RenderException( 'A rendered route could not be written to static output.', 15 );
+					throw new RenderException( 'output_io_failed', 'A rendered route could not be written to static output.' );
 				}
 				if ( isset( $route['feed_alias'] ) ) {
 					// Some static hosts serve directory indexes as HTML; the explicit XML alias preserves the feed content type.
@@ -175,7 +175,7 @@ final class BuildService {
 					// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the feed alias to the private build output directory.
 					if ( false === file_put_contents( $alias, $html, LOCK_EX ) ) {
-						throw new RenderException( 'A feed XML alias could not be written to static output.', 30 );
+						throw new RenderException( 'output_io_failed', 'A feed XML alias could not be written to static output.' );
 					}
 					$routes[] = array(
 						'url'  => $route['url'],
@@ -196,7 +196,7 @@ final class BuildService {
 			// Build output is a private local staging tree; WP_Filesystem would require interactive credentials.
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Write the build manifest to the private build output directory.
 			if ( false === file_put_contents( trailingslashit( $output_dir ) . 'staticberg-manifest.json', wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ), LOCK_EX ) ) {
-				throw new RenderException( 'The route manifest could not be written to static output.', 27 );
+				throw new RenderException( 'output_io_failed', 'The route manifest could not be written to static output.' );
 			}
 
 			return array(
@@ -213,7 +213,7 @@ final class BuildService {
 			}
 			// Preserve the internal cause; it is not rendered to a user here.
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Preserve the internal cause for diagnostics; it is not displayed to users.
-			throw new RenderException( 'The static site build failed.', 16, $exception );
+			throw new RenderException( 'build_failed', 'The static site build failed.', $exception );
 		}
 	}
 
@@ -281,12 +281,12 @@ final class BuildService {
 		$paths  = array();
 		foreach ( $routes as $route ) {
 			if ( isset( $paths[ $route['path'] ] ) ) {
-				throw new RenderException( 'A feed route collides with another static output path.', 31 );
+				throw new RenderException( 'route_collision', 'A feed route collides with another static output path.' );
 			}
 			$paths[ $route['path'] ] = true;
 			if ( isset( $route['feed_alias'] ) ) {
 				if ( isset( $paths[ $route['feed_alias'] ] ) ) {
-					throw new RenderException( 'A feed XML alias collides with another static output path.', 31 );
+					throw new RenderException( 'route_collision', 'A feed XML alias collides with another static output path.' );
 				}
 				$paths[ $route['feed_alias'] ] = true;
 			}

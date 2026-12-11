@@ -26,12 +26,12 @@ final class OutputPackager {
 	 */
 	public function create_zip( string $output_dir, string $archive_path ): void {
 		if ( ! class_exists( '\\ZipArchive' ) || ! is_dir( $output_dir ) || file_exists( $archive_path ) ) {
-			throw new RenderException( 'Static output cannot be packaged as a ZIP archive.', 17 );
+			throw new RenderException( 'zip_failed', 'Static output cannot be packaged as a ZIP archive.' );
 		}
 
 		$archive = new \ZipArchive();
 		if ( true !== $archive->open( $archive_path, \ZipArchive::CREATE | \ZipArchive::EXCL ) ) {
-			throw new RenderException( 'The ZIP archive could not be opened for writing.', 18 );
+			throw new RenderException( 'zip_failed', 'The ZIP archive could not be opened for writing.' );
 		}
 
 		try {
@@ -44,17 +44,17 @@ final class OutputPackager {
 				}
 				$path = $file->getRealPath();
 				if ( false === $root || false === $path || ! str_starts_with( $path, trailingslashit( $root ) ) ) {
-					throw new RenderException( 'The static output contains a file outside its allowed directory.', 19 );
+					throw new RenderException( 'unsafe_output_path', 'The static output contains a file outside its allowed directory.' );
 				}
 				$relative_path = ltrim( substr( $path, strlen( trailingslashit( $root ) ) ), '/\\' );
 				if ( ! $archive->addFile( $path, $relative_path ) ) {
-					throw new RenderException( 'A static output file could not be added to the ZIP archive.', 20 );
+					throw new RenderException( 'zip_failed', 'A static output file could not be added to the ZIP archive.' );
 				}
 				++$file_count;
 			}
 
 			if ( 0 === $file_count ) {
-				throw new RenderException( 'The static output directory is empty.', 21 );
+				throw new RenderException( 'empty_output', 'The static output directory is empty.' );
 			}
 		} catch ( \Throwable $exception ) {
 			$archive->close();
@@ -66,14 +66,14 @@ final class OutputPackager {
 			}
 			// Preserve the internal cause; it is not rendered to a user here.
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The exception is chained for diagnostics and its message is not rendered.
-			throw new RenderException( 'The static output ZIP could not be completed.', 22, $exception );
+			throw new RenderException( 'zip_failed', 'The static output ZIP could not be completed.', $exception );
 		}
 
 		if ( ! $archive->close() ) {
 			if ( file_exists( $archive_path ) ) {
 				wp_delete_file( $archive_path );
 			}
-			throw new RenderException( 'The static output ZIP could not be finalized.', 23 );
+			throw new RenderException( 'zip_failed', 'The static output ZIP could not be finalized.' );
 		}
 	}
 }

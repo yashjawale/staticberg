@@ -40,7 +40,7 @@ final class Renderer {
 		$site_port  = wp_parse_url( $site_url, PHP_URL_PORT );
 
 		if ( ! is_string( $site_host ) || '' === $site_host ) {
-			throw new RenderException( 'The WordPress homepage URL is invalid.', 5 );
+			throw new RenderException( 'invalid_site_url', 'The WordPress site URL is invalid.' );
 		}
 
 		$host_header = $site_host;
@@ -62,19 +62,19 @@ final class Renderer {
 		);
 
 		if ( is_wp_error( $response ) ) {
-			throw new RenderException( 'The homepage HTTP request failed.', 1 );
+			throw new RenderException( 'render_request_failed', 'The HTTP request for a route failed.' );
 		}
 
 		$status_code = (int) wp_remote_retrieve_response_code( $response );
 		if ( $allow_not_found ? 404 !== $status_code : 200 !== $status_code ) {
-			throw new RenderException( 'The homepage returned an unsuccessful HTTP status.', 2 );
+			throw new RenderException( 'unexpected_status', 'A route returned an unexpected HTTP status.' );
 		}
 
 		$content_type  = (string) wp_remote_retrieve_header( $response, 'content-type' );
 		$allowed_types = array( 'text/html', 'text/plain', 'application/xml', 'text/xml', 'application/rss+xml', 'application/atom+xml', 'application/rdf+xml' );
 		$media_type    = strtolower( trim( explode( ';', $content_type )[0] ) );
 		if ( ! in_array( $media_type, $allowed_types, true ) ) {
-			throw new RenderException( 'The rendered route response has an unsupported content type.', 3 );
+			throw new RenderException( 'unsupported_content_type', 'The rendered route response has an unsupported content type.' );
 		}
 
 		$html            = (string) wp_remote_retrieve_body( $response );
@@ -82,10 +82,10 @@ final class Renderer {
 		$reported_length = is_numeric( $content_length ) ? (int) $content_length : null;
 		// WordPress may silently cap the body; Content-Length detects truncation when the returned body is exactly at that cap.
 		if ( strlen( $html ) > self::MAX_RESPONSE_BYTES || ( null !== $reported_length && $reported_length > self::MAX_RESPONSE_BYTES ) || ( strlen( $html ) === self::MAX_RESPONSE_BYTES && null === $reported_length ) ) {
-			throw new RenderException( 'The rendered route response exceeded the maximum supported size.', 36 );
+			throw new RenderException( 'response_too_large', 'The rendered route response exceeded the maximum supported size.' );
 		}
 		if ( '' === trim( $html ) ) {
-			throw new RenderException( 'The homepage response was empty.', 4 );
+			throw new RenderException( 'empty_response', 'A route returned an empty response.' );
 		}
 
 		return array(

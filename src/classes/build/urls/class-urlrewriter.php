@@ -31,7 +31,7 @@ final class UrlRewriter {
 		$destination = UrlParser::parse( $destination_url );
 
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
-			throw new RenderException( 'The source or destination URL is invalid.', 6 );
+			throw new RenderException( 'invalid_url', 'The source or destination URL is invalid.' );
 		}
 
 		$previous = libxml_use_internal_errors( true );
@@ -41,7 +41,7 @@ final class UrlRewriter {
 		libxml_use_internal_errors( $previous );
 
 		if ( ! $loaded ) {
-			throw new RenderException( 'The rendered homepage could not be parsed as HTML.', 7 );
+			throw new RenderException( 'invalid_html', 'A rendered route could not be parsed as HTML.' );
 		}
 
 		// Removing unsupported feed links mutates the DOM, so iterate a snapshot instead of its live node list.
@@ -131,7 +131,7 @@ final class UrlRewriter {
 		$source      = UrlParser::parse( $source_url );
 		$destination = UrlParser::parse( $destination_url );
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
-			throw new RenderException( 'The source or destination URL is invalid.', 6 );
+			throw new RenderException( 'invalid_url', 'The source or destination URL is invalid.' );
 		}
 
 		$previous = libxml_use_internal_errors( true );
@@ -140,7 +140,7 @@ final class UrlRewriter {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 		if ( ! $loaded ) {
-			throw new RenderException( 'The rendered XML could not be parsed for URL rewriting.', 28 );
+			throw new RenderException( 'invalid_xml', 'The rendered XML could not be parsed for URL rewriting.' );
 		}
 
 		$xpath = new \DOMXPath( $document );
@@ -233,7 +233,7 @@ final class UrlRewriter {
 		libxml_clear_errors();
 		libxml_use_internal_errors( $previous );
 		if ( ! $loaded ) {
-			throw new RenderException( 'Embedded feed content could not be parsed after rewriting.', 33 );
+			throw new RenderException( 'invalid_html', 'Embedded feed content could not be parsed after rewriting.' );
 		}
 
 		$body = $document->getElementsByTagName( 'body' )->item( 0 );
@@ -263,7 +263,7 @@ final class UrlRewriter {
 		$source      = UrlParser::parse( $source_url );
 		$destination = UrlParser::parse( $destination_url );
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
-			throw new RenderException( 'The source or destination URL is invalid.', 6 );
+			throw new RenderException( 'invalid_url', 'The source or destination URL is invalid.' );
 		}
 
 		$rewritten        = (string) preg_replace_callback(
@@ -307,7 +307,7 @@ final class UrlRewriter {
 		$source      = UrlParser::parse( $source_url );
 		$destination = UrlParser::parse( $destination_url );
 		if ( ! is_array( $source ) || ! is_array( $destination ) || empty( $source['host'] ) || empty( $destination['host'] ) || empty( $destination['scheme'] ) ) {
-			throw new RenderException( 'The source or destination URL is invalid.', 6 );
+			throw new RenderException( 'invalid_url', 'The source or destination URL is invalid.' );
 		}
 
 		foreach ( ( new CssReferenceExtractor() )->extract( $css ) as $url ) {
