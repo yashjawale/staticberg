@@ -14,14 +14,13 @@ declare global {
 		staticbergAdmin: {
 			actionUrl: string;
 			nonce: string;
-			error: string;
 		};
 	}
 }
 
 export function ExportApp() {
 	const [ destination, setDestination ] = useState( '' );
-	const [ error, setError ] = useState( window.staticbergAdmin.error );
+	const [ error, setError ] = useState( '' );
 	const [ isSubmitting, setIsSubmitting ] = useState( false );
 	// React state updates after this handler returns; the ref blocks rapid duplicate submissions synchronously.
 	const isSubmittingRef = useRef( false );
@@ -132,7 +131,7 @@ export function ExportApp() {
 						<input
 							type="hidden"
 							name="action"
-							value="staticberg_export_homepage"
+							value="staticberg_export_site"
 						/>
 						<input
 							type="hidden"

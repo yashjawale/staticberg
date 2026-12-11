@@ -131,10 +131,10 @@ See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Che
 With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:
 
 ```sh
-npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_document( home_url( "/" ) )["body"]; echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
+npx wp-env run cli wp eval '$html = \Staticberg\Build\Renderer::get_instance()->render_document( home_url( "/" ) )["body"]; echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
 ```
 
-The output should report non-zero bytes, and `fixture=found` when the fixture is imported. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL.
+The output should report non-zero bytes, and `fixture=found` when the fixture is imported. In wp-env, `scripts/wp-env-request-url.php` (mapped in as a must-use plugin by `.wp-env.json`) points the renderer at the internal `wordpress` service alias through the `staticberg_request_url` filter; ordinary installations use the configured WordPress homepage URL. After pulling a change to `.wp-env.json`, run `npx wp-env start --update` so the mapping takes effect.
 
 `npm run env:fixture` imports [`fixtures/source/`](fixtures/source/README.md) with `wp staticberg import`, so the sample site is the same content the source round-trip test checks. Import needs an empty site: to start over, run `npm run env:reset && npm run env:fixture`. The reset deletes the local database and uploads.
 

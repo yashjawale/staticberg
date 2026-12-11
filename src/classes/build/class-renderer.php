@@ -105,8 +105,8 @@ final class Renderer {
 	/**
 	 * Resolves the HTTP endpoint used to render the WordPress homepage.
 	 *
-	 * In wp-env, the CLI and web containers share a Docker network; the `wordpress` service alias
-	 * reaches the web container while `localhost:<published-port>` does not.
+	 * Defaults to the configured site URL. An environment whose public URL is unreachable from PHP, such as the
+	 * wp-env CLI container, can point rendering elsewhere with the `staticberg_request_url` filter.
 	 *
 	 * @param string|null $request_url Explicit reachable endpoint, when supplied.
 	 * @param string|null $site_url    Configured public WordPress URL; defaults to home_url().
@@ -118,12 +118,12 @@ final class Renderer {
 		}
 
 		$site_url = null === $site_url ? home_url( '/' ) : $site_url;
-		$host     = UrlParser::parse( $site_url, PHP_URL_HOST );
-		if ( 'local' === wp_get_environment_type() && in_array( $host, array( 'localhost', '127.0.0.1' ), true ) ) {
-			$path = UrlParser::parse( $site_url, PHP_URL_PATH );
-			return 'http://wordpress' . ( is_string( $path ) ? $path : '/' );
-		}
 
-		return $site_url;
+		/**
+		 * Filters the endpoint Staticberg requests when no `--request-url` is given.
+		 *
+		 * @param string $site_url Configured public WordPress URL.
+		 */
+		return (string) apply_filters( 'staticberg_request_url', $site_url );
 	}
 }
