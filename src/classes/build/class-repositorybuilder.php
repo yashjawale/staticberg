@@ -23,15 +23,15 @@ final class RepositoryBuilder {
 	/**
 	 * Builds and validates a static site from a source.
 	 *
-	 * @param string        $source_path     Source directory, or a ZIP archive of one.
-	 * @param string        $destination_url Public URL the site is published at, optionally with a project path prefix.
-	 * @param string        $output_dir      New directory for the site; it must not exist.
-	 * @param string|null   $request_url     Optional reachable WordPress endpoint for HTTP rendering.
-	 * @param \Closure|null $build_runner Optional replacement for the build step, `fn( string $destination_url, string $output_dir, ?string $request_url ): array` returning what {@see BuildService::build()} does. A caller that can start a fresh process passes one, see below.
+	 * @param string      $source_path     Source directory, or a ZIP archive of one.
+	 * @param string      $destination_url Public URL the site is published at, optionally with a project path prefix.
+	 * @param string      $output_dir      New directory for the site; it must not exist.
+	 * @param \Closure    $build_runner    Runs the build, `fn( string $destination_url, string $output_dir, ?string $request_url ): array`, and returns what {@see BuildService::build()} does. It must build in a new process; see the comment in the method.
+	 * @param string|null $request_url     Optional reachable WordPress endpoint for HTTP rendering.
 	 * @return array{environment: array<string, string>, theme: string, imported: array<string, int>, build: array<string, mixed>, findings: list<array{code: string, path: string, target: string}>} Everything the run did and found. A non-empty `findings` means the output must not be published.
 	 * @throws RenderException When the destination or output path is unusable, or the build or validation cannot run; installing the theme or importing the source throws {@see SourceException}, which this does not catch.
 	 */
-	public function build( string $source_path, string $destination_url, string $output_dir, ?string $request_url = null, ?\Closure $build_runner = null ): array {
+	public function build( string $source_path, string $destination_url, string $output_dir, \Closure $build_runner, ?string $request_url = null ): array {
 		$destination = UrlParser::parse( $destination_url );
 		if ( ! is_array( $destination ) || ! in_array( $destination['scheme'] ?? '', array( 'http', 'https' ), true ) || empty( $destination['host'] ) ) {
 			throw new RenderException( 'invalid_destination_url', 'The destination must be an absolute http or https URL.' );
@@ -44,10 +44,8 @@ final class RepositoryBuilder {
 		$theme    = ( new ThemeInstaller() )->install( $source_path, true );
 		$imported = ( new SourceImporter() )->import( $source_path, true );
 		// Import changes the permalink structure and category base, but this process registered its taxonomies and rewrite
-		// state before that, so routes planned here would use the old bases. A runner that builds in a fresh process avoids it.
-		$build = null === $build_runner
-			? BuildService::get_instance()->build( $destination_url, $output_dir, $request_url )
-			: $build_runner( $destination_url, $output_dir, $request_url );
+		// state before that, so routes planned here would use the old bases. That is why the caller supplies the build step.
+		$build = $build_runner( $destination_url, $output_dir, $request_url );
 
 		// Authoring URLs are the site's own origin and the endpoint the renderer fetched from, which may be a container alias.
 		$authoring = array();

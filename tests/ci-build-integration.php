@@ -46,7 +46,6 @@ function staticberg_ci_build_copy_fixture( string $target ): void {
 
 $fixture  = dirname( __DIR__ ) . '/fixtures/source';
 $scratch  = trailingslashit( get_temp_dir() ) . 'staticberg-ci-build-' . bin2hex( random_bytes( 4 ) );
-$checks   = 0;
 $failures = array();
 
 try {
@@ -103,7 +102,6 @@ try {
 	staticberg_source_test_assert( 0 !== $result->return_code, 'A source with missing media must exit nonzero.' );
 	staticberg_source_test_assert( str_contains( $result->stderr . $result->stdout, 'photo.png' ), 'The failure must name the missing file: ' . $result->stderr . $result->stdout );
 	staticberg_source_test_assert( ! file_exists( $scratch . '/bad' ), 'A failed import must not leave output.' );
-	$checks = 5;
 } catch ( Throwable $failure ) {
 	$failures[] = $failure->getMessage();
 } finally {
@@ -116,4 +114,4 @@ try {
 if ( array() !== $failures ) {
 	WP_CLI::error( 'ci-build integration failed: ' . implode( ' | ', $failures ) );
 }
-WP_CLI::success( sprintf( 'ci-build integration passed (%d scenarios).', $checks ) );
+WP_CLI::success( 'ci-build integration passed.' );

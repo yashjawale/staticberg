@@ -77,6 +77,7 @@ final class OutputValidator {
 		}
 		$this->base_path = rtrim( $destination['path'] ?? '', '/' );
 		$this->authority = strtolower( UrlParser::authority( $destination ) );
+		$authoring_urls  = $this->get_distinguishable_urls( $authoring_urls, $destination_url );
 
 		$findings = array();
 		foreach ( array( 'index.html', '404.html' ) as $required ) {
@@ -91,7 +92,7 @@ final class OutputValidator {
 				continue;
 			}
 			$contents = SourceFilesystem::read_file( $absolute );
-			array_push( $findings, ...$this->find_authoring_urls( $path, $contents, $destination_url, $authoring_urls ) );
+			array_push( $findings, ...$this->find_authoring_urls( $path, $contents, $authoring_urls ) );
 
 			// The page URL is what relative references resolve against; a directory index is addressed by its folder.
 			$page_path = $this->base_path . '/' . ( 'index.html' === basename( $path ) ? substr( $path, 0, -strlen( 'index.html' ) ) : $path );
@@ -130,12 +131,12 @@ final class OutputValidator {
 			if ( in_array( $tag, array( 'a', 'area' ), true ) && $element->hasAttribute( 'href' ) ) {
 				array_push( $findings, ...$this->check_reference( $path, $page_path, $element->getAttribute( 'href' ), 'broken_link' ) );
 			}
-			if ( 'link' === $tag && $element->hasAttribute( 'href' ) && array() !== array_intersect( (array) preg_split( '/\s+/', strtolower( $element->getAttribute( 'rel' ) ) ), self::PAGE_RELATIONS ) && ! $this->is_api_alternate( $element ) ) {
+			if ( 'link' === $tag && $this->is_page_link( $element ) ) {
 				array_push( $findings, ...$this->check_reference( $path, $page_path, $element->getAttribute( 'href' ), 'broken_link' ) );
 			}
 		}
 		// Asset discovery is shared with the build, so what the collector copies and what is validated cannot drift apart.
-		foreach ( ( new AssetReferenceExtractor() )->extract( $html ) as $reference ) {
+		foreach ( ( new AssetReferenceExtractor() )->extract_from_document( $document ) as $reference ) {
 			array_push( $findings, ...$this->check_reference( $path, $page_path, $reference, 'missing_asset' ) );
 		}
 
@@ -143,18 +144,21 @@ final class OutputValidator {
 	}
 
 	/**
-	 * Tells whether a `<link rel="alternate">` names a machine API (the REST API or oEmbed) rather than another page.
+	 * Tells whether a `<link>` names another page or feed that must be exported.
 	 *
-	 * WordPress advertises these in every page head. They are not exported, and a visitor never follows them, so
-	 * they are not treated as broken links.
+	 * WordPress also advertises its REST API and oEmbed endpoints as alternates in every head. They are not
+	 * exported and a visitor never follows them, so they are not treated as links.
 	 *
 	 * @param \DOMElement $link A `<link>` element.
-	 * @return bool Whether it is a JSON or oEmbed alternate.
+	 * @return bool Whether its target is checked as a link.
 	 */
-	private function is_api_alternate( \DOMElement $link ): bool {
+	private function is_page_link( \DOMElement $link ): bool {
+		if ( ! $link->hasAttribute( 'href' ) || array() === array_intersect( (array) preg_split( '/\s+/', strtolower( $link->getAttribute( 'rel' ) ) ), self::PAGE_RELATIONS ) ) {
+			return false;
+		}
 		$type = strtolower( $link->getAttribute( 'type' ) );
 
-		return str_contains( $type, 'json' ) || str_contains( $type, 'oembed' );
+		return ! str_contains( $type, 'json' ) && ! str_contains( $type, 'oembed' );
 	}
 
 	/**
@@ -223,15 +227,16 @@ final class OutputValidator {
 			return array();
 		}
 
-		$target = $has_host || str_starts_with( $parts['path'] ?? '', '/' )
-			? ( $parts['path'] ?? '/' )
-			: UrlParser::resolve_path( $parts['path'] ?? '', $page_path );
+		$reference_path = $parts['path'] ?? '';
+		$target         = $has_host || str_starts_with( $reference_path, '/' )
+			? ( '' === $reference_path ? '/' : $reference_path )
+			: UrlParser::resolve_path( $reference_path, $page_path );
 		if ( '' !== $this->base_path && $target !== $this->base_path && ! str_starts_with( $target, $this->base_path . '/' ) ) {
 			// A full URL elsewhere on the same host may be intentional; a root-relative one is the classic unrewritten link.
 			return $has_host ? array() : array( $this->finding( 'outside_base_path', $path, $reference ) );
 		}
 
-		return $this->locate( rawurldecode( substr( $target, strlen( $this->base_path ) ) ) ) ? array() : array( $this->finding( $code, $path, $reference ) );
+		return $this->is_exported( rawurldecode( substr( $target, strlen( $this->base_path ) ) ) ) ? array() : array( $this->finding( $code, $path, $reference ) );
 	}
 
 	/**
@@ -240,7 +245,7 @@ final class OutputValidator {
 	 * @param string $target Path below the destination, beginning with `/` or empty.
 	 * @return bool Whether the file exists.
 	 */
-	private function locate( string $target ): bool {
+	private function is_exported( string $target ): bool {
 		$relative = ltrim( $target, '/' );
 		if ( '' === $relative || str_ends_with( $relative, '/' ) ) {
 			return isset( $this->files[ $relative . 'index.html' ] );
@@ -251,22 +256,34 @@ final class OutputValidator {
 	}
 
 	/**
+	 * Keeps the authoring URLs that can be told apart from the destination.
+	 *
+	 * @param string[] $authoring_urls  Authoring-site URLs.
+	 * @param string   $destination_url Public destination URL.
+	 * @return string[] URLs without trailing slashes, each once. One that is, or contains, the destination is dropped because it cannot be told apart from a correct link.
+	 */
+	private function get_distinguishable_urls( array $authoring_urls, string $destination_url ): array {
+		$urls = array_unique( array_map( static fn( string $url ): string => rtrim( $url, '/' ), $authoring_urls ) );
+
+		return array_values(
+			array_filter(
+				$urls,
+				static fn( string $url ): bool => '' !== $url && ! str_starts_with( $destination_url, $url ) && ! str_starts_with( $url, rtrim( $destination_url, '/' ) )
+			)
+		);
+	}
+
+	/**
 	 * Finds authoring-site URLs that survived into a text file.
 	 *
-	 * @param string   $path            Output path of the file.
-	 * @param string   $contents        File contents.
-	 * @param string   $destination_url Public destination URL.
-	 * @param string[] $authoring_urls  Authoring-site URLs.
+	 * @param string   $path           Output path of the file.
+	 * @param string   $contents       File contents.
+	 * @param string[] $authoring_urls URLs from {@see self::get_distinguishable_urls()}.
 	 * @return list<array{code: string, path: string, target: string}> Findings, one per distinct URL.
 	 */
-	private function find_authoring_urls( string $path, string $contents, string $destination_url, array $authoring_urls ): array {
+	private function find_authoring_urls( string $path, string $contents, array $authoring_urls ): array {
 		$findings = array();
-		// Trailing slashes are dropped before de-duplicating, so one URL given in both spellings is reported once.
-		foreach ( array_unique( array_map( static fn( string $url ): string => rtrim( $url, '/' ), $authoring_urls ) ) as $authoring_url ) {
-			// An authoring URL that is the destination, or contains it, cannot be told apart from a correct link.
-			if ( '' === $authoring_url || str_starts_with( $destination_url, $authoring_url ) || str_starts_with( $authoring_url, rtrim( $destination_url, '/' ) ) ) {
-				continue;
-			}
+		foreach ( $authoring_urls as $authoring_url ) {
 			// JSON in inline scripts escapes slashes, so look for both spellings.
 			if ( str_contains( $contents, $authoring_url ) || str_contains( $contents, str_replace( '/', '\/', $authoring_url ) ) ) {
 				$findings[] = $this->finding( 'authoring_url_present', $path, $authoring_url );

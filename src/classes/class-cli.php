@@ -289,18 +289,19 @@ final class CLI {
 			\WP_CLI::error( __( 'This installs the theme the source declares, deletes WordPress\'s sample content, and builds the site. Theme code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue.', 'staticberg' ) );
 		}
 
-		$builder = new RepositoryBuilder();
+		$builder     = new RepositoryBuilder();
+		$environment = $builder->get_environment();
 		$this->log_line(
 			'notice',
 			sprintf(
-			/* translators: %s: software versions. */
+				/* translators: %s: software versions. */
 				__( 'Build environment: %s.', 'staticberg' ),
-				implode( ', ', array_map( static fn( string $name, string $version ): string => $name . ' ' . $version, array_keys( $builder->get_environment() ), $builder->get_environment() ) )
+				implode( ', ', array_map( static fn( string $name, string $version ): string => $name . ' ' . $version, array_keys( $environment ), $environment ) )
 			)
 		);
 
 		try {
-			$result = $builder->build( $source, $destination, $output, $assoc_args['request-url'] ?? null, $this->get_fresh_process_build_runner( $builder ) );
+			$result = $builder->build( $source, $destination, $output, $this->get_fresh_process_build_runner( $builder ), $assoc_args['request-url'] ?? null );
 		} catch ( SourceException | RenderException $exception ) {
 			$this->log_line( 'error', $exception->getMessage() );
 			\WP_CLI::halt( 1 );
