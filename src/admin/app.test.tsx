@@ -62,7 +62,6 @@ describe( 'Staticberg export form', () => {
 		window.staticbergAdmin = {
 			actionUrl: '/wp-admin/admin-post.php',
 			nonce: 'test-nonce',
-			error: '',
 		};
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
@@ -86,7 +85,7 @@ describe( 'Staticberg export form', () => {
 					'input[name="action"]'
 				) as HTMLInputElement
 			 ).value
-		).toBe( 'staticberg_export_homepage' );
+		).toBe( 'staticberg_export_site' );
 		expect(
 			(
 				document.querySelector(

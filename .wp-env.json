@@ -6,5 +6,8 @@
 		"."
 	],
 	"testsEnvironment": false,
-	"port": 8890
+	"port": 8890,
+	"mappings": {
+		"wp-content/mu-plugins/staticberg-request-url.php": "./scripts/wp-env-request-url.php"
+	}
 }
