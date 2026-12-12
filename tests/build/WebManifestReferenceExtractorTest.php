@@ -11,50 +11,28 @@ use PHPUnit\Framework\TestCase;
 use Staticberg\Build\WebManifestReferenceExtractor;
 
 /**
- * Verifies relative manifest icon URLs are made portable.
+ * Verifies manifest image references are listed as written.
  */
 final class WebManifestReferenceExtractorTest extends TestCase {
 	/**
-	 * Resolves manifest icons, screenshots, and shortcut icons against the manifest URL.
+	 * Lists icons, screenshots, and shortcut icons without resolving them, so the collector can resolve each against the manifest URL.
 	 */
-	public function test_resolves_nested_and_root_relative_icon_references(): void {
-		$json = '{"icons":[{"src":"icons/app.png"},{"src":"/favicon.png"}],"screenshots":[{"src":"../screenshots/home.png"}],"shortcuts":[{"icons":[{"src":"icons/search.png"}]}]}';
-
-		$references = ( new WebManifestReferenceExtractor() )->extract( $json, 'https://author.test/assets/site.webmanifest' );
+	public function test_lists_nested_and_root_relative_icon_references_as_written(): void {
+		$json = '{"icons":[{"src":"icons/app.png"},{"src":"/favicon.png"},{"src":"icons/app.png"}],"screenshots":[{"src":"../screenshots/home.png"}],"shortcuts":[{"icons":[{"src":"icons/search.png"}]}]}';
 
 		$this->assertSame(
-			array(
-				'https://author.test/assets/icons/app.png',
-				'https://author.test/favicon.png',
-				'https://author.test/screenshots/home.png',
-				'https://author.test/assets/icons/search.png',
-			),
-			$references
+			array( 'icons/app.png', '/favicon.png', '../screenshots/home.png', 'icons/search.png' ),
+			( new WebManifestReferenceExtractor() )->extract( $json )
 		);
 	}
 
 	/**
-	 * Ignores malformed manifests and embedded data URLs.
+	 * Ignores malformed manifests and entries without a usable `src`.
 	 */
-	public function test_ignores_invalid_json_and_data_urls(): void {
+	public function test_ignores_invalid_json_and_entries_without_a_source(): void {
 		$extractor = new WebManifestReferenceExtractor();
 
-		$this->assertSame( array(), $extractor->extract( '{invalid', 'https://author.test/site.webmanifest' ) );
-		$this->assertSame(
-			array(),
-			$extractor->extract( '{"icons":[{"src":"data:image/png;base64,AAAA"}]}', 'https://author.test/site.webmanifest' )
-		);
-	}
-
-	/**
-	 * Resolves manifest-relative icons when the manifest is at the site root.
-	 */
-	public function test_resolves_root_manifest_icon_without_extra_path_segment(): void {
-		$references = ( new WebManifestReferenceExtractor() )->extract(
-			'{"icons":[{"src":"icon.png"}]}',
-			'https://author.test/site.webmanifest'
-		);
-
-		$this->assertSame( array( 'https://author.test/icon.png' ), $references );
+		$this->assertSame( array(), $extractor->extract( '{invalid' ) );
+		$this->assertSame( array(), $extractor->extract( '{"icons":[{"src":""},{"src":7},"icon.png",{}]}' ) );
 	}
 }

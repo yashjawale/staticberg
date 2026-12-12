@@ -384,25 +384,7 @@ final class UrlRewriter {
 		}
 
 		// Resolve against the actual rendered route first; prefix rewriting happens after this browser-style path normalization.
-		$base_path = $base['path'] ?? '/';
-		$directory = str_ends_with( $base_path, '/' ) ? $base_path : dirname( $base_path ) . '/';
-		$segments  = array_values( array_filter( explode( '/', trim( $directory, '/' ) ), 'strlen' ) );
-		foreach ( explode( '/', $reference['path'] ?? '' ) as $segment ) {
-			$decoded_segment = rawurldecode( $segment );
-			if ( '' === $decoded_segment || '.' === $decoded_segment ) {
-				continue;
-			}
-			if ( '..' === $decoded_segment ) {
-				array_pop( $segments );
-				continue;
-			}
-			$segments[] = $segment;
-		}
-
-		$resolved = '/' . implode( '/', $segments );
-		if ( str_ends_with( $reference['path'] ?? '', '/' ) && ! str_ends_with( $resolved, '/' ) ) {
-			$resolved .= '/';
-		}
+		$resolved = UrlParser::resolve_path( $reference['path'] ?? '', $base['path'] ?? '/' );
 		if ( isset( $reference['query'] ) ) {
 			$resolved .= '?' . $reference['query'];
 		}

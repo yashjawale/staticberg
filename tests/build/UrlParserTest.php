@@ -7,6 +7,7 @@
 
 namespace Staticberg\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Staticberg\Build\UrlParser;
 
@@ -23,5 +24,38 @@ final class UrlParserTest extends TestCase {
 		$this->assertIsArray( $parsed );
 		$this->assertSame( '/docs/start/', $parsed['path'] );
 		$this->assertSame( '/docs/start/', UrlParser::parse( 'https://example.test/docs/start/?view=full', PHP_URL_PATH ) );
+	}
+
+	/**
+	 * Resolves a reference path against a base the way a browser does.
+	 *
+	 * @param string $reference Reference path.
+	 * @param string $base      Base path.
+	 * @param string $expected  Resolved path.
+	 */
+	#[DataProvider( 'resolve_path_cases' )]
+	public function test_resolve_path( string $reference, string $base, string $expected ): void {
+		$this->assertSame( $expected, UrlParser::resolve_path( $reference, $base ) );
+	}
+
+	/**
+	 * Lists reference, base, and resolved paths.
+	 *
+	 * @return array<string, array{string, string, string}> Path cases.
+	 */
+	public static function resolve_path_cases(): array {
+		return array(
+			'sibling of a file'       => array( 'b.css', '/a/page.html', '/a/b.css' ),
+			'child of a directory'    => array( 'b/', '/a/', '/a/b/' ),
+			'parent'                  => array( '../b.css', '/a/c/page.html', '/a/b.css' ),
+			'current directory'       => array( './b.css', '/a/page.html', '/a/b.css' ),
+			'root relative'           => array( '/b.css', '/a/page.html', '/b.css' ),
+			'above the root'          => array( '../../b.css', '/a/page.html', '/b.css' ),
+			'encoded dots'            => array( '%2E%2e/b.css', '/a/c/page.html', '/a/b.css' ),
+			'doubled slashes'         => array( 'b//c.css', '/a/', '/a/b/c.css' ),
+			'trailing slash kept'     => array( '../b/', '/a/c/page.html', '/a/b/' ),
+			'encoded names untouched' => array( 'my%20file.css', '/a/', '/a/my%20file.css' ),
+			'base without a path'     => array( 'b.css', '/', '/b.css' ),
+		);
 	}
 }

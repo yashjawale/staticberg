@@ -111,9 +111,7 @@ final class AssetCollector {
 			if ( str_ends_with( strtolower( $relative_path ), '.webmanifest' ) ) {
 				// The manifest is a local asset fetched from the same-site endpoint above.
 				$manifest_json = SourceFilesystem::read_file( $destination );
-				foreach ( ( new WebManifestReferenceExtractor() )->extract( $manifest_json, $this->get_absolute_url( $asset, $source ) ) as $reference ) {
-					$assets[] = $reference;
-				}
+				$this->queue_references( ( new WebManifestReferenceExtractor() )->extract( $manifest_json ), $this->get_absolute_url( $asset, $source ), $assets );
 			}
 		}
 
@@ -137,15 +135,26 @@ final class AssetCollector {
 		$css = SourceFilesystem::read_file( $destination );
 
 		$stylesheet_url = $this->get_asset_url( $asset, $source, $reference_base );
-		foreach ( ( new CssReferenceExtractor() )->extract( $css ) as $reference ) {
-			$resolved = $this->resolve_reference_url( $reference, $stylesheet_url );
-			if ( null !== $resolved ) {
-				$pending_assets[] = $resolved;
-			}
-		}
+		$this->queue_references( ( new CssReferenceExtractor() )->extract( $css ), $stylesheet_url, $pending_assets );
 
 		if ( null !== $destination_url ) {
 			SourceFilesystem::write_file( $destination, UrlRewriter::get_instance()->rewrite_css( $css, home_url( '/' ), $destination_url ) );
+		}
+	}
+
+	/**
+	 * Resolves references found inside a stylesheet or manifest and queues them for collection.
+	 *
+	 * @param string[] $references     References as written in the file.
+	 * @param string   $base           URL of the file that contains them; relative references resolve against it, not the route.
+	 * @param string[] $pending_assets Pending references updated by reference.
+	 */
+	private function queue_references( array $references, string $base, array &$pending_assets ): void {
+		foreach ( $references as $reference ) {
+			$resolved = $this->resolve_reference_url( $reference, $base );
+			if ( null !== $resolved ) {
+				$pending_assets[] = $resolved;
+			}
 		}
 	}
 
@@ -195,7 +204,6 @@ final class AssetCollector {
 			return in_array( strtolower( $reference['scheme'] ), array( 'http', 'https' ), true ) ? $url : null;
 		}
 
-		$origin = UrlParser::origin( $base_url );
 		if ( str_starts_with( $url, '//' ) ) {
 			return $base_url['scheme'] . ':' . $url;
 		}
@@ -203,30 +211,9 @@ final class AssetCollector {
 		if ( '' === $path ) {
 			return null;
 		}
-		$path      = rawurldecode( $path );
-		$base_path = $base_url['path'] ?? '/';
-		if ( str_starts_with( $path, '/' ) ) {
-			$segments = array();
-		} else {
-			$directory = str_ends_with( $base_path, '/' ) ? rtrim( $base_path, '/' ) : dirname( $base_path );
-			$directory = trim( $directory, '/' );
-			$segments  = '' === $directory ? array() : explode( '/', $directory );
-		}
-		foreach ( explode( '/', trim( $path, '/' ) ) as $segment ) {
-			if ( '' === $segment || '.' === $segment ) {
-				continue;
-			}
-			if ( '..' === $segment ) {
-				if ( empty( $segments ) ) {
-					return null;
-				}
-				array_pop( $segments );
-				continue;
-			}
-			$segments[] = $segment;
-		}
 
-		$resolved = $origin . '/' . implode( '/', $segments );
+		// The path stays percent-encoded so the fetch URL matches what a browser would request; copying decodes it once, with its own traversal check.
+		$resolved = UrlParser::origin( $base_url ) . UrlParser::resolve_path( $path, $base_url['path'] ?? '/' );
 		if ( isset( $reference['query'] ) ) {
 			$resolved .= '?' . $reference['query'];
 		}
