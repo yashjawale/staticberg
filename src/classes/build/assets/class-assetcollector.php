@@ -66,7 +66,7 @@ final class AssetCollector {
 	 * @throws RenderException When a required local asset cannot be retrieved or has an unsafe path; staged-file failures surface as SourceException.
 	 */
 	private function collect_references( array $assets, string $source_url, string $output_dir, ?string $request_url, string $reference_base, ?string $destination_url ): array {
-		$source = wp_parse_url( $source_url );
+		$source = UrlParser::parse( $source_url );
 		if ( ! is_array( $source ) || empty( $source['host'] ) || ! is_dir( $output_dir ) || ! wp_is_writable( $output_dir ) ) {
 			throw new RenderException( 'invalid_asset_target', 'Asset collection received an invalid source URL or output directory.' );
 		}
@@ -186,8 +186,8 @@ final class AssetCollector {
 			return null;
 		}
 
-		$reference = wp_parse_url( $url );
-		$base_url  = wp_parse_url( $base );
+		$reference = UrlParser::parse( $url );
+		$base_url  = UrlParser::parse( $base );
 		if ( false === $reference || ! is_array( $base_url ) || empty( $base_url['host'] ) || empty( $base_url['scheme'] ) ) {
 			return null;
 		}
@@ -279,7 +279,7 @@ final class AssetCollector {
 		$headers   = array();
 		if ( null !== $request_url ) {
 			// Fetch through the reachable endpoint while preserving WordPress's configured host for virtual-host routing.
-			$request = wp_parse_url( $request_url );
+			$request = UrlParser::parse( $request_url );
 			if ( is_array( $request ) && ! empty( $request['host'] ) && ! empty( $request['scheme'] ) ) {
 				$fetch_url       = UrlParser::origin( $request ) . UrlParser::path_and_query( $asset );
 				$headers['Host'] = UrlParser::authority( $source );
@@ -301,7 +301,7 @@ final class AssetCollector {
 			return null;
 		}
 
-		$parts = wp_parse_url( $url );
+		$parts = UrlParser::parse( $url );
 		if ( false === $parts ) {
 			return null;
 		}

@@ -31,12 +31,12 @@ final class Renderer {
 		// Use the reachable endpoint's authority with the public route path; the Host header below selects the WordPress site.
 		$site_url   = home_url( '/' );
 		$endpoint   = $this->get_request_url( $request_url, $site_url );
-		$route      = wp_parse_url( $url );
-		$endpoint   = wp_parse_url( $endpoint );
+		$route      = UrlParser::parse( $url );
+		$endpoint   = UrlParser::parse( $endpoint );
 		$target_url = is_array( $route ) && is_array( $endpoint ) && ! empty( $endpoint['host'] )
 			? UrlParser::origin( $endpoint, 'http' ) . UrlParser::path_and_query( $route )
 			: '';
-		$site       = wp_parse_url( $site_url );
+		$site       = UrlParser::parse( $site_url );
 		if ( ! is_array( $site ) || empty( $site['host'] ) ) {
 			throw new RenderException( 'invalid_site_url', 'The WordPress site URL is invalid.' );
 		}
@@ -118,9 +118,9 @@ final class Renderer {
 		}
 
 		$site_url = null === $site_url ? home_url( '/' ) : $site_url;
-		$host     = wp_parse_url( $site_url, PHP_URL_HOST );
+		$host     = UrlParser::parse( $site_url, PHP_URL_HOST );
 		if ( 'local' === wp_get_environment_type() && in_array( $host, array( 'localhost', '127.0.0.1' ), true ) ) {
-			$path = wp_parse_url( $site_url, PHP_URL_PATH );
+			$path = UrlParser::parse( $site_url, PHP_URL_PATH );
 			return 'http://wordpress' . ( is_string( $path ) ? $path : '/' );
 		}
 
