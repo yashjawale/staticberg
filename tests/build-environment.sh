@@ -58,7 +58,7 @@ check "feeds use the production URL"
 # Full URLs only: WordPress's protocol-relative `//localhost` dns-prefetch hint is a known exporter gap (see PLAN.md).
 if grep -rn 'http://localhost' "$scratch/out-good" --include='*.html' --include='*.xml' | head -5 | grep .; then fail "the authoring address is absent from the output"; fi
 check "the authoring address is absent from the output"
-echo "$log" | grep -q 'docker/php8.4-wp7.1-wpcli' || fail "the build log names the environment image"
+echo "$log" | grep -q 'docker/php8.4-wp7.2-wpcli' || fail "the build log names the environment image"
 check "the build log names the environment image"
 
 # 2. The source mount is read-only, so a build never changes it.

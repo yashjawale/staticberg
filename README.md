@@ -140,7 +140,7 @@ wp --user=<administrator> staticberg ci-build \
   --yes
 ```
 
-It installs and activates the theme the source declares, imports the source, builds the site in a new process (an import changes the permalink and category bases, which a process that already registered its taxonomies would not see), and validates the output. `--yes` is required, because the command installs theme code and deletes WordPress's sample content; it refuses a site that already has content. `--destination` is the public URL, with the project path for a GitHub project site, and `--output` must not exist.
+It installs and activates the theme the source declares, imports the source and builds the site, each in a new process (a process that has just installed the theme or imported would hold stale theme and permalink state), and validates the output. `--yes` is required, because the command installs theme code and deletes WordPress's sample content; it refuses a site that already has content. `--destination` is the public URL, with the project path for a GitHub project site, and `--output` must not exist.
 
 Validation re-reads the finished files the way a static host would. It fails the command (nonzero exit, output kept at `--output` for inspection and not to be published) for:
 
@@ -153,7 +153,7 @@ External URLs are never fetched, and REST, oEmbed, and comment-feed advertisemen
 
 ### Docker build environment
 
-[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.1, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it.
+[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.2, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it.
 
 ```bash
 export STATICBERG_SOURCE=/absolute/path/to/site-source          # mounted read-only
@@ -164,7 +164,7 @@ docker compose -f build-environment/compose.yaml run --rm --build build
 docker compose -f build-environment/compose.yaml down
 ```
 
-The site is built in scratch space and copied to `STATICBERG_OUTPUT` only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.1-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
+The site is built in scratch space and copied to `STATICBERG_OUTPUT` only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
 
 ## Manually test the renderer
 

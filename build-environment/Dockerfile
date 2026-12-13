@@ -7,9 +7,9 @@
 # Bump a version here, change STATICBERG_BUILD_ENVIRONMENT to match, and update the checksum beside it.
 FROM php:8.4-cli-bookworm AS base
 
-ARG WORDPRESS_VERSION=7.1
-# SHA-1 published at https://wordpress.org/wordpress-7.1.tar.gz.sha1.
-ARG WORDPRESS_SHA1=e0ca593bc062f7a8c5a956ca44aff7375b0841e0
+ARG WORDPRESS_VERSION=7.2
+# SHA-1 published at https://wordpress.org/wordpress-7.2.tar.gz.sha1.
+ARG WORDPRESS_SHA1=c637150bf7f49be7027514ba96cc3ff5389caf40
 ARG WP_CLI_VERSION=3.0.1
 # SHA-512 published beside the WP-CLI release asset.
 ARG WP_CLI_SHA512=1483f4d6e463633adf961044b8dee3d231e74a5b44351cc37705ae42d48314262bd8f026218347211fab8b515d270f678d9665b97359de90c050403c70b6b66d
@@ -31,7 +31,11 @@ RUN curl -fsSL -o /tmp/wordpress.tar.gz "https://downloads.wordpress.org/release
 	&& echo "${WORDPRESS_SHA1}  /tmp/wordpress.tar.gz" | sha1sum -c - \
 	&& mkdir -p /var/www/html \
 	&& tar -xzf /tmp/wordpress.tar.gz --strip-components=1 -C /var/www/html \
-	&& rm /tmp/wordpress.tar.gz
+	&& rm /tmp/wordpress.tar.gz \
+	# Bundled themes and plugins would shadow the declared theme: WordPress 7.2 ships Twenty Twenty-Five 1.6,
+	# so a source pinned to 1.5 would conflict. The declared theme is installed from the source instead.
+	&& find /var/www/html/wp-content/themes -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} + \
+	&& find /var/www/html/wp-content/plugins -mindepth 1 -maxdepth 1 ! -name index.php -exec rm -rf {} +
 
 FROM base AS plugin
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
@@ -48,7 +52,7 @@ FROM base
 LABEL org.opencontainers.image.title="Staticberg build environment"
 
 # Identifies this image in ci-build diagnostics; keep it in step with the versions above.
-ENV STATICBERG_BUILD_ENVIRONMENT=docker/php8.4-wp7.1-wpcli3.0.1 \
+ENV STATICBERG_BUILD_ENVIRONMENT=docker/php8.4-wp7.2-wpcli3.0.1 \
 	HOME=/workspace \
 	WP_CLI_CACHE_DIR=/workspace/.wp-cli-cache
 
