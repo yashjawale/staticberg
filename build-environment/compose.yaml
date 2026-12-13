@@ -1,0 +1,43 @@
+# Disposable build environment for Staticberg sites.
+#
+#   STATICBERG_SOURCE=/abs/path/to/source \
+#   STATICBERG_OUTPUT=/abs/path/to/new-empty-dir \
+#   STATICBERG_DESTINATION=https://owner.github.io/project/ \
+#   STATICBERG_UID=$(id -u) STATICBERG_GID=$(id -g) \
+#   docker compose -f build-environment/compose.yaml run --rm --build build
+#   docker compose -f build-environment/compose.yaml down
+name: staticberg-build
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: staticberg-disposable
+    # Nothing is published to the host and nothing persists: the database lives in memory for one build.
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  build:
+    build:
+      context: ..
+      dockerfile: build-environment/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    user: "${STATICBERG_UID:-1000}:${STATICBERG_GID:-1000}"
+    environment:
+      STATICBERG_DESTINATION: ${STATICBERG_DESTINATION:?Set STATICBERG_DESTINATION to the public site URL}
+    volumes:
+      # The source is never modified by a build.
+      - ${STATICBERG_SOURCE:?Set STATICBERG_SOURCE to the absolute path of the source directory}:/source:ro
+      - ${STATICBERG_OUTPUT:?Set STATICBERG_OUTPUT to the absolute path of an empty output directory}:/output
+      # Anonymous volume: scratch space that `run --rm` removes with the container.
+      - /workspace

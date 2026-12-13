@@ -301,7 +301,7 @@ final class CLI {
 		);
 
 		try {
-			$result = $builder->build( $source, $destination, $output, $this->get_fresh_process_build_runner( $builder ), $assoc_args['request-url'] ?? null );
+			$result = $builder->build( $source, $destination, $output, $this->get_fresh_process_import_runner(), $this->get_fresh_process_build_runner( $builder ), $assoc_args['request-url'] ?? null );
 		} catch ( SourceException | RenderException $exception ) {
 			$this->log_line( 'error', $exception->getMessage() );
 			\WP_CLI::halt( 1 );
@@ -340,6 +340,25 @@ final class CLI {
 	}
 
 	/**
+	 * Creates an import step that runs `wp staticberg import` in a new process.
+	 *
+	 * The theme was just installed and activated in this process, which still holds WordPress's earlier cached
+	 * "theme not found" for it; importing here would reject the theme's page templates. A new process starts from the
+	 * stored state, like any later request.
+	 *
+	 * @return \Closure `fn( string $source_path ): void` that throws {@see SourceException} when the import fails.
+	 */
+	private function get_fresh_process_import_runner(): \Closure {
+		return function ( string $source_path ): void {
+			$process = $this->run_in_new_process( 'staticberg import --yes --source=' . escapeshellarg( $source_path ) );
+			if ( 0 !== $process->return_code ) {
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic from the import command's error stream; never rendered as HTML.
+				throw SourceException::create( 'import_failed', $this->describe_process_error( $process ) );
+			}
+		};
+	}
+
+	/**
 	 * Creates a build step that runs `wp staticberg build` in a new process.
 	 *
 	 * Import changes the permalink structure and the category and tag bases. The importing process had already
@@ -350,27 +369,47 @@ final class CLI {
 	 * @return \Closure `fn( string $destination_url, string $output_dir, ?string $request_url ): array` that returns the build summary.
 	 */
 	private function get_fresh_process_build_runner( RepositoryBuilder $builder ): \Closure {
-		return static function ( string $destination_url, string $output_dir, ?string $request_url ) use ( $builder ): array {
+		return function ( string $destination_url, string $output_dir, ?string $request_url ) use ( $builder ): array {
 			$command = 'staticberg build --destination=' . escapeshellarg( $destination_url ) . ' --output=' . escapeshellarg( $output_dir );
 			if ( null !== $request_url ) {
 				$command .= ' --request-url=' . escapeshellarg( $request_url );
 			}
-			$process = \WP_CLI::runcommand(
-				$command,
-				array(
-					'launch'     => true,
-					'return'     => 'all',
-					'exit_error' => false,
-				)
-			);
+			$process = $this->run_in_new_process( $command );
 			if ( 0 !== $process->return_code ) {
 				// The build command already removed its partial output and printed why on its error stream.
 				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic from the build command's error stream; never rendered as HTML.
-				throw new RenderException( 'build_failed', (string) preg_replace( '/^Error:\s*/', '', trim( $process->stderr ) ) );
+				throw new RenderException( 'build_failed', $this->describe_process_error( $process ) );
 			}
 
 			return $builder->read_build_summary( $output_dir );
 		};
+	}
+
+	/**
+	 * Runs a WP-CLI command in a new PHP process and captures its result without exiting.
+	 *
+	 * @param string $command Command line without the leading `wp`.
+	 * @return object{return_code: int, stdout: string, stderr: string} The finished process.
+	 */
+	private function run_in_new_process( string $command ): object {
+		return \WP_CLI::runcommand(
+			$command,
+			array(
+				'launch'     => true,
+				'return'     => 'all',
+				'exit_error' => false,
+			)
+		);
+	}
+
+	/**
+	 * Extracts the message of a failed process from its error stream.
+	 *
+	 * @param object $process The finished process, which has a `stderr` string.
+	 * @return string The message without WP-CLI's `Error:` prefix.
+	 */
+	private function describe_process_error( object $process ): string {
+		return (string) preg_replace( '/^Error:\s*/', '', trim( $process->stderr ) );
 	}
 
 	/**
