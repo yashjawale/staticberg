@@ -38,9 +38,13 @@ fail() {
 
 cd "$WP_DIR"
 
-wp config create \
-	--dbhost="${DB_HOST:-db}" --dbname="${DB_NAME:-wordpress}" --dbuser="${DB_USER:-wordpress}" --dbpass="${DB_PASSWORD:-wordpress}" \
-	--skip-check --quiet
+export DB_HOST="${DB_HOST:-db}" DB_NAME="${DB_NAME:-wordpress}" DB_USER="${DB_USER:-wordpress}" DB_PASSWORD="${DB_PASSWORD:-wordpress}"
+
+# The database service outlives a single `run`, so a second build would find the first one's site. Start from nothing.
+# This uses PHP's mysqli because WP-CLI's `db clean` needs a MySQL client binary, which the image does not carry.
+php -r '$db = new mysqli( getenv( "DB_HOST" ), getenv( "DB_USER" ), getenv( "DB_PASSWORD" ), getenv( "DB_NAME" ) ); foreach ( $db->query( "SHOW TABLES" )->fetch_all() as [ $table ] ) { $db->query( "DROP TABLE `$table`" ); }'
+
+wp config create --dbhost="$DB_HOST" --dbname="$DB_NAME" --dbuser="$DB_USER" --dbpass="$DB_PASSWORD" --skip-check --quiet
 # Installs WordPress at the address the renderer requests, over loopback inside this container.
 wp core install \
 	--url="http://localhost:${SERVER_PORT}" --title="Staticberg build" \

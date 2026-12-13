@@ -1,0 +1,108 @@
+# Builds a Staticberg source repository and publishes it to GitHub Pages.
+#
+# Copy this file to .github/workflows/staticberg.yml in the repository that holds your Staticberg source, then in
+# Settings > Pages set Source to "GitHub Actions". See "Publish to GitHub Pages" in the Staticberg README.
+#
+# - Pull requests build and check the site and keep it as a downloadable artifact. They never publish, and the
+#   job has a read-only token and no secrets.
+# - A push to the branch below builds the same way, then deploys. Only the deploy job can write to Pages.
+name: Staticberg site
+
+on:
+  pull_request:
+  push:
+    # The branch that publishes the site.
+    branches: [main]
+
+# Everything below runs with a read-only token unless a job asks for more.
+permissions:
+  contents: read
+
+# Never cancel a deployment that is under way; a pull request run is superseded by its next push.
+concurrency:
+  group: staticberg-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The Staticberg commit that supplies the build environment. Move it deliberately when you want a newer one.
+  STATICBERG_REF: 0931d542f67d379ba5fce05fcc24c6a3f213251b
+
+jobs:
+  build:
+    name: Build and check the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: yashjawale/staticberg
+          ref: ${{ env.STATICBERG_REF }}
+          path: staticberg
+          persist-credentials: false
+
+      # The public URL of the published site, including the project path. Set the repository variable
+      # STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables) for a custom domain.
+      - name: Choose the production URL
+        id: destination
+        env:
+          CONFIGURED_URL: ${{ vars.STATICBERG_DESTINATION }}
+        run: |
+          if [ -n "$CONFIGURED_URL" ]; then
+            url="$CONFIGURED_URL"
+          else
+            owner="${GITHUB_REPOSITORY_OWNER,,}"
+            repository="${GITHUB_REPOSITORY#*/}"
+            repository="${repository,,}"
+            if [ "$repository" = "$owner.github.io" ]; then
+              url="https://$owner.github.io/"
+            else
+              url="https://$owner.github.io/$repository/"
+            fi
+          fi
+          echo "Publishing to $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # Installs the declared theme, imports the source into a new WordPress, builds, and validates. The source is
+      # mounted read-only; the site appears in the output directory only if validation passes.
+      - name: Build
+        env:
+          STATICBERG_SOURCE: ${{ github.workspace }}/source
+          STATICBERG_OUTPUT: ${{ runner.temp }}/site
+          STATICBERG_DESTINATION: ${{ steps.destination.outputs.url }}
+        run: |
+          mkdir "$STATICBERG_OUTPUT"
+          STATICBERG_UID="$(id -u)"
+          STATICBERG_GID="$(id -g)"
+          export STATICBERG_UID STATICBERG_GID
+          docker compose -f staticberg/build-environment/compose.yaml run --rm --build build
+
+      # Serves the output as a static host would, with WordPress gone, and requests every route and local link.
+      - name: Serve and check
+        env:
+          SITE_URL: ${{ steps.destination.outputs.url }}
+        run: node staticberg/scripts/check-static-site.mjs --output "$RUNNER_TEMP/site" --destination "$SITE_URL"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    # Pull requests stop after the build job.
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    # Publishing is the only thing that needs these permissions.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

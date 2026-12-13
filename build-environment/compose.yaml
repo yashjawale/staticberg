@@ -35,6 +35,8 @@ services:
     user: "${STATICBERG_UID:-1000}:${STATICBERG_GID:-1000}"
     environment:
       STATICBERG_DESTINATION: ${STATICBERG_DESTINATION:?Set STATICBERG_DESTINATION to the public site URL}
+      # Passed through from the host when set, so ci-build prints GitHub Actions annotations under Actions.
+      GITHUB_ACTIONS:
     volumes:
       # The source is never modified by a build.
       - ${STATICBERG_SOURCE:?Set STATICBERG_SOURCE to the absolute path of the source directory}:/source:ro

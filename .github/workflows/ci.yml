@@ -49,13 +49,21 @@ jobs:
       # The package build runs Composer in production mode, so this proves a release ZIP can be assembled.
       - run: npm run build
 
+  workflows:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Checks this repository's workflow and the Pages workflow template users copy, which lives outside .github/workflows.
+      - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml examples/github-pages/staticberg.yml
+
   build-environment:
     name: Docker build environment
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      # Builds the image, then builds the fixture, refusals, and a failing source inside it (see tests/build-environment.sh).
+      # Builds the image, builds the fixture and a failing source inside it, and serves the output over HTTP (see tests/build-environment.sh).
       - run: bash tests/build-environment.sh
 
   wordpress:
