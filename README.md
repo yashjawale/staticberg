@@ -172,7 +172,7 @@ Staticberg publishes from a repository that holds your source (`.staticberg/`, `
 
 1. Copy [`examples/github-pages/staticberg.yml`](examples/github-pages/staticberg.yml) to `.github/workflows/staticberg.yml` in your source repository. Change `branches: [main]` if you publish from another branch.
 2. In the repository's **Settings > Pages**, set **Source** to **GitHub Actions**.
-3. Optional: for a custom domain, set the repository variable `STATICBERG_DESTINATION` (**Settings > Secrets and variables > Actions > Variables**) to the full public URL, for example `https://example.com/`. Otherwise the URL is `https://<owner>.github.io/<repository>/`, or `https://<owner>.github.io/` for a repository named `<owner>.github.io`.
+3. For a custom domain, set the repository variable `STATICBERG_DESTINATION` (**Settings > Secrets and variables > Actions > Variables**) to the full public URL, for example `https://example.com/`. Otherwise the URL is assumed to be `https://<owner>.github.io/<repository>/`, or `https://<owner>.github.io/` for a repository named `<owner>.github.io`. **Set the variable whenever your account's user site (`<owner>.github.io`) has a custom domain**: GitHub then serves every project site of the account under that domain and redirects the `github.io` address to it, so feeds, sitemaps, and canonical links built for the assumed URL would point at a redirect.
 4. Push. The workflow builds the site in the [Docker build environment](#docker-build-environment), validates it, serves it over HTTP with WordPress absent, and then deploys it.
 
 What each trigger does:
