@@ -7,7 +7,9 @@
 
 namespace Staticberg;
 
+use Staticberg\Build\BuildDiagnostics;
 use Staticberg\Build\BuildService;
+use Staticberg\Build\RepositoryBuilder;
 use Staticberg\Build\RenderException;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
@@ -30,6 +32,7 @@ final class CLI {
 			\WP_CLI::add_command( 'staticberg export', array( $this, 'export' ) );
 			\WP_CLI::add_command( 'staticberg import', array( $this, 'import' ) );
 			\WP_CLI::add_command( 'staticberg install-theme', array( $this, 'install_theme' ) );
+			\WP_CLI::add_command( 'staticberg ci-build', array( $this, 'ci_build' ) );
 		}
 	}
 
@@ -237,6 +240,159 @@ final class CLI {
 			$message = __( 'The theme "%s" is already installed and active.', 'staticberg' );
 		}
 		\WP_CLI::success( sprintf( $message, $result['slug'] ) );
+	}
+
+	/**
+	 * Builds and validates a static site from source in a fresh WordPress, for CI.
+	 *
+	 * Installs and activates the theme the source declares, imports the source, builds the site,
+	 * and checks the output for broken links and assets, a missing 404 page, and leftover authoring URLs.
+	 * It needs a new WordPress site, because import refuses one that already has content.
+	 * Run it as an administrator. It exits nonzero when anything fails, and then the output must not
+	 * be published; a build that fails validation keeps its output directory for inspection.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --source=<path>
+	 * : Source directory or ZIP file.
+	 *
+	 * --destination=<url>
+	 * : Public URL the site is published at, with the project path for a GitHub project site.
+	 *
+	 * --output=<directory>
+	 * : New output directory. It must not already exist.
+	 *
+	 * [--request-url=<url>]
+	 * : Optional reachable WordPress endpoint for HTTP rendering.
+	 *
+	 * [--yes]
+	 * : Required. Confirms that theme code from the source's declaration is installed and activated, and that WordPress's sample content is deleted.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp --user=admin staticberg ci-build --source=/source --destination=https://owner.github.io/project/ --output=/output --yes
+	 *
+	 * @subcommand ci-build
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function ci_build( array $args, array $assoc_args ): void {
+		$source      = $assoc_args['source'] ?? '';
+		$destination = $assoc_args['destination'] ?? '';
+		$output      = $assoc_args['output'] ?? '';
+		if ( '' === $source || '' === $destination || '' === $output ) {
+			\WP_CLI::error( __( '--source, --destination, and --output are required.', 'staticberg' ) );
+		}
+		if ( ! isset( $assoc_args['yes'] ) ) {
+			// Like import, declining exits nonzero instead of prompting, so an unattended job cannot proceed unconfirmed.
+			\WP_CLI::error( __( 'This installs the theme the source declares, deletes WordPress\'s sample content, and builds the site. Theme code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue.', 'staticberg' ) );
+		}
+
+		$builder     = new RepositoryBuilder();
+		$environment = $builder->get_environment();
+		$this->log_line(
+			'notice',
+			sprintf(
+				/* translators: %s: software versions. */
+				__( 'Build environment: %s.', 'staticberg' ),
+				implode( ', ', array_map( static fn( string $name, string $version ): string => $name . ' ' . $version, array_keys( $environment ), $environment ) )
+			)
+		);
+
+		try {
+			$result = $builder->build( $source, $destination, $output, $this->get_fresh_process_build_runner( $builder ), $assoc_args['request-url'] ?? null );
+		} catch ( SourceException | RenderException $exception ) {
+			$this->log_line( 'error', $exception->getMessage() );
+			\WP_CLI::halt( 1 );
+			return;
+		}
+
+		foreach ( $result['build']['warnings'] as $warning ) {
+			$this->log_line( 'warning', BuildDiagnostics::describe_warning( $warning ) );
+		}
+		if ( array() !== $result['findings'] ) {
+			foreach ( $result['findings'] as $finding ) {
+				$this->log_line( 'error', BuildDiagnostics::describe_finding( $finding ), $finding['path'] );
+			}
+			$this->log_line(
+				'error',
+				sprintf(
+					/* translators: 1: number of problems, 2: output directory. */
+					_n( 'The build has %1$d problem and must not be published. The output was kept at %2$s for inspection.', 'The build has %1$d problems and must not be published. The output was kept at %2$s for inspection.', count( $result['findings'] ), 'staticberg' ),
+					count( $result['findings'] ),
+					$output
+				)
+			);
+			\WP_CLI::halt( 1 );
+			return;
+		}
+
+		\WP_CLI::success(
+			sprintf(
+				/* translators: 1: number of routes, 2: number of assets, 3: output directory. */
+				__( 'Built and validated %1$d routes and %2$d assets in %3$s.', 'staticberg' ),
+				$result['build']['route_count'],
+				$result['build']['asset_count'],
+				$output
+			)
+		);
+	}
+
+	/**
+	 * Creates a build step that runs `wp staticberg build` in a new process.
+	 *
+	 * Import changes the permalink structure and the category and tag bases. The importing process had already
+	 * registered its taxonomies, so a build in it would plan archive routes with the old bases and miss the ones
+	 * the site's own links use. A new process starts from the stored state, like any later request.
+	 *
+	 * @param RepositoryBuilder $builder Reads the finished build's summary back from its manifest.
+	 * @return \Closure `fn( string $destination_url, string $output_dir, ?string $request_url ): array` that returns the build summary.
+	 */
+	private function get_fresh_process_build_runner( RepositoryBuilder $builder ): \Closure {
+		return static function ( string $destination_url, string $output_dir, ?string $request_url ) use ( $builder ): array {
+			$command = 'staticberg build --destination=' . escapeshellarg( $destination_url ) . ' --output=' . escapeshellarg( $output_dir );
+			if ( null !== $request_url ) {
+				$command .= ' --request-url=' . escapeshellarg( $request_url );
+			}
+			$process = \WP_CLI::runcommand(
+				$command,
+				array(
+					'launch'     => true,
+					'return'     => 'all',
+					'exit_error' => false,
+				)
+			);
+			if ( 0 !== $process->return_code ) {
+				// The build command already removed its partial output and printed why on its error stream.
+				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic from the build command's error stream; never rendered as HTML.
+				throw new RenderException( 'build_failed', (string) preg_replace( '/^Error:\s*/', '', trim( $process->stderr ) ) );
+			}
+
+			return $builder->read_build_summary( $output_dir );
+		};
+	}
+
+	/**
+	 * Writes one diagnostic line, as a GitHub Actions annotation when running there.
+	 *
+	 * @param string $level   `notice`, `warning`, or `error`.
+	 * @param string $message Message text.
+	 * @param string $file    Optional output file the message is about.
+	 */
+	private function log_line( string $level, string $message, string $file = '' ): void {
+		if ( 'true' === getenv( 'GITHUB_ACTIONS' ) ) {
+			\WP_CLI::line( BuildDiagnostics::annotation( $level, $message, $file ) );
+			return;
+		}
+		if ( 'error' === $level ) {
+			// Printed rather than raised so every problem is listed; the caller exits nonzero afterwards.
+			\WP_CLI::line( 'Error: ' . $message );
+		} elseif ( 'warning' === $level ) {
+			\WP_CLI::warning( $message );
+		} else {
+			\WP_CLI::log( $message );
+		}
 	}
 
 	/**

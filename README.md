@@ -37,9 +37,10 @@ Common local commands:
 | `npm run test:export` | Run WordPress end-to-end export checks (requires wp-env and the imported fixture; sets `/blog/%postname%/` permalinks first). |
 | `npm run test:source` | Run the source export/import round-trip checks (requires wp-env; deletes all content, so run it on a disposable site). |
 | `npm run test:theme` | Install and rebuild from each theme source using local fixture packages (requires wp-env; deletes all content). |
+| `npm run test:ci-build` | Run `ci-build` end to end: refusals, a validated build under a project path, a broken link, and a bad source (requires wp-env; deletes all content). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; and the three wp-env integration tests. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run env:reset && npm run env:fixture && npm run test:export`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; and the three wp-env integration tests. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run env:reset && npm run env:fixture && npm run test:export`.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
@@ -125,6 +126,29 @@ Source records where the active theme comes from, pinned so a rebuild uses the s
 - A source must declare a theme, and `import` refuses to run unless that theme is already active. A GitHub theme must also have been checked by `install-theme` and be unchanged since; run it with the same `--source` even if you put the theme there yourself.
 
 See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).
+
+## Build from source in a fresh WordPress (CI)
+
+`wp staticberg ci-build` builds and checks a static site from committed source alone. It is the single command a CI job runs inside a new WordPress site; it needs no access to the site the source came from.
+
+```bash
+wp --user=<administrator> staticberg ci-build \
+  --source=./site-source \
+  --destination=https://owner.github.io/project/ \
+  --output=./site-output \
+  --yes
+```
+
+It installs and activates the theme the source declares, imports the source, builds the site in a new process (an import changes the permalink and category bases, which a process that already registered its taxonomies would not see), and validates the output. `--yes` is required, because the command installs theme code and deletes WordPress's sample content; it refuses a site that already has content. `--destination` is the public URL, with the project path for a GitHub project site, and `--output` must not exist.
+
+Validation re-reads the finished files the way a static host would. It fails the command (nonzero exit, output kept at `--output` for inspection and not to be published) for:
+
+- a missing `index.html` or `404.html`, or XML that is not well formed;
+- a link, stylesheet, script, image, font, sitemap URL, or feed URL on the destination that is not in the output (`broken_link`, `missing_asset`);
+- a root-relative URL that ignores the project path (`outside_base_path`);
+- the authoring site's URL left in any text file (`authoring_url_present`).
+
+External URLs are never fetched, and REST, oEmbed, and comment-feed advertisements are not treated as links. Build warnings (unsupported features) are printed but do not fail the run. Under GitHub Actions (`GITHUB_ACTIONS=true`) every line is a workflow annotation, so problems appear on the run page. The first line logs the build environment: Staticberg, WordPress, and PHP versions, and the image label from `STATICBERG_BUILD_ENVIRONMENT` when set.
 
 ## Manually test the renderer
 

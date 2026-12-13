@@ -23,8 +23,16 @@ final class AssetReferenceExtractor {
 			return array();
 		}
 
-		$document = Markup::load_html( $html ) ?? throw new RenderException( 'invalid_html', 'The rendered HTML could not be parsed for assets.' );
+		return $this->extract_from_document( Markup::load_html( $html ) ?? throw new RenderException( 'invalid_html', 'The rendered HTML could not be parsed for assets.' ) );
+	}
 
+	/**
+	 * Extracts the same URLs from a page that is already parsed, so a caller that also reads its links parses it once.
+	 *
+	 * @param \DOMDocument $document Parsed page.
+	 * @return string[] URLs referenced by asset-bearing markup.
+	 */
+	public function extract_from_document( \DOMDocument $document ): array {
 		$assets = array();
 		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
