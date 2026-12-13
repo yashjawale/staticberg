@@ -49,6 +49,15 @@ jobs:
       # The package build runs Composer in production mode, so this proves a release ZIP can be assembled.
       - run: npm run build
 
+  build-environment:
+    name: Docker build environment
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Builds the image, then builds the fixture, refusals, and a failing source inside it (see tests/build-environment.sh).
+      - run: bash tests/build-environment.sh
+
   wordpress:
     name: WordPress integration (wp-env)
     runs-on: ubuntu-latest

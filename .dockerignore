@@ -1,0 +1,11 @@
+# Allowlist: the build image needs only the runtime plugin files, never dev tooling, history, or local state.
+*
+!composer.json
+!composer.lock
+!staticberg.php
+!uninstall.php
+!README.md
+!src/classes
+!src/traits
+!languages
+!build-environment

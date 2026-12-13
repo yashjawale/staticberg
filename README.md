@@ -38,9 +38,10 @@ Common local commands:
 | `npm run test:source` | Run the source export/import round-trip checks (requires wp-env; deletes all content, so run it on a disposable site). |
 | `npm run test:theme` | Install and rebuild from each theme source using local fixture packages (requires wp-env; deletes all content). |
 | `npm run test:ci-build` | Run `ci-build` end to end: refusals, a validated build under a project path, a broken link, and a bad source (requires wp-env; deletes all content). |
+| `npm run test:build-environment` | Build the Docker build environment image and run the fixture build, refusals, and a failing source inside it (requires Docker with Compose v2). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; and the three wp-env integration tests. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run env:reset && npm run env:fixture && npm run test:export`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; the three wp-env integration tests, and the Docker build environment test. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run env:reset && npm run env:fixture && npm run test:export`.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
@@ -149,6 +150,21 @@ Validation re-reads the finished files the way a static host would. It fails the
 - the authoring site's URL left in any text file (`authoring_url_present`).
 
 External URLs are never fetched, and REST, oEmbed, and comment-feed advertisements are not treated as links. Build warnings (unsupported features) are printed but do not fail the run. Under GitHub Actions (`GITHUB_ACTIONS=true`) every line is a workflow annotation, so problems appear on the run page. The first line logs the build environment: Staticberg, WordPress, and PHP versions, and the image label from `STATICBERG_BUILD_ENVIRONMENT` when set.
+
+### Docker build environment
+
+[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.1, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it.
+
+```bash
+export STATICBERG_SOURCE=/absolute/path/to/site-source          # mounted read-only
+export STATICBERG_OUTPUT=/absolute/path/to/new-empty-directory  # receives the site
+export STATICBERG_DESTINATION=https://owner.github.io/project/
+export STATICBERG_UID=$(id -u) STATICBERG_GID=$(id -g)           # keeps the output owned by you
+docker compose -f build-environment/compose.yaml run --rm --build build
+docker compose -f build-environment/compose.yaml down
+```
+
+The site is built in scratch space and copied to `STATICBERG_OUTPUT` only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.1-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
 
 ## Manually test the renderer
 
