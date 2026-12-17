@@ -1,11 +1,10 @@
 # Disposable build environment for Staticberg sites.
 #
-#   STATICBERG_SOURCE=/abs/path/to/source \
-#   STATICBERG_OUTPUT=/abs/path/to/new-empty-dir \
-#   STATICBERG_DESTINATION=https://owner.github.io/project/ \
-#   STATICBERG_UID=$(id -u) STATICBERG_GID=$(id -g) \
-#   docker compose -f build-environment/compose.yaml run --rm --build build
-#   docker compose -f build-environment/compose.yaml down
+#   build-environment/build.sh <source-dir> <empty-output-dir> <public-site-url>
+#
+# build.sh sets the variables below and removes the services afterwards. Running `docker compose run build` directly
+# works too, but the database service then keeps its data until `docker compose down`, and a second run would refuse
+# to import into it.
 name: staticberg-build
 
 services:

@@ -153,15 +153,10 @@ External URLs are never fetched, and REST, oEmbed, and comment-feed advertisemen
 
 ### Docker build environment
 
-[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.2, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it.
+[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.2, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it. `build.sh` takes the source directory (mounted read-only), a new empty output directory, and the public site URL, runs the build as your user so the output stays yours, and removes the services afterwards so every build gets a fresh database.
 
 ```bash
-export STATICBERG_SOURCE=/absolute/path/to/site-source          # mounted read-only
-export STATICBERG_OUTPUT=/absolute/path/to/new-empty-directory  # receives the site
-export STATICBERG_DESTINATION=https://owner.github.io/project/
-export STATICBERG_UID=$(id -u) STATICBERG_GID=$(id -g)           # keeps the output owned by you
-docker compose -f build-environment/compose.yaml run --rm --build build
-docker compose -f build-environment/compose.yaml down
+build-environment/build.sh /absolute/path/to/site-source /absolute/path/to/new-empty-directory https://owner.github.io/project/
 ```
 
 The site is built in scratch space and copied to `STATICBERG_OUTPUT` only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
