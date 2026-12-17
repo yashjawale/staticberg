@@ -159,7 +159,7 @@ External URLs are never fetched, and REST, oEmbed, and comment-feed advertisemen
 build-environment/build.sh /absolute/path/to/site-source /absolute/path/to/new-empty-directory https://owner.github.io/project/
 ```
 
-The site is built in scratch space and copied to `STATICBERG_OUTPUT` only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
+The site is built in scratch space and copied to the output directory only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
 
 ## Publish to GitHub Pages
 
