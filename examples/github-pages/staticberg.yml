@@ -25,7 +25,7 @@ concurrency:
 
 env:
   # The Staticberg commit that supplies the build environment. Move it deliberately when you want a newer one.
-  STATICBERG_REF: 4c0119d50b1b483166fb57caf7c9adb1a97e3883
+  STATICBERG_REF: 371a8ac718700ec4504c8aadb7e708bdffb1fc55
 
 jobs:
   build:
@@ -51,18 +51,13 @@ jobs:
         env:
           CONFIGURED_URL: ${{ vars.STATICBERG_DESTINATION }}
         run: |
-          if [ -n "$CONFIGURED_URL" ]; then
-            url="$CONFIGURED_URL"
-          else
-            owner="${GITHUB_REPOSITORY_OWNER,,}"
-            repository="${GITHUB_REPOSITORY#*/}"
-            repository="${repository,,}"
-            if [ "$repository" = "$owner.github.io" ]; then
-              url="https://$owner.github.io/"
-            else
-              url="https://$owner.github.io/$repository/"
-            fi
-          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          repository="${GITHUB_REPOSITORY#*/}"
+          repository="${repository,,}"
+          # A repository named <owner>.github.io is served from the root; any other is served under its name.
+          path="$repository/"
+          [ "$repository" = "$owner.github.io" ] && path=""
+          url="${CONFIGURED_URL:-https://$owner.github.io/$path}"
           echo "Publishing to $url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
@@ -70,15 +65,10 @@ jobs:
       # mounted read-only; the site appears in the output directory only if validation passes.
       - name: Build
         env:
-          STATICBERG_SOURCE: ${{ github.workspace }}/source
-          STATICBERG_OUTPUT: ${{ runner.temp }}/site
-          STATICBERG_DESTINATION: ${{ steps.destination.outputs.url }}
+          SITE_URL: ${{ steps.destination.outputs.url }}
         run: |
-          mkdir "$STATICBERG_OUTPUT"
-          STATICBERG_UID="$(id -u)"
-          STATICBERG_GID="$(id -g)"
-          export STATICBERG_UID STATICBERG_GID
-          docker compose -f staticberg/build-environment/compose.yaml run --rm --build build
+          mkdir "$RUNNER_TEMP/site"
+          staticberg/build-environment/build.sh source "$RUNNER_TEMP/site" "$SITE_URL"
 
       # Serves the output as a static host would, with WordPress gone, and requests every route and local link.
       - name: Serve and check
@@ -92,7 +82,6 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    # Pull requests stop after the build job.
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
