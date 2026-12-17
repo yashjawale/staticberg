@@ -1,26 +1,21 @@
 #!/usr/bin/env bash
-# End-to-end check of the Docker build environment (build-environment/compose.yaml).
+# End-to-end check of the Docker build environment (build-environment/build.sh).
 #
-# Builds the image, then runs four scenarios: the golden fixture under a project path, a refused non-empty output,
-# a source that fails validation, and a source mount that must stay unchanged. Requires Docker with Compose v2.
-# Uses a scratch directory inside the checkout because Docker Desktop shares only some host paths.
+# Builds the golden fixture under a project path and at the root, serves each over HTTP with WordPress absent
+# (scripts/check-static-site.mjs), and checks the refusals: a non-empty output, and a source that fails validation.
+# Requires Docker with Compose v2 and Node.js. The scratch directory is inside the checkout because Docker Desktop
+# shares only some host paths.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 scratch="$root/.build-test"
-compose=(docker compose -f "$root/build-environment/compose.yaml")
+fixture="$root/fixtures/source"
+project_url=https://example.org/project/
+root_url=https://example.org/
+# Archive, pagination, feed, sitemap, and 404 routes the fixture must publish.
+expected=(--expect topics/news/world/index.html --expect blog/page/2/index.html --expect feed.xml --expect wp-sitemap.xml --expect 404.html)
 
-# Compose interpolates every variable even for `build` and `down`, so the paths get placeholders until a run sets real ones.
-export STATICBERG_DESTINATION=https://example.org/project/ STATICBERG_SOURCE="$root" STATICBERG_OUTPUT="$scratch"
-STATICBERG_UID="$(id -u)"
-STATICBERG_GID="$(id -g)"
-export STATICBERG_UID STATICBERG_GID
-
-cleanup() {
-	"${compose[@]}" down >/dev/null 2>&1 || true
-	rm -rf "$scratch"
-}
-trap cleanup EXIT
+trap 'rm -rf "$scratch"' EXIT
 
 check() {
 	echo "ok - $1"
@@ -31,51 +26,72 @@ fail() {
 	exit 1
 }
 
-# Runs one build with the given source and output directories; sets $status and $log.
-run_build() {
-	set +e
-	log="$(STATICBERG_SOURCE="$1" STATICBERG_OUTPUT="$2" "${compose[@]}" run --rm build 2>&1)"
-	status=$?
-	set -e
+# Builds a source into an output directory at a URL; sets $status and $log without stopping on failure.
+build() {
+	status=0
+	log="$("$root/build-environment/build.sh" "$1" "$2" "$3" 2>&1)" || status=$?
+}
+
+# Runs the HTTP check on an output directory built for a URL; sets $status and $log.
+serve_check() {
+	status=0
+	log="$(node "$root/scripts/check-static-site.mjs" --output "$1" --destination "$2" "${@:3}" 2>&1)" || status=$?
 }
 
 rm -rf "$scratch"
-mkdir -p "$scratch/out-good" "$scratch/out-bad" "$scratch/out-full"
-"${compose[@]}" build build
+mkdir -p "$scratch/out-project" "$scratch/out-root" "$scratch/out-bad" "$scratch/out-full"
 
-# 1. The golden fixture builds, validates, and is published to /output with its project-path URLs.
-fixture="$root/fixtures/source"
+# 1. The golden fixture builds, validates, and is published with its project-path URLs.
 before="$(cd "$fixture" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)"
-run_build "$fixture" "$scratch/out-good"
+build "$fixture" "$scratch/out-project" "$project_url"
 [ "$status" -eq 0 ] || { echo "$log" >&2; fail "the fixture build exits 0"; }
 check "the fixture build exits 0"
-[ -f "$scratch/out-good/index.html" ] && [ -f "$scratch/out-good/404.html" ] && [ -f "$scratch/out-good/staticberg-manifest.json" ] || fail "index.html, 404.html, and the manifest are published"
+project="$scratch/out-project"
+[ -f "$project/index.html" ] && [ -f "$project/404.html" ] && [ -f "$project/staticberg-manifest.json" ] || fail "index.html, 404.html, and the manifest are published"
 check "index.html, 404.html, and the manifest are published"
-[ -f "$scratch/out-good/topics/news/world/index.html" ] && [ ! -d "$scratch/out-good/category" ] || fail "the imported category base is used"
+[ -f "$project/topics/news/world/index.html" ] && [ ! -d "$project/category" ] || fail "the imported category base is used"
 check "the imported category base is used (topics/, not category/)"
-grep -q 'https://example.org/project/' "$scratch/out-good/feed.xml" || fail "feeds use the production URL"
+grep -q "$project_url" "$project/feed.xml" || fail "feeds use the production URL"
 check "feeds use the production URL"
 # Full URLs only: WordPress's protocol-relative `//localhost` dns-prefetch hint is a known exporter gap (see PLAN.md).
-if grep -rn 'http://localhost' "$scratch/out-good" --include='*.html' --include='*.xml' | head -5 | grep .; then fail "the authoring address is absent from the output"; fi
+if grep -rn 'http://localhost' "$project" --include='*.html' --include='*.xml' | head -5 | grep .; then fail "the authoring address is absent from the output"; fi
 check "the authoring address is absent from the output"
 echo "$log" | grep -q 'docker/php8.4-wp7.2-wpcli' || fail "the build log names the environment image"
 check "the build log names the environment image"
-
-# 2. The source mount is read-only, so a build never changes it.
 after="$(cd "$fixture" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)"
 [ "$before" = "$after" ] || fail "the source is unchanged by the build"
 check "the source is unchanged by the build"
 
-# 3. A non-empty output directory is refused before anything is installed.
+# 2. The output is served correctly over HTTP, at the project path and, for the same source, at the root.
+serve_check "$project" "$project_url" "${expected[@]}"
+[ "$status" -eq 0 ] || { echo "$log" >&2; fail "the project-path build is served correctly over HTTP"; }
+check "the project-path build is served correctly over HTTP (archives, pagination, feeds, sitemap, 404)"
+build "$fixture" "$scratch/out-root" "$root_url"
+[ "$status" -eq 0 ] || { echo "$log" >&2; fail "the root build exits 0"; }
+serve_check "$scratch/out-root" "$root_url" "${expected[@]}"
+[ "$status" -eq 0 ] || { echo "$log" >&2; fail "the root build is served correctly over HTTP"; }
+check "the root build is served correctly over HTTP"
+
+# 3. The HTTP check fails, with the right reason, for a missing page and for a site served from the wrong path.
+cp -R "$project" "$scratch/out-broken"
+rm "$scratch/out-broken/topics/news/world/index.html"
+serve_check "$scratch/out-broken" "$project_url"
+{ [ "$status" -ne 0 ] && echo "$log" | grep -q 'topics/news/world/ returned 404'; } || fail "the HTTP check reports a missing page"
+check "the HTTP check reports a missing page"
+serve_check "$project" "$root_url"
+{ [ "$status" -ne 0 ] && echo "$log" | grep -q 'links to /project/.*returned 404'; } || fail "the HTTP check reports a site built for another path"
+check "the HTTP check reports a site built for another path"
+
+# 4. A non-empty output directory is refused before anything is installed.
 echo keep > "$scratch/out-full/existing.txt"
-run_build "$fixture" "$scratch/out-full"
-[ "$status" -ne 0 ] && echo "$log" | grep -q 'not empty' && [ "$(ls -A "$scratch/out-full")" = "existing.txt" ] || fail "a non-empty output is refused untouched"
+build "$fixture" "$scratch/out-full" "$project_url"
+{ [ "$status" -ne 0 ] && echo "$log" | grep -q 'not empty' && [ "$(ls -A "$scratch/out-full")" = "existing.txt" ]; } || fail "a non-empty output is refused untouched"
 check "a non-empty output is refused untouched"
 
-# 4. A source that fails validation exits nonzero and publishes nothing.
+# 5. A source that fails validation exits nonzero and publishes nothing.
 cp -R "$fixture" "$scratch/bad-source"
 rm "$scratch/bad-source/public/media/2026/10/photo.png"
-run_build "$scratch/bad-source" "$scratch/out-bad"
+build "$scratch/bad-source" "$scratch/out-bad" "$project_url"
 [ "$status" -ne 0 ] || fail "a source with missing media exits nonzero"
 check "a source with missing media exits nonzero"
 [ -z "$(ls -A "$scratch/out-bad")" ] || fail "a failed build publishes nothing"
