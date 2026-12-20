@@ -73,6 +73,7 @@ final class SourceExporter {
 	 * @param SourceWriter     $writer Writer for the staging directory.
 	 * @param ThemeDeclaration $theme  Theme declaration to record.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts and warnings.
+	 * @throws SourceException When something cannot be represented, or a page sits inside a documentation section.
 	 */
 	private function write_snapshot( SourceWriter $writer, ThemeDeclaration $theme ): array {
 		$uploads = wp_get_upload_dir();
@@ -99,8 +100,21 @@ final class SourceExporter {
 			home_url()
 		);
 
+		// Pages generated from Markdown stay out: their files in the repository are the source.
+		$generated = GeneratedPages::get_instance();
+		$sections  = $generated->sections();
+		$owned     = array_column( $sections, 'directory' );
+		$written   = 0;
 		foreach ( $pages as $page ) {
+			if ( '' !== $generated->source_file( $page->ID ) ) {
+				continue;
+			}
+			// Import would refuse such a page, so fail now rather than write an unusable source.
+			if ( in_array( explode( '/', $page_paths[ $page->ID ] )[0], $owned, true ) ) {
+				throw SourceException::create( 'path_collision', __( 'This page is inside a Markdown documentation section. Move it elsewhere, or write it as a Markdown file in the repository.', 'staticberg' ), ContentDocument::file_path_for( ContentDocument::PAGE, $page_paths[ $page->ID ] ) );
+			}
 			$this->write_document( $writer, $media, $content, $page, ContentDocument::PAGE, $page_paths[ $page->ID ] );
+			++$written;
 		}
 		foreach ( $posts as $post ) {
 			$this->write_document( $writer, $media, $content, $post, ContentDocument::POST, $post_slugs[ $post->ID ] );
@@ -117,7 +131,7 @@ final class SourceExporter {
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
 		}
-		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme ) );
+		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections ) );
 		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
 		if ( ThemeDeclaration::LOCAL === $theme->source ) {
 			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );
@@ -129,7 +143,7 @@ final class SourceExporter {
 
 		return array(
 			'posts'      => count( $posts ),
-			'pages'      => count( $pages ),
+			'pages'      => $written,
 			'categories' => count( $categories ),
 			'tags'       => count( $tags ),
 			'media'      => count( $media->paths_by_id() ),
@@ -138,7 +152,7 @@ final class SourceExporter {
 			'patterns'   => $design['patterns'],
 			'menus'      => $design['menus'],
 			'fonts'      => $design['fonts'],
-			'warnings'   => array_merge( $this->warnings(), $design['warnings'] ),
+			'warnings'   => array_merge( $this->warnings(), $design['warnings'], $this->docs_warnings( $owned ) ),
 		);
 	}
 
@@ -297,6 +311,26 @@ final class SourceExporter {
 				'parent'      => $slug_for[ $term->parent ] ?? '',
 			),
 			$terms
+		);
+	}
+
+	/**
+	 * Reminds the user that the snapshot alone does not hold the documentation.
+	 *
+	 * @param string[] $folders Section folders.
+	 * @return string[] Plain-text warning, or nothing without documentation.
+	 */
+	private function docs_warnings( array $folders ): array {
+		if ( array() === $folders ) {
+			return array();
+		}
+
+		return array(
+			sprintf(
+				/* translators: %s: list of folder names. */
+				__( 'Markdown documents and their images are not exported. Keep these folders from your repository with this snapshot: %s, and public/images if documents use it.', 'staticberg' ),
+				implode( ', ', $folders )
+			),
 		);
 	}
 

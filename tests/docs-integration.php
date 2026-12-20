@@ -1,0 +1,161 @@
+<?php
+/**
+ * Builds the Markdown documentation example end to end inside the disposable wp-env site.
+ *
+ * @package Staticberg\Tests
+ */
+
+use Staticberg\Source\SourceExporter;
+use Staticberg\Source\SourceFilesystem;
+use Staticberg\Source\SourceImporter;
+
+require_once __DIR__ . '/integration-helpers.php';
+
+/**
+ * Copies every file of one directory into another.
+ *
+ * @param string $from Existing directory.
+ * @param string $to   Target directory, which may not already hold any of the files.
+ */
+function staticberg_docs_test_copy( string $from, string $to ): void {
+	foreach ( SourceFilesystem::list_files( $from ) as $relative => $absolute ) {
+		SourceFilesystem::copy_file( $absolute, $to . '/' . $relative );
+	}
+}
+
+/**
+ * Runs `wp staticberg ci-build` in its own process, as CI would.
+ *
+ * @param string $source Source directory.
+ * @param string $output Output directory.
+ * @return object{stdout: string, stderr: string, return_code: int} Process result.
+ */
+function staticberg_docs_test_build( string $source, string $output ): object {
+	return WP_CLI::runcommand(
+		'--user=admin staticberg ci-build --source=' . escapeshellarg( $source ) . ' --destination=https://example.org/project/ --output=' . escapeshellarg( $output ) . ' --yes',
+		array(
+			'launch'     => true,
+			'return'     => 'all',
+			'exit_error' => false,
+		)
+	);
+}
+
+/**
+ * Finds the generated page of a Markdown file.
+ *
+ * @param string $file Source path of the Markdown file.
+ * @return int Page ID, or zero.
+ */
+function staticberg_docs_test_page( string $file ): int {
+	$ids = get_posts(
+		array(
+			'post_type'   => 'page',
+			'numberposts' => 1,
+			'fields'      => 'ids',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Small test site.
+			'meta_key'    => '_staticberg_markdown',
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Small test site.
+			'meta_value'  => $file,
+		)
+	);
+
+	return $ids[0] ?? 0;
+}
+
+$fixture  = dirname( __DIR__ ) . '/fixtures/docs-source';
+$scratch  = trailingslashit( get_temp_dir() ) . 'staticberg-docs-' . bin2hex( random_bytes( 4 ) );
+$failures = array();
+
+try {
+	// A repository of Markdown and images, with no Gutenberg content, builds and passes output validation.
+	staticberg_source_test_wipe();
+	$result = staticberg_docs_test_build( $fixture, $scratch . '/site' );
+	staticberg_source_test_assert( 0 === $result->return_code, 'ci-build of the docs example must succeed: ' . $result->stderr . $result->stdout );
+	$read_page = static fn( string $path ): string => SourceFilesystem::read_file( $scratch . '/site/' . $path );
+
+	$home = $read_page( 'index.html' );
+	foreach ( array( 'href="https://example.org/project/references/configuration/"', 'href="https://example.org/project/references/advanced/tuning/#memory-limits"', 'href="https://example.org/project/contributing/"' ) as $expected ) {
+		staticberg_source_test_assert( str_contains( $home, $expected ), 'The landing page must link to ' . $expected );
+	}
+	preg_match( '#https://example\.org/project/(wp-content/uploads/staticberg-docs/public/images/diagram\.png)#', $home, $image );
+	staticberg_source_test_assert( isset( $image[1] ) && is_file( $scratch . '/site/' . $image[1] ), 'The image in public/images must be published.' );
+	staticberg_source_test_assert( is_file( $scratch . '/site/wp-content/uploads/staticberg-docs/references/advanced/screenshot.png' ), 'An image beside a document must be published.' );
+	staticberg_source_test_assert( 1 === substr_count( $home, '<h1' ), 'A heading that repeats the title must not be shown twice.' );
+	// A site without posts must still publish its sitemap, which WordPress serves as "404" by default.
+	staticberg_source_test_assert( str_contains( $read_page( 'wp-sitemap.xml' ), 'wp-sitemap-posts-page-1.xml' ), 'The sitemap index must be published.' );
+	staticberg_source_test_assert( str_contains( $read_page( 'wp-sitemap-posts-page-1.xml' ), 'https://example.org/project/references/configuration/' ), 'The sitemap must list the documentation pages.' );
+	// Section order: the fixture lists References before Contributing, against the alphabetical order.
+	staticberg_source_test_assert( preg_match( '#<nav.*?</nav>#s', $home, $navigation ) && strpos( $navigation[0], 'References' ) < strpos( $navigation[0], 'Contributing' ), 'Navigation must follow the section order.' );
+
+	$code = $read_page( 'references/configuration/index.html' );
+	staticberg_source_test_assert( str_contains( $code, '<table>' ), 'Tables must be rendered.' );
+	staticberg_source_test_assert( ! str_contains( $code, '<iframe' ) && ! str_contains( $code, 'wp-embedded-content' ), 'A URL in a code block must not become an embed.' );
+	staticberg_source_test_assert( str_contains( html_entity_decode( $code ), "[section]\nurl=https://example.com/\nhttps://example.com/on-its-own-line" ), 'Code blocks must keep their text.' );
+	staticberg_source_test_assert( ! str_contains( $code, 'Tools may leave comments' ), 'Markdown comments must not be published.' );
+	staticberg_source_test_assert( str_contains( $read_page( 'contributing/development/index.html' ), 'Run the checks' ), 'Nested pages must be published.' );
+
+	// The imported pages are read-only and labelled; ordinary pages are not affected.
+	staticberg_source_test_wipe();
+	( new SourceImporter() )->import( $fixture, true );
+	$generated = staticberg_docs_test_page( 'references/configuration.md' );
+	$ordinary  = staticberg_source_test_insert(
+		array(
+			'post_type'  => 'page',
+			'post_title' => 'Extra',
+		)
+	);
+	staticberg_source_test_assert( $generated > 0, 'The generated page must record its file.' );
+	staticberg_source_test_assert( ! current_user_can( 'edit_post', $generated ) && ! current_user_can( 'delete_post', $generated ), 'A generated page must not be editable or deletable.' );
+	staticberg_source_test_assert( current_user_can( 'edit_post', $ordinary ), 'Other pages must stay editable.' );
+	$states = apply_filters( 'display_post_states', array(), get_post( $generated ) );
+	staticberg_source_test_assert( str_contains( implode( ' ', $states ), 'references/configuration.md' ), 'The admin list must name the Markdown file.' );
+
+	// Export keeps the configuration and ordinary content, never the generated pages.
+	$summary = ( new SourceExporter() )->export( $scratch . '/export' );
+	staticberg_source_test_assert( 1 === $summary['pages'], 'Only the ordinary page must be exported.' );
+	staticberg_source_test_assert( is_file( $scratch . '/export/content/pages/extra.html' ), 'The ordinary page must be exported.' );
+	staticberg_source_test_assert( ! is_dir( $scratch . '/export/content/pages/references' ) && ! is_file( $scratch . '/export/content/pages/references.html' ), 'Generated pages must not be exported.' );
+	staticberg_source_test_assert( str_contains( SourceFilesystem::read_file( $scratch . '/export/.staticberg/site.json' ), '"directory": "contributing"' ), 'The sections must be kept in site.json.' );
+	staticberg_source_test_assert( str_contains( implode( ' ', $summary['warnings'] ), 'references, contributing' ), 'Export must say that the folders are not included.' );
+
+	// The snapshot alone is refused, and with the repository's folders it imports again.
+	staticberg_source_test_wipe();
+	$code = staticberg_source_test_import_code( $scratch . '/export' );
+	staticberg_source_test_assert( str_starts_with( $code, 'missing_reference|references' ), 'A snapshot without its Markdown folders must be refused: ' . $code );
+	foreach ( array( 'references', 'contributing', 'public/images' ) as $folder ) {
+		staticberg_docs_test_copy( $fixture . '/' . $folder, $scratch . '/export/' . $folder );
+	}
+	$code = staticberg_source_test_import_code( $scratch . '/export' );
+	staticberg_source_test_assert( '' === $code, 'The merged repository must import: ' . $code );
+
+	// A page someone adds inside a section cannot be exported, because it could never be imported.
+	staticberg_source_test_insert(
+		array(
+			'post_type'   => 'page',
+			'post_title'  => 'Stray',
+			'post_parent' => staticberg_docs_test_page( 'references/index.md' ),
+		)
+	);
+	$code = staticberg_source_test_export_code( $scratch . '/stray' );
+	staticberg_source_test_assert( str_starts_with( $code, 'path_collision|' ) && str_contains( $code, 'content/pages/references/stray.html' ), 'A page inside a section must stop the export: ' . $code );
+
+	// A broken Markdown link fails before anything is imported or written.
+	staticberg_source_test_wipe();
+	staticberg_docs_test_copy( $fixture, $scratch . '/broken-source' );
+	SourceFilesystem::remove_tree( $scratch . '/broken-source/references/advanced/tuning.md' );
+	$result = staticberg_docs_test_build( $scratch . '/broken-source', $scratch . '/broken' );
+	staticberg_source_test_assert( 0 !== $result->return_code, 'A broken Markdown link must fail the build.' );
+	staticberg_source_test_assert( str_contains( $result->stderr . $result->stdout, 'tuning.md' ), 'The failure must name the link: ' . $result->stderr . $result->stdout );
+	staticberg_source_test_assert( ! file_exists( $scratch . '/broken' ), 'A source that cannot be read must not leave output.' );
+} catch ( Throwable $failure ) {
+	$failures[] = $failure->getMessage();
+} finally {
+	SourceFilesystem::remove_tree( $scratch );
+	staticberg_source_test_wipe();
+}
+
+if ( array() !== $failures ) {
+	WP_CLI::error( 'Markdown documentation integration failed: ' . implode( ' | ', $failures ) );
+}
+WP_CLI::success( 'Markdown documentation integration passed.' );

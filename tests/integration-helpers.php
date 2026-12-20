@@ -6,6 +6,8 @@
  */
 
 use Staticberg\Build\BuildService;
+use Staticberg\Source\DocsImporter;
+use Staticberg\Source\GeneratedPages;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
@@ -28,6 +30,8 @@ function staticberg_source_test_assert( bool $condition, string $message ): void
  * Deletes every post, attachment, category, and tag so the site counts as empty.
  */
 function staticberg_source_test_wipe(): void {
+	// Commands run in separate processes change the database without clearing this process's cached queries.
+	wp_cache_flush();
 	$posts = get_posts(
 		array(
 			'post_type'   => 'any',
@@ -67,6 +71,9 @@ function staticberg_source_test_wipe(): void {
 	update_option( 'show_on_front', 'posts' );
 	update_option( 'page_on_front', 0 );
 	update_option( 'page_for_posts', 0 );
+	// Images of Markdown documents are plain files, and a leftover one makes the next import refuse.
+	SourceFilesystem::remove_tree( wp_get_upload_dir()['basedir'] . '/' . DocsImporter::UPLOAD_FOLDER );
+	delete_option( GeneratedPages::OPTION );
 }
 
 /**

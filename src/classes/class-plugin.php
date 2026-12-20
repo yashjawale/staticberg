@@ -7,6 +7,7 @@
 
 namespace Staticberg;
 
+use Staticberg\Source\GeneratedPages;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -21,5 +22,22 @@ final class Plugin {
 	public function init(): void {
 		Admin::get_instance()->init();
 		CLI::get_instance()->init();
+		GeneratedPages::get_instance()->init();
+		add_filter( 'pre_handle_404', array( $this, 'keep_sitemap_status' ), 10, 2 );
+	}
+
+	/**
+	 * Stops WordPress answering sitemap requests with "404 Not Found" on a site without posts.
+	 *
+	 * WordPress judges the request by its main query, which lists posts, although the sitemap also lists
+	 * pages. A documentation site has no posts, so its export would lose the sitemap. A sitemap that
+	 * does not exist still gets a 404 from WordPress's sitemap renderer.
+	 *
+	 * @param bool      $preempt Whether 404 handling has already been taken over.
+	 * @param \WP_Query $query   Main query.
+	 * @return bool True to leave the status alone.
+	 */
+	public function keep_sitemap_status( bool $preempt, \WP_Query $query ): bool {
+		return $preempt || '' !== (string) $query->get( 'sitemap' );
 	}
 }

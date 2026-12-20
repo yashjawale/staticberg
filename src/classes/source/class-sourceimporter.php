@@ -21,7 +21,7 @@ final class SourceImporter {
 	 *
 	 * @param string $source_path           Source directory, or a ZIP archive of one.
 	 * @param bool   $remove_sample_content Whether to delete WordPress's default sample content, which the caller has confirmed.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int} Counts of imported records.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Counts of imported records.
 	 * @throws SourceException With a code describing the first problem; the message names the affected file when there is one.
 	 */
 	public function import( string $source_path, bool $remove_sample_content = false ): array {
@@ -36,7 +36,7 @@ final class SourceImporter {
 	 *
 	 * @param string $directory             Source directory.
 	 * @param bool   $remove_sample_content Whether deleting sample content is confirmed.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int} Counts of imported records.
+	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Counts of imported records.
 	 * @throws SourceException When validation or WordPress rejects the source.
 	 */
 	private function import_directory( string $directory, bool $remove_sample_content ): array {
@@ -45,6 +45,8 @@ final class SourceImporter {
 		$media->assert_allowed( $source->media );
 		$fonts = new FontImporter();
 		$fonts->assert_allowed( $source->design->font_files );
+		$docs = new DocsImporter();
+		$docs->assert_allowed( $source->docs );
 		$theme = new SiteTheme();
 		$theme->assert_active( $source->theme, $source->theme_files );
 		( new ImportGuard() )->prepare( $remove_sample_content );
@@ -58,8 +60,11 @@ final class SourceImporter {
 		// Design comes before content because a page may use a custom template, which WordPress checks when the page is inserted.
 		$design   = ( new DesignImporter( $media_ids ) )->import( $source->design );
 		$imported = ( new DocumentImporter( $media_ids, $term_ids ) )->import( $source->documents );
-		$page_ids = $imported['pages'];
+		$doc_ids  = $docs->create_pages( $source->docs );
+		$page_ids = $imported['pages'] + $doc_ids;
 		$settings->apply_homepage( $source->settings, $page_ids );
+		$docs->write_content( $source->docs, $doc_ids );
+		GeneratedPages::get_instance()->save_sections( $source->docs->sections );
 
 		// Every entity exists now, so references between them (pages, patterns, menus, terms) can become database IDs.
 		$references = $design['ids'];
@@ -83,7 +88,7 @@ final class SourceImporter {
 
 		return array(
 			'posts'      => count( $imported['posts'] ),
-			'pages'      => count( $page_ids ),
+			'pages'      => count( $imported['pages'] ),
 			'categories' => count( $source->categories ),
 			'tags'       => count( $source->tags ),
 			'media'      => count( $media_ids ),
@@ -92,6 +97,7 @@ final class SourceImporter {
 			'patterns'   => count( $source->design->patterns ),
 			'menus'      => count( $source->design->menus ),
 			'fonts'      => $font_count,
+			'documents'  => count( $doc_ids ),
 		);
 	}
 }

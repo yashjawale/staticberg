@@ -92,6 +92,8 @@ jobs:
         run: npm run test:theme
       - name: Repository build (ci-build)
         run: npm run test:ci-build
+      - name: Markdown documentation build and round trip
+        run: npm run test:docs
       - name: Reset the site and import the fixture
         run: |
           npm run env:reset

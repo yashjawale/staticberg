@@ -1,0 +1,33 @@
+{
+    "formatVersion": 1,
+    "site": {
+        "title": "Project documentation",
+        "tagline": "Documentation written in Markdown",
+        "language": "en-US",
+        "timezone": "UTC",
+        "permalinks": {
+            "structure": "/%postname%/"
+        },
+        "homepage": {
+            "show": "page",
+            "page": "references"
+        }
+    },
+    "theme": {
+        "source": "wordpress.org",
+        "slug": "twentytwentyfive",
+        "version": "1.5"
+    },
+    "docs": {
+        "sections": [
+            {
+                "title": "References",
+                "directory": "references"
+            },
+            {
+                "title": "Contributing",
+                "directory": "contributing"
+            }
+        ]
+    }
+}

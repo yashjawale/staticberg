@@ -11,3 +11,5 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 
 // The theme declaration remembered between source import and export.
 delete_option( 'staticberg_themes' );
+// The Markdown documentation sections remembered the same way.
+delete_option( 'staticberg_docs' );
