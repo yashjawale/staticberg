@@ -38,10 +38,11 @@ Common local commands:
 | `npm run test:source` | Run the source export/import round-trip checks (requires wp-env; deletes all content, so run it on a disposable site). |
 | `npm run test:theme` | Install and rebuild from each theme source using local fixture packages (requires wp-env; deletes all content). |
 | `npm run test:ci-build` | Run `ci-build` end to end: refusals, a validated build under a project path, a broken link, and a bad source (requires wp-env; deletes all content). |
-| `npm run test:build-environment` | Build the Docker build environment image, build the fixture at a project path and at the root, serve each over HTTP with WordPress absent, and check refusals and a failing source (requires Docker with Compose v2 and Node.js). |
+| `npm run test:docs` | Build the Markdown documentation example, then check read-only pages, export, re-import, and broken links (requires wp-env; deletes all content). |
+| `npm run test:build-environment` | Build the Docker build environment image, build the fixture at a project path and at the root and the documentation example, serve each over HTTP with WordPress absent, and check refusals and a failing source (requires Docker with Compose v2 and Node.js). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; the three wp-env integration tests, and the Docker build environment test (which also serves the built fixture over HTTP), and a lint of the workflows. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run env:reset && npm run env:fixture && npm run test:export`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; the wp-env integration tests, and the Docker build environment test (which also serves the built fixture over HTTP), and a lint of the workflows. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run test:docs && npm run env:reset && npm run env:fixture && npm run test:export`.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
@@ -128,6 +129,42 @@ Source records where the active theme comes from, pinned so a rebuild uses the s
 
 See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).
 
+## Markdown documentation
+
+A source can hold documentation written in Markdown, alone or beside Gutenberg content. Contributors edit the files; building them needs no WordPress installation of their own. [`fixtures/docs-source/`](fixtures/docs-source/) is a working example.
+
+```text
+.staticberg/site.json
+references/
+  index.md              # Landing page of the section: /references/
+  configuration.md      # /references/configuration/
+  advanced/
+    index.md            # Every folder with documents needs one
+    tuning.md
+public/images/          # Images any document may use
+```
+
+List the sections in `.staticberg/site.json`, in the order they appear in navigation:
+
+```json
+"docs": {
+    "sections": [
+        { "title": "References", "directory": "references" },
+        { "title": "Contributing", "directory": "contributing" }
+    ]
+}
+```
+
+- **Sections:** `directory` is one folder at the repository root. Pages, and posts under `/%postname%/` permalinks, cannot use a section's address. To make a section the home page, set `"homepage": { "show": "page", "page": "references" }`; nothing is redirected there otherwise.
+- **Documents:** each starts with YAML frontmatter. `title` is required, except for a section's `index.md`, which defaults to the section's title. `order` (an integer) positions a page among its siblings; pages without it follow, by filename. No other keys are accepted yet. A first `#` heading that repeats the title is not shown twice.
+- **Names:** file and folder names become the address, so use lowercase letters, numbers, hyphens, and underscores (`README.md` inside a section is refused). Numbers alone, `feed`, `embed`, and `page` are reserved.
+- **Markdown:** GitHub Flavored Markdown with heading anchors. Raw HTML fails the build (comments are ignored), as do `javascript:` and `data:` addresses.
+- **Links and images:** link to other documents by their `.md` file, relative to the document or starting with `/` for the repository root, as GitHub does. A `/` path that is not a file is a link to a page of the site. Images must be PNG, JPEG, GIF, WebP, or AVIF files in `public/images/` or a section folder. A link or image that cannot be resolved fails before anything is imported.
+
+Importing creates one page per document and records the file it came from. Those pages are **read-only** in WordPress: change the Markdown file and import again. Export skips them and keeps the `docs` configuration, but does **not** write your Markdown files or `public/images/`; keep those folders from your repository when you replace the owned paths with a new snapshot.
+
+The theme renders these pages like any other page, and navigation is whatever the theme shows. With Twenty Twenty-Five's page list, sections appear in their configured order. A documentation sidebar and theme contract are not available yet.
+
 ## Build from source in a fresh WordPress (CI)
 
 `wp staticberg ci-build` builds and checks a static site from committed source alone. It is the single command a CI job runs inside a new WordPress site; it needs no access to the site the source came from.
@@ -163,7 +200,7 @@ The site is built in scratch space and copied to the output directory only after
 
 ## Publish to GitHub Pages
 
-Staticberg publishes from a repository that holds your source (`.staticberg/`, `content/`, `public/`; see [the source format](fixtures/source/README.md)). Nothing generated is committed: a workflow builds the site from source on every run.
+Staticberg publishes from a repository that holds your source (`.staticberg/`, `content/`, `public/`, and any [Markdown documentation](#markdown-documentation) folders; see [the source format](fixtures/source/README.md)). Nothing generated is committed: a workflow builds the site from source on every run.
 
 1. Copy [`examples/github-pages/staticberg.yml`](examples/github-pages/staticberg.yml) to `.github/workflows/staticberg.yml` in your source repository. Change `branches: [main]` if you publish from another branch.
 2. In the repository's **Settings > Pages**, set **Source** to **GitHub Actions**.
@@ -177,7 +214,7 @@ What each trigger does:
 
 The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site --destination https://owner.github.io/project/`.
 
-The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds the image on every run (about three minutes cold). Move that commit deliberately to update. A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
+The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds the image on every run (about three minutes cold). Move that commit deliberately to update. The template's pinned commit predates Markdown documentation, so a source with `docs` needs a newer one. A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
 
 ## Manually test the renderer
 

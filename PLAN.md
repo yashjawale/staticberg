@@ -229,6 +229,8 @@ Post-MVP.
 
 Goal: contributors maintain documentation using Markdown without needing WordPress.
 
+Delivered in slices: **4A** (configured sections, Markdown pages with local links and images, a validated build from source), then **4B** (sidebar and navigation metadata, the documented theme contract, and a reference theme).
+
 Implement:
 
 - Configured documentation sections and recursive Markdown discovery.
@@ -576,3 +578,14 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Pull requests: a content edit built, validated, uploaded a `github-pages` artifact, and skipped `deploy`, with a token limited to `Contents: read` and `Metadata: read`. A pull request that removes a media file the content still references failed the build with an annotation naming `.staticberg/media.json` and the file, and skipped `deploy`.
 - Not verified: a pull request from a fork (so whether repository variables reach it), a repository named `<owner>.github.io`, a private repository on a plan with private Pages, rollback of a failed deploy, and cache or propagation delay (the site was reachable within the run's own duration).
 - Re-run after the simplification review (2026-12-17): the template that uses `build.sh` and the revised checker (pinned to `371a8ac718700ec4504c8aadb7e708bdffb1fc55`) built, passed the HTTP check (30 routes and 10 more local links), and deployed from `main`; the live feed uses `https://yashjawale.in/staticberg-pages-test`.
+
+## 15. Milestone 4 implementation record
+
+### 4A — Markdown sources to pages (on `milestone/4a-markdown`)
+
+- Shipped: an ordered `docs.sections` list (`title`, `directory`) in `site.json`; recursive discovery of `.md` files with `title` and `order` frontmatter; GitHub Flavored Markdown (`league/commonmark`) with heading anchors; `.md` links, images from `public/images/` or a section folder, and root-relative site links; import of each document as a page whose content is one Custom HTML block, so any theme renders it; section and sibling order as page `menu_order`; generated pages that cannot be edited or deleted in WordPress and are labelled in the admin list; export that skips them, keeps `docs`, and warns that the Markdown folders are not in the snapshot. Markdown is checked while the source is read, so a broken link fails before anything is imported. Example: `fixtures/docs-source/`.
+- Decisions: the home page is chosen only by the existing `homepage` setting, which may name a documentation page. A section owns its address: a Gutenberg page under it, a post with its name under `/%postname%/`, or a matching category or tag base is refused. Raw HTML fails rather than being silently removed; only comments are dropped. SVG images are refused because they can carry scripts. Images are copied to `uploads/staticberg-docs/<source path>` without media library records. The section `title` currently names only a landing page that has no `title` of its own. Markdown images live outside `public/media/`, which export replaces.
+- Fixed on the way: WordPress answers `/wp-sitemap.xml` with status 404 on a site without posts, so such a build had no sitemap. The plugin now leaves the status of sitemap requests to WordPress's sitemap renderer.
+- Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, and `composer test` pass. New `npm run test:docs` (in CI) builds the example with `ci-build` under a project path and checks links, images, navigation order, code samples, the sitemap, read-only pages, export and re-import, and a broken link; `test:source`, `test:theme`, `test:ci-build`, and `test:export` pass. `tests/build-environment.sh` passes, now also building the example with WordPress 7.2 and serving it over HTTP at a project path. The CI and workflow changes have not run on GitHub.
+- Known gaps: no sidebar, `navLabel` or `visibility` frontmatter, layout contract, or reference theme (4B), so milestone 4 is not complete, although its four acceptance checks pass with Twenty Twenty-Five. Navigation is the theme's own, and Gutenberg pages (position 0) list before sections in a page list. Anchors in links are not checked, and heading anchors can differ from GitHub's (underscores are dropped). No page excerpts, templates, or per-document dates; sitemap modification times are the build time. A section is one folder at the repository root. Unreferenced images are not published. Deleting a generated page needs a site reset. The GitHub Pages workflow template still pins a commit without Markdown support.
+

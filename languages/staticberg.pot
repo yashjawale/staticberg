@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-10T18:05:57+00:00\n"
+"POT-Creation-Date: 2026-12-20T12:04:32+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -15,7 +15,7 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: staticberg.php:3
-#: src/classes/class-admin.php:36
+#: src/classes/class-admin.php:38
 msgid "Staticberg"
 msgstr ""
 
@@ -24,120 +24,292 @@ msgstr ""
 msgid "Build static sites from WordPress."
 msgstr ""
 
-#: src/classes/class-admin.php:35
+#. translators: %1$s: output file.
+#: src/classes/build/validation/class-builddiagnostics.php:23
+#, php-format
+msgid "The build did not produce the required file %1$s."
+msgstr ""
+
+#. translators: %1$s: output file.
+#: src/classes/build/validation/class-builddiagnostics.php:25
+#, php-format
+msgid "%1$s could not be read as HTML."
+msgstr ""
+
+#. translators: %1$s: output file.
+#: src/classes/build/validation/class-builddiagnostics.php:27
+#, php-format
+msgid "%1$s is not well-formed XML."
+msgstr ""
+
+#. translators: 1: output file, 2: link.
+#: src/classes/build/validation/class-builddiagnostics.php:29
+#, php-format
+msgid "%1$s links to %2$s, which is not in the exported site."
+msgstr ""
+
+#. translators: 1: output file, 2: asset URL.
+#: src/classes/build/validation/class-builddiagnostics.php:31
+#, php-format
+msgid "%1$s refers to %2$s, which is not in the exported site."
+msgstr ""
+
+#. translators: 1: output file, 2: link.
+#: src/classes/build/validation/class-builddiagnostics.php:33
+#, php-format
+msgid "%1$s links to %2$s, which points outside the project path the site is published under."
+msgstr ""
+
+#. translators: 1: output file, 2: authoring site URL.
+#: src/classes/build/validation/class-builddiagnostics.php:35
+#, php-format
+msgid "%1$s still contains the authoring site URL %2$s."
+msgstr ""
+
+#. translators: 1: output file, 2: offending value, 3: finding code.
+#: src/classes/build/validation/class-builddiagnostics.php:39
+#, php-format
+msgid "%1$s failed validation (%3$s)."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:54
+#, php-format
+msgid "The optional route %s does not exist on this site and was skipped."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:56
+#, php-format
+msgid "Feed entries that are not exported were removed from %s."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:58
+#, php-format
+msgid "Sitemap URLs that are not exported were removed from %s."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:60
+#, php-format
+msgid "%s has a Query Loop with its own pagination, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:62
+#, php-format
+msgid "%s has multipage content, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:64
+#, php-format
+msgid "%s links to content that is not exported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:66
+#, php-format
+msgid "%s links to a route type that is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:68
+#, php-format
+msgid "%s links to a REST API or oEmbed endpoint, which the static site does not have."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:70
+#, php-format
+msgid "%s links to the WordPress admin, which the static site does not have."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:72
+#, php-format
+msgid "%s links to search, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:74
+#, php-format
+msgid "%s links to a preview, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:76
+#, php-format
+msgid "%s links to an author archive, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:78
+#, php-format
+msgid "%s links to a date archive, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:80
+#, php-format
+msgid "%s links to a custom taxonomy archive, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:82
+#, php-format
+msgid "%s links to a custom post type, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:87
+#, php-format
+msgid "%s has an unsupported feature (see the code in the manifest)."
+msgstr ""
+
+#: src/classes/class-admin.php:37
 #: build/admin/index.js:1
 msgid "Staticberg Export"
 msgstr ""
 
-#: src/classes/class-admin.php:103
-#: src/classes/class-admin.php:115
+#: src/classes/class-admin.php:105
+#: src/classes/class-admin.php:117
 msgid "You are not allowed to export this site."
 msgstr ""
 
-#: src/classes/class-admin.php:123
+#: src/classes/class-admin.php:125
 msgid "Your security token has expired. Refresh the page and try again."
 msgstr ""
 
-#: src/classes/class-admin.php:241
+#: src/classes/class-admin.php:220
 #: build/admin/index.js:1
 msgid "Enter a valid HTTP or HTTPS destination URL."
 msgstr ""
 
-#: src/classes/class-admin.php:242
+#: src/classes/class-admin.php:221
 msgid "A temporary build location could not be created. Please try again."
 msgstr ""
 
-#: src/classes/class-admin.php:243
+#: src/classes/class-admin.php:222
 msgid "The static export could not be built. Check that the homepage can be rendered, then try again."
 msgstr ""
 
-#: src/classes/class-admin.php:244
+#: src/classes/class-admin.php:223
 msgid "A published route could not be rendered. Check that its URL loads successfully without authentication or redirects."
 msgstr ""
 
-#: src/classes/class-admin.php:245
+#: src/classes/class-admin.php:224
 msgid "A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text."
 msgstr ""
 
-#: src/classes/class-admin.php:246
+#: src/classes/class-admin.php:225
 msgid "A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible."
 msgstr ""
 
-#: src/classes/class-admin.php:247
+#: src/classes/class-admin.php:226
 msgid "A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again."
 msgstr ""
 
-#: src/classes/class-admin.php:248
+#: src/classes/class-admin.php:227
 msgid "A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again."
 msgstr ""
 
-#: src/classes/class-cli.php:62
+#: src/classes/class-cli.php:65
 msgid "Both --destination and --output are required."
 msgstr ""
 
 #. translators: 1: number of routes, 2: output directory.
-#: src/classes/class-cli.php:75
+#: src/classes/class-cli.php:78
 #, php-format
 msgid "Exported %1$d routes to %2$s."
 msgstr ""
 
-#: src/classes/class-cli.php:122
+#: src/classes/class-cli.php:125
 msgid "--output is required."
 msgstr ""
 
 #. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: output path.
-#: src/classes/class-cli.php:145
+#: src/classes/class-cli.php:148
 #, php-format
 msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts to %11$s."
 msgstr ""
 
-#: src/classes/class-cli.php:206
+#: src/classes/class-cli.php:209
 msgid "Pass either --source or --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:209
+#: src/classes/class-cli.php:212
 msgid "--commit, --subdirectory, and --slug apply only with --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:221
+#: src/classes/class-cli.php:224
 msgid "Re-run with --yes to continue."
-msgstr ""
-
-#. translators: %s: theme slug.
-#: src/classes/class-cli.php:228
-#, php-format
-msgid "Installed and activated the theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
 #: src/classes/class-cli.php:231
 #, php-format
-msgid "Replaced the theme \"%s\" with the new commit; it is active."
+msgid "Installed and activated the theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
 #: src/classes/class-cli.php:234
 #, php-format
-msgid "Activated the already installed theme \"%s\"."
+msgid "Replaced the theme \"%s\" with the new commit; it is active."
 msgstr ""
 
 #. translators: %s: theme slug.
 #: src/classes/class-cli.php:237
 #, php-format
+msgid "Activated the already installed theme \"%s\"."
+msgstr ""
+
+#. translators: %s: theme slug.
+#: src/classes/class-cli.php:240
+#, php-format
 msgid "The theme \"%s\" is already installed and active."
 msgstr ""
 
-#: src/classes/class-cli.php:268
+#: src/classes/class-cli.php:285
+msgid "--source, --destination, and --output are required."
+msgstr ""
+
+#: src/classes/class-cli.php:289
+msgid "This installs the theme the source declares, deletes WordPress's sample content, and builds the site. Theme code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue."
+msgstr ""
+
+#. translators: %s: software versions.
+#: src/classes/class-cli.php:298
+#, php-format
+msgid "Build environment: %s."
+msgstr ""
+
+#. translators: 1: number of problems, 2: output directory.
+#: src/classes/class-cli.php:322
+#, php-format
+msgid "The build has %1$d problem and must not be published. The output was kept at %2$s for inspection."
+msgid_plural "The build has %1$d problems and must not be published. The output was kept at %2$s for inspection."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: number of routes, 2: number of assets, 3: output directory.
+#: src/classes/class-cli.php:334
+#, php-format
+msgid "Built and validated %1$d routes and %2$d assets in %3$s."
+msgstr ""
+
+#: src/classes/class-cli.php:463
 msgid "--source is required."
 msgstr ""
 
-#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts.
-#: src/classes/class-cli.php:281
+#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: Markdown documents.
+#: src/classes/class-cli.php:476
 #, php-format
-msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts."
+msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, %10$d fonts, and %11$d Markdown documents."
 msgstr ""
 
-#: src/classes/class-cli.php:318
+#: src/classes/class-cli.php:514
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
@@ -177,14 +349,24 @@ msgstr ""
 msgid "No theme source was given, so \"%1$s\" %2$s was recorded as a WordPress.org theme. If it did not come from there, a rebuild will fail or use different code; export again with --theme-source."
 msgstr ""
 
+#: src/classes/source/class-sourceexporter.php:114
+msgid "This page is inside a Markdown documentation section. Move it elsewhere, or write it as a Markdown file in the repository."
+msgstr ""
+
 #. translators: %s: page title.
-#: src/classes/source/class-sourceexporter.php:192
+#: src/classes/source/class-sourceexporter.php:206
 #, php-format
 msgid "The page \"%s\" has a parent that is not published (or is password protected), so its place in the hierarchy cannot be exported. Publish the parent or remove the page."
 msgstr ""
 
+#. translators: %s: list of folder names.
+#: src/classes/source/class-sourceexporter.php:331
+#, php-format
+msgid "Markdown documents and their images are not exported. Keep these folders from your repository with this snapshot: %s, and public/images if documents use it."
+msgstr ""
+
 #. translators: 1: number of items, 2: post type name.
-#: src/classes/source/class-sourceexporter.php:321
+#: src/classes/source/class-sourceexporter.php:355
 #, php-format
 msgid "%1$d published \"%2$s\" item is not exported because custom post types are not supported."
 msgid_plural "%1$d published \"%2$s\" items are not exported because custom post types are not supported."
@@ -192,7 +374,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of plugins.
-#: src/classes/source/class-sourceexporter.php:334
+#: src/classes/source/class-sourceexporter.php:368
 #, php-format
 msgid "%d other plugin is active. Plugins are not part of source, so content that depends on it may not rebuild the same way."
 msgid_plural "%d other plugins are active. Plugins are not part of source, so content that depends on them may not rebuild the same way."
@@ -206,75 +388,90 @@ msgid "This file has the same slug as %s, ignoring letter case."
 msgstr ""
 
 #. translators: %s: page path.
-#: src/classes/source/class-sourcevalidator.php:44
+#: src/classes/source/class-sourcevalidator.php:47
 #, php-format
 msgid "The parent page \"%s\" does not exist; add content/pages/<path>.html for it."
 msgstr ""
 
 #. translators: %s: category slug.
-#: src/classes/source/class-sourcevalidator.php:47
+#: src/classes/source/class-sourcevalidator.php:50
 #, php-format
 msgid "The category \"%s\" is not defined in .staticberg/taxonomies.json."
 msgstr ""
 
 #. translators: %s: tag slug.
-#: src/classes/source/class-sourcevalidator.php:50
+#: src/classes/source/class-sourcevalidator.php:53
 #, php-format
 msgid "The tag \"%s\" is not defined in .staticberg/taxonomies.json."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/class-sourcevalidator.php:53
+#: src/classes/source/class-sourcevalidator.php:56
 #, php-format
 msgid "The featured image \"%s\" does not exist."
 msgstr ""
 
+#. translators: %s: section folder.
+#: src/classes/source/class-sourcevalidator.php:82
+#, php-format
+msgid "The address \"%s\" belongs to a Markdown documentation section. Rename this file or the section."
+msgstr ""
+
+#. translators: %s: section folder.
+#: src/classes/source/class-sourcevalidator.php:93
+#, php-format
+msgid "The documentation section \"%s\" uses the address of the category or tag archives."
+msgstr ""
+
 #. translators: 1: kind of item such as "page", 2: database ID, 3: kind again.
-#: src/classes/source/class-sourcevalidator.php:120
+#: src/classes/source/class-sourcevalidator.php:156
 #, php-format
 msgid "It refers to a %1$s by database ID %2$d. Source never contains database IDs; write the reference as \"%3$s:<name>\" instead."
 msgstr ""
 
 #. translators: %s: reference such as page:about.
-#: src/classes/source/class-sourcevalidator.php:131
+#: src/classes/source/class-sourcevalidator.php:167
 #, php-format
 msgid "The reference \"%s\" does not name anything in this source."
 msgstr ""
 
 #. translators: 1: field name, 2: media path.
-#: src/classes/source/class-sourcevalidator.php:161
+#: src/classes/source/class-sourcevalidator.php:197
 #, php-format
 msgid "The \"%1$s\" is the media file \"%2$s\", which does not exist."
 msgstr ""
 
 #. translators: %s: font path.
-#: src/classes/source/class-sourcevalidator.php:177
+#: src/classes/source/class-sourcevalidator.php:213
 #, php-format
 msgid "The font file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/class-sourcevalidator.php:193
-#: src/classes/source/class-sourcevalidator.php:199
+#: src/classes/source/class-sourcevalidator.php:229
+#: src/classes/source/class-sourcevalidator.php:235
 #, php-format
 msgid "The media file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: page path.
-#: src/classes/source/class-sourcevalidator.php:219
+#: src/classes/source/class-sourcevalidator.php:255
 #, php-format
 msgid "The homepage setting refers to the page \"%s\", which does not exist in content/pages/."
 msgstr ""
 
 #: src/classes/source/content/class-contentdocument.php:129
+#: src/classes/source/markdown/class-markdowndocument.php:65
 msgid "The file must start with YAML frontmatter between \"---\" lines."
 msgstr ""
 
 #: src/classes/source/content/class-contentdocument.php:135
+#: src/classes/source/markdown/class-markdowndocument.php:71
 msgid "The frontmatter is not valid YAML."
 msgstr ""
 
 #: src/classes/source/content/class-contentdocument.php:138
+#: src/classes/source/markdown/class-markdowndocument.php:74
 msgid "The frontmatter must be a YAML mapping."
 msgstr ""
 
@@ -294,6 +491,7 @@ msgstr ""
 
 #. translators: %s: slug WordPress chose.
 #: src/classes/source/content/class-documentimporter.php:96
+#: src/classes/source/markdown/class-docsimporter.php:66
 #, php-format
 msgid "WordPress cannot use this filename as a slug; it would become \"%s\". Rename the file."
 msgstr ""
@@ -605,6 +803,7 @@ msgid "The path could not be moved into place."
 msgstr ""
 
 #: src/classes/source/format/class-sourcefilesystem.php:110
+#: src/classes/source/markdown/class-docsreader.php:138
 msgid "Symlinks and special files are not allowed in source."
 msgstr ""
 
@@ -661,25 +860,25 @@ msgstr ""
 msgid "This file is not part of the source format supported by this version of Staticberg."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:104
+#: src/classes/source/format/class-sourcereader.php:105
 msgid "This file describes a template that has no markup file."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:110
+#: src/classes/source/format/class-sourcereader.php:111
 msgid "The file name must use only lowercase letters, numbers, hyphens, and underscores."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:178
+#: src/classes/source/format/class-sourcereader.php:179
 msgid "The local theme directory declared in .staticberg/site.json does not exist."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/format/class-sourcereader.php:211
+#: src/classes/source/format/class-sourcereader.php:212
 #, php-format
 msgid "The metadata refers to \"%s\", which does not exist."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:236
+#: src/classes/source/format/class-sourcereader.php:237
 msgid "Only content/posts/<slug>.html and content/pages/<path>.html files are supported."
 msgstr ""
 
@@ -687,6 +886,105 @@ msgstr ""
 #: src/classes/source/format/class-sourcewriter.php:67
 #, php-format
 msgid "Two entities map to this path (also %s), including differences only in letter case. Rename one of them."
+msgstr ""
+
+#: src/classes/source/markdown/class-docsimporter.php:30
+#: src/classes/source/media/class-mediaimporter.php:52
+msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
+msgstr ""
+
+#: src/classes/source/markdown/class-docsreader.php:41
+msgid "Each documentation section needs an index.md as its landing page."
+msgstr ""
+
+#: src/classes/source/markdown/class-docsreader.php:65
+msgid "The documentation section folder does not exist. Markdown folders are not part of an export; keep them from your repository."
+msgstr ""
+
+#: src/classes/source/markdown/class-docsreader.php:77
+msgid "Markdown documents must use the .md extension."
+msgstr ""
+
+#. translators: %s: other source file.
+#: src/classes/source/markdown/class-docsreader.php:81
+#, php-format
+msgid "This file would have the same address as %s."
+msgstr ""
+
+#: src/classes/source/markdown/class-docsreader.php:90
+msgid "Each documentation folder needs an index.md as its landing page."
+msgstr ""
+
+#: src/classes/source/markdown/class-docsreader.php:94
+msgid "The frontmatter needs a \"title\"."
+msgstr ""
+
+#. translators: %s: directory name.
+#: src/classes/source/markdown/class-docssections.php:45
+#, php-format
+msgid "The section directory \"%s\" must be a single folder name of lowercase letters, numbers, hyphens, and underscores, and cannot be a reserved name."
+msgstr ""
+
+#. translators: %s: directory name.
+#: src/classes/source/markdown/class-docssections.php:52
+#, php-format
+msgid "The section directory \"%s\" is listed twice."
+msgstr ""
+
+#: src/classes/source/markdown/class-docssections.php:60
+msgid "The \"docs\" object must list at least one section."
+msgstr ""
+
+#. translators: %s: Markdown file path.
+#: src/classes/source/markdown/class-generatedpages.php:70
+#, php-format
+msgid "Generated from %s"
+msgstr ""
+
+#. translators: %s: file or folder name.
+#: src/classes/source/markdown/class-markdowndocument.php:51
+#, php-format
+msgid "\"%s\" cannot be used in a page address. Rename it using lowercase letters, numbers, hyphens, and underscores; numbers alone and \"feed\", \"embed\", and \"page\" are reserved."
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownlinks.php:70
+msgid "Only http, https, mailto, and tel links, and http or https images, are allowed."
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownlinks.php:81
+msgid "An image needs a file path or a web address."
+msgstr ""
+
+#. translators: %s: link target.
+#: src/classes/source/markdown/class-markdownlinks.php:90
+#, php-format
+msgid "The link \"%s\" does not name a Markdown document in a configured section."
+msgstr ""
+
+#. translators: %s: image path.
+#: src/classes/source/markdown/class-markdownlinks.php:99
+#, php-format
+msgid "The image \"%s\" was not found. Images must be PNG, JPEG, GIF, WebP, or AVIF files in public/images/ or a section folder."
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownlinks.php:106
+msgid "Link to another document by its .md file, or use a path starting with \"/\" for a page on the site. Other local files are not published."
+msgstr ""
+
+#. translators: %s: link target.
+#: src/classes/source/markdown/class-markdownlinks.php:123
+#, php-format
+msgid "The path \"%s\" leaves the source folder."
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownrenderer.php:58
+msgid "The Markdown could not be parsed."
+msgstr ""
+
+#. translators: %s: start of the HTML found.
+#: src/classes/source/markdown/class-markdownrenderer.php:76
+#, php-format
+msgid "Raw HTML is not supported in Markdown (\"%s\"). Use Markdown syntax, or put HTML examples in a code block."
 msgstr ""
 
 #. translators: %d: attachment ID.
@@ -719,10 +1017,6 @@ msgstr ""
 msgid "WordPress does not allow uploading files of this type."
 msgstr ""
 
-#: src/classes/source/media/class-mediaimporter.php:52
-msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
-msgstr ""
-
 #. translators: %s: page title.
 #: src/classes/source/settings/class-sitesettings.php:55
 #, php-format
@@ -751,15 +1045,15 @@ msgstr ""
 msgid "The source must declare its theme under \"theme\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:147
+#: src/classes/source/settings/class-sitesettingsdocument.php:162
 msgid "The permalink \"structure\" must be empty or start with \"/\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:164
+#: src/classes/source/settings/class-sitesettingsdocument.php:179
 msgid "The homepage \"show\" must be \"posts\" or \"page\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:171
+#: src/classes/source/settings/class-sitesettingsdocument.php:186
 msgid "The homepage \"page\" and \"postsPage\" apply only when \"show\" is \"page\"."
 msgstr ""
 
