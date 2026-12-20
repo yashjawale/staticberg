@@ -182,16 +182,16 @@ try {
 	file_put_contents( $scratch . '/blocks-source/references/blocks.md', $markdown ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Disposable test source.
 	$result = staticberg_docs_test_build( $scratch . '/blocks-source', $scratch . '/blocks' );
 	staticberg_source_test_assert( 0 === $result->return_code, 'Markdown with HTML must build: ' . $result->stderr . $result->stdout );
-	$page = SourceFilesystem::read_file( $scratch . '/blocks/references/blocks/index.html' );
+	$blocks_page = SourceFilesystem::read_file( $scratch . '/blocks/references/blocks/index.html' );
 	// WordPress loads a block's styles only when the block is on the page, here inside a list item.
-	staticberg_source_test_assert( str_contains( $page, '.wp-block-code{' ) || str_contains( $page, '.wp-block-code {' ), 'The styles of the code block must be loaded.' );
-	staticberg_source_test_assert( 1 === preg_match( '#<pre class="wp-block-code[^"]*"><code class="language-bash">#', $page ), 'Code in a list must be a code block.' );
-	staticberg_source_test_assert( str_contains( $page, '<figure class="wp-block-image' ), 'An image on its own must be an image block.' );
-	staticberg_source_test_assert( str_contains( $page, 'type="checkbox"' ), 'Task lists must keep their checkboxes.' );
-	staticberg_source_test_assert( str_contains( $page, '<a href="https://example.org/project/references/configuration/">Settings</a>' ), 'A link written as HTML must resolve.' );
-	staticberg_source_test_assert( str_contains( $page, 'src="https://example.org/project/wp-content/uploads/staticberg-docs/references/advanced/screenshot.png"' ), 'An image written as HTML must resolve.' );
-	staticberg_source_test_assert( ! str_contains( $page, '<iframe' ), 'A URL alone on a line of HTML must not become an embed.' );
-	staticberg_source_test_assert( ! str_contains( $page, '<script>alert(1)' ) && str_contains( $page, '&lt;script' ), 'Script tags must show as text.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '.wp-block-code{' ) || str_contains( $blocks_page, '.wp-block-code {' ), 'The styles of the code block must be loaded.' );
+	staticberg_source_test_assert( 1 === preg_match( '#<pre class="wp-block-code[^"]*"><code class="language-bash">#', $blocks_page ), 'Code in a list must be a code block.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '<figure class="wp-block-image' ), 'An image on its own must be an image block.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, 'type="checkbox"' ), 'Task lists must keep their checkboxes.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '<a href="https://example.org/project/references/configuration/">Settings</a>' ), 'A link written as HTML must resolve.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, 'src="https://example.org/project/wp-content/uploads/staticberg-docs/references/advanced/screenshot.png"' ), 'An image written as HTML must resolve.' );
+	staticberg_source_test_assert( ! str_contains( $blocks_page, '<iframe' ), 'A URL alone on a line of HTML must not become an embed.' );
+	staticberg_source_test_assert( ! str_contains( $blocks_page, '<script>alert(1)' ) && str_contains( $blocks_page, '&lt;script' ), 'Script tags must show as text.' );
 
 	// A broken link written as HTML fails like a Markdown one.
 	staticberg_source_test_wipe();
