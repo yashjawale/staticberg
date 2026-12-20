@@ -140,6 +140,36 @@ try {
 	$code = staticberg_source_test_export_code( $scratch . '/stray' );
 	staticberg_source_test_assert( str_starts_with( $code, 'path_collision|' ) && str_contains( $code, 'content/pages/references/stray.html' ), 'A page inside a section must stop the export: ' . $code );
 
+	// Markdown becomes blocks the theme styles, also inside lists, and HTML links resolve like Markdown ones.
+	staticberg_source_test_wipe();
+	staticberg_docs_test_copy( $fixture, $scratch . '/blocks-source' );
+	$markdown = "---\ntitle: Blocks\n---\n"
+		. "1. Run:\n   ```bash\n   wp staticberg ci-build\n   ```\n2. Done\n\n"
+		. "- [x] Ticked\n\n"
+		. "![Alone](../public/images/diagram.png)\n\n"
+		. "<details>\n<summary>More</summary>\n\n<a href=\"configuration.md\">Settings</a> <img src=\"advanced/screenshot.png\" alt=\"Shot\">\n\n</details>\n\n"
+		. "<div>\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\n</div>\n\n"
+		. "<script>alert(1)</script>\n";
+	file_put_contents( $scratch . '/blocks-source/references/blocks.md', $markdown ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Disposable test source.
+	$result = staticberg_docs_test_build( $scratch . '/blocks-source', $scratch . '/blocks' );
+	staticberg_source_test_assert( 0 === $result->return_code, 'Markdown with HTML must build: ' . $result->stderr . $result->stdout );
+	$page = SourceFilesystem::read_file( $scratch . '/blocks/references/blocks/index.html' );
+	// WordPress loads a block's styles only when the block is on the page, here inside a list item.
+	staticberg_source_test_assert( str_contains( $page, '.wp-block-code{' ) || str_contains( $page, '.wp-block-code {' ), 'The styles of the code block must be loaded.' );
+	staticberg_source_test_assert( 1 === preg_match( '#<pre class="wp-block-code[^"]*"><code class="language-bash">#', $page ), 'Code in a list must be a code block.' );
+	staticberg_source_test_assert( str_contains( $page, '<figure class="wp-block-image' ), 'An image on its own must be an image block.' );
+	staticberg_source_test_assert( str_contains( $page, 'type="checkbox"' ), 'Task lists must keep their checkboxes.' );
+	staticberg_source_test_assert( str_contains( $page, '<a href="https://example.org/project/references/configuration/">Settings</a>' ), 'A link written as HTML must resolve.' );
+	staticberg_source_test_assert( str_contains( $page, 'src="https://example.org/project/wp-content/uploads/staticberg-docs/references/advanced/screenshot.png"' ), 'An image written as HTML must resolve.' );
+	staticberg_source_test_assert( ! str_contains( $page, '<iframe' ), 'A URL alone on a line of HTML must not become an embed.' );
+	staticberg_source_test_assert( ! str_contains( $page, '<script>alert(1)' ) && str_contains( $page, '&lt;script' ), 'Script tags must show as text.' );
+
+	// A broken link written as HTML fails like a Markdown one.
+	staticberg_source_test_wipe();
+	file_put_contents( $scratch . '/blocks-source/references/blocks.md', "---\ntitle: Blocks\n---\n<a href=\"missing.md\">Gone</a>\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Disposable test source.
+	$result = staticberg_docs_test_build( $scratch . '/blocks-source', $scratch . '/missing' );
+	staticberg_source_test_assert( 0 !== $result->return_code && str_contains( $result->stderr . $result->stdout, 'missing.md' ), 'A broken HTML link must fail the build: ' . $result->stderr . $result->stdout );
+
 	// A broken Markdown link fails before anything is imported or written.
 	staticberg_source_test_wipe();
 	staticberg_docs_test_copy( $fixture, $scratch . '/broken-source' );
