@@ -32,4 +32,39 @@ final readonly class DocsSource {
 	public function page_paths(): array {
 		return array_fill_keys( array_column( $this->documents, 'path' ), true );
 	}
+
+	/**
+	 * Arranges the documents as the navigation menu lists them.
+	 *
+	 * @return list<array{document: MarkdownDocument, children: list<mixed>}> Sections in configured order, each with its visible pages; `children` has the same shape.
+	 */
+	public function menu(): array {
+		$children = array();
+		foreach ( $this->documents as $document ) {
+			$children[ dirname( $document->path ) ][] = $document;
+		}
+
+		// A section's landing page has no parent folder, which dirname() reports as ".".
+		return $this->branch( $children, '.' );
+	}
+
+	/**
+	 * Builds one level of the menu. A hidden page takes its whole subtree with it.
+	 *
+	 * @param array<string, list<MarkdownDocument>> $children Documents by parent page path.
+	 * @param string                                $path     Parent page path.
+	 * @return list<array{document: MarkdownDocument, children: list<mixed>}> Visible entries in order.
+	 */
+	private function branch( array $children, string $path ): array {
+		$documents = array_filter( $children[ $path ] ?? array(), static fn( MarkdownDocument $document ): bool => ! $document->hidden );
+		usort( $documents, static fn( MarkdownDocument $a, MarkdownDocument $b ): int => $a->order <=> $b->order );
+
+		return array_map(
+			fn( MarkdownDocument $document ): array => array(
+				'document' => $document,
+				'children' => $this->branch( $children, $document->path ),
+			),
+			$documents
+		);
+	}
 }

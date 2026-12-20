@@ -8,7 +8,7 @@
 namespace Staticberg\Source;
 
 /**
- * Runs in two steps: pages first, content second, because links between documents need the pages' addresses.
+ * Runs in steps: pages first, then their content and the menu, because links between documents need the pages' addresses.
  */
 final class DocsImporter {
 	/**
@@ -17,6 +17,28 @@ final class DocsImporter {
 	 * @var string
 	 */
 	public const UPLOAD_FOLDER = 'staticberg-docs';
+
+	/**
+	 * Slug of the generated navigation menu, which themes and customized templates can rely on.
+	 *
+	 * @var string
+	 */
+	public const MENU_SLUG = 'staticberg-docs';
+
+	/**
+	 * Page template that documentation pages use when the site has one with this slug.
+	 *
+	 * @var string
+	 */
+	public const TEMPLATE = 'documentation';
+
+	/**
+	 * Publish date of the menu. A Navigation block without a chosen menu shows the newest one, so an
+	 * old date keeps any menu the site's owner made as the default.
+	 *
+	 * @var string
+	 */
+	private const MENU_DATE = '2000-01-01 00:00:00';
 
 	/**
 	 * Checks that no image would overwrite a file, before anything is imported.
@@ -41,23 +63,24 @@ final class DocsImporter {
 	 */
 	public function create_pages( DocsSource $docs ): array {
 		$ids = array();
+		// Includes templates declared by the theme and customized ones from source, which are imported before this.
+		$template = isset( wp_get_theme()->get_page_templates( null, 'page' )[ self::TEMPLATE ] ) ? self::TEMPLATE : '';
 		foreach ( $docs->documents as $file => $document ) {
-			$parent = dirname( $document->path );
-			// wp_insert_post() unslashes its input.
-			$post_id = wp_insert_post(
-				wp_slash(
-					array(
-						'post_type'   => 'page',
-						'post_status' => 'publish',
-						'post_name'   => basename( $document->path ),
-						'post_title'  => $document->title,
-						'post_parent' => '.' === $parent ? 0 : $ids[ $parent ],
-						'menu_order'  => (int) $document->order,
-						'meta_input'  => array( GeneratedPages::META => $file ),
-					)
-				),
-				true
+			$parent    = dirname( $document->path );
+			$arguments = array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_name'   => basename( $document->path ),
+				'post_title'  => $document->title,
+				'post_parent' => '.' === $parent ? 0 : $ids[ $parent ],
+				'menu_order'  => (int) $document->order,
+				'meta_input'  => array( GeneratedPages::META => $file ),
 			);
+			if ( '' !== $template ) {
+				$arguments['page_template'] = $template;
+			}
+			// wp_insert_post() unslashes its input.
+			$post_id = wp_insert_post( wp_slash( $arguments ), true );
 			if ( is_wp_error( $post_id ) ) {
 				throw SourceException::from_wp_error( $post_id, $file );
 			}
@@ -122,6 +145,70 @@ final class DocsImporter {
 		} finally {
 			remove_filter( 'wp_revisions_to_keep', $no_revisions );
 		}
+	}
+
+	/**
+	 * Creates the navigation menu holding the documentation tree.
+	 *
+	 * Call this after the front page is set, like {@see self::write_content()}.
+	 *
+	 * @param DocsSource         $docs     Validated documents.
+	 * @param array<string, int> $page_ids IDs from {@see self::create_pages()}.
+	 * @return int Menu ID, or zero when there are no documents.
+	 * @throws SourceException With code `import_failed` when WordPress rejects the menu.
+	 */
+	public function create_menu( DocsSource $docs, array $page_ids ): int {
+		if ( array() === $docs->documents ) {
+			return 0;
+		}
+
+		$menu_id = wp_insert_post(
+			wp_slash(
+				array(
+					'post_type'     => 'wp_navigation',
+					'post_status'   => 'publish',
+					'post_name'     => self::MENU_SLUG,
+					'post_title'    => __( 'Documentation', 'staticberg' ),
+					'post_content'  => $this->menu_blocks( $docs->menu(), $page_ids ),
+					'post_date'     => self::MENU_DATE,
+					'post_date_gmt' => self::MENU_DATE,
+					'meta_input'    => array( GeneratedPages::META => SiteSettingsDocument::PATH ),
+				)
+			),
+			true
+		);
+		if ( is_wp_error( $menu_id ) ) {
+			throw SourceException::from_wp_error( $menu_id, SiteSettingsDocument::PATH );
+		}
+
+		return $menu_id;
+	}
+
+	/**
+	 * Writes menu entries as Navigation blocks: a submenu for a page with visible pages below it, else a link.
+	 *
+	 * @param list<array{document: MarkdownDocument, children: list<mixed>}> $items    Entries from {@see DocsSource::menu()}.
+	 * @param array<string, int>                                             $page_ids Page IDs by page path.
+	 * @return string Block markup.
+	 */
+	private function menu_blocks( array $items, array $page_ids ): string {
+		$blocks = '';
+		foreach ( $items as $item ) {
+			$page_id    = $page_ids[ $item['document']->path ];
+			$attributes = array(
+				// The block prints its label as HTML.
+				'label' => esc_html( $item['document']->label() ),
+				'type'  => 'page',
+				'id'    => $page_id,
+				'url'   => get_permalink( $page_id ),
+				'kind'  => 'post-type',
+			);
+			$blocks    .= array() === $item['children']
+				? get_comment_delimited_block_content( 'core/navigation-link', $attributes, '' )
+				: get_comment_delimited_block_content( 'core/navigation-submenu', $attributes, $this->menu_blocks( $item['children'], $page_ids ) );
+		}
+
+		return $blocks;
 	}
 
 	/**

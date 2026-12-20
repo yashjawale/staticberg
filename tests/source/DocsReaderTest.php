@@ -83,6 +83,38 @@ final class DocsReaderTest extends SourceFilesTestCase {
 	}
 
 	/**
+	 * The menu follows page order, labels sections by their configured title, and drops hidden subtrees.
+	 */
+	public function test_arranges_the_menu(): void {
+		$this->put( 'guide/index.md', "---\ntitle: Welcome to the guide\n---\n" );
+		$this->put( 'api/index.md', "---\n---\n" );
+		$this->put( 'guide/b.md', "---\ntitle: B\norder: 1\n---\n" );
+		$this->put( 'guide/a.md', "---\ntitle: A\nnavLabel: First letter\n---\n" );
+		$this->put( 'guide/secret/index.md', "---\ntitle: Secret\nvisibility: hidden\n---\n" );
+		$this->put( 'guide/secret/child.md', "---\ntitle: Child\n---\n" );
+
+		$labels = static function ( array $items ) use ( &$labels ): array {
+			$result = array();
+			foreach ( $items as $item ) {
+				$result[ $item['document']->label() ] = $labels( $item['children'] );
+			}
+
+			return $result;
+		};
+
+		$this->assertSame(
+			array(
+				'Guide' => array(
+					'B'            => array(),
+					'First letter' => array(),
+				),
+				'Api'   => array(),
+			),
+			$labels( $this->read()->menu() )
+		);
+	}
+
+	/**
 	 * Missing landing pages, shared addresses, and misspelled extensions are refused.
 	 *
 	 * @param string $file Extra file that makes the sections invalid.

@@ -73,6 +73,9 @@ final class SourceValidator {
 		if ( array() === $sections ) {
 			return;
 		}
+		if ( in_array( DocsImporter::MENU_SLUG, array_column( $source->design->menus, 'slug' ), true ) ) {
+			throw SourceException::create( 'path_collision', sprintf( /* translators: %s: menu slug. */ __( 'The menu slug "%s" is taken by the generated documentation menu. Rename this menu.', 'staticberg' ), DocsImporter::MENU_SLUG ), NavigationDocument::PATH );
+		}
 
 		foreach ( $source->documents as $document ) {
 			$first = mb_strtolower( explode( '/', $document->path )[0] );
@@ -110,13 +113,19 @@ final class SourceValidator {
 			}
 		}
 
+		$menus = array_column( $source->design->menus, 'slug' );
+		// Import generates this menu from the documentation, so source can point at it without listing it.
+		if ( array() !== $source->docs->sections ) {
+			$menus[] = DocsImporter::MENU_SLUG;
+		}
+
 		return array(
 			'page'       => $page_paths,
 			'post'       => $posts,
 			'category'   => array_fill_keys( array_column( $source->categories, 'slug' ), true ),
 			'tag'        => array_fill_keys( array_column( $source->tags, 'slug' ), true ),
 			'pattern'    => array_fill_keys( array_column( $source->design->patterns, 'slug' ), true ),
-			'navigation' => array_fill_keys( array_column( $source->design->menus, 'slug' ), true ),
+			'navigation' => array_fill_keys( $menus, true ),
 		);
 	}
 

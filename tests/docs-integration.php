@@ -86,7 +86,11 @@ try {
 	staticberg_source_test_assert( str_contains( $read_page( 'wp-sitemap.xml' ), 'wp-sitemap-posts-page-1.xml' ), 'The sitemap index must be published.' );
 	staticberg_source_test_assert( str_contains( $read_page( 'wp-sitemap-posts-page-1.xml' ), 'https://example.org/project/references/configuration/' ), 'The sitemap must list the documentation pages.' );
 	// Section order: the fixture lists References before Contributing, against the alphabetical order.
-	staticberg_source_test_assert( preg_match( '#<nav.*?</nav>#s', $home, $navigation ) && strpos( $navigation[0], 'References' ) < strpos( $navigation[0], 'Contributing' ), 'Navigation must follow the section order.' );
+	// Twenty Twenty-Five's header names no menu, so it shows the generated one. References is listed first, against the alphabet.
+	staticberg_source_test_assert( preg_match( '#<nav.*?</nav>#s', $home, $navigation ) && strpos( $navigation[0], '>References<' ) < strpos( $navigation[0], '>Contributing<' ), 'Navigation must follow the section order.' );
+	staticberg_source_test_assert( str_contains( $navigation[0], '>Tuning<' ) && ! str_contains( $navigation[0], 'Performance tuning' ), 'The menu must use navLabel.' );
+	staticberg_source_test_assert( ! str_contains( $navigation[0], 'Releasing' ), 'A hidden page must not be in the menu.' );
+	staticberg_source_test_assert( str_contains( $read_page( 'contributing/releasing/index.html' ), 'leaves it out' ), 'A hidden page must still be published.' );
 
 	$code = $read_page( 'references/configuration/index.html' );
 	staticberg_source_test_assert( str_contains( $code, '<table>' ), 'Tables must be rendered.' );
@@ -129,6 +133,31 @@ try {
 	$code = staticberg_source_test_import_code( $scratch . '/export' );
 	staticberg_source_test_assert( '' === $code, 'The merged repository must import: ' . $code );
 
+	// A customized template that picks the generated menu survives the round trip by its slug.
+	$docs_menu = get_page_by_path( 'staticberg-docs', OBJECT, 'wp_navigation' );
+	staticberg_source_test_assert( null !== $docs_menu && ! current_user_can( 'edit_post', $docs_menu->ID ) && ! current_user_can( 'delete_post', $docs_menu->ID ), 'The generated menu must be read-only.' );
+	$part = staticberg_source_test_insert(
+		array(
+			'post_type'    => 'wp_template_part',
+			'post_title'   => 'Header',
+			'post_name'    => 'header',
+			'post_content' => '<!-- wp:navigation {"ref":' . $docs_menu->ID . '} /-->',
+		)
+	);
+	wp_set_object_terms( $part, get_stylesheet(), 'wp_theme' );
+	$summary = ( new SourceExporter() )->export( $scratch . '/menu' );
+	staticberg_source_test_assert( 0 === $summary['menus'] && ! is_file( $scratch . '/menu/.staticberg/navigation.json' ), 'The generated menu must not be exported.' );
+	staticberg_source_test_assert( str_contains( SourceFilesystem::read_file( $scratch . '/menu/.staticberg/parts/header.html' ), '"ref":"navigation:staticberg-docs"' ), 'A reference to the generated menu must be portable.' );
+	foreach ( array( 'references', 'contributing', 'public/images' ) as $folder ) {
+		staticberg_docs_test_copy( $fixture . '/' . $folder, $scratch . '/menu/' . $folder );
+	}
+	staticberg_source_test_wipe();
+	$code = staticberg_source_test_import_code( $scratch . '/menu' );
+	staticberg_source_test_assert( '' === $code, 'A reference to the generated menu must import: ' . $code );
+	$docs_menu = get_page_by_path( 'staticberg-docs', OBJECT, 'wp_navigation' );
+	$part      = get_page_by_path( 'header', OBJECT, 'wp_template_part' );
+	staticberg_source_test_assert( str_contains( $part->post_content, '"ref":' . $docs_menu->ID . '}' ), 'The reference must point at the new menu.' );
+
 	// A page someone adds inside a section cannot be exported, because it could never be imported.
 	staticberg_source_test_insert(
 		array(
@@ -148,9 +177,30 @@ try {
 	staticberg_source_test_assert( 0 !== $result->return_code, 'A broken Markdown link must fail the build.' );
 	staticberg_source_test_assert( str_contains( $result->stderr . $result->stdout, 'tuning.md' ), 'The failure must name the link: ' . $result->stderr . $result->stdout );
 	staticberg_source_test_assert( ! file_exists( $scratch . '/broken' ), 'A source that cannot be read must not leave output.' );
+
+	// A theme that follows the contract gets the documentation template and a sidebar.
+	staticberg_source_test_wipe();
+	staticberg_docs_test_copy( $fixture, $scratch . '/themed' );
+	staticberg_docs_test_copy( __DIR__ . '/fixtures/docs-theme', $scratch . '/themed/themes/staticberg-docs-test' );
+	$settings          = json_decode( SourceFilesystem::read_file( $fixture . '/.staticberg/site.json' ), true );
+	$settings['theme'] = array(
+		'source' => 'local',
+		'slug'   => 'staticberg-docs-test',
+	);
+	SourceFilesystem::write_file( $scratch . '/themed/.staticberg/site.json', (string) wp_json_encode( $settings ) );
+	$result = staticberg_docs_test_build( $scratch . '/themed', $scratch . '/themed-site' );
+	staticberg_source_test_assert( 0 === $result->return_code, 'ci-build with the documentation theme must succeed: ' . $result->stderr . $result->stdout );
+	$tuning = SourceFilesystem::read_file( $scratch . '/themed-site/references/advanced/tuning/index.html' );
+	staticberg_source_test_assert( str_contains( $tuning, 'docs-sidebar' ), 'Documentation pages must use the documentation template.' );
+	staticberg_source_test_assert( 1 === preg_match( '#<a class="wp-block-navigation-item__content"[^>]*aria-current="page"[^>]*><span class="wp-block-navigation-item__label">Tuning<#', $tuning ), 'The current page must be marked.' );
+	staticberg_source_test_assert( 1 === substr_count( $tuning, 'aria-current="page"' ), 'Only the current page may be marked.' );
+	staticberg_source_test_assert( str_contains( $tuning, 'current-menu-ancestor' ) && str_contains( $tuning, 'open-always' ), 'Parents must be marked and shown open.' );
 } catch ( Throwable $failure ) {
 	$failures[] = $failure->getMessage();
 } finally {
+	// The documentation theme was installed by a build above; the other tests expect the default theme.
+	switch_theme( 'twentytwentyfive' );
+	SourceFilesystem::remove_tree( get_theme_root() . '/staticberg-docs-test' );
 	SourceFilesystem::remove_tree( $scratch );
 	staticberg_source_test_wipe();
 }
