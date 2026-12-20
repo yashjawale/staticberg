@@ -1,11 +1,10 @@
 # Disposable build environment for Staticberg sites.
 #
-#   STATICBERG_SOURCE=/abs/path/to/source \
-#   STATICBERG_OUTPUT=/abs/path/to/new-empty-dir \
-#   STATICBERG_DESTINATION=https://owner.github.io/project/ \
-#   STATICBERG_UID=$(id -u) STATICBERG_GID=$(id -g) \
-#   docker compose -f build-environment/compose.yaml run --rm --build build
-#   docker compose -f build-environment/compose.yaml down
+#   build-environment/build.sh <source-dir> <empty-output-dir> <public-site-url>
+#
+# build.sh sets the variables below and removes the services afterwards. Running `docker compose run build` directly
+# works too, but the database service then keeps its data until `docker compose down`, and a second run would refuse
+# to import into it.
 name: staticberg-build
 
 services:
@@ -35,6 +34,8 @@ services:
     user: "${STATICBERG_UID:-1000}:${STATICBERG_GID:-1000}"
     environment:
       STATICBERG_DESTINATION: ${STATICBERG_DESTINATION:?Set STATICBERG_DESTINATION to the public site URL}
+      # Passed through from the host when set, so ci-build prints GitHub Actions annotations under Actions.
+      GITHUB_ACTIONS:
     volumes:
       # The source is never modified by a build.
       - ${STATICBERG_SOURCE:?Set STATICBERG_SOURCE to the absolute path of the source directory}:/source:ro

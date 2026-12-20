@@ -38,10 +38,10 @@ Common local commands:
 | `npm run test:source` | Run the source export/import round-trip checks (requires wp-env; deletes all content, so run it on a disposable site). |
 | `npm run test:theme` | Install and rebuild from each theme source using local fixture packages (requires wp-env; deletes all content). |
 | `npm run test:ci-build` | Run `ci-build` end to end: refusals, a validated build under a project path, a broken link, and a bad source (requires wp-env; deletes all content). |
-| `npm run test:build-environment` | Build the Docker build environment image and run the fixture build, refusals, and a failing source inside it (requires Docker with Compose v2). |
+| `npm run test:build-environment` | Build the Docker build environment image, build the fixture at a project path and at the root, serve each over HTTP with WordPress absent, and check refusals and a failing source (requires Docker with Compose v2 and Node.js). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; the three wp-env integration tests, and the Docker build environment test. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run env:reset && npm run env:fixture && npm run test:export`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; the three wp-env integration tests, and the Docker build environment test (which also serves the built fixture over HTTP), and a lint of the workflows. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run env:reset && npm run env:fixture && npm run test:export`.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
@@ -153,18 +153,31 @@ External URLs are never fetched, and REST, oEmbed, and comment-feed advertisemen
 
 ### Docker build environment
 
-[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.2, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it.
+[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.2, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it. `build.sh` takes the source directory (mounted read-only), a new empty output directory, and the public site URL, runs the build as your user so the output stays yours, and removes the services afterwards so every build gets a fresh database.
 
 ```bash
-export STATICBERG_SOURCE=/absolute/path/to/site-source          # mounted read-only
-export STATICBERG_OUTPUT=/absolute/path/to/new-empty-directory  # receives the site
-export STATICBERG_DESTINATION=https://owner.github.io/project/
-export STATICBERG_UID=$(id -u) STATICBERG_GID=$(id -g)           # keeps the output owned by you
-docker compose -f build-environment/compose.yaml run --rm --build build
-docker compose -f build-environment/compose.yaml down
+build-environment/build.sh /absolute/path/to/site-source /absolute/path/to/new-empty-directory https://owner.github.io/project/
 ```
 
-The site is built in scratch space and copied to `STATICBERG_OUTPUT` only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
+The site is built in scratch space and copied to the output directory only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
+
+## Publish to GitHub Pages
+
+Staticberg publishes from a repository that holds your source (`.staticberg/`, `content/`, `public/`; see [the source format](fixtures/source/README.md)). Nothing generated is committed: a workflow builds the site from source on every run.
+
+1. Copy [`examples/github-pages/staticberg.yml`](examples/github-pages/staticberg.yml) to `.github/workflows/staticberg.yml` in your source repository. Change `branches: [main]` if you publish from another branch.
+2. In the repository's **Settings > Pages**, set **Source** to **GitHub Actions**.
+3. For a custom domain, set the repository variable `STATICBERG_DESTINATION` (**Settings > Secrets and variables > Actions > Variables**) to the full public URL, for example `https://example.com/`. Otherwise the URL is assumed to be `https://<owner>.github.io/<repository>/`, or `https://<owner>.github.io/` for a repository named `<owner>.github.io`. **Set the variable whenever your account's user site (`<owner>.github.io`) has a custom domain**: GitHub then serves every project site of the account under that domain and redirects the `github.io` address to it, so feeds, sitemaps, and canonical links built for the assumed URL would point at a redirect.
+4. Push. The workflow builds the site in the [Docker build environment](#docker-build-environment), validates it, serves it over HTTP with WordPress absent, and then deploys it.
+
+What each trigger does:
+
+- **Pull request:** builds, validates, and serves the output, then keeps it as a downloadable `github-pages` artifact. The job has a read-only token and no secrets, and nothing is published. Pages permissions exist only on the `deploy` job, which runs only for a push to the configured branch.
+- **Push to the configured branch:** the same build, then `actions/deploy-pages`.
+
+The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site --destination https://owner.github.io/project/`.
+
+The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds the image on every run (about three minutes cold). Move that commit deliberately to update. A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
 
 ## Manually test the renderer
 
