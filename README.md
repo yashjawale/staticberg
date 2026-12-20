@@ -158,12 +158,13 @@ List the sections in `.staticberg/site.json`, in the order they appear in naviga
 - **Sections:** `directory` is one folder at the repository root. Pages, and posts under `/%postname%/` permalinks, cannot use a section's address. To make a section the home page, set `"homepage": { "show": "page", "page": "references" }`; nothing is redirected there otherwise.
 - **Documents:** each starts with YAML frontmatter. `title` is required, except for a section's `index.md`, which defaults to the section's title. `order` (an integer) positions a page among its siblings; pages without it follow, by filename. No other keys are accepted yet. A first `#` heading that repeats the title is not shown twice.
 - **Names:** file and folder names become the address, so use lowercase letters, numbers, hyphens, and underscores (`README.md` inside a section is refused). Numbers alone, `feed`, `embed`, and `page` are reserved.
-- **Markdown:** GitHub Flavored Markdown with heading anchors. Raw HTML fails the build (comments are ignored), as do `javascript:` and `data:` addresses.
+- **Markdown:** GitHub Flavored Markdown with heading anchors. `javascript:` and `data:` addresses fail the build.
+- **HTML:** allowed, with GitHub's tag filter: `script`, `iframe`, `style`, `textarea`, `title`, `xmp`, `noembed`, `noframes`, and `plaintext` show as text, and comments are not published. This is not a sanitizer (an attribute such as `onerror` still runs), so review Markdown changes as you would code. Links in `<a href>` and images in `<img src>` are resolved and checked like Markdown ones; other attributes, such as `srcset`, are left as written.
 - **Links and images:** link to other documents by their `.md` file, relative to the document or starting with `/` for the repository root, as GitHub does. A `/` path that is not a file is a link to a page of the site. Images must be PNG, JPEG, GIF, WebP, or AVIF files in `public/images/` or a section folder. A link or image that cannot be resolved fails before anything is imported.
 
 Importing creates one page per document and records the file it came from. Those pages are **read-only** in WordPress: change the Markdown file and import again. Export skips them and keeps the `docs` configuration, but does **not** write your Markdown files or `public/images/`; keep those folders from your repository when you replace the owned paths with a new snapshot.
 
-The theme renders these pages like any other page, and navigation is whatever the theme shows. With Twenty Twenty-Five's page list, sections appear in their configured order. A documentation sidebar and theme contract are not available yet.
+Each paragraph, heading, list, quote, code block, table, separator, and standalone image becomes the matching WordPress block, so the theme's block styles apply; code is not syntax highlighted. The theme renders these pages like any other page, and navigation is whatever the theme shows. With Twenty Twenty-Five's page list, sections appear in their configured order. A documentation sidebar and theme contract are not available yet.
 
 ## Build from source in a fresh WordPress (CI)
 
