@@ -156,14 +156,14 @@ List the sections in `.staticberg/site.json`, in the order they appear in naviga
 ```
 
 - **Sections:** `directory` is one folder at the repository root. Pages, and posts under `/%postname%/` permalinks, cannot use a section's address. To make a section the home page, set `"homepage": { "show": "page", "page": "references" }`; nothing is redirected there otherwise.
-- **Documents:** each starts with YAML frontmatter. `title` is required, except for a section's `index.md`, which defaults to the section's title. `order` (an integer) positions a page among its siblings; pages without it follow, by filename. No other keys are accepted yet. A first `#` heading that repeats the title is not shown twice.
+- **Documents:** each starts with YAML frontmatter. `title` is required, except for a section's `index.md`, which defaults to the section's title. `order` (an integer) positions a page among its siblings; pages without it follow, by filename. `navLabel` is a shorter label for the navigation menu. `visibility: hidden` publishes the page but leaves it, and any pages below it, out of the menu. No other keys are accepted. A first `#` heading that repeats the title is not shown twice.
 - **Names:** file and folder names become the address, so use lowercase letters, numbers, hyphens, and underscores (`README.md` inside a section is refused). Numbers alone, `feed`, `embed`, and `page` are reserved.
 - **Markdown:** GitHub Flavored Markdown with heading anchors. Raw HTML fails the build (comments are ignored), as do `javascript:` and `data:` addresses.
 - **Links and images:** link to other documents by their `.md` file, relative to the document or starting with `/` for the repository root, as GitHub does. A `/` path that is not a file is a link to a page of the site. Images must be PNG, JPEG, GIF, WebP, or AVIF files in `public/images/` or a section folder. A link or image that cannot be resolved fails before anything is imported.
 
-Importing creates one page per document and records the file it came from. Those pages are **read-only** in WordPress: change the Markdown file and import again. Export skips them and keeps the `docs` configuration, but does **not** write your Markdown files or `public/images/`; keep those folders from your repository when you replace the owned paths with a new snapshot.
+Importing creates one page per document and one navigation menu holding the whole tree, and records where each came from. Those pages and the menu are **read-only** in WordPress: change the Markdown file and import again. Export skips them and keeps the `docs` configuration, but does **not** write your Markdown files or `public/images/`; keep those folders from your repository when you replace the owned paths with a new snapshot.
 
-The theme renders these pages like any other page, and navigation is whatever the theme shows. With Twenty Twenty-Five's page list, sections appear in their configured order. A documentation sidebar and theme contract are not available yet.
+The theme renders these pages like any other page. A site with no menu of its own shows the documentation menu wherever the theme shows navigation without a chosen menu, such as Twenty Twenty-Five's header; Gutenberg pages are not in that menu, so make your own menu if a mixed site needs them. For a sidebar layout, use a theme that follows the [documentation theme contract](docs/documentation-themes.md).
 
 ## Build from source in a fresh WordPress (CI)
 

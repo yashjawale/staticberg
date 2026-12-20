@@ -1,0 +1,66 @@
+# Themes for Markdown documentation
+
+What a block theme can rely on when a source has [Markdown documentation](../README.md#markdown-documentation).
+Any block theme renders the pages; this describes how to add a documentation layout with a sidebar. No theme
+PHP, JavaScript, or plugin API is needed. [`tests/fixtures/docs-theme/`](../tests/fixtures/docs-theme/) is the
+smallest theme that follows it.
+
+## The navigation menu
+
+Import creates one navigation menu with the slug `staticberg-docs`:
+
+- Sections come first level, in the order of `docs.sections`, labelled by their section title.
+- Pages nest below them as the folders do, ordered by `order`, then filename.
+- A page's `navLabel` replaces its title as the label. `visibility: hidden` leaves out the page and everything below it.
+- A page with visible pages below it is a `core/navigation-submenu`, otherwise a `core/navigation-link`.
+
+Show it with a Navigation block that names no menu. For a sidebar that keeps the whole tree open:
+
+```html
+<!-- wp:navigation {"overlayMenu":"never","submenuVisibility":"always","showSubmenuIcon":false,"layout":{"type":"flex","orientation":"vertical"}} /-->
+```
+
+WordPress marks the current page's item with `current-menu-item` and its link with `aria-current="page"`, and the
+items above it with `current-menu-ancestor`. It does not style the current page noticeably by itself, so style one
+of these.
+
+A theme file cannot ask for a menu by name. A Navigation block without a menu shows the newest one, and the
+generated menu is dated so that any menu made by the site's owner is newer:
+
+- A site with no other menu shows the documentation menu everywhere a block names none, including the header. Gutenberg pages are not in it.
+- A site with its own menu keeps that as the default. Choose "Documentation" for the sidebar block in the Site Editor; export saves the choice as `navigation:staticberg-docs`.
+- Every such block shows the same tree, so a header that also names no menu repeats the sidebar.
+
+## The documentation template
+
+If the site has a page template with the slug `documentation`, every documentation page uses it; otherwise they
+use the normal page template. A theme declares it in `theme.json`:
+
+```json
+"customTemplates": [
+    { "name": "documentation", "title": "Documentation", "postTypes": [ "page" ] }
+]
+```
+
+and provides `templates/documentation.html`. A site using another theme can instead commit a customized template
+of that name as `.staticberg/templates/documentation.html`. The template is chosen when the source is imported.
+
+## Page content
+
+The template must show the title (`core/post-title`), because a first `#` heading that repeats it is removed. The
+content (`core/post-content`) is plain HTML from GitHub Flavored Markdown: headings with `id` attributes, tables,
+`pre > code` with a `language-*` class when the fence names one, and disabled checkboxes for task lists. There is
+no syntax highlighting.
+
+## Using a theme
+
+A source declares a theme like any other, for example a theme kept in its own GitHub repository:
+
+```json
+"theme": {
+    "source": "git",
+    "slug": "my-docs-theme",
+    "repository": "https://github.com/owner/my-docs-theme",
+    "commit": "<full commit SHA>"
+}
+```
