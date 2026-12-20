@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-20T13:04:46+00:00\n"
+"POT-Creation-Date: 2026-12-20T18:15:37+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -991,14 +991,8 @@ msgstr ""
 msgid "The path \"%s\" leaves the source folder."
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownrenderer.php:58
+#: src/classes/source/markdown/class-markdownrenderer.php:92
 msgid "The Markdown could not be parsed."
-msgstr ""
-
-#. translators: %s: start of the HTML found.
-#: src/classes/source/markdown/class-markdownrenderer.php:76
-#, php-format
-msgid "Raw HTML is not supported in Markdown (\"%s\"). Use Markdown syntax, or put HTML examples in a code block."
 msgstr ""
 
 #. translators: %d: attachment ID.

@@ -48,9 +48,17 @@ of that name as `.staticberg/templates/documentation.html`. The template is chos
 ## Page content
 
 The template must show the title (`core/post-title`), because a first `#` heading that repeats it is removed. The
-content (`core/post-content`) is plain HTML from GitHub Flavored Markdown: headings with `id` attributes, tables,
-`pre > code` with a `language-*` class when the fence names one, and disabled checkboxes for task lists. There is
-no syntax highlighting.
+content (`core/post-content`) is native blocks, so a theme styles them as it styles the same blocks anywhere else:
+
+- `core/heading` (with `id` attributes), `core/paragraph`, `core/list` and `core/list-item`, `core/quote`,
+  `core/separator`, and `core/table` in its usual `figure`.
+- `core/code`, as `pre > code`, with a `language-*` class when the fence names one. There is no syntax highlighting.
+- `core/image` for an image on its own line. An image inside a sentence, list item, or table cell stays a plain
+  `img`, limited to the width of what holds it.
+- `core/html` for HTML written as a block in Markdown, kept as written apart from GitHub's tag filter.
+
+Blocks nest as the Markdown does, so code inside a list item is a `core/code` block there. Task lists have
+disabled checkboxes.
 
 ## Using a theme
 

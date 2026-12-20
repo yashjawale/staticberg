@@ -112,32 +112,71 @@ final class MarkdownRendererTest extends TestCase {
 			'script link'      => array( '[x](javascript:alert(1))', 'unsupported_feature' ),
 			'data image'       => array( '![x](data:image/png;base64,AA==)', 'unsupported_feature' ),
 			'other local file' => array( '[x](../../composer.json)', 'unsupported_feature' ),
-			'html block'       => array( "<div>\nHi\n</div>", 'unsupported_feature' ),
-			'inline html'      => array( 'a <br> b', 'unsupported_feature' ),
-			'script'           => array( '<script>alert(1)</script>', 'unsupported_feature' ),
-			'after a comment'  => array( '<!-- a --> <b>bold</b>', 'unsupported_feature' ),
 		);
 	}
 
 	/**
 	 * Comments vanish, headings get anchors, and a heading repeating the title is dropped.
 	 */
-	public function test_converts_to_one_html_block(): void {
-		$output = $this->render( "# Other\n\n<!-- markdownlint-disable -->\n\n## Get started\n\n| a |\n| - |\n| b |\n" );
+	public function test_converts_to_blocks(): void {
+		$output = $this->render( "# Other\n\n<!-- markdownlint-disable -->\n\n## Get started\n\n### Établir\n\nText.\n\n---\n" );
 
-		$this->assertStringStartsWith( "<!-- wp:html -->\n<h2 id=\"get-started\">Get started</h2>\n<table>", $output );
-		$this->assertStringEndsWith( "</table>\n<!-- /wp:html -->", $output );
+		$this->assertStringStartsWith( "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\" id=\"get-started\">Get started</h2>\n<!-- /wp:heading -->", $output );
+		$this->assertStringContainsString( "<!-- wp:heading {\"level\":3} -->\n<h3 class=\"wp-block-heading\" id=\"établir\">", $output );
+		$this->assertStringContainsString( "<!-- wp:paragraph -->\n<p>Text.</p>\n<!-- /wp:paragraph -->", $output );
+		$this->assertStringContainsString( "<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\" />", $output );
 		$this->assertStringNotContainsString( 'markdownlint', $output );
 	}
 
 	/**
-	 * Shortcodes and URLs in code samples are written so WordPress's filters leave them alone.
+	 * Code, tables, and quotes inside a list are blocks too, so the theme's styles for them load.
 	 */
-	public function test_protects_code_samples_from_wordpress_filters(): void {
-		$output = $this->render( "```\n[gallery]\nhttps://example.com/video\n<!-- /wp:html -->\n```" );
+	public function test_nests_blocks(): void {
+		$output = $this->render( "3. Run:\n   ```bash\n   ls\n   ```\n4. Done\n\n> Quote\n\n| a |\n| -: |\n| b |\n" );
+
+		$this->assertStringContainsString( "<!-- wp:list {\"ordered\":true,\"start\":3} -->\n<ol class=\"wp-block-list\" start=\"3\">", $output );
+		$this->assertStringContainsString( "<!-- wp:code -->\n<pre class=\"wp-block-code\"><code class=\"language-bash\">ls\n</code></pre>\n<!-- /wp:code -->", $output );
+		// The paragraphs of a tight list stay text of their items.
+		$this->assertStringNotContainsString( '<p>Done', $output );
+		$this->assertStringContainsString( "<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\">\n<!-- wp:paragraph -->", $output );
+		$this->assertStringContainsString( '<figure class="wp-block-table"><table>', $output );
+		$this->assertStringContainsString( '<th class="has-text-align-right" data-align="right">a</th>', $output );
+	}
+
+	/**
+	 * An image on its own is an image block; one inside a sentence stays there.
+	 */
+	public function test_converts_images(): void {
+		$output = $this->render( "![x](shot.png)\n\n[![x](shot.png)](install.md)\n\nClick ![x](shot.png) here.\n" );
+
+		$this->assertSame( 2, substr_count( $output, "<!-- wp:image -->\n<figure class=\"wp-block-image\">" ) );
+		$this->assertStringContainsString( '<p>Click <img style="max-width:100%" src="image:docs/a/shot.png" alt="x" /> here.</p>', $output );
+	}
+
+	/**
+	 * Raw HTML is kept, except the tags GitHub shows as text; escaped text stays text.
+	 */
+	public function test_keeps_raw_html(): void {
+		$output = $this->render( "Press <kbd>Ctrl</kbd>, not \\<div>.\n\n<details>\n<summary>More</summary>\n<!-- /wp:html -->\n\nHidden.\n\n</details>\n\n<script>alert(1)</script>\n" );
+
+		$this->assertStringContainsString( '<kbd>Ctrl</kbd>, not &lt;div&gt;.', $output );
+		$this->assertStringContainsString( "<!-- wp:html -->\n<details>\n<summary>More</summary>", $output );
+		$this->assertStringContainsString( "<!-- wp:html -->\n</details>\n<!-- /wp:html -->", $output );
+		$this->assertStringContainsString( '&lt;script>alert(1)&lt;/script>', $output );
+		// The comment shaped like a block comment is gone, so only the three HTML blocks' own closers remain.
+		$this->assertSame( 3, substr_count( $output, '<!-- /wp:html -->' ) );
+	}
+
+	/**
+	 * Shortcodes and URLs that WordPress would replace are written so its filters leave them alone.
+	 */
+	public function test_protects_text_from_wordpress_filters(): void {
+		$output = $this->render( "```\n[gallery]\nhttps://example.com/video\n<!-- /wp:html -->\n```\n\n<div>\nhttps://example.com/alone\n<p>https://example.com/paragraph</p>\n</div>" );
 
 		$this->assertStringContainsString( '&#91;gallery&#93;', $output );
 		$this->assertStringContainsString( 'https&#58;//example.com/video', $output );
 		$this->assertStringContainsString( '&lt;!-- /wp:html --&gt;', $output );
+		$this->assertStringContainsString( 'https&#58;//example.com/alone', $output );
+		$this->assertStringContainsString( '<p>https&#58;//example.com/paragraph</p>', $output );
 	}
 }
