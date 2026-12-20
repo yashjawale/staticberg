@@ -168,6 +168,67 @@ final class MarkdownRendererTest extends TestCase {
 	}
 
 	/**
+	 * A marker alone on the first line of a top-level quote makes a titled quote of its kind.
+	 *
+	 * @param string $markdown Markdown holding one alert.
+	 * @param string $type     Kind of alert.
+	 * @param string $title    Title shown.
+	 */
+	#[DataProvider( 'alerts' )]
+	public function test_converts_alerts( string $markdown, string $type, string $title ): void {
+		$output = $this->render( $markdown );
+
+		$this->assertStringContainsString( "<blockquote class=\"wp-block-quote markdown-alert markdown-alert-{$type}\">\n<!-- wp:paragraph -->\n<p class=\"markdown-alert-title\"><strong>{$title}</strong></p>", $output );
+		$this->assertStringContainsString( 'Body', $output );
+		$this->assertStringNotContainsString( '&#91;!', $output );
+	}
+
+	/**
+	 * Lists alerts as GitHub writes them.
+	 *
+	 * @return array<string, array{string, string, string}>
+	 */
+	public static function alerts(): array {
+		return array(
+			'note'                => array( "> [!NOTE]\n> Body", 'note', 'Note' ),
+			'tip'                 => array( "> [!TIP]\n> Body", 'tip', 'Tip' ),
+			'important'           => array( "> [!IMPORTANT]\n>\n> Body", 'important', 'Important' ),
+			'warning, any case'   => array( "> [!Warning]  \n> Body", 'warning', 'Warning' ),
+			'caution, lazy line'  => array( "> [!CAUTION]\nBody", 'caution', 'Caution' ),
+			'after other content' => array( "Text.\n\n> [!NOTE]\n> Body", 'note', 'Note' ),
+		);
+	}
+
+	/**
+	 * Anything else stays an ordinary quote showing the marker.
+	 *
+	 * @param string $markdown Markdown that is not an alert.
+	 */
+	#[DataProvider( 'quotes' )]
+	public function test_leaves_other_quotes( string $markdown ): void {
+		$output = $this->render( $markdown );
+
+		$this->assertStringNotContainsString( 'markdown-alert', $output );
+		$this->assertStringContainsString( '&#91;!', $output );
+	}
+
+	/**
+	 * Lists text that only looks like an alert.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function quotes(): array {
+		return array(
+			'text on the same line'  => array( '> [!NOTE] Body' ),
+			'no content'             => array( '> [!NOTE]' ),
+			'marker on a later line' => array( "> Body\n> [!NOTE]\n> Body" ),
+			'escaped'                => array( "> \\[!NOTE]\n> Body" ),
+			'inside a list'          => array( "- > [!NOTE]\n  > Body" ),
+			'unknown kind'           => array( "> [!DANGER]\n> Body" ),
+		);
+	}
+
+	/**
 	 * Shortcodes and URLs that WordPress would replace are written so its filters leave them alone.
 	 */
 	public function test_protects_text_from_wordpress_filters(): void {

@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-20T18:15:37+00:00\n"
+"POT-Creation-Date: 2026-12-20T18:27:35+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -946,9 +946,29 @@ msgid "The \"docs\" object must list at least one section."
 msgstr ""
 
 #. translators: %s: Markdown file path.
-#: src/classes/source/markdown/class-generatedpages.php:74
+#: src/classes/source/markdown/class-generatedpages.php:82
 #, php-format
 msgid "Generated from %s"
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownalerts.php:107
+msgid "Note"
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownalerts.php:108
+msgid "Tip"
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownalerts.php:109
+msgid "Important"
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownalerts.php:110
+msgid "Warning"
+msgstr ""
+
+#: src/classes/source/markdown/class-markdownalerts.php:111
+msgid "Caution"
 msgstr ""
 
 #. translators: %s: file or folder name.

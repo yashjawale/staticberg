@@ -31,11 +31,19 @@ final class GeneratedPages {
 	public const OPTION = 'staticberg_docs';
 
 	/**
-	 * Registers the hooks that keep generated records read-only and labelled.
+	 * Registers the hooks that keep generated records read-only and labelled, and style the pages' alerts.
 	 */
 	public function init(): void {
 		add_filter( 'map_meta_cap', array( $this, 'deny_changes' ), 10, 4 );
 		add_filter( 'display_post_states', array( $this, 'add_state' ), 10, 2 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'add_alert_styles' ) );
+	}
+
+	/**
+	 * Adds the alert colors to the quote block's stylesheet, which WordPress prints only where a quote is shown.
+	 */
+	public function add_alert_styles(): void {
+		wp_add_inline_style( 'wp-block-quote', MarkdownAlerts::css() );
 	}
 
 	/**

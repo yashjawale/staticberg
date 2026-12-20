@@ -25,7 +25,7 @@ use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Renderer\HtmlRenderer;
 
 /**
- * GitHub Flavored Markdown with heading anchors, as WordPress blocks, with every link and image checked.
+ * GitHub Flavored Markdown with heading anchors and alerts, as WordPress blocks, with every link and image checked.
  *
  * Raw HTML is allowed with GitHub's tag filter, which shows tags such as `script` and `iframe` as text.
  * It is not a sanitizer: importing requires a user who may post unfiltered HTML, so Markdown is trusted
@@ -96,6 +96,8 @@ final class MarkdownRenderer {
 		if ( $first instanceof Heading && 1 === $first->getLevel() && trim( StringContainerHelper::getChildText( $first ) ) === $title ) {
 			$first->detach();
 		}
+		// Before link checks, while the quotes' line numbers still match the source.
+		MarkdownAlerts::apply( $tree, $document->body );
 
 		// Collected first because detaching a node while walking the tree would end the walk early.
 		$empty = array();
