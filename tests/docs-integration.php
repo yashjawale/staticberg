@@ -149,7 +149,8 @@ try {
 		. "![Alone](../public/images/diagram.png)\n\n"
 		. "<details>\n<summary>More</summary>\n\n<a href=\"configuration.md\">Settings</a> <img src=\"advanced/screenshot.png\" alt=\"Shot\">\n\n</details>\n\n"
 		. "<div>\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\n</div>\n\n"
-		. "<script>alert(1)</script>\n";
+		. "<script>alert(1)</script>\n\n"
+		. "> [!WARNING]\n> Careful.\n";
 	file_put_contents( $scratch . '/blocks-source/references/blocks.md', $markdown ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Disposable test source.
 	$result = staticberg_docs_test_build( $scratch . '/blocks-source', $scratch . '/blocks' );
 	staticberg_source_test_assert( 0 === $result->return_code, 'Markdown with HTML must build: ' . $result->stderr . $result->stdout );
@@ -163,6 +164,10 @@ try {
 	staticberg_source_test_assert( str_contains( $blocks_page, 'src="https://example.org/project/wp-content/uploads/staticberg-docs/references/advanced/screenshot.png"' ), 'An image written as HTML must resolve.' );
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<iframe' ), 'A URL alone on a line of HTML must not become an embed.' );
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<script>alert(1)' ) && str_contains( $blocks_page, '&lt;script' ), 'Script tags must show as text.' );
+
+	staticberg_source_test_assert( str_contains( $blocks_page, 'markdown-alert-warning' ) && str_contains( $blocks_page, '<strong>Warning</strong>' ), 'An alert must be a titled quote.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert:#9a6700' ), 'The alert colors must be on a page with a quote.' );
+	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), '--staticberg-alert' ), 'A page without a quote must not carry the alert colors.' );
 
 	// A broken link written as HTML fails like a Markdown one.
 	staticberg_source_test_wipe();
