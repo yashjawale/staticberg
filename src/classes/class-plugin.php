@@ -7,6 +7,7 @@
 
 namespace Staticberg;
 
+use Staticberg\Source\DocsPostType;
 use Staticberg\Source\GeneratedPages;
 use Staticberg\Traits\Singleton;
 
@@ -23,6 +24,7 @@ final class Plugin {
 		Admin::get_instance()->init();
 		CLI::get_instance()->init();
 		GeneratedPages::get_instance()->init();
+		DocsPostType::get_instance()->init();
 		add_filter( 'pre_handle_404', array( $this, 'keep_sitemap_status' ), 10, 2 );
 	}
 

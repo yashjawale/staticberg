@@ -1,6 +1,6 @@
 <?php
 /**
- * Creates WordPress pages from Markdown documents.
+ * Creates documentation pages from Markdown documents.
  *
  * @package Staticberg
  */
@@ -47,7 +47,7 @@ final class DocsImporter {
 			$post_id = wp_insert_post(
 				wp_slash(
 					array(
-						'post_type'   => 'page',
+						'post_type'   => DocsPostType::NAME,
 						'post_status' => 'publish',
 						'post_name'   => basename( $document->path ),
 						'post_title'  => $document->title,

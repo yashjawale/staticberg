@@ -83,6 +83,8 @@ final class SourceExporter {
 		$posts   = $this->published( 'post' );
 
 		$page_paths = $this->page_paths( $pages );
+		// Documentation pages are not exported, but markup and the homepage setting may name them like pages.
+		$linkable   = $page_paths + $this->page_paths( $this->published( DocsPostType::NAME ) );
 		$post_slugs = array();
 		foreach ( $posts as $post ) {
 			$post_slugs[ $post->ID ] = rawurldecode( $post->post_name );
@@ -91,7 +93,7 @@ final class SourceExporter {
 		$content = new ContentExporter(
 			$media,
 			array(
-				'page'     => $page_paths,
+				'page'     => $linkable,
 				'post'     => $post_slugs,
 				'category' => $this->term_slugs_by_id( 'category' ),
 				'tag'      => $this->term_slugs_by_id( 'post_tag' ),
@@ -100,21 +102,14 @@ final class SourceExporter {
 			home_url()
 		);
 
-		// Pages generated from Markdown stay out: their files in the repository are the source.
-		$generated = GeneratedPages::get_instance();
-		$sections  = $generated->sections();
-		$owned     = array_column( $sections, 'directory' );
-		$written   = 0;
+		$sections = GeneratedPages::get_instance()->sections();
+		$owned    = array_column( $sections, 'directory' );
 		foreach ( $pages as $page ) {
-			if ( '' !== $generated->source_file( $page->ID ) ) {
-				continue;
-			}
 			// Import would refuse such a page, so fail now rather than write an unusable source.
 			if ( in_array( explode( '/', $page_paths[ $page->ID ] )[0], $owned, true ) ) {
 				throw SourceException::create( 'path_collision', __( 'This page is inside a Markdown documentation section. Move it elsewhere, or write it as a Markdown file in the repository.', 'staticberg' ), ContentDocument::file_path_for( ContentDocument::PAGE, $page_paths[ $page->ID ] ) );
 			}
 			$this->write_document( $writer, $media, $content, $page, ContentDocument::PAGE, $page_paths[ $page->ID ] );
-			++$written;
 		}
 		foreach ( $posts as $post ) {
 			$this->write_document( $writer, $media, $content, $post, ContentDocument::POST, $post_slugs[ $post->ID ] );
@@ -126,7 +121,7 @@ final class SourceExporter {
 		$tags       = $this->terms( 'post_tag' );
 		$writer->write( TaxonomiesDocument::PATH, TaxonomiesDocument::serialize( $categories, $tags ) );
 
-		$settings       = ( new SiteSettings() )->read( $page_paths, $media );
+		$settings       = ( new SiteSettings() )->read( $linkable, $media );
 		$media_metadata = MediaDocument::serialize( $media->write( $writer ) );
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
@@ -143,7 +138,7 @@ final class SourceExporter {
 
 		return array(
 			'posts'      => count( $posts ),
-			'pages'      => $written,
+			'pages'      => count( $pages ),
 			'categories' => count( $categories ),
 			'tags'       => count( $tags ),
 			'media'      => count( $media->paths_by_id() ),
@@ -161,7 +156,7 @@ final class SourceExporter {
 	 *
 	 * Drafts, private, scheduled, trashed, and password-protected items are never included.
 	 *
-	 * @param string $post_type Either `post` or `page`.
+	 * @param string $post_type `post`, `page`, or the documentation post type.
 	 * @return \WP_Post[] Posts in ID order.
 	 */
 	private function published( string $post_type ): array {
@@ -348,6 +343,10 @@ final class SourceExporter {
 			),
 			'objects'
 		) as $post_type ) {
+			// Its pages are rebuilt from the Markdown, which {@see self::docs_warnings()} reports.
+			if ( DocsPostType::NAME === $post_type->name ) {
+				continue;
+			}
 			$count = (int) wp_count_posts( $post_type->name )->publish;
 			if ( $count > 0 ) {
 				$warnings[] = sprintf(

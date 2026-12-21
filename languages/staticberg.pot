@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-20T18:21:37+00:00\n"
+"POT-Creation-Date: 2026-12-21T15:35:21+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -349,24 +349,24 @@ msgstr ""
 msgid "No theme source was given, so \"%1$s\" %2$s was recorded as a WordPress.org theme. If it did not come from there, a rebuild will fail or use different code; export again with --theme-source."
 msgstr ""
 
-#: src/classes/source/class-sourceexporter.php:114
+#: src/classes/source/class-sourceexporter.php:110
 msgid "This page is inside a Markdown documentation section. Move it elsewhere, or write it as a Markdown file in the repository."
 msgstr ""
 
 #. translators: %s: page title.
-#: src/classes/source/class-sourceexporter.php:206
+#: src/classes/source/class-sourceexporter.php:201
 #, php-format
 msgid "The page \"%s\" has a parent that is not published (or is password protected), so its place in the hierarchy cannot be exported. Publish the parent or remove the page."
 msgstr ""
 
 #. translators: %s: list of folder names.
-#: src/classes/source/class-sourceexporter.php:331
+#: src/classes/source/class-sourceexporter.php:326
 #, php-format
 msgid "Markdown documents and their images are not exported. Keep these folders from your repository with this snapshot: %s, and public/images if documents use it."
 msgstr ""
 
 #. translators: 1: number of items, 2: post type name.
-#: src/classes/source/class-sourceexporter.php:355
+#: src/classes/source/class-sourceexporter.php:354
 #, php-format
 msgid "%1$d published \"%2$s\" item is not exported because custom post types are not supported."
 msgid_plural "%1$d published \"%2$s\" items are not exported because custom post types are not supported."
@@ -374,7 +374,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of plugins.
-#: src/classes/source/class-sourceexporter.php:368
+#: src/classes/source/class-sourceexporter.php:367
 #, php-format
 msgid "%d other plugin is active. Plugins are not part of source, so content that depends on it may not rebuild the same way."
 msgid_plural "%d other plugins are active. Plugins are not part of source, so content that depends on them may not rebuild the same way."
@@ -411,51 +411,55 @@ msgstr ""
 msgid "The featured image \"%s\" does not exist."
 msgstr ""
 
+#: src/classes/source/class-sourcevalidator.php:65
+msgid "A documentation page cannot be the posts page. Use a page in content/pages/."
+msgstr ""
+
 #. translators: %s: section folder.
-#: src/classes/source/class-sourcevalidator.php:82
+#: src/classes/source/class-sourcevalidator.php:86
 #, php-format
 msgid "The address \"%s\" belongs to a Markdown documentation section. Rename this file or the section."
 msgstr ""
 
 #. translators: %s: section folder.
-#: src/classes/source/class-sourcevalidator.php:93
+#: src/classes/source/class-sourcevalidator.php:97
 #, php-format
 msgid "The documentation section \"%s\" uses the address of the category or tag archives."
 msgstr ""
 
 #. translators: 1: kind of item such as "page", 2: database ID, 3: kind again.
-#: src/classes/source/class-sourcevalidator.php:156
+#: src/classes/source/class-sourcevalidator.php:160
 #, php-format
 msgid "It refers to a %1$s by database ID %2$d. Source never contains database IDs; write the reference as \"%3$s:<name>\" instead."
 msgstr ""
 
 #. translators: %s: reference such as page:about.
-#: src/classes/source/class-sourcevalidator.php:167
+#: src/classes/source/class-sourcevalidator.php:171
 #, php-format
 msgid "The reference \"%s\" does not name anything in this source."
 msgstr ""
 
 #. translators: 1: field name, 2: media path.
-#: src/classes/source/class-sourcevalidator.php:197
+#: src/classes/source/class-sourcevalidator.php:201
 #, php-format
 msgid "The \"%1$s\" is the media file \"%2$s\", which does not exist."
 msgstr ""
 
 #. translators: %s: font path.
-#: src/classes/source/class-sourcevalidator.php:213
+#: src/classes/source/class-sourcevalidator.php:217
 #, php-format
 msgid "The font file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/class-sourcevalidator.php:229
-#: src/classes/source/class-sourcevalidator.php:235
+#: src/classes/source/class-sourcevalidator.php:233
+#: src/classes/source/class-sourcevalidator.php:239
 #, php-format
 msgid "The media file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: page path.
-#: src/classes/source/class-sourcevalidator.php:255
+#: src/classes/source/class-sourcevalidator.php:259
 #, php-format
 msgid "The homepage setting refers to the page \"%s\", which does not exist in content/pages/."
 msgstr ""
@@ -891,6 +895,16 @@ msgstr ""
 #: src/classes/source/markdown/class-docsimporter.php:30
 #: src/classes/source/media/class-mediaimporter.php:52
 msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
+msgstr ""
+
+#: src/classes/source/markdown/class-docsposttype.php:48
+msgctxt "post type general name"
+msgid "Documentation"
+msgstr ""
+
+#: src/classes/source/markdown/class-docsposttype.php:49
+msgctxt "post type singular name"
+msgid "Documentation page"
 msgstr ""
 
 #: src/classes/source/markdown/class-docsreader.php:41
