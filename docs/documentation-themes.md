@@ -33,17 +33,13 @@ generated menu is dated so that any menu made by the site's owner is newer:
 
 ## The documentation template
 
-If the site has a page template with the slug `documentation`, every documentation page uses it; otherwise they
-use the normal page template. A theme declares it in `theme.json`:
+Documentation pages are a post type of their own, `staticberg_doc`, so they are not in the site's Pages list or
+Page List blocks. A theme gives them their layout with `templates/single-staticberg_doc.html`, WordPress's usual
+template name for one item of a post type. Without it they use the theme's page template. No `theme.json`
+declaration is needed.
 
-```json
-"customTemplates": [
-    { "name": "documentation", "title": "Documentation", "postTypes": [ "page" ] }
-]
-```
-
-and provides `templates/documentation.html`. A site using another theme can instead commit a customized template
-of that name as `.staticberg/templates/documentation.html`. The template is chosen when the source is imported.
+A site using another theme can instead commit a customized template of that name as
+`.staticberg/templates/single-staticberg_doc.html`, with its title in `.staticberg/templates.json`.
 
 ## Page content
 

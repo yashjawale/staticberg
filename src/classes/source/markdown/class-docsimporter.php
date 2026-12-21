@@ -1,6 +1,6 @@
 <?php
 /**
- * Creates WordPress pages from Markdown documents.
+ * Creates documentation pages from Markdown documents.
  *
  * @package Staticberg
  */
@@ -24,13 +24,6 @@ final class DocsImporter {
 	 * @var string
 	 */
 	public const MENU_SLUG = 'staticberg-docs';
-
-	/**
-	 * Page template that documentation pages use when the site has one with this slug.
-	 *
-	 * @var string
-	 */
-	public const TEMPLATE = 'documentation';
 
 	/**
 	 * Publish date of the menu. A Navigation block without a chosen menu shows the newest one, so an
@@ -63,24 +56,23 @@ final class DocsImporter {
 	 */
 	public function create_pages( DocsSource $docs ): array {
 		$ids = array();
-		// Includes templates declared by the theme and customized ones from source, which are imported before this.
-		$template = isset( wp_get_theme()->get_page_templates( null, 'page' )[ self::TEMPLATE ] ) ? self::TEMPLATE : '';
 		foreach ( $docs->documents as $file => $document ) {
-			$parent    = dirname( $document->path );
-			$arguments = array(
-				'post_type'   => 'page',
-				'post_status' => 'publish',
-				'post_name'   => basename( $document->path ),
-				'post_title'  => $document->title,
-				'post_parent' => '.' === $parent ? 0 : $ids[ $parent ],
-				'menu_order'  => (int) $document->order,
-				'meta_input'  => array( GeneratedPages::META => $file ),
-			);
-			if ( '' !== $template ) {
-				$arguments['page_template'] = $template;
-			}
+			$parent = dirname( $document->path );
 			// wp_insert_post() unslashes its input.
-			$post_id = wp_insert_post( wp_slash( $arguments ), true );
+			$post_id = wp_insert_post(
+				wp_slash(
+					array(
+						'post_type'   => DocsPostType::NAME,
+						'post_status' => 'publish',
+						'post_name'   => basename( $document->path ),
+						'post_title'  => $document->title,
+						'post_parent' => '.' === $parent ? 0 : $ids[ $parent ],
+						'menu_order'  => (int) $document->order,
+						'meta_input'  => array( GeneratedPages::META => $file ),
+					)
+				),
+				true
+			);
 			if ( is_wp_error( $post_id ) ) {
 				throw SourceException::from_wp_error( $post_id, $file );
 			}
@@ -198,7 +190,7 @@ final class DocsImporter {
 			$attributes = array(
 				// The block prints its label as HTML.
 				'label' => esc_html( $item['document']->label() ),
-				'type'  => 'page',
+				'type'  => DocsPostType::NAME,
 				'id'    => $page_id,
 				'url'   => get_permalink( $page_id ),
 				'kind'  => 'post-type',

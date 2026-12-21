@@ -141,6 +141,18 @@ final class EntityReferencesTest extends TestCase {
 	}
 
 	/**
+	 * Names a menu link to a documentation page by its path, keeping its post type.
+	 */
+	public function test_round_trips_documentation_links(): void {
+		$content  = '<!-- wp:navigation-link {"label":"Docs","type":"staticberg_doc","id":7,"url":"/docs/","kind":"post-type"} /-->';
+		$portable = EntityReferences::to_portable( $content, self::MAPS );
+
+		$this->assertStringContainsString( '"type":"staticberg_doc","id":"page:docs/install"', $portable );
+		$this->assertSame( array(), EntityReferences::find_unsupported( $content ) );
+		$this->assertSame( $content, EntityReferences::to_wordpress( $portable, array( 'page:docs/install' => 7 ) ) );
+	}
+
+	/**
 	 * Flags menu links to items that are neither pages, posts, nor terms.
 	 */
 	public function test_reports_links_to_other_post_types(): void {

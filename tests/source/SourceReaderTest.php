@@ -224,6 +224,29 @@ final class SourceReaderTest extends SourceFilesTestCase {
 	}
 
 	/**
+	 * Refuses a documentation page as the posts page, which WordPress could not list posts on.
+	 */
+	public function test_rejects_a_documentation_posts_page(): void {
+		$this->copy_fixture();
+		$file     = $this->directory . '/.staticberg/site.json';
+		$settings = json_decode( SourceFilesystem::read_file( $file ), true );
+
+		$settings['site']['homepage']['postsPage'] = 'guide';
+		$settings['docs']                          = array(
+			'sections' => array(
+				array(
+					'title'     => 'Guide',
+					'directory' => 'guide',
+				),
+			),
+		);
+		$this->put( '.staticberg/site.json', (string) json_encode( $settings ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Unit tests run without WordPress.
+		$this->put( 'guide/index.md', "---\ntitle: Guide\n---\nStart.\n" );
+
+		$this->assert_failure( 'unsupported_feature', '.staticberg/site.json', 'posts page' );
+	}
+
+	/**
 	 * Names the content file that references an upload that is not there.
 	 */
 	public function test_rejects_missing_media(): void {

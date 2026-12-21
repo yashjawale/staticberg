@@ -60,6 +60,10 @@ final class SourceValidator {
 
 		$this->assert_design( $source, $known );
 		$this->assert_homepage( $source->settings, $page_paths );
+		// WordPress lists posts on a page only, so a documentation page cannot hold them.
+		if ( isset( $source->docs->page_paths()[ $source->settings['homepage']['postsPage'] ?? '' ] ) ) {
+			throw SourceException::create( 'unsupported_feature', __( 'A documentation page cannot be the posts page. Use a page in content/pages/.', 'staticberg' ), SiteSettingsDocument::PATH );
+		}
 	}
 
 	/**

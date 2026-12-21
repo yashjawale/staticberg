@@ -7,6 +7,7 @@
 
 namespace Staticberg\Build;
 
+use Staticberg\Source\DocsPostType;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Traits\Singleton;
@@ -253,7 +254,7 @@ final class BuildService {
 	}
 
 	/**
-	 * Discovers the homepage and published page/post routes without crawling the site.
+	 * Discovers the homepage and published page, post, and documentation routes without crawling the site.
 	 *
 	 * @return list<array{url: string, path: string}> Routes and their static output paths.
 	 * @throws RenderException When routes collide or cannot be mapped safely.
@@ -266,7 +267,7 @@ final class BuildService {
 			// Bound each query and retain only permalinks, avoiding one unbounded posts query for large sites.
 			$objects = get_posts(
 				array(
-					'post_type'        => array( 'page', 'post' ),
+					'post_type'        => array( 'page', 'post', DocsPostType::NAME ),
 					'post_status'      => 'publish',
 					'posts_per_page'   => self::ROUTE_BATCH_SIZE,
 					'paged'            => $page,
