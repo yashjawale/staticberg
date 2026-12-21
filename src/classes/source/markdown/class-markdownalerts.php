@@ -22,7 +22,7 @@ use League\CommonMark\Node\Inline\Text;
  */
 final class MarkdownAlerts {
 	/**
-	 * GitHub's color for each kind of alert.
+	 * GitHub's color for each kind of alert, the starting point of the default colors.
 	 *
 	 * @var array<string, string>
 	 */
@@ -82,15 +82,20 @@ final class MarkdownAlerts {
 	}
 
 	/**
-	 * Gets the styles that tell the kinds apart. A theme can change a color by setting the custom property.
+	 * Gets the styles that tell the kinds apart.
+	 *
+	 * A theme sets `settings.custom.staticberg.alert` in `theme.json` to change a kind's color or the border's
+	 * `width`; WordPress turns those into the properties read here, so style variations can change them too.
 	 *
 	 * @return string CSS.
 	 */
 	public static function css(): string {
-		$css = '.wp-block-quote.markdown-alert{border-inline-start:4px solid var(--staticberg-alert)}.markdown-alert-title{color:var(--staticberg-alert)}';
+		$css = '.wp-block-quote.markdown-alert{border-inline-start:var(--wp--custom--staticberg--alert--width,4px) solid var(--staticberg-alert)}.markdown-alert-title{color:var(--staticberg-alert)}';
 		foreach ( self::COLORS as $type => $color ) {
+			// Mixing in the text color keeps the default readable on light and dark themes.
+			$default = "color-mix(in srgb,{$color} 70%,currentColor)";
 			// No specificity, so any theme rule overrides these colors.
-			$css .= ":where(.markdown-alert-{$type}){--staticberg-alert:{$color}}";
+			$css .= ":where(.markdown-alert-{$type}){--staticberg-alert:var(--wp--custom--staticberg--alert--{$type},{$default})}";
 		}
 
 		return $css;

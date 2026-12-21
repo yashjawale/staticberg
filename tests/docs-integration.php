@@ -233,8 +233,21 @@ try {
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<script>alert(1)' ) && str_contains( $blocks_page, '&lt;script' ), 'Script tags must show as text.' );
 
 	staticberg_source_test_assert( str_contains( $blocks_page, 'markdown-alert-warning' ) && str_contains( $blocks_page, '<strong>Warning</strong>' ), 'An alert must be a titled quote.' );
-	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert:#9a6700' ), 'The alert colors must be on a page with a quote.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert:var(--wp--custom--staticberg--alert--warning,' ), 'The alert colors must be on a page with a quote.' );
 	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), '--staticberg-alert' ), 'A page without a quote must not carry the alert colors.' );
+
+	// The properties the alert styles read are the ones WordPress makes from a theme's `theme.json`.
+	$set_alert_color = static fn( $data ) => $data->update_with(
+		array(
+			'version'  => 3,
+			'settings' => array( 'custom' => array( 'staticberg' => array( 'alert' => array( 'warning' => '#123456' ) ) ) ),
+		)
+	);
+	add_filter( 'wp_theme_json_data_theme', $set_alert_color );
+	wp_clean_theme_json_cache();
+	staticberg_source_test_assert( str_contains( wp_get_global_stylesheet( array( 'variables' ) ), '--wp--custom--staticberg--alert--warning: #123456;' ), 'A theme must be able to set an alert color.' );
+	remove_filter( 'wp_theme_json_data_theme', $set_alert_color );
+	wp_clean_theme_json_cache();
 
 	// A broken link written as HTML fails like a Markdown one.
 	staticberg_source_test_wipe();
