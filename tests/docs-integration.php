@@ -257,14 +257,28 @@ try {
 	staticberg_source_test_assert( 1 === preg_match( '#<pre class="wp-block-code[^"]*"><code class="language-bash">#', $blocks_page ), 'Code in a list must be a code block.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '<figure class="wp-block-image' ), 'An image on its own must be an image block.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, 'type="checkbox"' ), 'Task lists must keep their checkboxes.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '<li class="task-list-item">' ) && str_contains( $blocks_page, '.task-list-item{list-style-type:none}' ), 'A task must show its checkbox instead of a bullet.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '<a href="https://example.org/project/references/configuration/">Settings</a>' ), 'A link written as HTML must resolve.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, 'src="https://example.org/project/wp-content/uploads/staticberg-docs/references/advanced/screenshot.png"' ), 'An image written as HTML must resolve.' );
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<iframe' ), 'A URL alone on a line of HTML must not become an embed.' );
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<script>alert(1)' ) && str_contains( $blocks_page, '&lt;script' ), 'Script tags must show as text.' );
 
 	staticberg_source_test_assert( str_contains( $blocks_page, 'markdown-alert-warning' ) && str_contains( $blocks_page, '<strong>Warning</strong>' ), 'An alert must be a titled quote.' );
-	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert:#9a6700' ), 'The alert colors must be on a page with a quote.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert:var(--wp--custom--staticberg--alert--warning,' ), 'The alert colors must be on a page with a quote.' );
 	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), '--staticberg-alert' ), 'A page without a quote must not carry the alert colors.' );
+
+	// The properties the alert styles read are the ones WordPress makes from a theme's `theme.json`.
+	$set_alert_color = static fn( $data ) => $data->update_with(
+		array(
+			'version'  => 3,
+			'settings' => array( 'custom' => array( 'staticberg' => array( 'alert' => array( 'warning' => '#123456' ) ) ) ),
+		)
+	);
+	add_filter( 'wp_theme_json_data_theme', $set_alert_color );
+	wp_clean_theme_json_cache();
+	staticberg_source_test_assert( str_contains( wp_get_global_stylesheet( array( 'variables' ) ), '--wp--custom--staticberg--alert--warning: #123456;' ), 'A theme must be able to set an alert color.' );
+	remove_filter( 'wp_theme_json_data_theme', $set_alert_color );
+	wp_clean_theme_json_cache();
 
 	// A broken link written as HTML fails like a Markdown one.
 	staticberg_source_test_wipe();
