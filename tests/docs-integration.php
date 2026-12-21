@@ -227,6 +227,7 @@ try {
 	staticberg_source_test_assert( 1 === preg_match( '#<pre class="wp-block-code[^"]*"><code class="language-bash">#', $blocks_page ), 'Code in a list must be a code block.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '<figure class="wp-block-image' ), 'An image on its own must be an image block.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, 'type="checkbox"' ), 'Task lists must keep their checkboxes.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '<li class="task-list-item">' ) && str_contains( $blocks_page, '.task-list-item{list-style-type:none}' ), 'A task must show its checkbox instead of a bullet.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '<a href="https://example.org/project/references/configuration/">Settings</a>' ), 'A link written as HTML must resolve.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, 'src="https://example.org/project/wp-content/uploads/staticberg-docs/references/advanced/screenshot.png"' ), 'An image written as HTML must resolve.' );
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<iframe' ), 'A URL alone on a line of HTML must not become an embed.' );

@@ -31,19 +31,21 @@ final class GeneratedPages {
 	public const OPTION = 'staticberg_docs';
 
 	/**
-	 * Registers the hooks that keep generated pages read-only and labelled, and style their alerts.
+	 * Registers the hooks that keep generated pages read-only and labelled, and style their Markdown.
 	 */
 	public function init(): void {
 		add_filter( 'map_meta_cap', array( $this, 'deny_changes' ), 10, 4 );
 		add_filter( 'display_post_states', array( $this, 'add_state' ), 10, 2 );
-		add_action( 'wp_enqueue_scripts', array( $this, 'add_alert_styles' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'add_markdown_styles' ) );
 	}
 
 	/**
-	 * Adds the alert colors to the quote block's stylesheet, which WordPress prints only where a quote is shown.
+	 * Adds styles to block stylesheets, which WordPress prints only where the block is shown.
 	 */
-	public function add_alert_styles(): void {
+	public function add_markdown_styles(): void {
 		wp_add_inline_style( 'wp-block-quote', MarkdownAlerts::css() );
+		// As on GitHub, a task's checkbox takes the place of the bullet. It is inside a paragraph in a loose list.
+		wp_add_inline_style( 'wp-block-list', '.task-list-item{list-style-type:none}.task-list-item>input,.task-list-item>p:first-child>input{margin-block:0 .25em;margin-inline:-1.4em .2em;vertical-align:middle}' );
 	}
 
 	/**

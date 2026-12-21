@@ -168,6 +168,18 @@ final class MarkdownRendererTest extends TestCase {
 	}
 
 	/**
+	 * A task is marked so its bullet can be hidden, in tight and loose lists; other items are not.
+	 */
+	public function test_marks_task_list_items(): void {
+		foreach ( array( "- [x] Done\n- Plain\n", "- [ ] Open\n\n- Plain\n" ) as $markdown ) {
+			$output = $this->render( $markdown );
+
+			$this->assertSame( 1, substr_count( $output, '<li class="task-list-item">' ) );
+			$this->assertSame( 1, substr_count( $output, '<li>' ) );
+		}
+	}
+
+	/**
 	 * A marker alone on the first line of a top-level quote makes a titled quote of its kind.
 	 *
 	 * @param string $markdown Markdown holding one alert.

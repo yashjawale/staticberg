@@ -20,6 +20,7 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Extension\DefaultAttributes\DefaultAttributesExtension;
 use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
 use League\CommonMark\Extension\HeadingPermalink\HeadingPermalinkExtension;
+use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Node\StringContainerHelper;
 use League\CommonMark\Parser\MarkdownParser;
 use League\CommonMark\Renderer\HtmlRenderer;
@@ -109,6 +110,9 @@ final class MarkdownRenderer {
 				}
 			} elseif ( $node instanceof Link || $node instanceof Image ) {
 				$node->setUrl( $url( $node->getUrl(), $node instanceof Image ) );
+			} elseif ( $node instanceof TaskListItemMarker ) {
+				// GitHub's class name, on the item holding the paragraph that starts with the checkbox.
+				$node->parent()?->parent()?->data->set( 'attributes/class', 'task-list-item' );
 			}
 		}
 		foreach ( $empty as $node ) {
