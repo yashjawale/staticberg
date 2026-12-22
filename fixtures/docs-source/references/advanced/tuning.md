@@ -1,5 +1,6 @@
 ---
-title: Tuning
+title: Performance tuning
+navLabel: Tuning
 ---
 ## Memory limits
 

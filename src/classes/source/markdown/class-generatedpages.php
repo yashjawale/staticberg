@@ -1,6 +1,6 @@
 <?php
 /**
- * Marks and protects the pages generated from Markdown.
+ * Marks and protects the pages and menu generated from Markdown.
  *
  * @package Staticberg
  */
@@ -10,14 +10,14 @@ namespace Staticberg\Source;
 use Staticberg\Traits\Singleton;
 
 /**
- * Markdown files own their pages, so edits in WordPress would be lost on the next import. The editor
- * therefore does not allow them, and export skips these pages.
+ * The repository owns these records, so edits in WordPress would be lost on the next import. The editor
+ * therefore does not allow them, and export skips them.
  */
 final class GeneratedPages {
 	use Singleton;
 
 	/**
-	 * Post meta holding the source path of a generated page.
+	 * Post meta holding the source path a generated page or menu comes from.
 	 *
 	 * @var string
 	 */
@@ -31,7 +31,7 @@ final class GeneratedPages {
 	public const OPTION = 'staticberg_docs';
 
 	/**
-	 * Registers the hooks that keep generated pages read-only and labelled, and style their Markdown.
+	 * Registers the hooks that keep generated records read-only and labelled, and style the pages' Markdown.
 	 */
 	public function init(): void {
 		add_filter( 'map_meta_cap', array( $this, 'deny_changes' ), 10, 4 );
@@ -49,7 +49,7 @@ final class GeneratedPages {
 	}
 
 	/**
-	 * Refuses editing and deleting a generated page.
+	 * Refuses editing and deleting a generated page or menu.
 	 *
 	 * @param string[] $caps    Primitive capabilities the check requires.
 	 * @param string   $cap     Capability being checked.

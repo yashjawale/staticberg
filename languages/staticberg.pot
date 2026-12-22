@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T15:35:21+00:00\n"
+"POT-Creation-Date: 2026-12-21T15:43:28+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -415,67 +415,73 @@ msgstr ""
 msgid "A documentation page cannot be the posts page. Use a page in content/pages/."
 msgstr ""
 
+#. translators: %s: menu slug.
+#: src/classes/source/class-sourcevalidator.php:81
+#, php-format
+msgid "The menu slug \"%s\" is taken by the generated documentation menu. Rename this menu."
+msgstr ""
+
 #. translators: %s: section folder.
-#: src/classes/source/class-sourcevalidator.php:86
+#: src/classes/source/class-sourcevalidator.php:89
 #, php-format
 msgid "The address \"%s\" belongs to a Markdown documentation section. Rename this file or the section."
 msgstr ""
 
 #. translators: %s: section folder.
-#: src/classes/source/class-sourcevalidator.php:97
+#: src/classes/source/class-sourcevalidator.php:100
 #, php-format
 msgid "The documentation section \"%s\" uses the address of the category or tag archives."
 msgstr ""
 
 #. translators: 1: kind of item such as "page", 2: database ID, 3: kind again.
-#: src/classes/source/class-sourcevalidator.php:160
+#: src/classes/source/class-sourcevalidator.php:169
 #, php-format
 msgid "It refers to a %1$s by database ID %2$d. Source never contains database IDs; write the reference as \"%3$s:<name>\" instead."
 msgstr ""
 
 #. translators: %s: reference such as page:about.
-#: src/classes/source/class-sourcevalidator.php:171
+#: src/classes/source/class-sourcevalidator.php:180
 #, php-format
 msgid "The reference \"%s\" does not name anything in this source."
 msgstr ""
 
 #. translators: 1: field name, 2: media path.
-#: src/classes/source/class-sourcevalidator.php:201
+#: src/classes/source/class-sourcevalidator.php:210
 #, php-format
 msgid "The \"%1$s\" is the media file \"%2$s\", which does not exist."
 msgstr ""
 
 #. translators: %s: font path.
-#: src/classes/source/class-sourcevalidator.php:217
+#: src/classes/source/class-sourcevalidator.php:226
 #, php-format
 msgid "The font file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/class-sourcevalidator.php:233
-#: src/classes/source/class-sourcevalidator.php:239
+#: src/classes/source/class-sourcevalidator.php:242
+#: src/classes/source/class-sourcevalidator.php:248
 #, php-format
 msgid "The media file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: page path.
-#: src/classes/source/class-sourcevalidator.php:259
+#: src/classes/source/class-sourcevalidator.php:268
 #, php-format
 msgid "The homepage setting refers to the page \"%s\", which does not exist in content/pages/."
 msgstr ""
 
 #: src/classes/source/content/class-contentdocument.php:129
-#: src/classes/source/markdown/class-markdowndocument.php:65
+#: src/classes/source/markdown/class-markdowndocument.php:90
 msgid "The file must start with YAML frontmatter between \"---\" lines."
 msgstr ""
 
 #: src/classes/source/content/class-contentdocument.php:135
-#: src/classes/source/markdown/class-markdowndocument.php:71
+#: src/classes/source/markdown/class-markdowndocument.php:96
 msgid "The frontmatter is not valid YAML."
 msgstr ""
 
 #: src/classes/source/content/class-contentdocument.php:138
-#: src/classes/source/markdown/class-markdowndocument.php:74
+#: src/classes/source/markdown/class-markdowndocument.php:99
 msgid "The frontmatter must be a YAML mapping."
 msgstr ""
 
@@ -495,7 +501,7 @@ msgstr ""
 
 #. translators: %s: slug WordPress chose.
 #: src/classes/source/content/class-documentimporter.php:96
-#: src/classes/source/markdown/class-docsimporter.php:66
+#: src/classes/source/markdown/class-docsimporter.php:81
 #, php-format
 msgid "WordPress cannot use this filename as a slug; it would become \"%s\". Rename the file."
 msgstr ""
@@ -807,7 +813,7 @@ msgid "The path could not be moved into place."
 msgstr ""
 
 #: src/classes/source/format/class-sourcefilesystem.php:110
-#: src/classes/source/markdown/class-docsreader.php:138
+#: src/classes/source/markdown/class-docsreader.php:143
 msgid "Symlinks and special files are not allowed in source."
 msgstr ""
 
@@ -892,9 +898,13 @@ msgstr ""
 msgid "Two entities map to this path (also %s), including differences only in letter case. Rename one of them."
 msgstr ""
 
-#: src/classes/source/markdown/class-docsimporter.php:30
+#: src/classes/source/markdown/class-docsimporter.php:45
 #: src/classes/source/media/class-mediaimporter.php:52
 msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
+msgstr ""
+
+#: src/classes/source/markdown/class-docsimporter.php:163
+msgid "Documentation"
 msgstr ""
 
 #: src/classes/source/markdown/class-docsposttype.php:48
@@ -911,25 +921,25 @@ msgstr ""
 msgid "Each documentation section needs an index.md as its landing page."
 msgstr ""
 
-#: src/classes/source/markdown/class-docsreader.php:65
+#: src/classes/source/markdown/class-docsreader.php:70
 msgid "The documentation section folder does not exist. Markdown folders are not part of an export; keep them from your repository."
 msgstr ""
 
-#: src/classes/source/markdown/class-docsreader.php:77
+#: src/classes/source/markdown/class-docsreader.php:82
 msgid "Markdown documents must use the .md extension."
 msgstr ""
 
 #. translators: %s: other source file.
-#: src/classes/source/markdown/class-docsreader.php:81
+#: src/classes/source/markdown/class-docsreader.php:86
 #, php-format
 msgid "This file would have the same address as %s."
 msgstr ""
 
-#: src/classes/source/markdown/class-docsreader.php:90
+#: src/classes/source/markdown/class-docsreader.php:95
 msgid "Each documentation folder needs an index.md as its landing page."
 msgstr ""
 
-#: src/classes/source/markdown/class-docsreader.php:94
+#: src/classes/source/markdown/class-docsreader.php:99
 msgid "The frontmatter needs a \"title\"."
 msgstr ""
 
@@ -976,9 +986,13 @@ msgid "Caution"
 msgstr ""
 
 #. translators: %s: file or folder name.
-#: src/classes/source/markdown/class-markdowndocument.php:51
+#: src/classes/source/markdown/class-markdowndocument.php:76
 #, php-format
 msgid "\"%s\" cannot be used in a page address. Rename it using lowercase letters, numbers, hyphens, and underscores; numbers alone and \"feed\", \"embed\", and \"page\" are reserved."
+msgstr ""
+
+#: src/classes/source/markdown/class-markdowndocument.php:104
+msgid "The \"visibility\" must be \"visible\" or \"hidden\"."
 msgstr ""
 
 #: src/classes/source/markdown/class-markdownlinks.php:70

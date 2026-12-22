@@ -318,6 +318,10 @@ final class DesignExporter {
 	private function menus(): array {
 		$menus = array();
 		foreach ( self::published( 'wp_navigation' ) as $post ) {
+			// Import generates the documentation menu again; markup may still point at it by slug.
+			if ( '' !== GeneratedPages::get_instance()->source_file( $post->ID ) ) {
+				continue;
+			}
 			if ( DesignRecords::is_automatic( $post ) && ! $this->content->is_used( 'navigation', $post->ID ) ) {
 				continue;
 			}

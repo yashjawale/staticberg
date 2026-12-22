@@ -64,10 +64,15 @@ final class SourceImporter {
 		$page_ids = $imported['pages'] + $doc_ids;
 		$settings->apply_homepage( $source->settings, $page_ids );
 		$docs->write_content( $source->docs, $doc_ids );
+		$menu_id = $docs->create_menu( $source->docs, $doc_ids );
 		GeneratedPages::get_instance()->save_sections( $source->docs->sections );
 
 		// Every entity exists now, so references between them (pages, patterns, menus, terms) can become database IDs.
 		$references = $design['ids'];
+		// Customized templates may point at the generated menu, which source does not list among its menus.
+		if ( $menu_id > 0 ) {
+			$references[ 'navigation:' . DocsImporter::MENU_SLUG ] = $menu_id;
+		}
 		foreach ( array(
 			'page'     => $page_ids,
 			'post'     => $imported['posts'],

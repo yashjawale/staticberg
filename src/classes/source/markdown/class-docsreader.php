@@ -40,8 +40,13 @@ final class DocsReader {
 			if ( ! isset( $found[ $index ] ) ) {
 				throw SourceException::create( 'missing_reference', __( 'Each documentation section needs an index.md as its landing page.', 'staticberg' ), $index );
 			}
-			// The section title names the landing page unless it names itself, and sections keep their configured order.
-			$found[ $index ] = new MarkdownDocument( $index, $folder, '' === $found[ $index ]->title ? $section['title'] : $found[ $index ]->title, $position + 1, $found[ $index ]->body );
+			// The section title labels the section in navigation, and names the landing page unless it names itself.
+			$landing         = $found[ $index ];
+			$found[ $index ] = $landing->placed(
+				'' === $landing->title ? $section['title'] : $landing->title,
+				$position + 1,
+				'' === $landing->nav_label ? $section['title'] : $landing->nav_label
+			);
 			$documents      += $this->order( $found, $folder );
 			$images         += $this->images( $directory, $folder );
 		}
@@ -117,7 +122,7 @@ final class DocsReader {
 			uasort( $group, static fn( MarkdownDocument $a, MarkdownDocument $b ): int => array( null === $a->order, $a->order, $a->path ) <=> array( null === $b->order, $b->order, $b->path ) );
 			$position = 0;
 			foreach ( $group as $file => $document ) {
-				$documents[ $file ] = new MarkdownDocument( $file, $document->path, $document->title, ++$position, $document->body );
+				$documents[ $file ] = $document->placed( $document->title, ++$position, $document->nav_label );
 			}
 		}
 

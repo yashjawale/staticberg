@@ -31,6 +31,19 @@ final class MarkdownDocumentTest extends TestCase {
 	}
 
 	/**
+	 * The menu label defaults to the title, and a page can leave the menu.
+	 */
+	public function test_reads_navigation_keys(): void {
+		$plain = MarkdownDocument::parse( 'references/a.md', "---\ntitle: A long title\n---\n" );
+		$menu  = MarkdownDocument::parse( 'references/a.md', "---\ntitle: A long title\nnavLabel: Short\nvisibility: hidden\n---\n" );
+
+		$this->assertSame( 'A long title', $plain->label() );
+		$this->assertFalse( $plain->hidden );
+		$this->assertSame( 'Short', $menu->label() );
+		$this->assertTrue( $menu->hidden );
+	}
+
+	/**
 	 * Empty frontmatter is allowed here; the reader decides which documents need a title.
 	 */
 	public function test_accepts_empty_frontmatter(): void {
@@ -72,6 +85,7 @@ final class MarkdownDocumentTest extends TestCase {
 			'no frontmatter' => array( 'references/a.md', "# Title\n", 'invalid_file' ),
 			'unknown key'    => array( 'references/a.md', "---\ntitle: A\ndraft: true\n---\n", 'invalid_file' ),
 			'text order'     => array( 'references/a.md', "---\ntitle: A\norder: first\n---\n", 'invalid_file' ),
+			'visibility'     => array( 'references/a.md', "---\ntitle: A\nvisibility: draft\n---\n", 'invalid_file' ),
 		);
 	}
 
