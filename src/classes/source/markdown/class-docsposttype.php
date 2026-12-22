@@ -70,22 +70,20 @@ final class DocsPostType {
 	}
 
 	/**
-	 * Gives a documentation page the address its file implies, like a page's.
+	 * Gives a documentation page the address its file implies, as WordPress does for a page.
 	 *
 	 * @param string   $link Address WordPress built.
 	 * @param \WP_Post $post Post.
 	 * @return string Address.
 	 */
 	public function permalink( string $link, \WP_Post $post ): string {
-		if ( self::NAME !== $post->post_type ) {
+		// Without pretty permalinks there are no section addresses, so WordPress's query form stays.
+		if ( self::NAME !== $post->post_type || '' === (string) get_option( 'permalink_structure' ) ) {
 			return $link;
 		}
-		if ( $this->is_front_page_id( $post->ID ) ) {
-			return home_url( '/' );
-		}
 
-		// Without pretty permalinks there are no section addresses, so WordPress's query form stays.
-		return '' === (string) get_option( 'permalink_structure' ) ? $link : home_url( user_trailingslashit( get_page_uri( $post ), 'page' ) );
+		// The address of a page's folders, and the site's address for the front page.
+		return get_page_link( $post );
 	}
 
 	/**
