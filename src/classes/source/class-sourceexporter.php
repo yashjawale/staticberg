@@ -73,6 +73,7 @@ final class SourceExporter {
 	 * @param SourceWriter     $writer Writer for the staging directory.
 	 * @param ThemeDeclaration $theme  Theme declaration to record.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts and warnings.
+	 * @throws SourceException When something cannot be represented, or a page sits inside a documentation section.
 	 */
 	private function write_snapshot( SourceWriter $writer, ThemeDeclaration $theme ): array {
 		$uploads = wp_get_upload_dir();
@@ -82,6 +83,8 @@ final class SourceExporter {
 		$posts   = $this->published( 'post' );
 
 		$page_paths = $this->page_paths( $pages );
+		// Documentation pages are not exported, but markup and the homepage setting may name them like pages.
+		$linkable   = $page_paths + $this->page_paths( $this->published( DocsPostType::NAME ) );
 		$post_slugs = array();
 		foreach ( $posts as $post ) {
 			$post_slugs[ $post->ID ] = rawurldecode( $post->post_name );
@@ -90,7 +93,7 @@ final class SourceExporter {
 		$content = new ContentExporter(
 			$media,
 			array(
-				'page'     => $page_paths,
+				'page'     => $linkable,
 				'post'     => $post_slugs,
 				'category' => $this->term_slugs_by_id( 'category' ),
 				'tag'      => $this->term_slugs_by_id( 'post_tag' ),
@@ -99,7 +102,13 @@ final class SourceExporter {
 			home_url()
 		);
 
+		$sections = GeneratedPages::get_instance()->sections();
+		$owned    = array_column( $sections, 'directory' );
 		foreach ( $pages as $page ) {
+			// Import would refuse such a page, so fail now rather than write an unusable source.
+			if ( in_array( explode( '/', $page_paths[ $page->ID ] )[0], $owned, true ) ) {
+				throw SourceException::create( 'path_collision', __( 'This page is inside a Markdown documentation section. Move it elsewhere, or write it as a Markdown file in the repository.', 'staticberg' ), ContentDocument::file_path_for( ContentDocument::PAGE, $page_paths[ $page->ID ] ) );
+			}
 			$this->write_document( $writer, $media, $content, $page, ContentDocument::PAGE, $page_paths[ $page->ID ] );
 		}
 		foreach ( $posts as $post ) {
@@ -112,12 +121,12 @@ final class SourceExporter {
 		$tags       = $this->terms( 'post_tag' );
 		$writer->write( TaxonomiesDocument::PATH, TaxonomiesDocument::serialize( $categories, $tags ) );
 
-		$settings       = ( new SiteSettings() )->read( $page_paths, $media );
+		$settings       = ( new SiteSettings() )->read( $linkable, $media );
 		$media_metadata = MediaDocument::serialize( $media->write( $writer ) );
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
 		}
-		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme ) );
+		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections ) );
 		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
 		if ( ThemeDeclaration::LOCAL === $theme->source ) {
 			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );
@@ -138,7 +147,7 @@ final class SourceExporter {
 			'patterns'   => $design['patterns'],
 			'menus'      => $design['menus'],
 			'fonts'      => $design['fonts'],
-			'warnings'   => array_merge( $this->warnings(), $design['warnings'] ),
+			'warnings'   => array_merge( $this->warnings(), $design['warnings'], $this->docs_warnings( $owned ) ),
 		);
 	}
 
@@ -147,7 +156,7 @@ final class SourceExporter {
 	 *
 	 * Drafts, private, scheduled, trashed, and password-protected items are never included.
 	 *
-	 * @param string $post_type Either `post` or `page`.
+	 * @param string $post_type `post`, `page`, or the documentation post type.
 	 * @return \WP_Post[] Posts in ID order.
 	 */
 	private function published( string $post_type ): array {
@@ -301,6 +310,26 @@ final class SourceExporter {
 	}
 
 	/**
+	 * Reminds the user that the snapshot alone does not hold the documentation.
+	 *
+	 * @param string[] $folders Section folders.
+	 * @return string[] Plain-text warning, or nothing without documentation.
+	 */
+	private function docs_warnings( array $folders ): array {
+		if ( array() === $folders ) {
+			return array();
+		}
+
+		return array(
+			sprintf(
+				/* translators: %s: list of folder names. */
+				__( 'Markdown documents and their images are not exported. Keep these folders from your repository with this snapshot: %s, and public/images if documents use it.', 'staticberg' ),
+				implode( ', ', $folders )
+			),
+		);
+	}
+
+	/**
 	 * Reports things that are not exported but do not make the export unfaithful by themselves.
 	 *
 	 * @return string[] Plain-text warnings.
@@ -314,6 +343,10 @@ final class SourceExporter {
 			),
 			'objects'
 		) as $post_type ) {
+			// Its pages are rebuilt from the Markdown, which {@see self::docs_warnings()} reports.
+			if ( DocsPostType::NAME === $post_type->name ) {
+				continue;
+			}
 			$count = (int) wp_count_posts( $post_type->name )->publish;
 			if ( $count > 0 ) {
 				$warnings[] = sprintf(

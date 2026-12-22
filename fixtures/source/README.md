@@ -6,7 +6,7 @@ This directory is the golden fixture for the portable source format. Importing i
 
 | Path | Contents |
 | --- | --- |
-| `.staticberg/site.json` | Core settings under `site`: `title`, `tagline`, `language` (`en-US`), `timezone` (name or `+05:30` offset), `postsPerPage`, `permalinks` (`structure`, `categoryBase`, `tagBase`), `homepage` (`show` of `posts` or `page`, plus `page` and `postsPage` page paths), and the media paths of the site `logo` and site `icon`. The required `theme` key declares the theme; see below. |
+| `.staticberg/site.json` | Core settings under `site`: `title`, `tagline`, `language` (`en-US`), `timezone` (name or `+05:30` offset), `postsPerPage`, `permalinks` (`structure`, `categoryBase`, `tagBase`), `homepage` (`show` of `posts` or `page`, plus `page` and `postsPage` page paths), and the media paths of the site `logo` and site `icon`. The required `theme` key declares the theme; see below. The optional `docs` key lists Markdown documentation sections, shown in [`../docs-source/`](../docs-source/) and described in the main [README](../../README.md#markdown-documentation). |
 | `.staticberg/taxonomies.json` | `categories` and `tags`, each term `{slug, name, description, parent}`. Only categories have parents. Terms are sorted by slug. |
 | `.staticberg/media.json` | Optional `alt`, `caption`, and `description` per media path. Omitted when no upload has metadata. |
 | `content/posts/<slug>.html` | A published post. |

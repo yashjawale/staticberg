@@ -38,7 +38,7 @@ final class SiteSettingsDocument {
 	 */
 	public static function parse( string $json ): array {
 		$data = SourceJson::decode( $json, self::PATH );
-		SourceFields::assert_keys( $data, array( 'site', 'theme' ), self::PATH );
+		SourceFields::assert_keys( $data, array( 'site', 'theme', 'docs' ), self::PATH );
 		$site = SourceFields::mapping( $data, 'site', self::PATH );
 		SourceFields::assert_keys( $site, array( 'title', 'tagline', 'language', 'timezone', 'postsPerPage', 'permalinks', 'homepage', 'logo', 'icon' ), self::PATH );
 
@@ -113,19 +113,34 @@ final class SiteSettingsDocument {
 	}
 
 	/**
+	 * Parses the file's Markdown documentation sections.
+	 *
+	 * @param string $json File contents.
+	 * @return list<array{title: string, directory: string}> Sections in navigation order; empty when the file has none.
+	 * @throws SourceException With code `invalid_file` when the file or the sections are invalid.
+	 */
+	public static function parse_docs( string $json ): array {
+		return DocsSections::parse( SourceFields::mapping( SourceJson::decode( $json, self::PATH ), 'docs', self::PATH ), self::PATH );
+	}
+
+	/**
 	 * Serializes settings as the file's contents.
 	 *
-	 * @param array<string, mixed> $settings Normalized settings, with keys already in their output order.
-	 * @param ThemeDeclaration     $theme    Theme declaration.
+	 * @param array<string, mixed>                          $settings Normalized settings, with keys already in their output order.
+	 * @param ThemeDeclaration                              $theme    Theme declaration.
+	 * @param list<array{title: string, directory: string}> $sections Markdown documentation sections.
 	 * @return string File contents.
 	 */
-	public static function serialize( array $settings, ThemeDeclaration $theme ): string {
-		return SourceJson::encode(
-			array(
-				'site'  => $settings,
-				'theme' => $theme->to_array(),
-			)
+	public static function serialize( array $settings, ThemeDeclaration $theme, array $sections = array() ): string {
+		$data = array(
+			'site'  => $settings,
+			'theme' => $theme->to_array(),
 		);
+		if ( array() !== $sections ) {
+			$data['docs'] = array( 'sections' => $sections );
+		}
+
+		return SourceJson::encode( $data );
 	}
 
 	/**

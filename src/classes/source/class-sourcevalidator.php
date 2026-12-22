@@ -36,7 +36,10 @@ final class SourceValidator {
 			}
 		}
 
-		$known = $this->known_entities( $source, $page_paths );
+		$this->assert_docs_routes( $source );
+		// Markup and settings may point at a generated page like any other page.
+		$page_paths += $source->docs->page_paths();
+		$known       = $this->known_entities( $source, $page_paths );
 
 		foreach ( $source->documents as $document ) {
 			$file = $document->file_path();
@@ -57,6 +60,43 @@ final class SourceValidator {
 
 		$this->assert_design( $source, $known );
 		$this->assert_homepage( $source->settings, $page_paths );
+		// WordPress lists posts on a page only, so a documentation page cannot hold them.
+		if ( isset( $source->docs->page_paths()[ $source->settings['homepage']['postsPage'] ?? '' ] ) ) {
+			throw SourceException::create( 'unsupported_feature', __( 'A documentation page cannot be the posts page. Use a page in content/pages/.', 'staticberg' ), SiteSettingsDocument::PATH );
+		}
+	}
+
+	/**
+	 * Keeps each documentation section's addresses to its Markdown files.
+	 *
+	 * @param Source $source Source model.
+	 * @throws SourceException With code `path_collision` when a page, post, or archive would share a section's address.
+	 */
+	private function assert_docs_routes( Source $source ): void {
+		$sections = array_column( $source->docs->sections, 'directory' );
+		if ( array() === $sections ) {
+			return;
+		}
+
+		foreach ( $source->documents as $document ) {
+			$first = mb_strtolower( explode( '/', $document->path )[0] );
+			// A post shares a page's address only when permalinks are the post name alone.
+			$taken = ContentDocument::PAGE === $document->type || '/%postname%/' === ( $source->settings['permalinks']['structure'] ?? '' );
+			if ( $taken && in_array( $first, $sections, true ) ) {
+				throw SourceException::create( 'path_collision', sprintf( /* translators: %s: section folder. */ __( 'The address "%s" belongs to a Markdown documentation section. Rename this file or the section.', 'staticberg' ), $first ), $document->file_path() );
+			}
+		}
+
+		foreach ( array(
+			'categoryBase' => 'category',
+			'tagBase'      => 'tag',
+		) as $key => $fallback ) {
+			$base = explode( '/', trim( $source->settings['permalinks'][ $key ] ?? '', '/' ) )[0];
+			$base = '' === $base ? $fallback : $base;
+			if ( in_array( $base, $sections, true ) ) {
+				throw SourceException::create( 'path_collision', sprintf( /* translators: %s: section folder. */ __( 'The documentation section "%s" uses the address of the category or tag archives.', 'staticberg' ), $base ), SiteSettingsDocument::PATH );
+			}
+		}
 	}
 
 	/**

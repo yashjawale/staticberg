@@ -7,6 +7,8 @@
 
 namespace Staticberg\Build;
 
+use Staticberg\Source\DocsPostType;
+
 /**
  * Resolves query-string routes that cannot be represented by a static host.
  */
@@ -59,13 +61,19 @@ final class QueryRouteMapper {
 
 		if ( isset( $query['p'] ) ) {
 			$post = get_post( absint( $query['p'] ) );
-			if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+			if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page', DocsPostType::NAME ), true ) || 'publish' !== $post->post_status || '' !== $post->post_password ) {
 				return null;
 			}
 			if ( 'page' === $post->post_type && 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
 				return '';
 			}
-			return $this->get_pretty_permalink_path( get_permalink( $post ) ) ?? ( 'page' === $post->post_type ? trim( (string) get_page_uri( $post ), '/' ) : trim( $post->post_name, '/' ) );
+			return $this->get_pretty_permalink_path( get_permalink( $post ) ) ?? ( 'post' === $post->post_type ? trim( $post->post_name, '/' ) : trim( (string) get_page_uri( $post ), '/' ) );
+		}
+
+		// The form of a documentation page's address without pretty permalinks.
+		if ( isset( $query[ DocsPostType::NAME ] ) && is_string( $query[ DocsPostType::NAME ] ) ) {
+			$doc = get_page_by_path( $query[ DocsPostType::NAME ], OBJECT, DocsPostType::NAME );
+			return $doc instanceof \WP_Post && 'publish' === $doc->post_status && '' === $doc->post_password ? trim( (string) get_page_uri( $doc ), '/' ) : null;
 		}
 
 		if ( isset( $query['cat'] ) ) {

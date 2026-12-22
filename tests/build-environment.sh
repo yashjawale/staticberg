@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end check of the Docker build environment (build-environment/build.sh).
 #
-# Builds the golden fixture under a project path and at the root, serves each over HTTP with WordPress absent
+# Builds the golden fixture under a project path and at the root and the documentation example, serves each over HTTP with WordPress absent
 # (scripts/check-static-site.mjs), and checks the refusals: a non-empty output, and a source that fails validation.
 # Requires Docker with Compose v2 and Node.js. The scratch directory is inside the checkout because Docker Desktop
 # shares only some host paths.
@@ -71,6 +71,14 @@ build "$fixture" "$scratch/out-root" "$root_url"
 serve_check "$scratch/out-root" "$root_url" "${expected[@]}"
 [ "$status" -eq 0 ] || { echo "$log" >&2; fail "the root build is served correctly over HTTP"; }
 check "the root build is served correctly over HTTP"
+
+# The Markdown documentation example, which has no Gutenberg content and no posts.
+mkdir -p "$scratch/out-docs"
+build "$root/fixtures/docs-source" "$scratch/out-docs" "$project_url"
+[ "$status" -eq 0 ] || { echo "$log" >&2; fail "the documentation build exits 0"; }
+serve_check "$scratch/out-docs" "$project_url" --expect references/advanced/tuning/index.html --expect contributing/development/index.html --expect wp-sitemap.xml --expect 404.html
+[ "$status" -eq 0 ] || { echo "$log" >&2; fail "the documentation build is served correctly over HTTP"; }
+check "the documentation build is served correctly over HTTP"
 
 # 3. The HTTP check fails, with the right reason, for a missing page and for a site served from the wrong path.
 cp -R "$project" "$scratch/out-broken"

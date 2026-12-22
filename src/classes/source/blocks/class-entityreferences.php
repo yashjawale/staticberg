@@ -347,12 +347,14 @@ final class EntityReferences {
 	 * Gives the reference kind of a post type.
 	 *
 	 * @param mixed $post_type Post type name.
-	 * @return string|null `page` or `post`, or null for a type source does not carry.
+	 * @return string|null `page` or `post`, or null for a type source does not carry. Documentation pages are
+	 *                     named by their path, like pages.
 	 */
 	private static function post_kind( mixed $post_type ): ?string {
 		return is_string( $post_type ) ? array(
-			'page' => 'page',
-			'post' => 'post',
+			'page'             => 'page',
+			'post'             => 'post',
+			DocsPostType::NAME => 'page',
 		)[ $post_type ] ?? null : null;
 	}
 
