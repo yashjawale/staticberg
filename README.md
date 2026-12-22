@@ -222,7 +222,7 @@ What each trigger does:
 
 The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site --destination https://owner.github.io/project/`.
 
-The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds the image on every run (about three minutes cold). Move that commit deliberately to update. The template's pinned commit predates Markdown documentation, so a source with `docs` needs a newer one. A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
+The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds the image on every run (about three minutes cold). Move that commit deliberately to update. The template's pinned commit includes Markdown documentation; a source that needs a later feature needs a later commit. A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
 
 ## Manually test the renderer
 
