@@ -317,6 +317,8 @@ try {
 	$failures[] = $failure->getMessage();
 } finally {
 	// The documentation theme was installed by a build above; the other tests expect the default theme.
+	// The builds ran in other processes, so the cached active theme is stale and the switch would be skipped.
+	wp_cache_flush();
 	switch_theme( 'twentytwentyfive' );
 	SourceFilesystem::remove_tree( get_theme_root() . '/staticberg-docs-test' );
 	SourceFilesystem::remove_tree( $scratch );
