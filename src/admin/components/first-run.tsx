@@ -1,6 +1,7 @@
 /**
  * The screen before anything has been built.
  */
+import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
 import { DestinationForm } from './destination-form';
@@ -9,9 +10,15 @@ type Props = {
 	initialUrl: string;
 	isStarting: boolean;
 	onBuild: ( url: string ) => void;
+	onOpenSource: () => void;
 };
 
-export function FirstRun( { initialUrl, isStarting, onBuild }: Props ) {
+export function FirstRun( {
+	initialUrl,
+	isStarting,
+	onBuild,
+	onOpenSource,
+}: Props ) {
 	return (
 		<Card.Root>
 			<Card.Content>
@@ -35,6 +42,14 @@ export function FirstRun( { initialUrl, isStarting, onBuild }: Props ) {
 						formLabel={ __( 'Build the static site', 'staticberg' ) }
 						onSubmit={ onBuild }
 					/>
+					<div>
+						<Button variant="link" onClick={ onOpenSource }>
+							{ __(
+								'Set up GitHub Pages instead',
+								'staticberg'
+							) }
+						</Button>
+					</div>
 				</Stack>
 			</Card.Content>
 		</Card.Root>

@@ -7,6 +7,7 @@ import { Card, Link, Notice } from '@wordpress/ui';
 import { formatTime } from '../format';
 import type { BuildState } from '../types';
 import { Building } from './building';
+import { KeepInGit } from './keep-in-git';
 import { NotReady } from './not-ready';
 import { ProblemSections } from './problem-sections';
 import { Ready } from './ready';
@@ -18,9 +19,16 @@ type Props = {
 	isStarting: boolean;
 	onBuild: () => void;
 	onCancel: () => void;
+	onOpenSource: () => void;
 };
 
-export function Overview( { state, isStarting, onBuild, onCancel }: Props ) {
+export function Overview( {
+	state,
+	isStarting,
+	onBuild,
+	onCancel,
+	onOpenSource,
+}: Props ) {
 	const { job, lastBuild } = state;
 
 	if ( job?.status === 'running' ) {
@@ -109,6 +117,9 @@ export function Overview( { state, isStarting, onBuild, onCancel }: Props ) {
 						</Button>
 					</Card.Content>
 				</Card.Root>
+			) }
+			{ job?.status !== 'failed' && lastBuild && (
+				<KeepInGit onOpenSource={ onOpenSource } />
 			) }
 			<TechnicalDetails job={ job } build={ lastBuild } />
 		</>

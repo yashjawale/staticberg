@@ -217,6 +217,8 @@ The site is built in scratch space and copied to the output directory only after
 
 ## Publish to GitHub Pages
 
+The dashboard's **Source** tab downloads that source and shows these steps with your destination filled in.
+
 Staticberg publishes from a repository that holds your source (`.staticberg/`, `content/`, `public/`, and any [Markdown documentation](#markdown-documentation) folders; see [the source format](fixtures/source/README.md)). Nothing generated is committed: a workflow builds the site from source on every run.
 
 1. Copy [`examples/github-pages/staticberg.yml`](examples/github-pages/staticberg.yml) to `.github/workflows/staticberg.yml` in your source repository. Change `branches: [main]` if you publish from another branch.
@@ -231,7 +233,7 @@ What each trigger does:
 
 The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site --destination https://owner.github.io/project/`.
 
-The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds the image on every run (about three minutes cold). Move that commit deliberately to update. The template's pinned commit includes Markdown documentation; a source that needs a later feature needs a later commit. A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
+The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds the image on every run (about three minutes cold). Move that commit deliberately to update. The template's pinned commit includes Markdown documentation and replaces author-page and dashboard links with their text; a source that needs a later feature needs a later commit. A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
 
 ## Build from the admin screen
 
@@ -240,6 +242,8 @@ The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds 
 Every admin build is checked like a [CI build](#build-from-source-in-a-fresh-wordpress-ci). A build with a broken link, a missing file, or a page that cannot be rendered cannot be downloaded: the screen lists each problem once, says where to fix it when it can tell, and keeps the previous successful build available. It lists separately what will not work on a static site (such as a search box) and what was changed automatically (links to author pages and to the WordPress dashboard become plain text). Only the last successful build is kept, in an unlisted folder under uploads that is served through a capability- and nonce-checked endpoint; deleting the plugin removes it. On servers that ignore `.htaccess`, such as nginx, that folder is protected only by its unguessable name.
 
 The **Settings** tab saves the address the site is published at, which the next build uses. After a successful build, the screen lists what was published, edited, or removed since it started (posts, pages, documentation, menus, patterns, templates, categories, tags, styles, the theme, plugins, settings, and the address) and offers to build again; the previous download stays available. It compares content, so saving without changing anything does not count. It does not notice a theme or plugin whose files changed without a new version number, or a media file replaced under the same name.
+
+The **Source** tab downloads the same [portable source](#export-and-import-portable-source) as `wp staticberg export`, after asking where the theme comes from if nothing has recorded it, and lists what is left out and any warnings. The export runs in one request, so a very large site may need the command instead. Only the latest source ZIP is kept, in the same private folder as builds.
 
 ## Manually test the renderer
 

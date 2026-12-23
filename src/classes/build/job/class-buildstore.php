@@ -80,6 +80,45 @@ final class BuildStore {
 	}
 
 	/**
+	 * Returns where a new source download is to be written.
+	 *
+	 * @return string Path of a ZIP that does not exist yet, inside an existing directory.
+	 * @throws RenderException With `temporary_directory` when the directory cannot be created.
+	 */
+	public function new_source_path(): string {
+		$directory = $this->directory() . '/source';
+		if ( ! wp_mkdir_p( $directory ) ) {
+			throw new RenderException( 'temporary_directory', 'The private source directory could not be created.' );
+		}
+
+		return $directory . '/' . bin2hex( random_bytes( 8 ) ) . '.zip';
+	}
+
+	/**
+	 * Returns the kept source download.
+	 *
+	 * @return string|null Path of the ZIP, or null before one was made.
+	 */
+	public function source_path(): ?string {
+		$archives = (array) glob( $this->directory() . '/source/*.zip' );
+
+		return array() === $archives ? null : (string) $archives[0];
+	}
+
+	/**
+	 * Removes every source download but one.
+	 *
+	 * @param string $keep Path to keep.
+	 */
+	public function keep_only_source( string $keep ): void {
+		foreach ( (array) glob( $this->directory() . '/source/*.zip' ) as $archive ) {
+			if ( basename( (string) $archive ) !== basename( $keep ) ) {
+				wp_delete_file( (string) $archive );
+			}
+		}
+	}
+
+	/**
 	 * Returns the saved public URL of the site.
 	 *
 	 * @return string URL, or an empty string before one was entered.

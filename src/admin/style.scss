@@ -123,3 +123,21 @@
 		overflow: auto;
 	}
 }
+
+.staticberg-theme {
+	width: 100%;
+	max-width: 32rem;
+}
+
+.staticberg-guide {
+	margin-block: 0;
+
+	code {
+		overflow-wrap: anywhere;
+	}
+}
+
+.staticberg-workflow textarea {
+	font-family: Menlo, Consolas, monospace;
+	white-space: pre;
+}
