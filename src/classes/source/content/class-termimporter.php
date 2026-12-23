@@ -36,7 +36,7 @@ final class TermImporter {
 			}
 		}
 		foreach ( $tags as $term ) {
-			$ids['post_tag'][ $term['slug'] ] = $this->save( $term, 'post_tag', 0 );
+			$ids['post_tag'][ $term['slug'] ] = $this->save( $term, 'post_tag' );
 		}
 
 		return $ids;
@@ -48,10 +48,11 @@ final class TermImporter {
 	 * @param array<string, string> $term      Term to save.
 	 * @param string                $taxonomy  Taxonomy name.
 	 * @param int                   $parent_id Parent term ID, or zero.
+	 * @param string                $file      Source path, named in diagnostics.
 	 * @return int Term ID.
 	 * @throws SourceException With code `import_failed` when WordPress rejects the term.
 	 */
-	private function save( array $term, string $taxonomy, int $parent_id ): int {
+	public function save( array $term, string $taxonomy, int $parent_id = 0, string $file = TaxonomiesDocument::PATH ): int {
 		$arguments = array(
 			'slug'        => $term['slug'],
 			'description' => $term['description'],
@@ -63,7 +64,7 @@ final class TermImporter {
 			? wp_update_term( $existing->term_id, $taxonomy, wp_slash( $arguments + array( 'name' => $term['name'] ) ) )
 			: wp_insert_term( wp_slash( $term['name'] ), $taxonomy, wp_slash( $arguments ) );
 		if ( is_wp_error( $result ) ) {
-			throw SourceException::from_wp_error( $result, TaxonomiesDocument::PATH );
+			throw SourceException::from_wp_error( $result, $file );
 		}
 
 		return (int) $result['term_id'];

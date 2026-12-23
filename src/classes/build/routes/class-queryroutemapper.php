@@ -77,33 +77,37 @@ final class QueryRouteMapper {
 		}
 
 		if ( isset( $query['cat'] ) ) {
-			$term = get_term( absint( $query['cat'] ), 'category' );
-			if ( ! $term instanceof \WP_Term ) {
-				return null;
-			}
-			$term_url = get_term_link( $term );
-			return ! is_wp_error( $term_url ) ? ( $this->get_pretty_permalink_path( $term_url ) ?? $this->get_category_path( $term ) ) : null;
+			return $this->get_term_archive_path( get_term( absint( $query['cat'] ), 'category' ) );
 		}
 
 		if ( isset( $query['tag_id'] ) ) {
-			$term = get_term( absint( $query['tag_id'] ), 'post_tag' );
-			if ( ! $term instanceof \WP_Term ) {
-				return null;
-			}
-			$term_url = get_term_link( $term );
-			return ! is_wp_error( $term_url ) ? ( $this->get_pretty_permalink_path( $term_url ) ?? $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) ) : null;
+			return $this->get_term_archive_path( get_term( absint( $query['tag_id'] ), 'post_tag' ) );
 		}
 
 		if ( isset( $query['tag'] ) && is_string( $query['tag'] ) ) {
-			$term = get_term_by( 'slug', sanitize_title( $query['tag'] ), 'post_tag' );
-			if ( ! $term instanceof \WP_Term ) {
-				return null;
-			}
-			$term_url = get_term_link( $term );
-			return ! is_wp_error( $term_url ) ? ( $this->get_pretty_permalink_path( $term_url ) ?? $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) ) : null;
+			return $this->get_term_archive_path( get_term_by( 'slug', sanitize_title( $query['tag'] ), 'post_tag' ) );
 		}
 
 		return null;
+	}
+
+	/**
+	 * Maps a category or tag lookup result to its archive path.
+	 *
+	 * @param mixed $term Result of a term lookup, which is not a term when nothing was found.
+	 * @return string|null Relative static route path, or null when there is no such archive.
+	 */
+	private function get_term_archive_path( mixed $term ): ?string {
+		if ( ! $term instanceof \WP_Term ) {
+			return null;
+		}
+		$term_url = get_term_link( $term );
+		if ( is_wp_error( $term_url ) ) {
+			return null;
+		}
+
+		return $this->get_pretty_permalink_path( $term_url )
+			?? ( 'category' === $term->taxonomy ? $this->get_category_path( $term ) : $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) );
 	}
 
 	/**

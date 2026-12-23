@@ -95,17 +95,14 @@ final class AssetCollector {
 				continue;
 			}
 			$destination  = trailingslashit( $output_dir ) . $relative_path;
-			$newly_copied = false;
-			if ( is_file( $destination ) ) {
-				$copied[ $relative_path ] = true;
-			} else {
+			$newly_copied = ! is_file( $destination );
+			if ( $newly_copied ) {
 				$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
-				$copied[ $relative_path ] = true;
-				$newly_copied             = true;
 			}
+			$copied[ $relative_path ] = true;
 
 			if ( $newly_copied && str_ends_with( strtolower( $relative_path ), '.css' ) ) {
-				$this->process_stylesheet( $destination, $asset, $source, $reference_base, $assets, $destination_url );
+				$this->process_stylesheet( $destination, $asset, $source, $assets, $destination_url );
 			}
 
 			if ( str_ends_with( strtolower( $relative_path ), '.webmanifest' ) ) {
@@ -124,18 +121,16 @@ final class AssetCollector {
 	 * @param string               $destination      Staged stylesheet path.
 	 * @param array<string, mixed> $asset            Parsed stylesheet URL.
 	 * @param array<string, mixed> $source           Parsed WordPress site URL.
-	 * @param string               $reference_base   Current route URL.
 	 * @param string[]             $pending_assets   Pending references updated by reference.
 	 * @param string|null          $destination_url  Published site URL.
 	 * @throws RenderException When the stylesheet's URLs cannot be rewritten.
 	 * @throws \Staticberg\Source\SourceException When the staged output cannot be read or written.
 	 */
-	private function process_stylesheet( string $destination, array $asset, array $source, string $reference_base, array &$pending_assets, ?string $destination_url ): void {
+	private function process_stylesheet( string $destination, array $asset, array $source, array &$pending_assets, ?string $destination_url ): void {
 		// The stylesheet was fetched into the private build staging directory above.
 		$css = SourceFilesystem::read_file( $destination );
 
-		$stylesheet_url = $this->get_asset_url( $asset, $source, $reference_base );
-		$this->queue_references( ( new CssReferenceExtractor() )->extract( $css ), $stylesheet_url, $pending_assets );
+		$this->queue_references( ( new CssReferenceExtractor() )->extract( $css ), $this->get_absolute_url( $asset, $source ), $pending_assets );
 
 		if ( null !== $destination_url ) {
 			SourceFilesystem::write_file( $destination, UrlRewriter::get_instance()->rewrite_css( $css, home_url( '/' ), $destination_url ) );
@@ -167,20 +162,6 @@ final class AssetCollector {
 	 */
 	private function get_absolute_url( array $asset, array $source ): string {
 		return UrlParser::origin( $asset + $source ) . UrlParser::path_and_query( $asset );
-	}
-
-	/**
-	 * Creates an absolute public URL for an asset, resolving path-only references against their base.
-	 *
-	 * @param array<string, mixed> $asset          Parsed asset URL.
-	 * @param array<string, mixed> $source         Parsed site URL.
-	 * @param string               $reference_base URL against which a relative asset is resolved.
-	 * @return string Absolute asset URL.
-	 */
-	private function get_asset_url( array $asset, array $source, string $reference_base ): string {
-		$url = $this->get_absolute_url( $asset, $source );
-
-		return $this->resolve_reference_url( $url, $reference_base ) ?? $url;
 	}
 
 	/**
@@ -284,10 +265,6 @@ final class AssetCollector {
 	 * @return array<string, mixed>|null Parsed URL when local; null for external/non-fetchable resources.
 	 */
 	private function resolve_local_url( string $url, array $source ): ?array {
-		if ( '' === $url || str_starts_with( $url, 'data:' ) || str_starts_with( $url, 'blob:' ) ) {
-			return null;
-		}
-
 		$parts = UrlParser::parse( $url );
 		if ( false === $parts ) {
 			return null;

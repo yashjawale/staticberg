@@ -22,13 +22,6 @@ final class BuildService {
 	private const ROUTE_BATCH_SIZE = 100;
 
 	/**
-	 * Lazily initialized HTML-link diagnostic service.
-	 *
-	 * @var RouteLinkDiagnostics|null
-	 */
-	private ?RouteLinkDiagnostics $link_diagnostics = null;
-
-	/**
 	 * Builds published routes and their local assets into a new output directory.
 	 *
 	 * @param string      $destination_url Published destination URL, optionally with a path prefix.
@@ -48,17 +41,19 @@ final class BuildService {
 		}
 
 		try {
-			$renderer      = Renderer::get_instance();
-			$request_url   = $renderer->get_request_url( $request_url );
-			$assets        = array();
-			$route_queue   = $this->discover_routes();
-			$route_queue[] = $this->get_not_found_route();
-			$route_index   = 0;
-			$routes        = array();
-			$warnings      = array();
-			$documents     = array();
-			$missing_feeds = array();
-			$feed_aliases  = array();
+			$renderer = Renderer::get_instance();
+			// One instance per build, so its rewrite-prefix cache spans all pages.
+			$link_diagnostics = new RouteLinkDiagnostics();
+			$request_url      = $renderer->get_request_url( $request_url );
+			$assets           = array();
+			$route_queue      = $this->discover_routes();
+			$route_queue[]    = $this->get_not_found_route();
+			$route_index      = 0;
+			$routes           = array();
+			$warnings         = array();
+			$documents        = array();
+			$missing_feeds    = array();
+			$feed_aliases     = array();
 			// Preflight optional feeds so rendered pages only advertise aliases that will exist; cache successful responses for the build pass.
 			foreach ( $route_queue as $optional_route ) {
 				if ( empty( $optional_route['feed_alias'] ) ) {
@@ -99,7 +94,7 @@ final class BuildService {
 				$html   = $document['body'];
 				$is_xml = str_contains( $document['content_type'], 'xml' );
 				if ( str_contains( $document['content_type'], 'html' ) ) {
-					array_push( $warnings, ...$this->inspect_html( $html, $route['path'], $this->get_planned_paths( $route_queue, $routes ) ) );
+					array_push( $warnings, ...$this->inspect_html( $link_diagnostics, $html, $route['path'], $this->get_planned_paths( $route_queue, $routes ) ) );
 					array_push( $assets, ...AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
 					$html = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases );
 				} else {
@@ -186,13 +181,14 @@ final class BuildService {
 	/**
 	 * Reports unsupported features in a rendered page and removes links to unexported posts.
 	 *
-	 * @param string   $html          Rendered page HTML; links to omitted posts are removed.
-	 * @param string   $route_path    Static output path of the page.
-	 * @param string[] $planned_paths Static paths included in this build.
+	 * @param RouteLinkDiagnostics $link_diagnostics Link checker shared by this build's pages.
+	 * @param string               $html          Rendered page HTML; links to omitted posts are removed.
+	 * @param string               $route_path    Static output path of the page.
+	 * @param string[]             $planned_paths Static paths included in this build.
 	 * @return list<array{code: string, route: string}> Diagnostics for the build manifest.
 	 */
-	private function inspect_html( string &$html, string $route_path, array $planned_paths ): array {
-		$warnings = $this->get_link_diagnostics()->inspect( $html, $route_path, $planned_paths );
+	private function inspect_html( RouteLinkDiagnostics $link_diagnostics, string &$html, string $route_path, array $planned_paths ): array {
+		$warnings = $link_diagnostics->inspect( $html, $route_path, $planned_paths );
 		if ( preg_match( '/(?:\?|&|&amp;)query-[^=&#\s]+-page=/i', $html ) ) {
 			$warnings[] = array(
 				'code'  => 'unsupported_independent_pagination',
@@ -292,11 +288,8 @@ final class BuildService {
 		}
 		$this->add_term_archive_routes( $urls, 'category' );
 		$this->add_term_archive_routes( $urls, 'post_tag' );
-		if ( function_exists( 'wp_sitemaps_get_server' ) && 1 === (int) get_option( 'blog_public' ) ) {
-			$sitemap_server = wp_sitemaps_get_server();
-			if ( is_object( $sitemap_server ) && method_exists( $sitemap_server, 'sitemaps_enabled' ) && $sitemap_server->sitemaps_enabled() ) {
-				$urls[] = home_url( '/wp-sitemap.xml' );
-			}
+		if ( 1 === (int) get_option( 'blog_public' ) && wp_sitemaps_get_server()->sitemaps_enabled() ) {
+			$urls[] = home_url( '/wp-sitemap.xml' );
 		}
 		$urls[] = home_url( '/robots.txt' );
 
@@ -472,17 +465,6 @@ final class BuildService {
 	 */
 	private function get_planned_paths( array $route_queue, array $routes ): array {
 		return array_values( array_unique( array_merge( array_column( $route_queue, 'path' ), array_column( $routes, 'path' ) ) ) );
-	}
-
-	/**
-	 * Lazily creates the diagnostics helper so its rewrite-prefix cache spans all pages in this build.
-	 */
-	private function get_link_diagnostics(): RouteLinkDiagnostics {
-		if ( null === $this->link_diagnostics ) {
-			$this->link_diagnostics = new RouteLinkDiagnostics();
-		}
-
-		return $this->link_diagnostics;
 	}
 
 	/**

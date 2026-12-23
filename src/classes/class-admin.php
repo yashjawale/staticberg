@@ -26,7 +26,7 @@ final class Admin {
 	public function init(): void {
 		add_action( 'admin_menu', array( $this, 'register_page' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
-		add_action( 'admin_post_staticberg_export_homepage', array( $this, 'download_homepage' ) );
+		add_action( 'admin_post_staticberg_export', array( $this, 'download_export' ) );
 	}
 
 	/**
@@ -61,11 +61,11 @@ final class Admin {
 			$asset_dir = $plugin_dir . '/build/admin';
 			$asset_url = 'build/admin';
 		}
-		$asset_file = $asset_dir . '/index.asset.php';
-		$asset      = file_exists( $asset_file ) ? require $asset_file : array(
-			'dependencies' => array( 'wp-element', 'wp-components' ),
-			'version'      => '0.1.0',
-		);
+		// A source checkout has nothing to load until `npm run build:admin` has run.
+		if ( ! file_exists( $asset_dir . '/index.asset.php' ) ) {
+			return;
+		}
+		$asset = require $asset_dir . '/index.asset.php';
 		wp_enqueue_script(
 			'staticberg-admin',
 			plugins_url( $asset_url . '/index.js', $plugin_file ),
@@ -75,22 +75,18 @@ final class Admin {
 		);
 		wp_set_script_translations( 'staticberg-admin', 'staticberg', dirname( $plugin_file ) . '/languages' );
 		wp_enqueue_style( 'wp-components' );
-		$admin_css = $asset_dir . '/style-index.css';
-		if ( file_exists( $admin_css ) ) {
-			wp_enqueue_style(
-				'staticberg-admin',
-				plugins_url( $asset_url . '/style-index.css', $plugin_file ),
-				array( 'wp-components' ),
-				$asset['version']
-			);
-		}
+		wp_enqueue_style(
+			'staticberg-admin',
+			plugins_url( $asset_url . '/style-index.css', $plugin_file ),
+			array( 'wp-components' ),
+			$asset['version']
+		);
 		wp_add_inline_script(
 			'staticberg-admin',
 			'window.staticbergAdmin = ' . wp_json_encode(
 				array(
 					'actionUrl' => admin_url( 'admin-post.php' ),
-					'nonce'     => wp_create_nonce( 'staticberg_export_homepage' ),
-					'error'     => $this->get_export_error_message(),
+					'nonce'     => wp_create_nonce( 'staticberg_export' ),
 				)
 			) . ';',
 			'before'
@@ -112,32 +108,24 @@ final class Admin {
 	/**
 	 * Builds and streams the static site ZIP after checking authorization and input.
 	 */
-	public function download_homepage(): void {
+	public function download_export(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			$message = __( 'You are not allowed to export this site.', 'staticberg' );
-			if ( wp_is_json_request() ) {
-				wp_send_json_error( array( 'message' => $message ), 403 );
-			}
-			wp_die( esc_html( $message ), 403 );
+			wp_send_json_error( array( 'message' => __( 'You are not allowed to export this site.', 'staticberg' ) ), 403 );
 		}
 		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ) ) : '';
-		if ( ! wp_verify_nonce( $nonce, 'staticberg_export_homepage' ) ) {
-			$message = __( 'Your security token has expired. Refresh the page and try again.', 'staticberg' );
-			if ( wp_is_json_request() ) {
-				wp_send_json_error( array( 'message' => $message ), 403 );
-			}
-			wp_die( esc_html( $message ), 403 );
+		if ( ! wp_verify_nonce( $nonce, 'staticberg_export' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Your security token has expired. Refresh the page and try again.', 'staticberg' ) ), 403 );
 		}
 
 		$destination_url = isset( $_POST['destination_url'] ) ? esc_url_raw( wp_unslash( $_POST['destination_url'] ) ) : '';
 		$destination     = wp_parse_url( $destination_url );
 		if ( ! is_array( $destination ) || ! in_array( $destination['scheme'] ?? '', array( 'http', 'https' ), true ) || empty( $destination['host'] ) || isset( $destination['user'] ) || isset( $destination['pass'] ) ) {
-			$this->redirect_with_export_error( 'invalid_url' );
+			$this->send_export_error( 'invalid_url' );
 		}
 
 		$temp_file = wp_tempnam( 'staticberg-export' );
 		if ( false === $temp_file ) {
-			$this->redirect_with_export_error( 'temporary_directory' );
+			$this->send_export_error( 'temporary_directory' );
 		}
 		wp_delete_file( $temp_file );
 		$output_dir = $temp_file . '-site';
@@ -161,7 +149,7 @@ final class Admin {
 			if ( file_exists( $archive ) ) {
 				wp_delete_file( $archive );
 			}
-			$this->redirect_with_export_error( $error_code );
+			$this->send_export_error( $error_code );
 		}
 
 		nocache_headers();
@@ -180,42 +168,24 @@ final class Admin {
 	}
 
 	/**
-	 * Redirects to the admin page with a safe, non-sensitive error code.
+	 * Ends the request with a safe, non-sensitive error for the admin UI.
 	 *
-	 * @param string $error_code Allowlisted error code displayed by the admin UI.
+	 * @param string $error_code Allowlisted error code.
 	 */
-	private function redirect_with_export_error( string $error_code ): void {
-		if ( wp_is_json_request() ) {
-			$status = 'invalid_url' === $error_code ? 400 : 500;
-			wp_send_json_error(
-				array( 'message' => $this->get_export_error_message( $error_code ) ),
-				$status
-			);
-		}
-
-		$url = add_query_arg(
-			array(
-				'page'                    => 'staticberg-export',
-				'staticberg_export_error' => $error_code,
-			),
-			admin_url( 'admin.php' )
+	private function send_export_error( string $error_code ): void {
+		wp_send_json_error(
+			array( 'message' => $this->get_export_error_message( $error_code ) ),
+			'invalid_url' === $error_code ? 400 : 500
 		);
-		wp_safe_redirect( $url );
-		exit;
 	}
 
 	/**
-	 * Gets a translated message for a recognized export error query parameter.
+	 * Gets the translated message for an export error code.
 	 *
 	 * @param string $error_code Error code to convert to a translated message.
-	 * @return string Error message, or an empty string when no known error is present.
+	 * @return string Error message, or an empty string for an unknown code.
 	 */
-	private function get_export_error_message( string $error_code = '' ): string {
-		if ( '' === $error_code ) {
-			// This only reads a display code from the GET query; it does not perform an action.
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This only reads an allowlisted display code from GET and performs no state change.
-			$error_code = isset( $_GET['staticberg_export_error'] ) ? sanitize_key( wp_unslash( $_GET['staticberg_export_error'] ) ) : '';
-		}
+	private function get_export_error_message( string $error_code ): string {
 		$messages = array(
 			'invalid_url'         => __( 'Enter a valid HTTP or HTTPS destination URL.', 'staticberg' ),
 			'temporary_directory' => __( 'A temporary build location could not be created. Please try again.', 'staticberg' ),
