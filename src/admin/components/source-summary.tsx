@@ -98,7 +98,11 @@ export function SourceSummary( { download, summary }: Props ) {
 		<Stack direction="column" gap="sm" align="flex-start">
 			{ summary && <p>{ describeCounts( summary ).join( ', ' ) }</p> }
 			{ summary?.warnings.map( ( warning ) => (
-				<Notice.Root intent="warning" key={ warning }>
+				<Notice.Root
+					intent="warning"
+					className="staticberg-notice"
+					key={ warning }
+				>
 					<Notice.Description>{ warning }</Notice.Description>
 				</Notice.Root>
 			) ) }

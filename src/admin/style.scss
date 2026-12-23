@@ -21,6 +21,11 @@
 	}
 }
 
+// Cards align their controls to the start, which would squeeze a notice into a narrow column.
+.staticberg-notice {
+	align-self: stretch;
+}
+
 .staticberg-destination,
 .staticberg-destination__url {
 	width: 100%;

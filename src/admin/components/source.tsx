@@ -95,7 +95,7 @@ export function Source( { destinationUrl }: Props ) {
 						</dl>
 						{ ! state && ! error && <Spinner /> }
 						{ state?.theme.message && (
-							<Notice.Root intent="warning">
+							<Notice.Root intent="warning" className="staticberg-notice">
 								<Notice.Description>
 									{ state.theme.message }
 								</Notice.Description>
@@ -109,7 +109,7 @@ export function Source( { destinationUrl }: Props ) {
 							/>
 						) }
 						{ error && (
-							<Notice.Root intent="error">
+							<Notice.Root intent="error" className="staticberg-notice">
 								<Notice.Description>
 									{ error }
 								</Notice.Description>
