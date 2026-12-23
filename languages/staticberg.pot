@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T18:51:04+00:00\n"
+"POT-Creation-Date: 2026-12-23T18:58:37+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -17,7 +17,7 @@ msgstr ""
 #: staticberg.php:3
 #: src/classes/class-admin.php:31
 #: src/classes/class-admin.php:32
-#: build/admin/index.js:16
+#: build/admin/index.js:22
 msgid "Staticberg"
 msgstr ""
 
@@ -397,6 +397,156 @@ msgstr ""
 msgid "It points to a part of WordPress that a static site does not have."
 msgstr ""
 
+#: src/classes/build/validation/class-builddiagnostics.php:264
+msgid "Site styles"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:265
+msgid "Affects every page"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:270
+msgid "Theme changed or updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:274
+msgid "Site settings"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:275
+#: src/classes/build/validation/class-builddiagnostics.php:308
+msgid "Changed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:279
+msgid "Plugins"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:280
+msgid "Activated, deactivated, or updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:284
+#: build/admin/index.js:22
+msgid "Website address"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:285
+msgid "Changed in settings"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:290
+msgid "New post"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:290
+msgid "Post updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:290
+msgid "Post removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:291
+msgid "New page"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:291
+msgid "Page updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:291
+msgid "Page removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:292
+msgid "New document"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:292
+msgid "Document updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:292
+msgid "Document removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:293
+msgid "New menu"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:293
+msgid "Menu updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:293
+msgid "Menu removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:294
+msgid "New pattern"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:294
+msgid "Pattern updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:294
+msgid "Pattern removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:295
+msgid "New template"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:295
+msgid "Template updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:295
+msgid "Template removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:296
+msgid "New template part"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:296
+msgid "Template part updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:296
+msgid "Template part removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:297
+msgid "New category"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:297
+msgid "Category updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:297
+msgid "Category removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:298
+msgid "New tag"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:298
+msgid "Tag updated"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:298
+msgid "Tag removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:307
+msgid "(no title)"
+msgstr ""
+
 #: src/classes/class-admin.php:85
 msgid "You are not allowed to export this site."
 msgstr ""
@@ -499,107 +649,107 @@ msgstr ""
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
-#: src/classes/class-restapi.php:164
+#: src/classes/class-restapi.php:196
 msgid "There is no finished build to download."
 msgstr ""
 
-#: src/classes/class-restapi.php:250
+#: src/classes/class-restapi.php:293
 msgid "This page comes from a Markdown file. Fix it in your repository and import again."
 msgstr ""
 
 #. translators: %s: template name.
-#: src/classes/class-restapi.php:266
+#: src/classes/class-restapi.php:309
 #, php-format
 msgid "The “%s” template"
 msgstr ""
 
 #. translators: %s: template part name.
-#: src/classes/class-restapi.php:268
+#: src/classes/class-restapi.php:311
 #, php-format
 msgid "The “%s” template part"
 msgstr ""
 
 #. translators: %s: menu name.
-#: src/classes/class-restapi.php:270
+#: src/classes/class-restapi.php:313
 #, php-format
 msgid "The “%s” menu"
 msgstr ""
 
 #. translators: %s: pattern name.
-#: src/classes/class-restapi.php:272
+#: src/classes/class-restapi.php:315
 #, php-format
 msgid "The “%s” pattern"
 msgstr ""
 
 #. translators: %s: title of a post or page.
-#: src/classes/class-restapi.php:276
+#: src/classes/class-restapi.php:319
 #, php-format
 msgid "“%s”"
 msgstr ""
 
-#: src/classes/class-restapi.php:304
+#: src/classes/class-restapi.php:347
 msgid "Edit template"
 msgstr ""
 
-#: src/classes/class-restapi.php:305
+#: src/classes/class-restapi.php:348
 msgid "Edit template part"
 msgstr ""
 
-#: src/classes/class-restapi.php:306
+#: src/classes/class-restapi.php:349
 msgid "Edit menu"
 msgstr ""
 
-#: src/classes/class-restapi.php:307
+#: src/classes/class-restapi.php:350
 msgid "Edit pattern"
 msgstr ""
 
-#: src/classes/class-restapi.php:308
+#: src/classes/class-restapi.php:351
 msgid "Edit content"
 msgstr ""
 
-#: src/classes/class-restapi.php:320
-#: build/admin/index.js:5
+#: src/classes/class-restapi.php:363
+#: build/admin/index.js:2
 msgid "Enter a valid HTTP or HTTPS destination URL."
 msgstr ""
 
-#: src/classes/class-restapi.php:321
+#: src/classes/class-restapi.php:364
 msgid "A build is already running. Wait for it to finish, or cancel it."
 msgstr ""
 
-#: src/classes/class-restapi.php:322
-#: src/classes/class-restapi.php:323
+#: src/classes/class-restapi.php:365
+#: src/classes/class-restapi.php:366
 msgid "A private build location could not be created. Check that the uploads folder is writable."
 msgstr ""
 
-#: src/classes/class-restapi.php:324
+#: src/classes/class-restapi.php:367
 msgid "The build has problems, so it cannot be downloaded."
 msgstr ""
 
-#: src/classes/class-restapi.php:325
+#: src/classes/class-restapi.php:368
 msgid "The build made no progress for a day and was removed. Build again."
 msgstr ""
 
-#: src/classes/class-restapi.php:326
+#: src/classes/class-restapi.php:369
 msgid "The same step of the build failed three times, probably because the server ran out of time or memory. Check the server’s error log."
 msgstr ""
 
-#: src/classes/class-restapi.php:327
+#: src/classes/class-restapi.php:370
 msgid "The files of the build disappeared. Build again."
 msgstr ""
 
-#: src/classes/class-restapi.php:328
+#: src/classes/class-restapi.php:371
 msgid "The build could not write its files. Check the free disk space and the uploads folder."
 msgstr ""
 
-#: src/classes/class-restapi.php:329
+#: src/classes/class-restapi.php:372
 msgid "The ZIP file could not be created. Check the free disk space."
 msgstr ""
 
-#: src/classes/class-restapi.php:330
+#: src/classes/class-restapi.php:373
 msgid "Two pages would be written to the same file. Change one page’s address."
 msgstr ""
 
-#: src/classes/class-restapi.php:333
+#: src/classes/class-restapi.php:376
 msgid "The build could not be completed. Check that the site’s pages load, then build again."
 msgstr ""
 
@@ -1491,112 +1641,136 @@ msgstr ""
 msgid "WordPress did not activate the theme."
 msgstr ""
 
+#: build/admin/index.js:1
+msgid "The public address, including the folder if the site is not at the top of its domain."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "The site will sit at the top of its domain."
+msgstr ""
+
+#. translators: %s: folder path, such as /field-notes/.
+#: build/admin/index.js:2
+#, js-format
+msgid "Links will start with %s."
+msgstr ""
+
+#: build/admin/index.js:2
+msgid "Where will the site live?"
+msgstr ""
+
+#: build/admin/index.js:2
+msgid "Turn this site into static files"
+msgstr ""
+
+#: build/admin/index.js:2
+msgid "Staticberg builds your published pages and posts into files you can put on any web host. Drafts and private content stay out."
+msgstr ""
+
+#: build/admin/index.js:2
+#: build/admin/index.js:18
+#: build/admin/index.js:22
+msgid "Build site"
+msgstr ""
+
+#: build/admin/index.js:2
+msgid "Build the static site"
+msgstr ""
+
 #. translators: accessibility text appended to link text
-#: build/admin/index.js:3
+#: build/admin/index.js:4
 msgid "Find published pages"
 msgstr ""
 
-#: build/admin/index.js:3
+#: build/admin/index.js:4
 msgid "Render pages"
 msgstr ""
 
-#: build/admin/index.js:3
+#: build/admin/index.js:4
 msgid "Check links and files"
 msgstr ""
 
-#: build/admin/index.js:3
+#: build/admin/index.js:4
 msgid "Create the ZIP"
 msgstr ""
 
-#: build/admin/index.js:3
+#: build/admin/index.js:4
 msgid "Finding published pages"
 msgstr ""
 
 #. translators: 1: number of the current page, 2: number of pages and feeds.
-#: build/admin/index.js:4
+#: build/admin/index.js:5
 #, js-format
 msgid "Rendering page %1$d of %2$d"
 msgstr ""
 
-#: build/admin/index.js:4
+#: build/admin/index.js:5
 msgid "Checking links and files"
 msgstr ""
 
-#: build/admin/index.js:4
+#: build/admin/index.js:5
 msgid "Creating the ZIP"
 msgstr ""
 
-#: build/admin/index.js:4
+#: build/admin/index.js:5
 msgid "Building"
 msgstr ""
 
-#: build/admin/index.js:4
+#: build/admin/index.js:5
 msgid "You can leave this page. The build carries on, and the result will be here when you return."
 msgstr ""
 
-#: build/admin/index.js:4
+#: build/admin/index.js:5
 msgid "Keep this page open. This site does not run scheduled tasks, so the build pauses when you leave."
 msgstr ""
 
-#: build/admin/index.js:4
+#: build/admin/index.js:5
 msgid "Build progress"
 msgstr ""
 
 #. translators: %s: address of the page being rendered.
-#: build/admin/index.js:5
+#: build/admin/index.js:6
 #, js-format
 msgid "Now: %s"
 msgstr ""
 
-#: build/admin/index.js:5
+#: build/admin/index.js:6
 msgid "Cancelling…"
 msgstr ""
 
-#: build/admin/index.js:5
+#: build/admin/index.js:6
 msgid "Cancel build"
 msgstr ""
 
-#: build/admin/index.js:5
-msgid "Build the static site"
-msgstr ""
-
-#: build/admin/index.js:5
-msgid "Where will the site live?"
-msgstr ""
-
-#: build/admin/index.js:5
-msgid "The public address, including the folder if the site is not at the top of its domain."
-msgstr ""
-
-#: build/admin/index.js:5
+#: build/admin/index.js:6
 msgid "Not ready"
 msgstr ""
 
 #. translators: %d: number of problems.
-#: build/admin/index.js:6
+#: build/admin/index.js:7
 #, js-format
 msgid "Fix %d problem, then build again"
 msgid_plural "Fix %d problems, then build again"
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin/index.js:6
+#: build/admin/index.js:7
 msgid "The build did not finish"
 msgstr ""
 
-#: build/admin/index.js:6
-#: build/admin/index.js:16
+#: build/admin/index.js:7
+#: build/admin/index.js:17
 msgid "Build again"
 msgstr ""
 
 #. translators: %s: date and time.
-#: build/admin/index.js:7
+#: build/admin/index.js:8
 #, js-format
 msgid "Download previous build (%s)"
 msgstr ""
 
 #. translators: %d: number of pages.
-#: build/admin/index.js:8
+#: build/admin/index.js:9
 #, js-format
 msgid "This appears on %d page, but you only need to fix it once."
 msgid_plural "This appears on %d pages, but you only need to fix it once."
@@ -1604,45 +1778,45 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of problems.
-#: build/admin/index.js:10
+#: build/admin/index.js:11
 #, js-format
 msgid "Must fix (%d)"
 msgstr ""
 
 #. translators: %d: number of problems.
-#: build/admin/index.js:12
+#: build/admin/index.js:13
 #, js-format
 msgid "Won’t work on a static site (%d)"
 msgstr ""
 
 #. translators: %d: number of adjustments.
-#: build/admin/index.js:13
+#: build/admin/index.js:14
 #, js-format
 msgid "Adjusted for you (%d)"
 msgstr ""
 
-#: build/admin/index.js:13
+#: build/admin/index.js:14
 msgid "Ready to publish"
 msgstr ""
 
-#: build/admin/index.js:13
+#: build/admin/index.js:14
 msgid "Your site is built and checked"
 msgstr ""
 
-#: build/admin/index.js:13
+#: build/admin/index.js:14
 msgid "No broken links or missing files were found."
 msgstr ""
 
-#: build/admin/index.js:13
+#: build/admin/index.js:14
 msgid "Built"
 msgstr ""
 
-#: build/admin/index.js:13
+#: build/admin/index.js:14
 msgid "Contents"
 msgstr ""
 
 #. translators: 1: number of pages, 2: size of the download.
-#: build/admin/index.js:14
+#: build/admin/index.js:15
 #, js-format
 msgid "%1$d page, %2$s"
 msgid_plural "%1$d pages, %2$s"
@@ -1650,80 +1824,141 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: file size in kilobytes.
-#: build/admin/index.js:15
+#: build/admin/index.js:16
 #, js-format
 msgid "%d KB"
 msgstr ""
 
 #. translators: %s: file size in megabytes.
-#: build/admin/index.js:16
+#: build/admin/index.js:17
 #, js-format
 msgid "%s MB"
 msgstr ""
 
-#: build/admin/index.js:16
+#: build/admin/index.js:17
 msgid "Address"
 msgstr ""
 
-#: build/admin/index.js:16
+#: build/admin/index.js:17
 msgid "Download website files"
 msgstr ""
 
-#: build/admin/index.js:16
-msgid "The build status could not be loaded. Reload the page."
-msgstr ""
-
-#: build/admin/index.js:16
-msgid "The server did not answer. The build is saved and is tried again in a few seconds."
-msgstr ""
-
-#: build/admin/index.js:16
-msgid "The site is built and ready to download."
-msgstr ""
-
-#: build/admin/index.js:16
 #: build/admin/index.js:17
-msgid "The build was cancelled."
+msgid "Out of date"
 msgstr ""
 
-#: build/admin/index.js:16
-msgid "Finding published pages."
+#: build/admin/index.js:17
+msgid "Your site has changed since the last build"
 msgstr ""
 
-#: build/admin/index.js:16
-msgid "Rendering pages."
+#: build/admin/index.js:17
+msgid "Build again to include these changes."
 msgstr ""
 
-#: build/admin/index.js:16
-msgid "Checking links and files."
+#. translators: %d: number of changes not listed.
+#: build/admin/index.js:18
+#, js-format
+msgid "And %d more change."
+msgid_plural "And %d more changes."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: date and time.
+#: build/admin/index.js:19
+#, js-format
+msgid "Download last build (%s)"
 msgstr ""
 
-#: build/admin/index.js:16
-msgid "Creating the ZIP."
+#: build/admin/index.js:19
+msgid "Technical details"
 msgstr ""
 
-#: build/admin/index.js:16
-msgid "The build could not be started. Reload the page and try again."
+#. translators: %s: build identifier.
+#: build/admin/index.js:20
+#, js-format
+msgid "Failed build %s"
 msgstr ""
 
-#: build/admin/index.js:16
-msgid "The build could not be cancelled."
+#. translators: %s: build identifier.
+#: build/admin/index.js:21
+#, js-format
+msgid "Last successful build %s. Its ZIP includes these files and staticberg-manifest.json."
 msgstr ""
 
-#: build/admin/index.js:16
+#: build/admin/index.js:21
+msgid "Manifest warnings"
+msgstr ""
+
+#: build/admin/index.js:21
 msgid "The previous build is still available"
 msgstr ""
 
 #. translators: %s: date and time.
-#: build/admin/index.js:17
+#: build/admin/index.js:22
 #, js-format
 msgid "Download website files from %s"
 msgstr ""
 
-#: build/admin/index.js:17
-msgid "Build site"
+#: build/admin/index.js:22
+msgid "The build was cancelled."
 msgstr ""
 
-#: build/admin/index.js:17
-msgid "Publish to a different address"
+#: build/admin/index.js:22
+msgid "Links, feeds, and the sitemap are written for this address. Build again after changing it."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Save"
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Settings"
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Settings saved."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "The build status could not be loaded. Reload the page."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "The server did not answer. The build is saved and is tried again in a few seconds."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "The site is built and ready to download."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Finding published pages."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Rendering pages."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Checking links and files."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Creating the ZIP."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "The build could not be started. Reload the page and try again."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "The build could not be cancelled."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "The settings could not be saved."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Overview"
 msgstr ""

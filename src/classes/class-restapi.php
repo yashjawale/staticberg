@@ -27,6 +27,9 @@ final class RestApi {
 	/** Namespace of the endpoints. */
 	public const NAMESPACE = 'staticberg/v1';
 
+	/** Changes listed at most; the total is reported separately. */
+	private const LISTED_CHANGES = 20;
+
 	/** Response header that marks a response whose body is a file to send. */
 	private const FILE_HEADER = 'X-Staticberg-File';
 
@@ -57,16 +60,28 @@ final class RestApi {
 					'callback'            => array( $this, 'start' ),
 					'permission_callback' => $permission,
 					'args'                => array(
-						'destinationUrl' => array(
-							'type'     => 'string',
-							'required' => true,
-						),
+						'destinationUrl' => array( 'type' => 'string' ),
 					),
 				),
 				array(
 					'methods'             => \WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'cancel' ),
 					'permission_callback' => $permission,
+				),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/settings',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'save_settings' ),
+				'permission_callback' => $permission,
+				'args'                => array(
+					'destinationUrl' => array(
+						'type'     => 'string',
+						'required' => true,
+					),
 				),
 			)
 		);
@@ -111,12 +126,13 @@ final class RestApi {
 	/**
 	 * Starts a build.
 	 *
-	 * @param \WP_REST_Request $request Request with `destinationUrl`.
+	 * @param \WP_REST_Request $request Request with an optional `destinationUrl`; the saved one otherwise.
 	 * @return \WP_REST_Response|\WP_Error State, or why the build did not start.
 	 */
 	public function start( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		try {
-			$job = BackgroundBuild::get_instance()->start( esc_url_raw( (string) $request['destinationUrl'] ) );
+			// Validated as entered: esc_url_raw() would turn any text into an http address.
+			$job = BackgroundBuild::get_instance()->start( trim( (string) ( $request['destinationUrl'] ?? BuildStore::get_instance()->destination_url() ) ) );
 		} catch ( RenderException $exception ) {
 			$status = array(
 				'invalid_destination_url' => 400,
@@ -130,6 +146,22 @@ final class RestApi {
 		$scheduler->spawn();
 
 		return $this->respond( $job );
+	}
+
+	/**
+	 * Saves the public URL without building.
+	 *
+	 * @param \WP_REST_Request $request Request with `destinationUrl`.
+	 * @return \WP_REST_Response|\WP_Error State, or why the URL was refused.
+	 */
+	public function save_settings( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$url = trim( (string) $request['destinationUrl'] );
+		if ( ! BackgroundBuild::is_destination( $url ) ) {
+			return new \WP_Error( 'staticberg_invalid_destination_url', $this->error_message( 'invalid_destination_url' ), array( 'status' => 400 ) );
+		}
+		BuildStore::get_instance()->save_destination_url( $url );
+
+		return $this->respond( BackgroundBuild::get_instance()->status() );
 	}
 
 	/**
@@ -208,6 +240,16 @@ final class RestApi {
 			$job['problems'] = $this->present_problems( (array) ( $job['problems'] ?? array() ) );
 		}
 		if ( null !== $build ) {
+			// The snapshot is only for comparing; the app gets the differences. A running build replaces them anyway.
+			unset( $build['snapshot'] );
+			$changes           = 'running' === ( $job['status'] ?? '' ) ? array() : BackgroundBuild::get_instance()->changes();
+			$build['changes']  = array(
+				'total' => count( $changes ),
+				'items' => array_map(
+					static fn( array $change ): array => BuildDiagnostics::describe_change( $change ) + array( 'time' => $change['time'] ),
+					array_slice( $changes, 0, self::LISTED_CHANGES )
+				),
+			);
 			$build['problems'] = $this->present_problems( (array) $build['problems'] );
 			// Plain links cannot send the nonce header, so it travels in the address.
 			$build['downloadUrl'] = add_query_arg( '_wpnonce', wp_create_nonce( 'wp_rest' ), rest_url( self::NAMESPACE . '/build/download' ) );
@@ -217,6 +259,7 @@ final class RestApi {
 			array(
 				'job'              => $job,
 				'lastBuild'        => $build,
+				'settings'         => array( 'destinationUrl' => BuildStore::get_instance()->destination_url() ),
 				// Without WP-Cron only the open screen moves a build.
 				'runsInBackground' => ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ),
 			),

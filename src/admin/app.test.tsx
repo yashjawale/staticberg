@@ -19,6 +19,7 @@ vi.mock( './api', async ( importOriginal ) => ( {
 	api: {
 		status: vi.fn(),
 		start: vi.fn(),
+		saveSettings: vi.fn(),
 		advance: vi.fn(),
 		cancel: vi.fn(),
 	},
@@ -49,15 +50,26 @@ const lastBuild: LastBuild = {
 	warnings: [],
 	problems: [],
 	downloadUrl: 'https://example.com/download',
+	changes: { total: 0, items: [] },
 };
 const state = ( overrides: Partial< BuildState > = {} ): BuildState => ( {
 	job: null,
 	lastBuild: null,
 	runsInBackground: true,
+	settings: { destinationUrl: overrides.lastBuild ? lastBuild.destinationUrl : '' },
 	...overrides,
 } );
 
 beforeEach( () => {
+	// The tabs measure themselves; jsdom has no layout to measure.
+	vi.stubGlobal(
+		'ResizeObserver',
+		class {
+			observe() {}
+			unobserve() {}
+			disconnect() {}
+		}
+	);
 	vi.mocked( api.advance ).mockReturnValue( new Promise( () => {} ) );
 } );
 afterEach( () => {
@@ -191,5 +203,52 @@ describe( 'App', () => {
 				screen.getByText( 'A build is already running.' )
 			).toBeTruthy()
 		);
+	} );
+
+	it( 'lists what changed since the last build and rebuilds for the saved address', async () => {
+		vi.mocked( api.status ).mockResolvedValue(
+			state( {
+				lastBuild: {
+					...lastBuild,
+					changes: {
+						total: 3,
+						items: [
+							{ title: 'Winter birds', detail: 'Post updated', time: 1700000200 },
+							{ title: 'Site styles', detail: 'Affects every page', time: 0 },
+						],
+					},
+				},
+			} )
+		);
+		vi.mocked( api.start ).mockResolvedValue( state( { job } ) );
+		render( <App /> );
+
+		expect(
+			await screen.findByText( 'Your site has changed since the last build' )
+		).toBeTruthy();
+		expect( screen.getByText( 'Winter birds' ) ).toBeTruthy();
+		expect( screen.getByText( 'And 1 more change.' ) ).toBeTruthy();
+		expect( screen.queryByText( 'Your site is built and checked' ) ).toBeNull();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
+		expect( api.start ).toHaveBeenCalledWith( undefined );
+	} );
+
+	it( 'saves the address from the settings tab and explains its path', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.saveSettings ).mockResolvedValue( state( { lastBuild } ) );
+		render( <App /> );
+
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Settings' } ) );
+		const input = await screen.findByLabelText( 'Where will the site live?' );
+		expect( screen.getByText( 'Links will start with /blog/.' ) ).toBeTruthy();
+		fireEvent.change( input, { target: { value: 'https://example.org' } } );
+		expect(
+			screen.getByText( 'The site will sit at the top of its domain.' )
+		).toBeTruthy();
+		await act( async () => {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		} );
+		expect( api.saveSettings ).toHaveBeenCalledWith( 'https://example.org' );
+		expect( screen.getByText( 'Settings saved.' ) ).toBeTruthy();
 	} );
 } );

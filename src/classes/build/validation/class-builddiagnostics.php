@@ -249,4 +249,63 @@ final class BuildDiagnostics {
 			'detail' => $detail,
 		);
 	}
+
+	/**
+	 * Words one change made to the site since the last build.
+	 *
+	 * @param array{change: string, kind: string, title: string} $change Change from {@see SiteChanges::between()}.
+	 * @return array{title: string, detail: string} What changed and how.
+	 */
+	public static function describe_change( array $change ): array {
+		$title = $change['title'];
+		switch ( $change['kind'] ) {
+			case 'styles':
+				return array(
+					'title'  => __( 'Site styles', 'staticberg' ),
+					'detail' => __( 'Affects every page', 'staticberg' ),
+				);
+			case 'theme':
+				return array(
+					'title'  => $title,
+					'detail' => __( 'Theme changed or updated', 'staticberg' ),
+				);
+			case 'settings':
+				return array(
+					'title'  => __( 'Site settings', 'staticberg' ),
+					'detail' => __( 'Changed', 'staticberg' ),
+				);
+			case 'plugins':
+				return array(
+					'title'  => __( 'Plugins', 'staticberg' ),
+					'detail' => __( 'Activated, deactivated, or updated', 'staticberg' ),
+				);
+			case 'address':
+				return array(
+					'title'  => __( 'Website address', 'staticberg' ),
+					'detail' => __( 'Changed in settings', 'staticberg' ),
+				);
+		}
+
+		$details = array(
+			'post'             => array( __( 'New post', 'staticberg' ), __( 'Post updated', 'staticberg' ), __( 'Post removed', 'staticberg' ) ),
+			'page'             => array( __( 'New page', 'staticberg' ), __( 'Page updated', 'staticberg' ), __( 'Page removed', 'staticberg' ) ),
+			'staticberg_doc'   => array( __( 'New document', 'staticberg' ), __( 'Document updated', 'staticberg' ), __( 'Document removed', 'staticberg' ) ),
+			'wp_navigation'    => array( __( 'New menu', 'staticberg' ), __( 'Menu updated', 'staticberg' ), __( 'Menu removed', 'staticberg' ) ),
+			'wp_block'         => array( __( 'New pattern', 'staticberg' ), __( 'Pattern updated', 'staticberg' ), __( 'Pattern removed', 'staticberg' ) ),
+			'wp_template'      => array( __( 'New template', 'staticberg' ), __( 'Template updated', 'staticberg' ), __( 'Template removed', 'staticberg' ) ),
+			'wp_template_part' => array( __( 'New template part', 'staticberg' ), __( 'Template part updated', 'staticberg' ), __( 'Template part removed', 'staticberg' ) ),
+			'category'         => array( __( 'New category', 'staticberg' ), __( 'Category updated', 'staticberg' ), __( 'Category removed', 'staticberg' ) ),
+			'post_tag'         => array( __( 'New tag', 'staticberg' ), __( 'Tag updated', 'staticberg' ), __( 'Tag removed', 'staticberg' ) ),
+		);
+		$index   = array(
+			'added'   => 0,
+			'edited'  => 1,
+			'removed' => 2,
+		);
+
+		return array(
+			'title'  => '' === $title ? __( '(no title)', 'staticberg' ) : $title,
+			'detail' => $details[ $change['kind'] ][ $index[ $change['change'] ] ] ?? __( 'Changed', 'staticberg' ),
+		);
+	}
 }

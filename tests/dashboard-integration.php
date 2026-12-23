@@ -98,6 +98,21 @@ function staticberg_dashboard_test_http( string $route, array $query = array(), 
 }
 
 /**
+ * Lists the changes since the last build as `change kind title` lines.
+ *
+ * @return list<string> Changes.
+ */
+function staticberg_dashboard_test_changes(): array {
+	// Each real request starts without these caches.
+	wp_clean_theme_json_cache();
+
+	return array_map(
+		static fn( array $change ): string => trim( $change['change'] . ' ' . $change['kind'] . ' ' . $change['title'] ),
+		BackgroundBuild::get_instance()->changes()
+	);
+}
+
+/**
  * Reads every file of a directory with publish times normalized.
  *
  * @param string $directory Build output.
@@ -175,6 +190,7 @@ try {
 		array( 'DELETE', '/build' ),
 		array( 'POST', '/build/advance' ),
 		array( 'GET', '/build/download' ),
+		array( 'POST', '/settings' ),
 	);
 	foreach ( array(
 		0     => 401,
@@ -232,6 +248,75 @@ try {
 	);
 	staticberg_source_test_assert( 0 === $result->return_code, 'The CLI build failed: ' . $result->stderr . $result->stdout );
 	staticberg_source_test_assert_same_build( staticberg_dashboard_test_snapshot( $scratch . '/cli' ), staticberg_dashboard_test_snapshot( $scratch . '/admin' ) );
+
+	// A finished build is up to date; saving without a change keeps it that way.
+	staticberg_source_test_assert( STATICBERG_DASHBOARD_TEST_DESTINATION === $store->destination_url(), 'Starting a build must save its address.' );
+	staticberg_source_test_assert( array() === staticberg_dashboard_test_changes(), 'A new build must be up to date: ' . implode( ', ', staticberg_dashboard_test_changes() ) );
+	wp_update_post( array( 'ID' => $created['post'] ) );
+	staticberg_source_test_assert( array() === staticberg_dashboard_test_changes(), 'Saving a post without editing it is not a change.' );
+
+	// Posts, menus, styles, settings, removals, and the address each mark the build out of date.
+	wp_update_post(
+		array(
+			'ID'           => $created['post'],
+			'post_content' => '<!-- wp:paragraph --><p>Robins and wrens stay.</p><!-- /wp:paragraph -->',
+		)
+	);
+	$created['menu']  = staticberg_source_test_insert(
+		array(
+			'post_type'    => 'wp_navigation',
+			'post_title'   => 'Main menu',
+			'post_content' => '<!-- wp:navigation-link {"label":"Home","url":"/"} /-->',
+		)
+	);
+	$created['style'] = staticberg_source_test_insert(
+		array(
+			'post_type'    => 'wp_global_styles',
+			'post_name'    => 'wp-global-styles-' . get_stylesheet(),
+			'post_title'   => 'Custom Styles',
+			'post_content' => '{"version":3,"isGlobalStylesUserThemeJSON":true,"styles":{"color":{"background":"#fff4cc"}}}',
+		)
+	);
+	wp_set_object_terms( $created['style'], get_stylesheet(), 'wp_theme' );
+	$tagline = get_option( 'blogdescription' );
+	update_option( 'blogdescription', 'Changed for the test' );
+	$changes = staticberg_dashboard_test_changes();
+	foreach ( array( 'edited post Winter birds', 'added wp_navigation Main menu', 'edited styles', 'edited settings' ) as $expected ) {
+		staticberg_source_test_assert( in_array( $expected, $changes, true ), "The changes must include '{$expected}': " . implode( ', ', $changes ) );
+	}
+	$listed = staticberg_dashboard_test_rest( 'GET', '/build' )->get_data()['lastBuild'];
+	staticberg_source_test_assert( count( $changes ) === $listed['changes']['total'] && ! isset( $listed['snapshot'] ), 'The status must list the changes and not the snapshot.' );
+	wp_delete_post( $created['menu'], true );
+	wp_delete_post( $created['style'], true );
+	update_option( 'blogdescription', $tagline );
+	wp_update_post(
+		array(
+			'ID'           => $created['post'],
+			'post_content' => '<!-- wp:paragraph --><p>Robins stay.</p><!-- /wp:paragraph -->',
+		)
+	);
+	staticberg_source_test_assert( array() === staticberg_dashboard_test_changes(), 'Undone edits leave the build up to date: ' . implode( ', ', staticberg_dashboard_test_changes() ) );
+	wp_update_post(
+		array(
+			'ID'          => $created['page'],
+			'post_status' => 'draft',
+		)
+	);
+	staticberg_source_test_assert( array( 'removed page About' ) === staticberg_dashboard_test_changes(), 'Unpublishing must count as removal: ' . implode( ', ', staticberg_dashboard_test_changes() ) );
+	wp_publish_post( $created['page'] );
+	staticberg_source_test_assert( 400 === staticberg_dashboard_test_rest( 'POST', '/settings', array( 'destinationUrl' => 'not a url' ) )->get_status(), 'Settings must refuse an invalid address.' );
+	staticberg_dashboard_test_rest( 'POST', '/settings', array( 'destinationUrl' => 'https://example.org/elsewhere/' ) );
+	staticberg_source_test_assert( 'https://example.org/elsewhere/' === $store->destination_url() && array( 'edited address' ) === staticberg_dashboard_test_changes(), 'A new address must mark the build out of date.' );
+	staticberg_dashboard_test_rest( 'POST', '/settings', array( 'destinationUrl' => STATICBERG_DASHBOARD_TEST_DESTINATION ) );
+
+	// An edit made while a build runs is newer than that build.
+	staticberg_dashboard_test_start_code();
+	$builds->advance( 0.0 );
+	$created['late'] = staticberg_source_test_insert( array( 'post_title' => 'Late news' ) );
+	staticberg_dashboard_test_run();
+	$first = $store->last_build();
+	staticberg_source_test_assert( in_array( 'added post Late news', staticberg_dashboard_test_changes(), true ), 'A post published during a build must show as new.' );
+	wp_delete_post( $created['late'], true );
 
 	// The download needs both the login cookie and the REST nonce.
 	$expires                     = time() + HOUR_IN_SECONDS;

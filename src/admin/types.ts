@@ -41,10 +41,15 @@ export type LastBuild = {
 	warnings: { code: string; route: string; target?: string }[];
 	problems: Problem[];
 	downloadUrl: string;
+	changes: {
+		total: number;
+		items: { title: string; detail: string; time: number }[];
+	};
 };
 
 export type BuildState = {
 	job: Job | null;
 	lastBuild: LastBuild | null;
 	runsInBackground: boolean;
+	settings: { destinationUrl: string };
 };

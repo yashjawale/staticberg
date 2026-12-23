@@ -84,12 +84,45 @@ final class BackgroundBuild {
 					'attempts' => 0,
 				)
 			);
+			// Taken before anything is rendered, so an edit made while the build runs counts as newer than it.
+			$store->write_snapshot( $id, ( new SiteSnapshot() )->take() );
+			$store->save_destination_url( $destination_url );
 			$store->save_job( $job );
 		} finally {
 			$lock->release();
 		}
 
 		return $job;
+	}
+
+	/**
+	 * Lists what changed on the site since the last successful build.
+	 *
+	 * Reads all published content, so callers ask only when no build is running.
+	 *
+	 * @return list<array{change: string, kind: string, title: string, time: int}> Changes; empty without a build.
+	 */
+	public function changes(): array {
+		$store = BuildStore::get_instance();
+		$build = $store->last_build();
+		if ( null === $build || empty( $build['snapshot'] ) ) {
+			return array();
+		}
+
+		$changes = SiteChanges::between( $build['snapshot'], ( new SiteSnapshot() )->take() );
+		if ( $store->destination_url() !== $build['destinationUrl'] ) {
+			array_unshift(
+				$changes,
+				array(
+					'change' => 'edited',
+					'kind'   => 'address',
+					'title'  => '',
+					'time'   => 0,
+				)
+			);
+		}
+
+		return $changes;
 	}
 
 	/**
@@ -173,6 +206,10 @@ final class BackgroundBuild {
 	 * @return bool True for an absolute http or https URL without credentials, query, or fragment.
 	 */
 	public static function is_destination( string $url ): bool {
+		// The parser is lenient about spaces and quotes, which no usable address contains.
+		if ( preg_match( '/[\s"\'<>\\\\]/', $url ) ) {
+			return false;
+		}
 		$parts = UrlParser::parse( $url );
 
 		return is_array( $parts ) && in_array( $parts['scheme'] ?? '', array( 'http', 'https' ), true ) && ! empty( $parts['host'] )
@@ -310,6 +347,7 @@ final class BackgroundBuild {
 				'routes'         => array_column( $build->routes, 'path' ),
 				'warnings'       => $build->warnings,
 				'problems'       => $groups,
+				'snapshot'       => $store->read_snapshot( (string) $job['id'] ),
 			)
 		);
 		$this->finish( $job, 'succeeded', '', $groups );

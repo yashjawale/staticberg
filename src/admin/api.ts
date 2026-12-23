@@ -5,12 +5,20 @@ import apiFetch from '@wordpress/api-fetch';
 import type { BuildState } from './types';
 
 const PATH = '/staticberg/v1/build';
+const SETTINGS_PATH = '/staticberg/v1/settings';
 
 export const api = {
 	status: () => apiFetch< BuildState >( { path: PATH } ),
-	start: ( destinationUrl: string ) =>
+	// Without a URL the server builds for the saved one.
+	start: ( destinationUrl?: string ) =>
 		apiFetch< BuildState >( {
 			path: PATH,
+			method: 'POST',
+			data: destinationUrl ? { destinationUrl } : {},
+		} ),
+	saveSettings: ( destinationUrl: string ) =>
+		apiFetch< BuildState >( {
+			path: SETTINGS_PATH,
 			method: 'POST',
 			data: { destinationUrl },
 		} ),

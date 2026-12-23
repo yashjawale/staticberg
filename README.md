@@ -47,7 +47,7 @@ Common local commands:
 | `npm run test:theme` | Install and rebuild from each theme source using local fixture packages (requires wp-env; deletes all content). |
 | `npm run test:ci-build` | Run `ci-build` end to end: refusals, a validated build under a project path, a broken link, and a bad source (requires wp-env; deletes all content). |
 | `npm run test:docs` | Build the Markdown documentation example, then check read-only pages, export, re-import, and broken links (requires wp-env; deletes all content). |
-| `npm run test:dashboard` | Run a background build and the REST endpoints: permissions, cancel, resume, problems, CLI parity, and cleanup (requires wp-env; deletes all content). |
+| `npm run test:dashboard` | Run a background build and the REST endpoints: permissions, cancel, resume, problems, change detection, CLI parity, and cleanup (requires wp-env; deletes all content). |
 | `npm run test:build-environment` | Build the Docker build environment image, build the fixture at a project path and at the root and the documentation example, serve each over HTTP with WordPress absent, and check refusals and a failing source (requires Docker with Compose v2 and Node.js). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
@@ -238,6 +238,8 @@ The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds 
 **Staticberg** in the admin menu builds the site without WP-CLI. The build runs in short steps, through WP-Cron and through the screen's own progress requests, so no request renders the whole site and one build runs at a time. On a site with `DISABLE_WP_CRON`, the build moves only while the screen is open and resumes when someone returns.
 
 Every admin build is checked like a [CI build](#build-from-source-in-a-fresh-wordpress-ci). A build with a broken link, a missing file, or a page that cannot be rendered cannot be downloaded: the screen lists each problem once, says where to fix it when it can tell, and keeps the previous successful build available. It lists separately what will not work on a static site (such as a search box) and what was changed automatically (links to author pages and to the WordPress dashboard become plain text). Only the last successful build is kept, in an unlisted folder under uploads that is served through a capability- and nonce-checked endpoint; deleting the plugin removes it. On servers that ignore `.htaccess`, such as nginx, that folder is protected only by its unguessable name.
+
+The **Settings** tab saves the address the site is published at, which the next build uses. After a successful build, the screen lists what was published, edited, or removed since it started (posts, pages, documentation, menus, patterns, templates, categories, tags, styles, the theme, plugins, settings, and the address) and offers to build again; the previous download stays available. It compares content, so saving without changing anything does not count. It does not notice a theme or plugin whose files changed without a new version number, or a media file replaced under the same name.
 
 ## Manually test the renderer
 
