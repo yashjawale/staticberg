@@ -35,6 +35,31 @@ final class OutputPackagerTest extends SourceFilesTestCase {
 	}
 
 	/**
+	 * Packs a large output over several steps, restarting cleanly from the first one.
+	 */
+	public function test_packs_output_in_steps(): void {
+		for ( $file = 0; $file < 450; ++$file ) {
+			$this->put( "site/page-{$file}/index.html", 'page ' . $file );
+		}
+		$this->put( 'site.zip', 'left behind by a killed step' );
+		$packager = OutputPackager::get_instance();
+
+		$offset = 0;
+		$steps  = 0;
+		do {
+			$offset = $packager->add_to_zip( $this->directory . '/site', $this->directory . '/site.zip', $offset );
+			++$steps;
+		} while ( null !== $offset );
+
+		$this->assertSame( 3, $steps );
+		$archive = new \ZipArchive();
+		$this->assertTrue( $archive->open( $this->directory . '/site.zip' ) );
+		$this->assertSame( 450, $archive->count() );
+		$this->assertSame( 'page 449', $archive->getFromName( 'page-449/index.html' ) );
+		$archive->close();
+	}
+
+	/**
 	 * Fails on an empty directory, for which ZipArchive would silently write no file.
 	 */
 	public function test_rejects_empty_output(): void {

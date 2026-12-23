@@ -1,11 +1,105 @@
 /**
  * Styles for the Staticberg admin screen.
  */
-.staticberg-destination-control {
-	max-width: 40rem;
+.staticberg {
+	margin-block-start: 1rem;
+	max-width: 48rem;
+
+	h1,
+	h2,
+	h3,
+	p {
+		margin: 0;
+	}
+
+	h2 {
+		font-size: 1.4em;
+	}
+
+	h3 {
+		font-size: 1em;
+	}
+}
+
+.staticberg-destination,
+.staticberg-destination__url {
 	width: 100%;
 }
 
-.staticberg-export-submit {
-	align-self: flex-start;
+.staticberg-destination__url {
+	max-width: 32rem;
+}
+
+// The doubled class outranks the component's own fixed width.
+.staticberg-progress.staticberg-progress {
+	width: 100%;
+}
+
+.staticberg-path {
+	overflow-wrap: anywhere;
+}
+
+.staticberg-stages {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li::before {
+		content: "○";
+		display: inline-block;
+		width: 1.5em;
+	}
+
+	li.is-done::before {
+		content: "✓";
+	}
+
+	li[aria-current="step"] {
+		font-weight: 600;
+
+		&::before {
+			content: "●";
+		}
+	}
+}
+
+.staticberg-summary {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 0.4rem 1.25rem;
+	margin: 0;
+
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+}
+
+.staticberg-problems {
+	margin: 0.75rem 0 0;
+
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.25rem;
+		justify-content: space-between;
+		align-items: flex-start;
+		margin: 0;
+		padding-block: 0.875rem;
+		border-block-start: 1px solid #e0e0e0;
+
+		&:last-child {
+			padding-block-end: 0;
+		}
+
+		> div {
+			flex: 1 1 18rem;
+			min-width: 0;
+			overflow-wrap: anywhere;
+		}
+
+		strong {
+			display: block;
+		}
+	}
 }

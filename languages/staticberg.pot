@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T18:00:15+00:00\n"
+"POT-Creation-Date: 2026-12-23T18:51:04+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -15,7 +15,9 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: staticberg.php:3
-#: src/classes/class-admin.php:39
+#: src/classes/class-admin.php:31
+#: src/classes/class-admin.php:32
+#: build/admin/index.js:16
 msgid "Staticberg"
 msgstr ""
 
@@ -162,79 +164,241 @@ msgstr ""
 msgid "%s links to a custom post type, which is not supported."
 msgstr ""
 
-#. translators: 1: output path, 2: path of the missing file.
+#. translators: %s: output path.
 #: src/classes/build/validation/class-builddiagnostics.php:84
+#, php-format
+msgid "Author links in %s were replaced by the author names, because author pages are not exported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:86
+#, php-format
+msgid "Links to the WordPress admin in %s were replaced by their text."
+msgstr ""
+
+#. translators: 1: output path, 2: path of the missing file.
+#: src/classes/build/validation/class-builddiagnostics.php:88
 #, php-format
 msgid "A script or style in %1$s names %2$s, which could not be copied."
 msgstr ""
 
 #. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:89
+#: src/classes/build/validation/class-builddiagnostics.php:93
 #, php-format
 msgid "%s has an unsupported feature (see the code in the manifest)."
 msgstr ""
 
-#: src/classes/class-admin.php:38
-#: build/admin/index.js:1
-msgid "Staticberg Export"
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:129
+#, php-format
+msgid "%s links to a missing page"
 msgstr ""
 
-#: src/classes/class-admin.php:102
-#: src/classes/class-admin.php:114
+#. translators: %s: address of the link.
+#: src/classes/build/validation/class-builddiagnostics.php:131
+#, php-format
+msgid "%s is not part of the static site. Publish that page, or change the link."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:135
+#, php-format
+msgid "%s links outside the published site"
+msgstr ""
+
+#. translators: %s: address of the link.
+#: src/classes/build/validation/class-builddiagnostics.php:137
+#, php-format
+msgid "%s does not start with the address the site is published under."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:142
+#, php-format
+msgid "%s uses a file that could not be found"
+msgstr ""
+
+#. translators: %s: file name.
+#: src/classes/build/validation/class-builddiagnostics.php:144
+#, php-format
+msgid "%s could not be downloaded. Choose another file, or remove the block that uses it."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:148
+#, php-format
+msgid "%s uses a file that is too large"
+msgstr ""
+
+#. translators: %s: file name.
+#: src/classes/build/validation/class-builddiagnostics.php:150
+#, php-format
+msgid "%s is larger than 100 MB. Use a smaller file."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:154
+#, php-format
+msgid "%s uses a file at an unsafe address"
+msgstr ""
+
+#. translators: %s: address of the file.
+#: src/classes/build/validation/class-builddiagnostics.php:156
+#, php-format
+msgid "Correct the address %s."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:160
+#, php-format
+msgid "%s still contains this WordPress site’s address"
+msgstr ""
+
+#. translators: %s: address.
+#: src/classes/build/validation/class-builddiagnostics.php:162
+#, php-format
+msgid "%s would not work on the published site. Remove it or write it as a link."
+msgstr ""
+
+#. translators: %s: page address.
+#: src/classes/build/validation/class-builddiagnostics.php:166
+#: src/classes/build/validation/class-builddiagnostics.php:172
+#: src/classes/build/validation/class-builddiagnostics.php:185
+#, php-format
+msgid "%s could not be built"
+msgstr ""
+
+#. translators: %d: HTTP status code.
+#: src/classes/build/validation/class-builddiagnostics.php:168
+#, php-format
+msgid "It returned HTTP status %d. Check that it loads without signing in or redirecting."
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:173
+msgid "The site did not answer the request for it. Check that the page loads."
+msgstr ""
+
+#. translators: %s: page address.
+#: src/classes/build/validation/class-builddiagnostics.php:177
+#, php-format
+msgid "%s is too large"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:178
+msgid "A page may be at most 10 MB."
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:186
+msgid "It did not return a readable page. Check that it loads."
+msgstr ""
+
+#. translators: %s: file name.
+#: src/classes/build/validation/class-builddiagnostics.php:190
+#, php-format
+msgid "%s is missing"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:191
+msgid "A static site needs this page."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:195
+#, php-format
+msgid "%s has a search box"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:196
+msgid "Search needs WordPress to be running. Visitors will see it, but it will not find anything. Consider removing it."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:200
+#, php-format
+msgid "%s has a list of posts with its own page numbers"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:201
+msgid "Only the first page of that list is exported."
+msgstr ""
+
+#. translators: %s: page or post.
+#: src/classes/build/validation/class-builddiagnostics.php:205
+#, php-format
+msgid "%s is split into several pages"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:206
+msgid "Only its first page is exported. Remove the page breaks to publish all of it."
+msgstr ""
+
+#. translators: %s: page address.
+#: src/classes/build/validation/class-builddiagnostics.php:210
+#, php-format
+msgid "A script or style on %s names a missing file"
+msgstr ""
+
+#. translators: %s: address of the file.
+#: src/classes/build/validation/class-builddiagnostics.php:212
+#, php-format
+msgid "%s could not be copied. Something on the page may not work."
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:216
+msgid "Author names are shown as plain text"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:217
+msgid "Author pages are not part of a static site."
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:221
+msgid "Links to the WordPress dashboard are shown as plain text"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:222
+msgid "Visitors cannot sign in to a static site."
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:226
+msgid "Links to unpublished content were removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:227
+msgid "Their text stays on the page."
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:231
+msgid "Some entries were left out of feeds"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:232
+#: src/classes/build/validation/class-builddiagnostics.php:237
+msgid "They point at content that is not exported."
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:236
+msgid "Some addresses were left out of the sitemap"
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:241
+#, php-format
+msgid "%s has a link that will not work"
+msgstr ""
+
+#. translators: %s: address of the link.
+#: src/classes/build/validation/class-builddiagnostics.php:243
+#, php-format
+msgid "%s points to a part of WordPress that a static site does not have."
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:244
+msgid "It points to a part of WordPress that a static site does not have."
+msgstr ""
+
+#: src/classes/class-admin.php:85
 msgid "You are not allowed to export this site."
-msgstr ""
-
-#: src/classes/class-admin.php:118
-msgid "Your security token has expired. Refresh the page and try again."
-msgstr ""
-
-#. translators: %s: address of the page, without the host.
-#: src/classes/class-admin.php:221
-#, php-format
-msgid "No response for %s."
-msgstr ""
-
-#. translators: 1: address of the page, without the host, 2: HTTP status code.
-#: src/classes/class-admin.php:225
-#, php-format
-msgid "%1$s returned HTTP status %2$d."
-msgstr ""
-
-#: src/classes/class-admin.php:236
-#: build/admin/index.js:1
-msgid "Enter a valid HTTP or HTTPS destination URL."
-msgstr ""
-
-#: src/classes/class-admin.php:237
-msgid "An export is already running. Wait for it to finish, then try again."
-msgstr ""
-
-#: src/classes/class-admin.php:238
-msgid "A temporary build location could not be created. Please try again."
-msgstr ""
-
-#: src/classes/class-admin.php:239
-msgid "The static export could not be built. Check that the homepage can be rendered, then try again."
-msgstr ""
-
-#: src/classes/class-admin.php:240
-msgid "A published route could not be rendered. Check that its URL loads successfully without authentication or redirects."
-msgstr ""
-
-#: src/classes/class-admin.php:241
-msgid "A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text."
-msgstr ""
-
-#: src/classes/class-admin.php:242
-msgid "A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible."
-msgstr ""
-
-#: src/classes/class-admin.php:243
-msgid "A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again."
-msgstr ""
-
-#: src/classes/class-admin.php:244
-msgid "A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again."
 msgstr ""
 
 #: src/classes/class-cli.php:65
@@ -333,6 +497,110 @@ msgstr ""
 
 #: src/classes/class-cli.php:514
 msgid "Re-run with --yes to delete it and continue."
+msgstr ""
+
+#: src/classes/class-restapi.php:164
+msgid "There is no finished build to download."
+msgstr ""
+
+#: src/classes/class-restapi.php:250
+msgid "This page comes from a Markdown file. Fix it in your repository and import again."
+msgstr ""
+
+#. translators: %s: template name.
+#: src/classes/class-restapi.php:266
+#, php-format
+msgid "The “%s” template"
+msgstr ""
+
+#. translators: %s: template part name.
+#: src/classes/class-restapi.php:268
+#, php-format
+msgid "The “%s” template part"
+msgstr ""
+
+#. translators: %s: menu name.
+#: src/classes/class-restapi.php:270
+#, php-format
+msgid "The “%s” menu"
+msgstr ""
+
+#. translators: %s: pattern name.
+#: src/classes/class-restapi.php:272
+#, php-format
+msgid "The “%s” pattern"
+msgstr ""
+
+#. translators: %s: title of a post or page.
+#: src/classes/class-restapi.php:276
+#, php-format
+msgid "“%s”"
+msgstr ""
+
+#: src/classes/class-restapi.php:304
+msgid "Edit template"
+msgstr ""
+
+#: src/classes/class-restapi.php:305
+msgid "Edit template part"
+msgstr ""
+
+#: src/classes/class-restapi.php:306
+msgid "Edit menu"
+msgstr ""
+
+#: src/classes/class-restapi.php:307
+msgid "Edit pattern"
+msgstr ""
+
+#: src/classes/class-restapi.php:308
+msgid "Edit content"
+msgstr ""
+
+#: src/classes/class-restapi.php:320
+#: build/admin/index.js:5
+msgid "Enter a valid HTTP or HTTPS destination URL."
+msgstr ""
+
+#: src/classes/class-restapi.php:321
+msgid "A build is already running. Wait for it to finish, or cancel it."
+msgstr ""
+
+#: src/classes/class-restapi.php:322
+#: src/classes/class-restapi.php:323
+msgid "A private build location could not be created. Check that the uploads folder is writable."
+msgstr ""
+
+#: src/classes/class-restapi.php:324
+msgid "The build has problems, so it cannot be downloaded."
+msgstr ""
+
+#: src/classes/class-restapi.php:325
+msgid "The build made no progress for a day and was removed. Build again."
+msgstr ""
+
+#: src/classes/class-restapi.php:326
+msgid "The same step of the build failed three times, probably because the server ran out of time or memory. Check the server’s error log."
+msgstr ""
+
+#: src/classes/class-restapi.php:327
+msgid "The files of the build disappeared. Build again."
+msgstr ""
+
+#: src/classes/class-restapi.php:328
+msgid "The build could not write its files. Check the free disk space and the uploads folder."
+msgstr ""
+
+#: src/classes/class-restapi.php:329
+msgid "The ZIP file could not be created. Check the free disk space."
+msgstr ""
+
+#: src/classes/class-restapi.php:330
+msgid "Two pages would be written to the same file. Change one page’s address."
+msgstr ""
+
+#: src/classes/class-restapi.php:333
+msgid "The build could not be completed. Check that the site’s pages load, then build again."
 msgstr ""
 
 #. translators: 1: block name, 2: attribute name.
@@ -1223,42 +1491,239 @@ msgstr ""
 msgid "WordPress did not activate the theme."
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "Build a static copy of your published pages and posts and download it as a ZIP file."
+#. translators: accessibility text appended to link text
+#: build/admin/index.js:3
+msgid "Find published pages"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "Static site export"
+#: build/admin/index.js:3
+msgid "Render pages"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "The server did not respond. The export may still be running, so wait a minute before trying again."
+#: build/admin/index.js:3
+msgid "Check links and files"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "Your admin session may have expired. Refresh the page and try again."
+#: build/admin/index.js:3
+msgid "Create the ZIP"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "The server returned an unexpected response. Refresh the page and try again."
+#: build/admin/index.js:3
+msgid "Finding published pages"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "The export failed. Please try again."
+#. translators: 1: number of the current page, 2: number of pages and feeds.
+#: build/admin/index.js:4
+#, js-format
+msgid "Rendering page %1$d of %2$d"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "Published destination URL"
+#: build/admin/index.js:4
+msgid "Checking links and files"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "https://example.com/my-project/"
+#: build/admin/index.js:4
+msgid "Creating the ZIP"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "Building export…"
+#: build/admin/index.js:4
+msgid "Building"
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "Build and download ZIP"
+#: build/admin/index.js:4
+msgid "You can leave this page. The build carries on, and the result will be here when you return."
+msgstr ""
+
+#: build/admin/index.js:4
+msgid "Keep this page open. This site does not run scheduled tasks, so the build pauses when you leave."
+msgstr ""
+
+#: build/admin/index.js:4
+msgid "Build progress"
+msgstr ""
+
+#. translators: %s: address of the page being rendered.
+#: build/admin/index.js:5
+#, js-format
+msgid "Now: %s"
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Cancelling…"
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Cancel build"
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Build the static site"
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Where will the site live?"
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "The public address, including the folder if the site is not at the top of its domain."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Not ready"
+msgstr ""
+
+#. translators: %d: number of problems.
+#: build/admin/index.js:6
+#, js-format
+msgid "Fix %d problem, then build again"
+msgid_plural "Fix %d problems, then build again"
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin/index.js:6
+msgid "The build did not finish"
+msgstr ""
+
+#: build/admin/index.js:6
+#: build/admin/index.js:16
+msgid "Build again"
+msgstr ""
+
+#. translators: %s: date and time.
+#: build/admin/index.js:7
+#, js-format
+msgid "Download previous build (%s)"
+msgstr ""
+
+#. translators: %d: number of pages.
+#: build/admin/index.js:8
+#, js-format
+msgid "This appears on %d page, but you only need to fix it once."
+msgid_plural "This appears on %d pages, but you only need to fix it once."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of problems.
+#: build/admin/index.js:10
+#, js-format
+msgid "Must fix (%d)"
+msgstr ""
+
+#. translators: %d: number of problems.
+#: build/admin/index.js:12
+#, js-format
+msgid "Won’t work on a static site (%d)"
+msgstr ""
+
+#. translators: %d: number of adjustments.
+#: build/admin/index.js:13
+#, js-format
+msgid "Adjusted for you (%d)"
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "Ready to publish"
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "Your site is built and checked"
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "No broken links or missing files were found."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "Built"
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "Contents"
+msgstr ""
+
+#. translators: 1: number of pages, 2: size of the download.
+#: build/admin/index.js:14
+#, js-format
+msgid "%1$d page, %2$s"
+msgid_plural "%1$d pages, %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: file size in kilobytes.
+#: build/admin/index.js:15
+#, js-format
+msgid "%d KB"
+msgstr ""
+
+#. translators: %s: file size in megabytes.
+#: build/admin/index.js:16
+#, js-format
+msgid "%s MB"
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "Address"
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "Download website files"
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "The build status could not be loaded. Reload the page."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "The server did not answer. The build is saved and is tried again in a few seconds."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "The site is built and ready to download."
+msgstr ""
+
+#: build/admin/index.js:16
+#: build/admin/index.js:17
+msgid "The build was cancelled."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "Finding published pages."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "Rendering pages."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "Checking links and files."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "Creating the ZIP."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "The build could not be started. Reload the page and try again."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "The build could not be cancelled."
+msgstr ""
+
+#: build/admin/index.js:16
+msgid "The previous build is still available"
+msgstr ""
+
+#. translators: %s: date and time.
+#: build/admin/index.js:17
+#, js-format
+msgid "Download website files from %s"
+msgstr ""
+
+#: build/admin/index.js:17
+msgid "Build site"
+msgstr ""
+
+#: build/admin/index.js:17
+msgid "Publish to a different address"
 msgstr ""

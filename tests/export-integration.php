@@ -203,13 +203,6 @@ $destination_urls             = array(
 	'https://staticberg.example.test/project/',
 );
 
-$export_lock = \Staticberg\Build\ExportLock::get_instance();
-staticberg_export_test_assert( $export_lock->acquire(), 'The export lock could not be taken.' );
-staticberg_export_test_assert( ! $export_lock->acquire(), 'A second export took the lock while the first held it.' );
-$export_lock->release();
-staticberg_export_test_assert( $export_lock->acquire(), 'The released export lock could not be taken again.' );
-$export_lock->release();
-
 try {
 	staticberg_export_test_assert_response_size_limits();
 	update_option( 'posts_per_page', 2 );
@@ -493,10 +486,11 @@ try {
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_multipage_content' === $warning['code'] && $page_path === $warning['route'] ) ), 'Multipage content did not produce an actionable build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_search_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An unsupported search link did not produce a build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_preview_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A preview link did not produce a build warning.' );
-		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_author_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An author archive link did not produce a build warning.' );
-		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_author_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An author archive permalink with a configured front did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'author_archive_link_removed' === $warning['code'] && $page_path === $warning['route'] ) ), 'Removing an author archive link was not reported.' );
+		staticberg_export_test_assert( is_string( $page_html ) && str_contains( $page_html, 'Pretty author archive' ) && ! str_contains( $page_html, '>Pretty author archive</a>' ), 'An author archive link was not replaced by its text.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_date_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A date archive link did not produce a build warning.' );
-		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_admin_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An admin link did not produce a build warning.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'admin_link_removed' === $warning['code'] && $page_path === $warning['route'] ) ), 'Removing an admin link was not reported.' );
+		staticberg_export_test_assert( is_string( $page_html ) && str_contains( $page_html, 'Unsupported admin link' ) && ! str_contains( $page_html, '>Unsupported admin link</a>' ), 'An admin link was not replaced by its text.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_rest_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A REST API link did not produce a build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_taxonomy_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A custom taxonomy link with with_front enabled did not produce a build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_post_type_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A custom post-type link with with_front enabled did not produce a build warning.' );

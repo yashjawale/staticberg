@@ -94,6 +94,8 @@ jobs:
         run: npm run test:ci-build
       - name: Markdown documentation build and round trip
         run: npm run test:docs
+      - name: Dashboard background build and REST endpoints
+        run: npm run test:dashboard
       - name: Reset the site and import the fixture
         run: |
           npm run env:reset

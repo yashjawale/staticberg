@@ -50,14 +50,8 @@ final class RepositoryBuilder {
 		// taxonomies earlier would plan archives under the old bases. The build runs in a new process too.
 		$build = $build_runner( $destination_url, $output_dir, $request_url );
 
-		// Authoring URLs are the site's own origin and the endpoint the renderer fetched from, which may be a container alias.
-		$authoring = array();
-		foreach ( array( home_url( '/' ), Renderer::get_instance()->get_request_url( $request_url ) ) as $url ) {
-			$parts = UrlParser::parse( $url );
-			if ( is_array( $parts ) && ! empty( $parts['host'] ) ) {
-				$authoring[] = UrlParser::origin( $parts, 'http' );
-			}
-		}
+		// The endpoint the renderer fetched from may be a container alias.
+		$authoring = OutputValidator::origins( array( home_url( '/' ), Renderer::get_instance()->get_request_url( $request_url ) ) );
 
 		return array(
 			'environment' => $this->get_environment(),

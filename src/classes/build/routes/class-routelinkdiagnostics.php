@@ -12,6 +12,14 @@ namespace Staticberg\Build;
  */
 final class RouteLinkDiagnostics {
 	/**
+	 * Warning codes of links that are replaced by their text, and the code reported after replacing.
+	 */
+	private const REMOVED_LINKS = array(
+		'unsupported_author_archive_link' => 'author_archive_link_removed',
+		'unsupported_admin_link'          => 'admin_link_removed',
+	);
+
+	/**
 	 * Unsupported public route prefixes, cached for this build service instance.
 	 *
 	 * @var array<string, string>|null
@@ -21,12 +29,16 @@ final class RouteLinkDiagnostics {
 	/**
 	 * Scans rendered HTML and returns diagnostics for unsupported internal links.
 	 *
-	 * @param string   $html Rendered route HTML, updated when unexported post links are removed.
-	 * @param string   $route Static output path containing the link.
-	 * @param string[] $planned_paths Static paths included in the current route plan.
+	 * Links that can never work without WordPress (author archives and the admin) are replaced by their
+	 * text, and links to content that is not exported lose their address.
+	 *
+	 * @param string                                                                $html Rendered route HTML, updated when links are removed.
+	 * @param string                                                                $route Static output path containing the link.
+	 * @param string[]                                                              $planned_paths Static paths included in the current route plan.
+	 * @param list<array{code: string, route: string, target: string, tag: string}> $details Gets the address and element of each reported link added to it.
 	 * @return list<array{code: string, route: string}> Unsupported-link diagnostics.
 	 */
-	public function inspect( string &$html, string $route, array $planned_paths ): array {
+	public function inspect( string &$html, string $route, array $planned_paths, array &$details = array() ): array {
 		$document = Markup::load_html( $html );
 		if ( null === $document ) {
 			return array();
@@ -37,6 +49,8 @@ final class RouteLinkDiagnostics {
 		$modified  = false;
 		$xpath     = new \DOMXPath( $document );
 		foreach ( $xpath->query( '//*[@href or @action]' ) as $element ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
+			$tag        = strtolower( $element->tagName );
 			$attribute  = $element->hasAttribute( 'href' ) ? 'href' : 'action';
 			$href       = $element->getAttribute( $attribute );
 			$lookup_url = str_starts_with( $href, '?' ) ? home_url( '/' . $href ) : $href;
@@ -54,8 +68,7 @@ final class RouteLinkDiagnostics {
 					$linked_url   = get_permalink( $linked_post );
 					$linked_route = ( new RoutePlanner() )->plan_one( home_url( '/' ), $linked_url );
 					if ( null === $linked_route || ! in_array( $linked_route['path'], $planned_paths, true ) ) {
-						// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
-						if ( 'href' === $attribute && in_array( strtolower( $element->tagName ), array( 'a', 'link' ), true ) ) {
+						if ( 'href' === $attribute && in_array( $tag, array( 'a', 'link' ), true ) ) {
 							$element->removeAttribute( 'href' );
 							$modified = true;
 						}
@@ -70,7 +83,7 @@ final class RouteLinkDiagnostics {
 					$code = 'unsupported_search_link';
 				} elseif ( isset( $query['preview'] ) || isset( $query['preview_id'] ) ) {
 					$code = 'unsupported_preview_link';
-				} elseif ( isset( $query['author'] ) ) {
+				} elseif ( isset( $query['author'] ) || isset( $query['author_name'] ) ) {
 					$code = 'unsupported_author_archive_link';
 				} elseif ( isset( $query['m'] ) || isset( $query['year'] ) ) {
 					$code = 'unsupported_date_archive_link';
@@ -86,9 +99,22 @@ final class RouteLinkDiagnostics {
 				}
 			}
 			// Search forms encode the term in an input field rather than the action URL.
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
-			if ( 'form' === strtolower( $element->tagName ) && $xpath->query( './/input[@name="s"]', $element )->length > 0 ) {
+			if ( 'form' === $tag && $xpath->query( './/input[@name="s"]', $element )->length > 0 ) {
 				$code = 'unsupported_search_link';
+			}
+			// A link a visitor can click but that can never work keeps its text and loses the link.
+			if ( isset( self::REMOVED_LINKS[ $code ] ) && 'a' === $tag ) {
+				$this->unwrap( $element );
+				$code     = self::REMOVED_LINKS[ $code ];
+				$modified = true;
+			}
+			if ( '' !== $code ) {
+				$details[] = array(
+					'code'   => $code,
+					'route'  => $route,
+					'target' => $href,
+					'tag'    => $tag,
+				);
 			}
 			if ( '' !== $code && ! in_array(
 				array(
@@ -112,6 +138,25 @@ final class RouteLinkDiagnostics {
 	}
 
 	/**
+	 * Replaces an element with its contents.
+	 *
+	 * @param \DOMElement $element Element to remove.
+	 */
+	private function unwrap( \DOMElement $element ): void {
+		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase parentNode property.
+		$parent = $element->parentNode;
+		if ( null === $parent ) {
+			return;
+		}
+		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase firstChild property.
+		while ( null !== $element->firstChild ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase firstChild property.
+			$parent->insertBefore( $element->firstChild, $element );
+		}
+		$parent->removeChild( $element );
+	}
+
+	/**
 	 * Identifies public WordPress route types intentionally excluded from static output.
 	 *
 	 * @param string $path Local URL path.
@@ -131,7 +176,7 @@ final class RouteLinkDiagnostics {
 		if ( 'wp-json' === $path || str_starts_with( $path, 'wp-json/' ) ) {
 			return 'unsupported_rest_link';
 		}
-		if ( 'wp-admin' === $path || str_starts_with( $path, 'wp-admin/' ) ) {
+		if ( 'wp-admin' === $path || str_starts_with( $path, 'wp-admin/' ) || 'wp-login.php' === $path ) {
 			return 'unsupported_admin_link';
 		}
 		if ( '' !== $author_base && ( $path === $author_base || str_starts_with( $path, $author_base . '/' ) ) ) {
