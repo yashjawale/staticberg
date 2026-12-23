@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staticberg Overview mockup</title>
+<style>
+.states { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; font-family: var(--font-sans, system-ui, sans-serif); }
+.states button { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--border, #ccc); border-radius: 99px; background: transparent; color: var(--foreground, #222); cursor: pointer; }
+.states button[aria-pressed="true"] { background: var(--foreground, #222); color: var(--background, #fff); }
+/* The mock keeps wp-admin's own light colors, whatever the viewer's theme. */
+.wp { --blue: #3858e9; --ink: #1e1e1e; --soft: #5b5b5b; --line: #e0e0e0; background: #f0f0f1; color: var(--ink); color-scheme: light; border-radius: 8px; overflow: hidden; font: 13px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; border: 1px solid var(--line); }
+.wp * { box-sizing: border-box; }
+.wp header { background: #fff; border-bottom: 1px solid var(--line); padding: 16px 24px 0; }
+.wp h1 { font-size: 20px; line-height: 1.3; margin: 0 0 10px; font-weight: 600; }
+.wp nav { display: flex; gap: 20px; }
+.wp nav span { padding: 8px 0 10px; color: var(--soft); }
+.wp nav .on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px var(--blue); }
+.wp main { padding: 24px; display: grid; gap: 16px; }
+.wp section { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 20px 24px; }
+.wp h2 { font-size: 18px; line-height: 1.35; margin: 0 0 4px; font-weight: 600; }
+.wp h3 { font-size: 13px; margin: 0; font-weight: 600; }
+.wp p { margin: 0; color: var(--soft); max-width: 62ch; }
+.wp .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
+.wp .b { font: inherit; font-weight: 500; min-height: 36px; padding: 6px 14px; border-radius: 2px; border: 1px solid var(--blue); background: #fff; color: var(--blue); }
+.wp .b.p { background: var(--blue); color: #fff; }
+.wp .lnk { color: var(--blue); text-decoration: underline; white-space: nowrap; }
+.wp .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 2px; margin-bottom: 10px; }
+.wp .ok { background: #e3f5e8; color: #14532d; } .wp .bad { background: #fce8e8; color: #8a1f1f; }
+.wp .warn { background: #fdf1d3; color: #654500; } .wp .run { background: #e6ebfd; color: #24399b; }
+.wp label { display: block; font-weight: 600; margin: 18px 0 6px; }
+.wp .field { border: 1px solid #949494; border-radius: 2px; padding: 8px 10px; background: #fff; overflow-wrap: anywhere; max-width: 440px; }
+.wp .help { font-size: 12px; margin-top: 6px; }
+.wp .bar { height: 8px; background: #e4e4e4; border-radius: 4px; overflow: hidden; margin: 18px 0 8px; }
+.wp .bar i { display: block; height: 100%; width: 28%; background: var(--blue); }
+.wp ol, .wp ul { list-style: none; margin: 14px 0 0; padding: 0; }
+.wp ol li { padding: 3px 0; color: var(--soft); } .wp ol .now { color: var(--ink); font-weight: 600; }
+.wp ul li { border-top: 1px solid var(--line); padding: 14px 0; display: flex; gap: 8px 20px; justify-content: space-between; align-items: flex-start; }
+.wp ul li:last-child { padding-bottom: 0; }
+.wp li strong { display: block; font-weight: 600; color: var(--ink); }
+.wp li div { color: var(--soft); min-width: 0; }
+.wp dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 20px; margin: 16px 0 0; }
+.wp dt { color: var(--soft); } .wp dd { margin: 0; overflow-wrap: anywhere; }
+.wp summary { cursor: pointer; font-weight: 600; } .wp details p { margin-top: 10px; }
+@media (max-width: 480px) { .wp main { padding: 12px; } .wp section { padding: 16px; } .wp header { padding-inline: 16px; } .wp ul li { flex-direction: column; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="states" role="group" aria-label="Mockup state">
+	<button data-s="first">First run</button><button data-s="building">Building</button><button data-s="problems">Problems found</button><button data-s="ready">Ready</button><button data-s="stale">Changed since build</button>
+</div>
+<div class="wp">
+<header><h1>Staticberg</h1><nav data-for="building problems ready stale"><span class="on">Overview</span><span>Source</span><span>Settings</span></nav></header>
+<main>
+
+<section data-for="first">
+	<h2>Turn this site into static files</h2>
+	<p>Staticberg builds your published pages and posts into files you can put on any web host. Drafts and private content stay out.</p>
+	<label>Where will the site live?</label>
+	<div class="field">https://example.github.io/field-notes/</div>
+	<p class="help">Links will start with <strong>/field-notes/</strong>. You can change this later in Settings.</p>
+	<div class="row"><span class="b p">Build site</span><span class="lnk">Set up GitHub Pages instead</span></div>
+</section>
+<section data-for="first">
+	<h3>Already have a Staticberg site?</h3>
+	<p>This WordPress site is empty, so you can load one from its source files.</p>
+	<div class="row"><span class="b">Start from existing source</span></div>
+</section>
+
+<section data-for="building">
+	<span class="tag run">Building</span>
+	<h2>Rendering page 34 of 120</h2>
+	<p>You can leave this page. The build carries on, and the result will be here when you return.</p>
+	<div class="bar"><i></i></div>
+	<p class="help">Now: /2026/11/winter-birds/</p>
+	<ol><li>✓ Found published pages</li><li class="now">● Rendering pages</li><li>○ Checking links and files</li><li>○ Creating the ZIP</li></ol>
+	<div class="row"><span class="b">Cancel build</span></div>
+</section>
+<section data-for="building">
+	<h3>Previous build is still available</h3>
+	<p>12 December 2026, 116 pages. <span class="lnk">Download website files</span></p>
+</section>
+
+<section data-for="problems">
+	<span class="tag bad">Not ready</span>
+	<h2>Fix 2 problems, then build again</h2>
+	<p>The new build has broken links or files, so it can’t be downloaded.</p>
+	<div class="row"><span class="b p">Build again</span><span class="lnk">Download previous build (12 December)</span></div>
+</section>
+<section data-for="problems">
+	<h3>Must fix (2)</h3>
+	<ul>
+		<li><div><strong>“Winter birds” shows an image that no longer exists</strong>heron.jpg was removed from the media library. Choose another image or delete the block.</div><span class="lnk">Edit post</span></li>
+		<li><div><strong>The footer links to a missing page</strong>/about-us/ isn’t published. This appears on 120 pages, but you only need to fix it once.</div><span class="lnk">Edit footer</span></li>
+	</ul>
+</section>
+<section data-for="problems">
+	<h3>Won’t work on a static site (1)</h3>
+	<ul><li><div><strong>The header has a search box</strong>Search needs WordPress to be running. Visitors will see the box, but it won’t find anything. Consider removing it.</div><span class="lnk">Edit header</span></li></ul>
+</section>
+
+<section data-for="ready">
+	<span class="tag ok">Ready to publish</span>
+	<h2>Your site is built and checked</h2>
+	<p>No broken links or missing files were found.</p>
+	<dl><dt>Built</dt><dd>Today at 14:20</dd><dt>Contents</dt><dd>120 pages, 18.4 MB</dd><dt>Address</dt><dd>https://example.github.io/field-notes/</dd></dl>
+	<div class="row"><span class="b p">Download website files</span><span class="b">Build again</span></div>
+</section>
+
+<section data-for="stale">
+	<span class="tag warn">Out of date</span>
+	<h2>Your site has changed since the last build</h2>
+	<p>Build again to include these changes.</p>
+	<ul>
+		<li><div><strong>Winter birds</strong>Post updated</div><span>Today, 15:02</span></li>
+		<li><div><strong>Reading list</strong>New page</div><span>Today, 14:48</span></li>
+		<li><div><strong>Site styles</strong>Affects every page</div><span>Today, 14:31</span></li>
+	</ul>
+	<div class="row"><span class="b p">Build site</span><span class="lnk">Download last build (today, 14:20)</span></div>
+</section>
+
+<section data-for="ready stale">
+	<h3>Keep the site in Git?</h3>
+	<p>Site source is the editable version of your content and design, not the files you upload to a host.</p>
+	<div class="row"><span class="b">Save site source</span><span class="lnk">Set up GitHub Pages</span></div>
+</section>
+<section data-for="problems ready">
+	<details><summary>Adjusted for you (1)</summary><p>Author names are shown as plain text, because author pages aren’t part of a static site.</p></details>
+</section>
+</main>
+</div>
+<script>
+const buttons = document.querySelectorAll( '.states button' );
+function show( state ) {
+	buttons.forEach( ( b ) => b.setAttribute( 'aria-pressed', String( b.dataset.s === state ) ) );
+	document.querySelectorAll( '[data-for]' ).forEach( ( el ) => { el.hidden = ! el.dataset.for.split( ' ' ).includes( state ); } );
+}
+buttons.forEach( ( b ) => b.addEventListener( 'click', () => show( b.dataset.s ) ) );
+show( 'problems' );
+</script>
+</body>
+</html>

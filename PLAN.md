@@ -55,6 +55,7 @@ One-page static export
   → clean-environment rebuild
   → GitHub Actions / Pages
   → Markdown documentation
+  → admin dashboard
   → direct GitHub collaboration
   → Studio
 ```
@@ -251,6 +252,58 @@ Acceptance:
 - Original Markdown remains the source of truth; generated WordPress content is not exported back as replacement HTML.
 
 Markdown documents are initially read-only in the WordPress editor and marked as generated from files. Mixed Markdown/Gutenberg sites are supported when this milestone lands. Do not promise lossless Markdown ↔ Gutenberg conversion.
+
+### Milestone 5 — Admin dashboard
+
+Status: planned; nothing in this milestone has shipped.
+
+Goal: someone comfortable with WordPress but not Git can build a static site, see whether it is ready to publish, and fix what is not, without WP-CLI.
+
+Building the site is the main action; saving source is secondary. This is about emphasis in the UI only: the repository stays the authoritative source for sites that use one (section 2). The [Overview mockup](docs/mockups/dashboard-overview.html) shows the intended states and wording; it is a design reference, not plugin code.
+
+Delivered in slices: **5A**, then **5B**, **5C**, and **5D**.
+
+#### 5A — Background builds and readable results
+
+- Split the build into resumable steps of bounded duration, with job state saved between them. CLI and admin keep using the same build service; the CLI runs every step in one process.
+- Run admin builds through WP-Cron, one at a time, behind a lock. While the dashboard is open, its progress requests also advance the build, so a site where WP-Cron does not run can still finish one. There, leaving the page pauses the build until someone returns.
+- Provide capability- and nonce-checked REST endpoints to start, follow, and cancel a build, and to download its result.
+- Validate every admin build with `OutputValidator`. A build with findings cannot be downloaded; the last successful build stays available until a new one succeeds.
+- Keep only the last successful build, in a private location served through the checked download endpoint. Remove cancelled, failed, and abandoned output, and everything on uninstall.
+- Continue past a page that cannot be rendered or an asset that cannot be copied, and report all such problems together. Today the first one stops the build. The build still fails, and the CLI still exits nonzero.
+- Attach the affected route to render failures, and relate routes to an editable post, template, or template part where that can be established. Keep these database IDs in job state, never in the published manifest.
+- Group repeated findings, so one broken footer link is one problem. Separate results into must fix, will not work on a static site, and adjusted automatically.
+- Replace links to author archives with their text during the build and report it as an adjustment, for CLI builds too. Twenty Twenty-Five's default post template has such a link, so a site with posts otherwise fails validation.
+
+Acceptance: admin and CLI builds of the shared fixture have equivalent normalized output; an interrupted build resumes or fails cleanly, never leaving partial output that looks complete; a second build cannot start alongside the first; a broken link blocks the download and names the page; a default Twenty Twenty-Five site with posts passes validation; users without the capability can neither run nor download a build.
+
+#### 5B — Overview and settings
+
+- An Overview screen covering first run, building, problems found, ready, and changed since build. First run asks only for the destination URL.
+- Saved destination URL, with an explanation of the project path it implies.
+- Changes since the last successful build: added, edited, and removed content, plus menus, templates, styles, theme, and settings. Changes made while a build runs count as newer than it.
+- Technical details (routes, codes, manifest) behind a disclosure.
+- Verify the selected `@wordpress/ui` and `@wordpress/components` exports against the pinned WordPress release before use.
+
+Acceptance: every state works by keyboard, and progress and results are announced to screen readers; saved settings and the last build survive a reload; an edit to a post, menu, or style marks the build out of date.
+
+#### 5C — Source download and GitHub Pages guide
+
+- Download portable source through the existing `SourceExporter`, with a summary of what is included and left out. Ask for the theme's origin only when it is not already recorded.
+- Name the two downloads by purpose: website files (for a host) and site source (for Git).
+- A GitHub Pages checklist with the workflow file and the destination URL to use. It makes no connection to GitHub.
+
+Acceptance: source downloaded from the dashboard equals a CLI export of the same site, and following the guide with it publishes a site.
+
+#### 5D — Import into an empty site
+
+- Offer import only where `ImportGuard` would allow it; elsewhere explain why it is unavailable.
+- Upload a source ZIP and validate it before changing anything. Confirm deletion of sample content separately from theme installation, which runs new code. This extends theme installation beyond the CLI, still as an explicit trusted action.
+- Say before starting that a failed import has no rollback and needs a site reset.
+
+Acceptance: importing the golden fixture through the dashboard matches a CLI import; a non-empty site, unsafe archive, or declined confirmation changes nothing.
+
+Outside this milestone: connecting to GitHub, pull requests, scheduled builds, hosted previews, analytics, and choosing theme commits (which stays in the CLI).
 
 ### Later milestones
 
