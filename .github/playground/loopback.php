@@ -14,8 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 add_filter( 'pre_http_request', 'staticberg_playground_loopback', 10, 3 );
 
-// Playground stops answering after about ten PHP subprocesses in one request, and each page is rendered in one, so a
-// build step here does about a second of work.
+// Each page is rendered in its own PHP subprocess, and Playground sometimes stalls while running one. With the default
+// 8-second build steps the preview rarely finished; 1-second steps make its default site build reliably. A larger site
+// can still stall, which this helper cannot recover from.
 add_filter( 'staticberg/step_seconds', static fn(): float => 1.0 );
 
 add_action( 'admin_notices', 'staticberg_playground_notice' );
