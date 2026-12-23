@@ -26,6 +26,9 @@ final class BackgroundBuild {
 	 */
 	public const BUDGET = 8.0;
 
+	/** Largest budget a site may choose, to stay clear of those limits. */
+	private const MAX_BUDGET = 20.0;
+
 	/** Attempts at the same unit before the build fails rather than looping on a crash. */
 	private const MAX_ATTEMPTS = 3;
 
@@ -130,13 +133,23 @@ final class BackgroundBuild {
 	 *
 	 * Does nothing while another process is doing so.
 	 *
-	 * @param float $budget Seconds after which no further unit starts; at least one unit always runs.
+	 * @param float|null $budget Seconds after which no further unit starts; at least one unit always runs. Null uses the site's step budget.
+	 * @param bool       $worked Set to whether this call ran the build, rather than finding it locked or over.
 	 * @return array<string, mixed>|null The build's record, or null when nothing has been built.
 	 */
-	public function advance( float $budget = self::BUDGET ): ?array {
-		$store = BuildStore::get_instance();
-		$lock  = BuildLock::get_instance();
-		$job   = $store->job();
+	public function advance( ?float $budget = null, bool &$worked = false ): ?array {
+		if ( null === $budget ) {
+			/**
+			 * Filters the seconds one step of an admin build may spend before it starts no further work.
+			 *
+			 * @param float $seconds Budget, 8 by default and at most 20.
+			 */
+			$budget = min( self::MAX_BUDGET, max( 0.0, (float) apply_filters( 'staticberg/step_seconds', self::BUDGET ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- The project's namespaced hook form.
+		}
+		$worked = false;
+		$store  = BuildStore::get_instance();
+		$lock   = BuildLock::get_instance();
+		$job    = $store->job();
 		if ( null === $job || 'running' !== $job['status'] || ! $lock->acquire() ) {
 			return $job;
 		}
@@ -147,6 +160,7 @@ final class BackgroundBuild {
 			if ( null === $job || 'running' !== $job['status'] ) {
 				return $job;
 			}
+			$worked = true;
 			$this->run_units( $job, microtime( true ) + $budget );
 		} finally {
 			$lock->release();

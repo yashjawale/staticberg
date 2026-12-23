@@ -52,4 +52,6 @@ export type BuildState = {
 	lastBuild: LastBuild | null;
 	runsInBackground: boolean;
 	settings: { destinationUrl: string };
+	// Only on progress requests: false when another process is running the build.
+	worked?: boolean;
 };

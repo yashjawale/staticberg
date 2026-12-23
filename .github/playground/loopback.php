@@ -14,6 +14,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 add_filter( 'pre_http_request', 'staticberg_playground_loopback', 10, 3 );
 
+// Playground stops answering after about ten PHP subprocesses in one request, and each page is rendered in one, so a
+// build step here does about a second of work.
+add_filter( 'staticberg/step_seconds', static fn(): float => 1.0 );
+
 add_action( 'admin_notices', 'staticberg_playground_notice' );
 
 // Playground cannot send itself the request that starts WP-Cron, so background builds move through the screen's

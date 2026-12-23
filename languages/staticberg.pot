@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T18:58:37+00:00\n"
+"POT-Creation-Date: 2026-12-23T20:03:56+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -649,107 +649,107 @@ msgstr ""
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
-#: src/classes/class-restapi.php:196
+#: src/classes/class-restapi.php:201
 msgid "There is no finished build to download."
 msgstr ""
 
-#: src/classes/class-restapi.php:293
+#: src/classes/class-restapi.php:298
 msgid "This page comes from a Markdown file. Fix it in your repository and import again."
 msgstr ""
 
 #. translators: %s: template name.
-#: src/classes/class-restapi.php:309
+#: src/classes/class-restapi.php:314
 #, php-format
 msgid "The “%s” template"
 msgstr ""
 
 #. translators: %s: template part name.
-#: src/classes/class-restapi.php:311
+#: src/classes/class-restapi.php:316
 #, php-format
 msgid "The “%s” template part"
 msgstr ""
 
 #. translators: %s: menu name.
-#: src/classes/class-restapi.php:313
+#: src/classes/class-restapi.php:318
 #, php-format
 msgid "The “%s” menu"
 msgstr ""
 
 #. translators: %s: pattern name.
-#: src/classes/class-restapi.php:315
+#: src/classes/class-restapi.php:320
 #, php-format
 msgid "The “%s” pattern"
 msgstr ""
 
 #. translators: %s: title of a post or page.
-#: src/classes/class-restapi.php:319
+#: src/classes/class-restapi.php:324
 #, php-format
 msgid "“%s”"
 msgstr ""
 
-#: src/classes/class-restapi.php:347
+#: src/classes/class-restapi.php:352
 msgid "Edit template"
 msgstr ""
 
-#: src/classes/class-restapi.php:348
+#: src/classes/class-restapi.php:353
 msgid "Edit template part"
 msgstr ""
 
-#: src/classes/class-restapi.php:349
+#: src/classes/class-restapi.php:354
 msgid "Edit menu"
 msgstr ""
 
-#: src/classes/class-restapi.php:350
+#: src/classes/class-restapi.php:355
 msgid "Edit pattern"
 msgstr ""
 
-#: src/classes/class-restapi.php:351
+#: src/classes/class-restapi.php:356
 msgid "Edit content"
 msgstr ""
 
-#: src/classes/class-restapi.php:363
+#: src/classes/class-restapi.php:368
 #: build/admin/index.js:2
 msgid "Enter a valid HTTP or HTTPS destination URL."
 msgstr ""
 
-#: src/classes/class-restapi.php:364
+#: src/classes/class-restapi.php:369
 msgid "A build is already running. Wait for it to finish, or cancel it."
 msgstr ""
 
-#: src/classes/class-restapi.php:365
-#: src/classes/class-restapi.php:366
+#: src/classes/class-restapi.php:370
+#: src/classes/class-restapi.php:371
 msgid "A private build location could not be created. Check that the uploads folder is writable."
 msgstr ""
 
-#: src/classes/class-restapi.php:367
+#: src/classes/class-restapi.php:372
 msgid "The build has problems, so it cannot be downloaded."
 msgstr ""
 
-#: src/classes/class-restapi.php:368
+#: src/classes/class-restapi.php:373
 msgid "The build made no progress for a day and was removed. Build again."
 msgstr ""
 
-#: src/classes/class-restapi.php:369
+#: src/classes/class-restapi.php:374
 msgid "The same step of the build failed three times, probably because the server ran out of time or memory. Check the server’s error log."
 msgstr ""
 
-#: src/classes/class-restapi.php:370
+#: src/classes/class-restapi.php:375
 msgid "The files of the build disappeared. Build again."
 msgstr ""
 
-#: src/classes/class-restapi.php:371
+#: src/classes/class-restapi.php:376
 msgid "The build could not write its files. Check the free disk space and the uploads folder."
 msgstr ""
 
-#: src/classes/class-restapi.php:372
+#: src/classes/class-restapi.php:377
 msgid "The ZIP file could not be created. Check the free disk space."
 msgstr ""
 
-#: src/classes/class-restapi.php:373
+#: src/classes/class-restapi.php:378
 msgid "Two pages would be written to the same file. Change one page’s address."
 msgstr ""
 
-#: src/classes/class-restapi.php:376
+#: src/classes/class-restapi.php:381
 msgid "The build could not be completed. Check that the site’s pages load, then build again."
 msgstr ""
 

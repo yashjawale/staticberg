@@ -170,7 +170,12 @@ final class RestApi {
 	 * @return \WP_REST_Response State after the step.
 	 */
 	public function advance(): \WP_REST_Response {
-		return $this->respond( BackgroundBuild::get_instance()->advance() );
+		$worked   = false;
+		$response = $this->respond( BackgroundBuild::get_instance()->advance( null, $worked ) );
+		// Tells the screen whether to ask again at once or to leave another process to it.
+		$response->set_data( array( 'worked' => $worked ) + $response->get_data() );
+
+		return $response;
 	}
 
 	/**
