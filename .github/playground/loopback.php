@@ -91,6 +91,8 @@ function staticberg_playground_loopback( $response, array $args, string $url ) {
  * @return array<string, mixed>|WP_Error The rendered response, or an error when rendering did not finish.
  */
 function staticberg_playground_render( string $uri, array $args ) {
+	// Builds run in REST requests, which do not load the file that declares wp_tempnam().
+	require_once ABSPATH . 'wp-admin/includes/file.php';
 	$job = wp_tempnam( 'staticberg-render' );
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Private temporary file in a disposable sandbox.
 	file_put_contents(
