@@ -39,7 +39,7 @@ final class XmlRouteFilter {
 			if ( $location instanceof \DOMElement && $location->hasAttribute( 'href' ) ) {
 				$url = $location->getAttribute( 'href' );
 			} elseif ( $location instanceof \DOMNode ) {
-				$url = $this->get_text( $location );
+				$url = $location->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
 			} else {
 				$url = $entry instanceof \DOMElement ? $entry->getAttributeNS( self::RDF_NAMESPACE, 'about' ) : '';
 			}
@@ -81,7 +81,7 @@ final class XmlRouteFilter {
 		$removed = 0;
 		foreach ( iterator_to_array( $xpath->query( '//*[local-name()="url"]' ) ) as $entry ) {
 			$location = $xpath->query( './*[local-name()="loc"]', $entry )->item( 0 );
-			if ( ! $location instanceof \DOMNode || ! $this->is_exported( $site_url, $routes, $this->get_text( $location ) ) ) {
+			if ( ! $location instanceof \DOMNode || ! $this->is_exported( $site_url, $routes, $location->textContent ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
 				$this->remove( $entry );
 				++$removed;
 			}
@@ -111,7 +111,7 @@ final class XmlRouteFilter {
 			if ( ! $location instanceof \DOMNode ) {
 				continue;
 			}
-			$url  = $this->get_text( $location );
+			$url  = $location->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
 			$path = (string) UrlParser::parse( $url, PHP_URL_PATH );
 			// Only page, post, and documentation sitemaps have routes in this exporter; archive maps would point to missing output.
 			if ( preg_match( self::POST_SITEMAP_PATTERN, $path ) ) {
@@ -149,16 +149,5 @@ final class XmlRouteFilter {
 	private function remove( \DOMNode $node ): void {
 		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase parentNode property.
 		$node->parentNode?->removeChild( $node );
-	}
-
-	/**
-	 * Reads a node's text.
-	 *
-	 * @param \DOMNode $node Element such as `<loc>` or `<link>`.
-	 * @return string Text content.
-	 */
-	private function get_text( \DOMNode $node ): string {
-		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
-		return $node->textContent;
 	}
 }

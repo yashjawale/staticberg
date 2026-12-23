@@ -89,19 +89,7 @@ final class DesignImporter {
 	private function import_pattern_categories( array $categories ): array {
 		$ids = array();
 		foreach ( $categories as $category ) {
-			$arguments = array(
-				'slug'        => $category['slug'],
-				'description' => $category['description'],
-			);
-			$existing  = get_term_by( 'slug', $category['slug'], 'wp_pattern_category' );
-			// WordPress expects slashed input for term names and arguments.
-			$result = $existing instanceof \WP_Term
-				? wp_update_term( $existing->term_id, 'wp_pattern_category', wp_slash( $arguments + array( 'name' => $category['name'] ) ) )
-				: wp_insert_term( wp_slash( $category['name'] ), 'wp_pattern_category', wp_slash( $arguments ) );
-			if ( is_wp_error( $result ) ) {
-				throw SourceException::from_wp_error( $result, PatternsDocument::PATH );
-			}
-			$ids[ $category['slug'] ] = (int) $result['term_id'];
+			$ids[ $category['slug'] ] = ( new TermImporter() )->save( $category, 'wp_pattern_category', 0, PatternsDocument::PATH );
 		}
 
 		return $ids;
@@ -176,8 +164,6 @@ final class DesignImporter {
 
 		// Later requests in this process, such as a build right after import, must see the new styles.
 		\WP_Theme_JSON_Resolver::clean_cached_data();
-		if ( function_exists( 'wp_clean_theme_json_cache' ) ) {
-			wp_clean_theme_json_cache();
-		}
+		wp_clean_theme_json_cache();
 	}
 }

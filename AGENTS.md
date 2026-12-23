@@ -21,7 +21,7 @@ These rules apply from milestone 0. Add the corresponding tooling as part of sca
 - Target the agreed PHP baseline. Do not add dependencies or syntax that require a newer version, or compatibility shims for older versions that are outside the support scope.
 - Prefer supported WordPress APIs over direct database access or private core internals. Use prepared queries if a documented need for custom SQL arises.
 - Keep business logic out of hook callbacks, admin views, and CLI commands. Those adapters validate input, call shared services, and present results.
-- Use plain classes by default. The shared `Singleton` trait is only for services that must register hooks once; keep per-operation state out of them.
+- Use plain classes by default. The shared `Singleton` trait is for services that register hooks once and for stateless services shared across the plugin; keep per-operation state out of them.
 - Avoid a custom dependency-injection framework or elaborate abstractions without a demonstrated need. Keep collaborating services and their contracts explicit and testable.
 
 ### Security, errors, and user-facing behavior

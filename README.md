@@ -229,7 +229,7 @@ The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds 
 With `wp-env` running and **Twenty Twenty-Five** active, invoke the renderer through WP-CLI:
 
 ```sh
-npx wp-env run cli wp eval '$html = \Staticberg\Renderer::get_instance()->render_document( home_url( "/" ) )["body"]; echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
+npx wp-env run cli wp eval '$html = \Staticberg\Build\Renderer::get_instance()->render_document( home_url( "/" ) )["body"]; echo "bytes=" . strlen($html) . PHP_EOL; echo "fixture=" . (str_contains($html, "Staticberg fixture") ? "found" : "missing") . PHP_EOL;'
 ```
 
 The output should report non-zero bytes, and `fixture=found` when the fixture is imported. In wp-env, the renderer uses the internal `wordpress` service alias; ordinary installations use the configured WordPress homepage URL.
