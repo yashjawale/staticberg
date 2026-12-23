@@ -54,13 +54,24 @@ final class Renderer {
 			)
 		);
 
+		$path = is_array( $route ) ? UrlParser::path_and_query( $route ) : $url;
 		if ( is_wp_error( $response ) ) {
-			throw new RenderException( 'render_request_failed', 'The HTTP request for a route failed.' );
+			$failed_route = array(
+				'route'  => $path,
+				'status' => 0,
+			);
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin escapes the structured route when it renders it.
+			throw new RenderException( 'render_request_failed', sprintf( 'The HTTP request for %1$s failed: %2$s', $path, $response->get_error_message() ), null, $failed_route );
 		}
 
 		$status_code = (int) wp_remote_retrieve_response_code( $response );
 		if ( $allow_not_found ? 404 !== $status_code : 200 !== $status_code ) {
-			throw new RenderException( 'unexpected_status', 'A route returned an unexpected HTTP status.' );
+			$failed_route = array(
+				'route'  => $path,
+				'status' => $status_code,
+			);
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin escapes the structured route when it renders it.
+			throw new RenderException( 'unexpected_status', sprintf( '%1$s returned HTTP status %2$d.', $path, $status_code ), null, $failed_route );
 		}
 
 		$content_type  = (string) wp_remote_retrieve_header( $response, 'content-type' );

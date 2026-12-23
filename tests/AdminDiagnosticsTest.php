@@ -48,4 +48,34 @@ final class AdminDiagnosticsTest extends TestCase {
 			'invalid homepage URL' => array( 'invalid_site_url', 'invalid_url' ),
 		);
 	}
+
+	/**
+	 * Names the failing page and its status, or says that it did not answer.
+	 */
+	public function test_names_the_page_that_failed_to_render(): void {
+		$admin  = Admin::get_instance();
+		$method = ( new \ReflectionClass( $admin ) )->getMethod( 'describe_failed_route' );
+
+		$this->assertSame(
+			'/a/ returned HTTP status 500.',
+			$method->invoke(
+				$admin,
+				array(
+					'route'  => '/a/',
+					'status' => 500,
+				)
+			)
+		);
+		$this->assertSame(
+			'No response for /a/.',
+			$method->invoke(
+				$admin,
+				array(
+					'route'  => '/a/',
+					'status' => 0,
+				)
+			)
+		);
+		$this->assertSame( '', $method->invoke( $admin, null ) );
+	}
 }

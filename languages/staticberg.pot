@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T17:52:47+00:00\n"
+"POT-Creation-Date: 2026-12-23T18:00:15+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -188,40 +188,52 @@ msgstr ""
 msgid "Your security token has expired. Refresh the page and try again."
 msgstr ""
 
-#: src/classes/class-admin.php:214
+#. translators: %s: address of the page, without the host.
+#: src/classes/class-admin.php:221
+#, php-format
+msgid "No response for %s."
+msgstr ""
+
+#. translators: 1: address of the page, without the host, 2: HTTP status code.
+#: src/classes/class-admin.php:225
+#, php-format
+msgid "%1$s returned HTTP status %2$d."
+msgstr ""
+
+#: src/classes/class-admin.php:236
 #: build/admin/index.js:1
 msgid "Enter a valid HTTP or HTTPS destination URL."
 msgstr ""
 
-#: src/classes/class-admin.php:215
+#: src/classes/class-admin.php:237
 msgid "An export is already running. Wait for it to finish, then try again."
 msgstr ""
 
-#: src/classes/class-admin.php:216
+#: src/classes/class-admin.php:238
 msgid "A temporary build location could not be created. Please try again."
 msgstr ""
 
-#: src/classes/class-admin.php:217
+#: src/classes/class-admin.php:239
 msgid "The static export could not be built. Check that the homepage can be rendered, then try again."
 msgstr ""
 
-#: src/classes/class-admin.php:218
+#: src/classes/class-admin.php:240
 msgid "A published route could not be rendered. Check that its URL loads successfully without authentication or redirects."
 msgstr ""
 
-#: src/classes/class-admin.php:219
+#: src/classes/class-admin.php:241
 msgid "A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text."
 msgstr ""
 
-#: src/classes/class-admin.php:220
+#: src/classes/class-admin.php:242
 msgid "A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible."
 msgstr ""
 
-#: src/classes/class-admin.php:221
+#: src/classes/class-admin.php:243
 msgid "A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again."
 msgstr ""
 
-#: src/classes/class-admin.php:222
+#: src/classes/class-admin.php:244
 msgid "A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again."
 msgstr ""
 
