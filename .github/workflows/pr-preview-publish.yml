@@ -1,0 +1,20 @@
+# Pull request previews, step 2 of 2: publishes the zip built by pr-preview-build.yml to the
+# ci-artifacts prerelease and comments a Playground link on the pull request. It never runs
+# the pull request's code. GitHub reads this workflow from the default branch, so it only
+# takes effect once merged.
+name: PR Preview - Publish
+
+on:
+  workflow_run:
+    workflows: ['PR Preview - Build']
+    types: [completed]
+
+jobs:
+  publish:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: WordPress/action-wp-playground-pr-preview/.github/workflows/preview-publish.yml@v4
+    with:
+      blueprint-from-artifact: true
+      mode: comment

@@ -54,8 +54,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Checks this repository's workflow and the Pages workflow template users copy, which lives outside .github/workflows.
-      - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml examples/github-pages/staticberg.yml
+      # Checks this repository's workflows and the Pages workflow template users copy, which lives outside .github/workflows.
+      - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/playground-main.yml .github/workflows/pr-preview-build.yml .github/workflows/pr-preview-publish.yml examples/github-pages/staticberg.yml
 
   build-environment:
     name: Docker build environment

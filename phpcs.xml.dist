@@ -17,6 +17,7 @@
 	<file>staticberg.php</file>
 	<file>src</file>
 	<file>tests</file>
+	<file>.github/playground</file>
 	<arg name="basepath" value="." />
 	<arg name="colors" />
 	<arg name="cache" value=".phpcs-cache" />
