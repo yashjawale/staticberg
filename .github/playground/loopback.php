@@ -16,6 +16,22 @@ add_filter( 'pre_http_request', 'staticberg_playground_loopback', 10, 3 );
 
 add_action( 'admin_notices', 'staticberg_playground_notice' );
 
+// Playground stops waiting for a request after 25 seconds, and an export is one request. WP-Cron (which sends pings
+// after publishing) and the admin's update checks call other hosts through PHP and can hold up an export, so this
+// disposable preview runs neither.
+if ( ! defined( 'DISABLE_WP_CRON' ) ) {
+	define( 'DISABLE_WP_CRON', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core's own constant, set for the preview site.
+}
+add_action(
+	'admin_init',
+	static function (): void {
+		remove_action( 'admin_init', '_maybe_update_core' );
+		remove_action( 'admin_init', '_maybe_update_plugins' );
+		remove_action( 'admin_init', '_maybe_update_themes' );
+	},
+	0
+);
+
 /**
  * Explains on the export screen why a very early export can fail.
  *

@@ -8,6 +8,7 @@
 namespace Staticberg;
 
 use Staticberg\Build\BuildService;
+use Staticberg\Build\ExportLock;
 use Staticberg\Build\OutputPackager;
 use Staticberg\Build\RenderException;
 use Staticberg\Source\SourceException;
@@ -123,20 +124,38 @@ final class Admin {
 			$this->send_export_error( 'invalid_url' );
 		}
 
+		$lock = ExportLock::get_instance();
+		if ( ! $lock->acquire() ) {
+			$this->send_export_error( 'export_running' );
+		}
+		// A fatal error or PHP's time limit skips the release below, and must not block exports until the lock expires.
+		$is_locked = true;
+		register_shutdown_function(
+			static function () use ( $lock, &$is_locked ): void {
+				if ( $is_locked ) {
+					$lock->release();
+				}
+			}
+		);
+
 		$temp_file = wp_tempnam( 'staticberg-export' );
 		if ( false === $temp_file ) {
+			$lock->release();
+			$is_locked = false;
 			$this->send_export_error( 'temporary_directory' );
 		}
 		wp_delete_file( $temp_file );
-		$output_dir = $temp_file . '-site';
-		$archive    = $temp_file . '.zip';
-		$error_code = '';
+		$output_dir   = $temp_file . '-site';
+		$archive      = $temp_file . '.zip';
+		$error_code   = '';
+		$failed_route = null;
 
 		try {
 			BuildService::get_instance()->build( $destination_url, $output_dir );
 			OutputPackager::get_instance()->create_zip( $output_dir, $archive );
 		} catch ( \Throwable $exception ) {
-			$error_code = $this->get_actionable_export_error_code( $exception );
+			$error_code   = $this->get_actionable_export_error_code( $exception );
+			$failed_route = $exception instanceof RenderException ? $exception->get_failed_route() : null;
 		}
 		try {
 			SourceFilesystem::remove_tree( $output_dir );
@@ -144,12 +163,15 @@ final class Admin {
 			// The build's own failure, if any, is the more useful diagnostic; otherwise do not hide a failed cleanup.
 			$error_code = '' === $error_code ? 'build_failed' : $error_code;
 		}
+		// The build is over; sending the archive does not need to block the next one.
+		$lock->release();
+		$is_locked = false;
 
 		if ( '' !== $error_code ) {
 			if ( file_exists( $archive ) ) {
 				wp_delete_file( $archive );
 			}
-			$this->send_export_error( $error_code );
+			$this->send_export_error( $error_code, $failed_route );
 		}
 
 		nocache_headers();
@@ -170,13 +192,37 @@ final class Admin {
 	/**
 	 * Ends the request with a safe, non-sensitive error for the admin UI.
 	 *
-	 * @param string $error_code Allowlisted error code.
+	 * @param string                                 $error_code   Allowlisted error code.
+	 * @param array{route: string, status: int}|null $failed_route Page that failed to render, when one did.
 	 */
-	private function send_export_error( string $error_code ): void {
-		wp_send_json_error(
-			array( 'message' => $this->get_export_error_message( $error_code ) ),
-			'invalid_url' === $error_code ? 400 : 500
+	private function send_export_error( string $error_code, ?array $failed_route = null ): void {
+		$statuses = array(
+			'invalid_url'    => 400,
+			'export_running' => 409,
 		);
+		wp_send_json_error(
+			array( 'message' => trim( $this->get_export_error_message( $error_code ) . ' ' . $this->describe_failed_route( $failed_route ) ) ),
+			$statuses[ $error_code ] ?? 500
+		);
+	}
+
+	/**
+	 * Names the page that failed to render, so the message points at something to open.
+	 *
+	 * @param array{route: string, status: int}|null $failed_route Page that failed to render.
+	 * @return string Translated sentence, or an empty string without a page.
+	 */
+	private function describe_failed_route( ?array $failed_route ): string {
+		if ( null === $failed_route ) {
+			return '';
+		}
+		if ( 0 === $failed_route['status'] ) {
+			/* translators: %s: address of the page, without the host. */
+			return sprintf( __( 'No response for %s.', 'staticberg' ), $failed_route['route'] );
+		}
+
+		/* translators: 1: address of the page, without the host, 2: HTTP status code. */
+		return sprintf( __( '%1$s returned HTTP status %2$d.', 'staticberg' ), $failed_route['route'], $failed_route['status'] );
 	}
 
 	/**
@@ -188,6 +234,7 @@ final class Admin {
 	private function get_export_error_message( string $error_code ): string {
 		$messages = array(
 			'invalid_url'         => __( 'Enter a valid HTTP or HTTPS destination URL.', 'staticberg' ),
+			'export_running'      => __( 'An export is already running. Wait for it to finish, then try again.', 'staticberg' ),
 			'temporary_directory' => __( 'A temporary build location could not be created. Please try again.', 'staticberg' ),
 			'build_failed'        => __( 'The static export could not be built. Check that the homepage can be rendered, then try again.', 'staticberg' ),
 			'render_failed'       => __( 'A published route could not be rendered. Check that its URL loads successfully without authentication or redirects.', 'staticberg' ),

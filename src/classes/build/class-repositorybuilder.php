@@ -73,7 +73,7 @@ final class RepositoryBuilder {
 	 * Used when the build ran in another process and only left files behind.
 	 *
 	 * @param string $output_dir Completed output directory.
-	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>, warnings: list<array{code: string, route: string}>} Same shape as {@see BuildService::build()}.
+	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>, warnings: list<array{code: string, route: string, target?: string}>} Same shape as {@see BuildService::build()}.
 	 * @throws RenderException With `invalid_manifest` when the manifest is missing or malformed.
 	 */
 	public function read_build_summary( string $output_dir ): array {

@@ -45,7 +45,7 @@ final class BuildDiagnostics {
 	/**
 	 * Describes a build warning from the manifest.
 	 *
-	 * @param array{code: string, route: string} $warning Warning from {@see BuildService::build()}.
+	 * @param array{code: string, route: string, target?: string} $warning Warning from {@see BuildService::build()}.
 	 * @return string Translated message that names the route.
 	 */
 	public static function describe_warning( array $warning ): string {
@@ -80,6 +80,8 @@ final class BuildDiagnostics {
 			'unsupported_taxonomy_archive_link'  => __( '%s links to a custom taxonomy archive, which is not supported.', 'staticberg' ),
 			/* translators: %s: output path. */
 			'unsupported_post_type_link'         => __( '%s links to a custom post type, which is not supported.', 'staticberg' ),
+			/* translators: 1: output path, 2: path of the missing file. */
+			'unavailable_script_asset'           => __( 'A script or style in %1$s names %2$s, which could not be copied.', 'staticberg' ),
 		);
 
 		// Link diagnostics share one shape; an unlisted code still names its route and code so nothing is hidden.
@@ -87,7 +89,7 @@ final class BuildDiagnostics {
 		$fallback = __( '%s has an unsupported feature (see the code in the manifest).', 'staticberg' );
 		$message  = $messages[ $warning['code'] ] ?? $fallback;
 
-		return sprintf( $message, $warning['route'] ) . ' [' . $warning['code'] . ']';
+		return sprintf( $message, $warning['route'], $warning['target'] ?? '' ) . ' [' . $warning['code'] . ']';
 	}
 
 	/**

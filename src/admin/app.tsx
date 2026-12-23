@@ -57,6 +57,14 @@ export function ExportApp() {
 				body: new FormData( event.currentTarget ),
 				credentials: 'same-origin',
 				headers: { Accept: 'application/json' },
+			} ).catch( () => {
+				// No response at all, typically a time limit between the browser and PHP; the build can outlive it.
+				throw new Error(
+					__(
+						'The server did not respond. The export may still be running, so wait a minute before trying again.',
+						'staticberg'
+					)
+				);
 			} );
 			const contentType = response.headers.get( 'content-type' ) || '';
 			if (

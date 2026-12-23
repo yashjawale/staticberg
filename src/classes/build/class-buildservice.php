@@ -27,7 +27,7 @@ final class BuildService {
 	 * @param string      $destination_url Published destination URL, optionally with a path prefix.
 	 * @param string      $output_dir      Directory to create for the generated site; it must not exist.
 	 * @param string|null $request_url     Optional reachable endpoint for the WordPress HTTP renderer.
-	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>, warnings: list<array{code: string, route: string}>} Build summary.
+	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>, warnings: list<array{code: string, route: string, target?: string}>} Build summary.
 	 * @throws RenderException When rendering, collection, rewriting, or output writing fails.
 	 */
 	public function build( string $destination_url, string $output_dir, ?string $request_url = null ): array {
@@ -46,6 +46,7 @@ final class BuildService {
 			$link_diagnostics = new RouteLinkDiagnostics();
 			$request_url      = $renderer->get_request_url( $request_url );
 			$assets           = array();
+			$unavailable      = array();
 			$route_queue      = $this->discover_routes();
 			$route_queue[]    = $this->get_not_found_route();
 			$route_index      = 0;
@@ -95,7 +96,16 @@ final class BuildService {
 				$is_xml = str_contains( $document['content_type'], 'xml' );
 				if ( str_contains( $document['content_type'], 'html' ) ) {
 					array_push( $warnings, ...$this->inspect_html( $link_diagnostics, $html, $route['path'], $this->get_planned_paths( $route_queue, $routes ) ) );
-					array_push( $assets, ...AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url ) );
+					$known_unavailable = $unavailable;
+					array_push( $assets, ...AssetCollector::get_instance()->collect( $html, home_url( '/' ), $output_dir, $request_url, $route['url'], $destination_url, $unavailable ) );
+					// Report each missing file once, on the first page that names it.
+					foreach ( array_keys( array_diff_key( $unavailable, $known_unavailable ) ) as $target ) {
+						$warnings[] = array(
+							'code'   => 'unavailable_script_asset',
+							'route'  => $route['path'],
+							'target' => $target,
+						);
+					}
 					$html = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $feed_aliases );
 				} else {
 					if ( $is_xml ) {

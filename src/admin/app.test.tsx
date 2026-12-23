@@ -206,4 +206,23 @@ describe( 'Staticberg export form', () => {
 			'The server returned an unexpected response. Refresh the page and try again.'
 		);
 	} );
+
+	it( 'explains a request that got no response', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( () => Promise.reject( new TypeError( 'Failed to fetch' ) ) )
+		);
+		render( <ExportApp /> );
+		fireEvent.change(
+			screen.getByLabelText( 'Published destination URL' ),
+			{ target: { value: 'https://example.com/site/' } }
+		);
+		fireEvent.submit( screen.getByRole( 'form' ) );
+
+		await waitFor( () =>
+			expect( screen.getByRole( 'alert' ) ).toHaveTextContent(
+				'The export may still be running'
+			)
+		);
+	} );
 } );
