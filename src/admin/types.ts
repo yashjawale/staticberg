@@ -47,4 +47,6 @@ export type BuildState = {
 	job: Job | null;
 	lastBuild: LastBuild | null;
 	runsInBackground: boolean;
+	// Only on progress requests: false when another process is running the build.
+	worked?: boolean;
 };

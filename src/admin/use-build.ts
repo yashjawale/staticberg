@@ -69,7 +69,6 @@ export function useBuild() {
 			return;
 		}
 		let isOpen = true;
-		let progress = '';
 		( async () => {
 			while ( isOpen ) {
 				try {
@@ -82,10 +81,8 @@ export function useBuild() {
 					if ( next.job?.status !== 'running' ) {
 						break;
 					}
-					const signature = `${ next.job.stage }:${ next.job.done }`;
-					// No progress means WP-Cron holds the build; ask less often.
-					await wait( signature === progress ? 2000 : 100 );
-					progress = signature;
+					// While WP-Cron holds the build there is nothing to do; ask less often.
+					await wait( next.worked ? 100 : 2000 );
 				} catch {
 					if ( ! isOpen ) {
 						break;
