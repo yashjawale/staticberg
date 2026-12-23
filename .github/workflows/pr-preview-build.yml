@@ -1,0 +1,26 @@
+# Pull request previews, step 1 of 2: builds the plugin zip from the pull request's code.
+# It runs with read-only permissions, so it is safe for pull requests from forks.
+# pr-preview-publish.yml then publishes the zip and links the preview from the pull request.
+name: PR Preview - Build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: WordPress/action-wp-playground-pr-preview/.github/workflows/preview-build.yml@v4
+    with:
+      artifacts: staticberg=preview/staticberg.zip
+      blueprint-from-build: preview/blueprint.json
+      # Keep in step with .nvmrc: the reusable workflow cannot read that file.
+      node-version: '24.18.0'
+      php-version: '8.4'
+      # The publish workflow replaces the placeholder with the URL of the published zip.
+      build-command: |
+        npm ci
+        npm run build
+        node .github/playground/package.mjs '{{ARTIFACT_URL:staticberg}}' preview

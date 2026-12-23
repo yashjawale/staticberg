@@ -2,6 +2,14 @@
 
 Staticberg is a WordPress plugin that builds downloadable static sites. The current export work expands the renderer to discover and export published pages and posts, including the homepage and configured posts page.
 
+[![Try in WordPress Playground](https://img.shields.io/badge/Try-WordPress%20Playground-3858e9?logo=wordpress)](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/yashjawale/staticberg/playground-main/blueprint.json)
+
+## Playground previews
+
+The button above opens the latest build of `main` in [WordPress Playground](https://wordpress.org/playground/), on the Staticberg export screen. `.github/workflows/playground-main.yml` publishes that build to the `playground-main` branch after each push to `main`. Each pull request gets a comment with its own preview link, made by the [Playground PR preview action](https://github.com/WordPress/action-wp-playground-pr-preview).
+
+Playground cannot serve a site's HTTP requests to itself, which the exporter uses to render pages. The preview blueprint therefore installs a must-use plugin (`.github/playground/loopback.php`) that renders each page in a separate PHP process. It is not part of the plugin. A preview tries the admin screen and the export, but not the real HTTP rendering, which CI covers with wp-env. WP-CLI commands such as `ci-build` are not available there.
+
 ## Development environment
 
 The disposable `wp-env` environment is pinned to WordPress 7.1 and PHP 8.4. `wp-env` currently selects its own MariaDB LTS image. The environment requires Docker and Node.js. Use [nvm](https://github.com/nvm-sh/nvm) to select the project version, then install the locked JavaScript tools and start it:
@@ -42,7 +50,7 @@ Common local commands:
 | `npm run test:build-environment` | Build the Docker build environment image, build the fixture at a project path and at the root and the documentation example, serve each over HTTP with WordPress absent, and check refusals and a failing source (requires Docker with Compose v2 and Node.js). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; the wp-env integration tests, and the Docker build environment test (which also serves the built fixture over HTTP), and a lint of the workflows. To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run test:docs && npm run env:reset && npm run env:fixture && npm run test:export`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; the wp-env integration tests, and the Docker build environment test (which also serves the built fixture over HTTP), and a lint of the workflows. Separate workflows publish the [Playground previews](#playground-previews). To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run test:docs && npm run env:reset && npm run env:fixture && npm run test:export`.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 

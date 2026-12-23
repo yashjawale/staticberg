@@ -1,0 +1,55 @@
+# Playground preview of main: builds the plugin and publishes it, with a blueprint, to the
+# playground-main branch, which the README button installs from.
+# Pull request previews are made by pr-preview-build.yml and pr-preview-publish.yml.
+name: Playground preview of main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  # Holds only the built plugin and its blueprint.
+  PREVIEW_BRANCH: playground-main
+
+jobs:
+  publish:
+    name: Publish preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, zip
+          tools: composer
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Served from raw.githubusercontent.com, which Playground can fetch directly from the browser.
+      - name: Assemble the plugin and its blueprint
+        run: |
+          node .github/playground/package.mjs \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$PREVIEW_BRANCH/staticberg.zip" \
+            "$RUNNER_TEMP/preview"
+      # The branch holds a single commit, replaced on every run.
+      - name: Publish to the preview branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/preview"
+          git init --quiet --initial-branch="$PREVIEW_BRANCH"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          git commit --quiet --message "Playground preview of $GITHUB_SHA"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$PREVIEW_BRANCH"
