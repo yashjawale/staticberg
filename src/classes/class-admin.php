@@ -8,6 +8,7 @@
 namespace Staticberg;
 
 use Staticberg\Build\BuildService;
+use Staticberg\Build\ExportLock;
 use Staticberg\Build\OutputPackager;
 use Staticberg\Build\RenderException;
 use Staticberg\Source\SourceException;
@@ -123,8 +124,24 @@ final class Admin {
 			$this->send_export_error( 'invalid_url' );
 		}
 
+		$lock = ExportLock::get_instance();
+		if ( ! $lock->acquire() ) {
+			$this->send_export_error( 'export_running' );
+		}
+		// A fatal error or PHP's time limit skips the release below, and must not block exports until the lock expires.
+		$is_locked = true;
+		register_shutdown_function(
+			static function () use ( $lock, &$is_locked ): void {
+				if ( $is_locked ) {
+					$lock->release();
+				}
+			}
+		);
+
 		$temp_file = wp_tempnam( 'staticberg-export' );
 		if ( false === $temp_file ) {
+			$lock->release();
+			$is_locked = false;
 			$this->send_export_error( 'temporary_directory' );
 		}
 		wp_delete_file( $temp_file );
@@ -144,6 +161,9 @@ final class Admin {
 			// The build's own failure, if any, is the more useful diagnostic; otherwise do not hide a failed cleanup.
 			$error_code = '' === $error_code ? 'build_failed' : $error_code;
 		}
+		// The build is over; sending the archive does not need to block the next one.
+		$lock->release();
+		$is_locked = false;
 
 		if ( '' !== $error_code ) {
 			if ( file_exists( $archive ) ) {
@@ -173,9 +193,13 @@ final class Admin {
 	 * @param string $error_code Allowlisted error code.
 	 */
 	private function send_export_error( string $error_code ): void {
+		$statuses = array(
+			'invalid_url'    => 400,
+			'export_running' => 409,
+		);
 		wp_send_json_error(
 			array( 'message' => $this->get_export_error_message( $error_code ) ),
-			'invalid_url' === $error_code ? 400 : 500
+			$statuses[ $error_code ] ?? 500
 		);
 	}
 
@@ -188,6 +212,7 @@ final class Admin {
 	private function get_export_error_message( string $error_code ): string {
 		$messages = array(
 			'invalid_url'         => __( 'Enter a valid HTTP or HTTPS destination URL.', 'staticberg' ),
+			'export_running'      => __( 'An export is already running. Wait for it to finish, then try again.', 'staticberg' ),
 			'temporary_directory' => __( 'A temporary build location could not be created. Please try again.', 'staticberg' ),
 			'build_failed'        => __( 'The static export could not be built. Check that the homepage can be rendered, then try again.', 'staticberg' ),
 			'render_failed'       => __( 'A published route could not be rendered. Check that its URL loads successfully without authentication or redirects.', 'staticberg' ),

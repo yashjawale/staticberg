@@ -203,6 +203,13 @@ $destination_urls             = array(
 	'https://staticberg.example.test/project/',
 );
 
+$export_lock = \Staticberg\Build\ExportLock::get_instance();
+staticberg_export_test_assert( $export_lock->acquire(), 'The export lock could not be taken.' );
+staticberg_export_test_assert( ! $export_lock->acquire(), 'A second export took the lock while the first held it.' );
+$export_lock->release();
+staticberg_export_test_assert( $export_lock->acquire(), 'The released export lock could not be taken again.' );
+$export_lock->release();
+
 try {
 	staticberg_export_test_assert_response_size_limits();
 	update_option( 'posts_per_page', 2 );
