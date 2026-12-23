@@ -87,6 +87,36 @@ final class AssetReferenceExtractor {
 	}
 
 	/**
+	 * Extracts file URLs that scripts and styles may load at runtime, such as those in a JSON settings blob.
+	 *
+	 * These are guesses from code text, so a caller treats them as optional. Unlike {@see self::extract()}, this reads
+	 * JSON-escaped URLs and WordPress installed in a subdirectory. Only URLs that name a file are returned: settings
+	 * also hold directory prefixes, which cannot be fetched.
+	 *
+	 * @param \DOMDocument $document Parsed page.
+	 * @return string[] Absolute URLs with unescaped slashes.
+	 */
+	public function extract_code_urls( \DOMDocument $document ): array {
+		$urls = array();
+		foreach ( $document->getElementsByTagName( '*' ) as $element ) {
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native tagName property in camelCase.
+			if ( ! in_array( strtolower( $element->tagName ), array( 'script', 'style' ), true ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native textContent property in camelCase.
+			$code = (string) preg_replace( '#\\\\+/#', '/', $element->textContent );
+			preg_match_all(
+				'#https?://[^/\s"\'<>()]+/(?:[^/\s"\'<>()?\#;,\\\\`]+/)*?(?:wp-content|wp-includes)/[^\s"\'<>()?\#;,\\\\`]*\.(?:js|mjs|css|json|wasm|svg|png|jpe?g|gif|webp|avif|woff2?|ttf)(?=$|[\s"\'<>();,\\\\`&\#]|\?)(?:\?[^\s"\'<>();,\\\\`]*)?#i',
+				$code,
+				$matches
+			);
+			array_push( $urls, ...$matches[0] );
+		}
+
+		return array_values( array_unique( $urls ) );
+	}
+
+	/**
 	 * Extracts asset URLs embedded in XML feed content fields.
 	 *
 	 * @param string $xml Rendered XML feed.

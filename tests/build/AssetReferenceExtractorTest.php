@@ -9,6 +9,7 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Staticberg\Build\AssetReferenceExtractor;
+use Staticberg\Build\Markup;
 
 /**
  * Verifies metadata, icon, manifest, and ordinary resource extraction.
@@ -83,6 +84,19 @@ final class AssetReferenceExtractorTest extends TestCase {
 		$this->assertSame(
 			array( '/files/guide.pdf' ),
 			( new AssetReferenceExtractor() )->extract( $html )
+		);
+	}
+
+	/**
+	 * Finds files named by script settings in a subdirectory install, and leaves directory prefixes and other URLs alone.
+	 */
+	public function test_extracts_file_urls_from_script_settings(): void {
+		$html = '<script type="application/json">{"concatemoji":"https:\/\/ex.test\/blog\/wp-includes\/js\/emoji.min.js?ver=1","base":"https:\/\/ex.test\/blog\/wp-content\/plugins\/","page":"https:\/\/ex.test\/blog\/about\/"}</script>'
+			. '<script>var a="https://ex.test/wp-content/a.json", m="https://ex.test/wp-content/a.js.map";</script>';
+
+		$this->assertSame(
+			array( 'https://ex.test/blog/wp-includes/js/emoji.min.js?ver=1', 'https://ex.test/wp-content/a.json' ),
+			( new AssetReferenceExtractor() )->extract_code_urls( Markup::load_html( $html ) )
 		);
 	}
 }

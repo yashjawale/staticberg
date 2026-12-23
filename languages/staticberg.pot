@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T15:43:28+00:00\n"
+"POT-Creation-Date: 2026-12-23T16:57:33+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -162,8 +162,14 @@ msgstr ""
 msgid "%s links to a custom post type, which is not supported."
 msgstr ""
 
+#. translators: 1: output path, 2: path of the missing file.
+#: src/classes/build/validation/class-builddiagnostics.php:84
+#, php-format
+msgid "A script or style in %1$s names %2$s, which could not be copied."
+msgstr ""
+
 #. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:87
+#: src/classes/build/validation/class-builddiagnostics.php:89
 #, php-format
 msgid "%s has an unsupported feature (see the code in the manifest)."
 msgstr ""
@@ -173,45 +179,45 @@ msgstr ""
 msgid "Staticberg Export"
 msgstr ""
 
-#: src/classes/class-admin.php:105
-#: src/classes/class-admin.php:117
+#: src/classes/class-admin.php:101
+#: src/classes/class-admin.php:113
 msgid "You are not allowed to export this site."
 msgstr ""
 
-#: src/classes/class-admin.php:125
+#: src/classes/class-admin.php:117
 msgid "Your security token has expired. Refresh the page and try again."
 msgstr ""
 
-#: src/classes/class-admin.php:220
+#: src/classes/class-admin.php:190
 #: build/admin/index.js:1
 msgid "Enter a valid HTTP or HTTPS destination URL."
 msgstr ""
 
-#: src/classes/class-admin.php:221
+#: src/classes/class-admin.php:191
 msgid "A temporary build location could not be created. Please try again."
 msgstr ""
 
-#: src/classes/class-admin.php:222
+#: src/classes/class-admin.php:192
 msgid "The static export could not be built. Check that the homepage can be rendered, then try again."
 msgstr ""
 
-#: src/classes/class-admin.php:223
+#: src/classes/class-admin.php:193
 msgid "A published route could not be rendered. Check that its URL loads successfully without authentication or redirects."
 msgstr ""
 
-#: src/classes/class-admin.php:224
+#: src/classes/class-admin.php:194
 msgid "A published route returned an unsupported or empty response. Ensure routes return HTML, XML, or plain text."
 msgstr ""
 
-#: src/classes/class-admin.php:225
+#: src/classes/class-admin.php:195
 msgid "A referenced local asset could not be downloaded. Check that the file exists and is publicly accessible."
 msgstr ""
 
-#: src/classes/class-admin.php:226
+#: src/classes/class-admin.php:196
 msgid "A local asset uses an unsafe path and was not exported. Correct the referenced URL before exporting again."
 msgstr ""
 
-#: src/classes/class-admin.php:227
+#: src/classes/class-admin.php:197
 msgid "A rendered page or required asset exceeded the 10 MB page or 100 MB asset limit. Reduce its size and export again."
 msgstr ""
 
@@ -565,13 +571,13 @@ msgid "The slug must use only lowercase letters, numbers, hyphens, and underscor
 msgstr ""
 
 #. translators: %s: slug WordPress chose.
-#: src/classes/source/design/class-designimporter.php:143
+#: src/classes/source/design/class-designimporter.php:131
 #: src/classes/source/fonts/class-fontimporter.php:128
 #, php-format
 msgid "WordPress cannot use this slug; it would become \"%s\". Rename the item."
 msgstr ""
 
-#: src/classes/source/design/class-designimporter.php:162
+#: src/classes/source/design/class-designimporter.php:150
 msgid "WordPress could not create its record of global styles."
 msgstr ""
 
@@ -960,28 +966,28 @@ msgid "The \"docs\" object must list at least one section."
 msgstr ""
 
 #. translators: %s: Markdown file path.
-#: src/classes/source/markdown/class-generatedpages.php:82
+#: src/classes/source/markdown/class-generatedpages.php:84
 #, php-format
 msgid "Generated from %s"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:107
+#: src/classes/source/markdown/class-markdownalerts.php:112
 msgid "Note"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:108
+#: src/classes/source/markdown/class-markdownalerts.php:113
 msgid "Tip"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:109
+#: src/classes/source/markdown/class-markdownalerts.php:114
 msgid "Important"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:110
+#: src/classes/source/markdown/class-markdownalerts.php:115
 msgid "Warning"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:111
+#: src/classes/source/markdown/class-markdownalerts.php:116
 msgid "Caution"
 msgstr ""
 
@@ -1025,7 +1031,7 @@ msgstr ""
 msgid "The path \"%s\" leaves the source folder."
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownrenderer.php:92
+#: src/classes/source/markdown/class-markdownrenderer.php:93
 msgid "The Markdown could not be parsed."
 msgstr ""
 

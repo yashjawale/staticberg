@@ -396,13 +396,15 @@ final class UrlRewriter {
 	}
 
 	/**
-	 * Rewrites exact source-origin references embedded in markup or code text.
+	 * Rewrites source-site URLs embedded in markup or code text, mapping the install path to the destination.
+	 *
+	 * Plain and JSON-escaped spellings are both matched, with either HTTP scheme.
 	 *
 	 * @param string               $text             Markup or code text.
 	 * @param array<string, mixed> $source           Parsed WordPress site URL.
 	 * @param string               $destination_base Destination URL without a trailing slash.
 	 * @param bool                 $encoded           Whether percent-encoded origins should be replaced.
-	 * @return string Text with exact source-origin references rewritten.
+	 * @return string Text with source-site URLs rewritten.
 	 */
 	private function rewrite_embedded_source_origin( string $text, array $source, string $destination_base, bool $encoded = false ): string {
 		$origin      = UrlParser::origin( $source );
@@ -425,9 +427,22 @@ final class UrlRewriter {
 			);
 		}
 
+		// The first slash is captured with however many backslashes escape it (`/`, `\/`, or `\\\/` for JSON inside JSON), and the rest must match it.
+		$slash   = '\k<slash>';
+		$install = '';
+		foreach ( array_filter( explode( '/', $source_path ), 'strlen' ) as $segment ) {
+			$install .= $slash . preg_quote( $segment, '~' );
+		}
+		// Stops `ex.test` matching `ex.test.evil` or another port, and `/blog` matching `/blogroll`; a sentence's final period is not part of the URL.
+		$boundary = '(?![A-Za-z0-9_%:@\~-]|\.[A-Za-z0-9])';
+		// The install path is optional so that a URL elsewhere on the host still moves to the destination.
+		$pattern = '~(?i:https?):(?<slash>\\\\*+/)' . $slash . '(?i:' . preg_quote( UrlParser::authority( $source ), '~' ) . ')'
+			. ( '' !== $install ? '(?:' . $install . $boundary . '|' . $boundary . ')' : $boundary ) . '~';
+
 		return (string) preg_replace_callback(
-			'~' . preg_quote( $origin, '~' ) . '(?=[/?#\s"\'<>)]|$)~i',
-			static fn(): string => $destination_base,
+			$pattern,
+			// The destination keeps the escaping the source URL was written with.
+			static fn( array $matches ): string => str_replace( '/', $matches['slash'], $destination_base ),
 			$text
 		);
 	}

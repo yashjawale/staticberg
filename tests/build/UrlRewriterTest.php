@@ -240,4 +240,38 @@ final class UrlRewriterTest extends TestCase {
 		$this->assertStringContainsString( 'https://static.test/project/about/', $rewritten );
 		$this->assertStringContainsString( 'srcset="data:image/svg+xml,%3Csvg 1x, /local.png 2x"', $rewritten );
 	}
+
+	/**
+	 * Maps a subdirectory install's path to the destination in scripts and styles, in plain and JSON-escaped URLs.
+	 *
+	 * @param string $input    Code naming the source site.
+	 * @param string $expected Code naming the destination.
+	 */
+	#[DataProvider( 'embedded_url_provider' )]
+	public function test_rewrites_embedded_urls_from_a_subdirectory_source( string $input, string $expected ): void {
+		foreach ( array( 'script', 'style' ) as $tag ) {
+			$rewritten = UrlRewriter::get_instance()->rewrite_html( "<{$tag}>{$input}</{$tag}>", 'https://ex.test/blog/', 'https://example.com/' );
+
+			$this->assertStringContainsString( "<{$tag}>{$expected}</{$tag}>", $rewritten );
+		}
+	}
+
+	/**
+	 * Provides embedded URL spellings with their rewritten forms.
+	 *
+	 * @return array<string, array{string, string}> Input and expected code.
+	 */
+	public static function embedded_url_provider(): array {
+		return array(
+			'source map comment'  => array( '/*# sourceURL=https://ex.test/blog/wp-includes/a.min.css */', '/*# sourceURL=https://example.com/wp-includes/a.min.css */' ),
+			'plain'               => array( 'var a="https://ex.test/blog/wp-includes/e.js";', 'var a="https://example.com/wp-includes/e.js";' ),
+			'JSON-escaped'        => array( 'var b="https:\/\/ex.test\/blog\/wp-includes\/e.js";', 'var b="https:\/\/example.com\/wp-includes\/e.js";' ),
+			'doubly escaped'      => array( 'var c="https:\\\/\\\/ex.test\\\/blog\\\/x";', 'var c="https:\\\/\\\/example.com\\\/x";' ),
+			'other scheme'        => array( 'var d="http:\/\/ex.test\/blog\/";', 'var d="https:\/\/example.com\/";' ),
+			'site root'           => array( 'var e="https://ex.test/blog";', 'var e="https://example.com";' ),
+			'similar path'        => array( 'var f="https://ex.test/blogroll";', 'var f="https://example.com/blogroll";' ),
+			'sentence'            => array( '/* See https://ex.test/blog. */', '/* See https://example.com. */' ),
+			'other host and port' => array( 'var g=["https://ex.test.evil/blog/","https:\/\/ex.test:8080\/blog\/"];', 'var g=["https://ex.test.evil/blog/","https:\/\/ex.test:8080\/blog\/"];' ),
+		);
+	}
 }

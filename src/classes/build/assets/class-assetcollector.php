@@ -22,18 +22,26 @@ final class AssetCollector {
 	/**
 	 * Copies HTML-referenced same-site resources into the output directory.
 	 *
-	 * @param string      $html           Rendered homepage markup.
-	 * @param string      $source_url     WordPress site URL.
-	 * @param string      $output_dir     Existing output directory.
-	 * @param string|null $request_url    Optional reachable HTTP endpoint for the WordPress site.
-	 * @param string|null $reference_base Optional URL used to resolve relative asset references.
-	 * @param string|null $destination_url Published URL used to rewrite copied stylesheet URLs.
+	 * @param string              $html           Rendered homepage markup.
+	 * @param string              $source_url     WordPress site URL.
+	 * @param string              $output_dir     Existing output directory.
+	 * @param string|null         $request_url    Optional reachable HTTP endpoint for the WordPress site.
+	 * @param string|null         $reference_base Optional URL used to resolve relative asset references.
+	 * @param string|null         $destination_url Published URL used to rewrite copied stylesheet URLs.
+	 * @param array<string, true> $unavailable Paths of script-named files that could not be copied, added to by this call; pass one array for a whole build so each is tried once.
 	 * @return array<int, string> Relative output paths of copied assets.
-	 * @throws RenderException When a required local asset cannot be retrieved or has an unsafe path.
-	 * @throws \Staticberg\Source\SourceException When the staged output cannot be read or written.
+	 * @throws RenderException When the HTML cannot be parsed, or a required local asset cannot be retrieved or has an unsafe path; staged-file failures surface as SourceException.
 	 */
-	public function collect( string $html, string $source_url, string $output_dir, ?string $request_url = null, ?string $reference_base = null, ?string $destination_url = null ): array {
-		return $this->collect_references( ( new AssetReferenceExtractor() )->extract( $html ), $source_url, $output_dir, $request_url, $reference_base ?? $source_url, $destination_url );
+	public function collect( string $html, string $source_url, string $output_dir, ?string $request_url = null, ?string $reference_base = null, ?string $destination_url = null, array &$unavailable = array() ): array {
+		if ( '' === trim( $html ) ) {
+			return array();
+		}
+		$document  = Markup::load_html( $html ) ?? throw new RenderException( 'invalid_html', 'The rendered HTML could not be parsed for assets.' );
+		$extractor = new AssetReferenceExtractor();
+		$required  = $extractor->extract_from_document( $document );
+		$optional  = array_values( array_diff( $extractor->extract_code_urls( $document ), $required ) );
+
+		return $this->collect_references( $required, $source_url, $output_dir, $request_url, $reference_base ?? $source_url, $destination_url, $optional, $unavailable );
 	}
 
 	/**
@@ -56,16 +64,18 @@ final class AssetCollector {
 	/**
 	 * Copies a list of references into a validated output directory.
 	 *
-	 * @param string[]    $assets      Referenced asset URLs.
-	 * @param string      $source_url  WordPress site URL.
-	 * @param string      $output_dir  Existing output directory.
-	 * @param string|null $request_url Optional reachable HTTP endpoint for the WordPress site.
-	 * @param string      $reference_base URL used to resolve relative asset references.
-	 * @param string|null $destination_url Published URL used to rewrite copied stylesheet URLs.
+	 * @param string[]            $assets      Referenced asset URLs.
+	 * @param string              $source_url  WordPress site URL.
+	 * @param string              $output_dir  Existing output directory.
+	 * @param string|null         $request_url Optional reachable HTTP endpoint for the WordPress site.
+	 * @param string              $reference_base URL used to resolve relative asset references.
+	 * @param string|null         $destination_url Published URL used to rewrite copied stylesheet URLs.
+	 * @param string[]            $optional    References whose failure is recorded instead of thrown.
+	 * @param array<string, true> $unavailable Paths of optional files that could not be copied, updated in place.
 	 * @return string[] Relative output paths of copied assets.
 	 * @throws RenderException When a required local asset cannot be retrieved or has an unsafe path; staged-file failures surface as SourceException.
 	 */
-	private function collect_references( array $assets, string $source_url, string $output_dir, ?string $request_url, string $reference_base, ?string $destination_url ): array {
+	private function collect_references( array $assets, string $source_url, string $output_dir, ?string $request_url, string $reference_base, ?string $destination_url, array $optional = array(), array &$unavailable = array() ): array {
 		$source = UrlParser::parse( $source_url );
 		if ( ! is_array( $source ) || empty( $source['host'] ) || ! is_dir( $output_dir ) || ! wp_is_writable( $output_dir ) ) {
 			throw new RenderException( 'invalid_asset_target', 'Asset collection received an invalid source URL or output directory.' );
@@ -74,9 +84,16 @@ final class AssetCollector {
 		$copied      = array();
 		$processed   = array();
 		$asset_index = 0;
+		// Optional references follow the required ones, so a file that is both is fetched as required.
+		$is_optional = array();
+		foreach ( $optional as $reference ) {
+			$is_optional[ count( $assets ) ] = true;
+			$assets[]                        = $reference;
+		}
 		// Stylesheets and manifests append their own dependencies here; processed URLs prevent duplicate fetches and import cycles.
 		// A cursor avoids repeatedly reindexing the pending dependency list as recursive references are appended.
 		while ( isset( $assets[ $asset_index ] ) ) {
+			$skippable = isset( $is_optional[ $asset_index ] );
 			$asset_url = $this->resolve_reference_url( (string) $assets[ $asset_index++ ], $reference_base );
 			if ( null === $asset_url ) {
 				continue;
@@ -90,14 +107,25 @@ final class AssetCollector {
 				continue;
 			}
 
-			$relative_path = $this->get_safe_relative_path( $asset, $source );
-			if ( isset( $copied[ $relative_path ] ) ) {
+			// Named by URL path until a safe file path exists, so an unsafe one can still be reported.
+			$relative_path = ltrim( $asset['path'], '/' );
+			try {
+				$relative_path = $this->get_safe_relative_path( $asset, $source );
+				if ( isset( $copied[ $relative_path ] ) || ( $skippable && isset( $unavailable[ $relative_path ] ) ) ) {
+					continue;
+				}
+				$destination  = trailingslashit( $output_dir ) . $relative_path;
+				$newly_copied = ! is_file( $destination );
+				if ( $newly_copied ) {
+					$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
+				}
+			} catch ( RenderException $exception ) {
+				if ( ! $skippable ) {
+					throw $exception;
+				}
+				// Code text can hold templates or stale URLs that no visitor loads; the caller warns instead of failing.
+				$unavailable[ $relative_path ] = true;
 				continue;
-			}
-			$destination  = trailingslashit( $output_dir ) . $relative_path;
-			$newly_copied = ! is_file( $destination );
-			if ( $newly_copied ) {
-				$this->copy_asset( $asset, $source, $request_url, $output_dir, $relative_path );
 			}
 			$copied[ $relative_path ] = true;
 
