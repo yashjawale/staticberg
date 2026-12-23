@@ -26,6 +26,7 @@ final class Plugin {
 		CLI::get_instance()->init();
 		RestApi::get_instance()->init();
 		SourceRestApi::get_instance()->init();
+		ImportRestApi::get_instance()->init();
 		BuildScheduler::get_instance()->init();
 		GeneratedPages::get_instance()->init();
 		DocsPostType::get_instance()->init();

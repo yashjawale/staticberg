@@ -23,6 +23,32 @@ final class ImportGuard {
 	);
 
 	/**
+	 * Checks permission and emptiness without changing anything.
+	 *
+	 * @return bool Whether importing would delete WordPress's default sample content, which needs confirmation.
+	 * @throws SourceException With code `forbidden` or `site_not_empty`.
+	 */
+	public function has_sample_content(): bool {
+		return array() !== $this->inspect()['samples'];
+	}
+
+	/**
+	 * Checks everything {@see self::prepare()} requires, without changing anything.
+	 *
+	 * @param bool $remove_sample_content Whether the user confirmed deleting WordPress's default sample content.
+	 * @return array{samples: int[], automatic: \WP_Post[]} What preparing the site would delete.
+	 * @throws SourceException With code `forbidden`, `site_not_empty`, or `sample_content_present`.
+	 */
+	public function assert_allowed( bool $remove_sample_content ): array {
+		$found = $this->inspect();
+		if ( array() !== $found['samples'] && ! $remove_sample_content ) {
+			throw SourceException::create( 'sample_content_present', __( "The site still has WordPress's default sample content (Hello world!, Sample Page, Privacy Policy), which import deletes.", 'staticberg' ) );
+		}
+
+		return $found;
+	}
+
+	/**
 	 * Checks permission and emptiness, then removes the sample content.
 	 *
 	 * Nothing is changed unless every check passes.
@@ -31,6 +57,26 @@ final class ImportGuard {
 	 * @throws SourceException With code `forbidden`, `site_not_empty`, or `sample_content_present`.
 	 */
 	public function prepare( bool $remove_sample_content ): void {
+		$found = $this->assert_allowed( $remove_sample_content );
+
+		foreach ( $found['samples'] as $post_id ) {
+			wp_delete_post( $post_id, true );
+		}
+		foreach ( $found['automatic'] as $post ) {
+			// Source may define a menu with the same slug, which WordPress would otherwise rename. Global styles are kept: import fills that record.
+			if ( 'wp_navigation' === $post->post_type ) {
+				wp_delete_post( $post->ID, true );
+			}
+		}
+	}
+
+	/**
+	 * Sorts the site's content into what import may delete and what rules it out.
+	 *
+	 * @return array{samples: int[], automatic: \WP_Post[]} Untouched sample posts, and records WordPress made by itself.
+	 * @throws SourceException With code `forbidden` or `site_not_empty`.
+	 */
+	private function inspect(): array {
 		// Importing as a user who may not post unfiltered HTML would let WordPress's KSES filters rewrite block markup.
 		if ( ! current_user_can( 'import' ) || ! current_user_can( 'unfiltered_html' ) ) {
 			throw SourceException::create( 'forbidden', __( 'Importing requires an administrator who may post unfiltered HTML. With WP-CLI, pass --user=<administrator>.', 'staticberg' ) );
@@ -73,19 +119,11 @@ final class ImportGuard {
 				)
 			);
 		}
-		if ( array() !== $sample_ids && ! $remove_sample_content ) {
-			throw SourceException::create( 'sample_content_present', __( "The site still has WordPress's default sample content (Hello world!, Sample Page, Privacy Policy), which import deletes.", 'staticberg' ) );
-		}
 
-		foreach ( $sample_ids as $post_id ) {
-			wp_delete_post( $post_id, true );
-		}
-		foreach ( $automatic as $post ) {
-			// Source may define a menu with the same slug, which WordPress would otherwise rename. Global styles are kept: import fills that record.
-			if ( 'wp_navigation' === $post->post_type ) {
-				wp_delete_post( $post->ID, true );
-			}
-		}
+		return array(
+			'samples'   => $sample_ids,
+			'automatic' => $automatic,
+		);
 	}
 
 	/**

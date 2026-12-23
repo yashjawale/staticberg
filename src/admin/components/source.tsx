@@ -12,15 +12,18 @@ import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
 import { Card, Notice, Stack } from '@wordpress/ui';
 import { api, errorMessage } from '../api';
-import type { SourceState, ThemeRequest } from '../types';
+import type { ImportState, SourceState, ThemeRequest } from '../types';
 import { GitHubPages } from './github-pages';
 import { SourceSummary } from './source-summary';
 
 type Props = {
 	destinationUrl: string;
+	// Null until it is known.
+	importState: ImportState | null;
+	onImport: () => void;
 };
 
-export function Source( { destinationUrl }: Props ) {
+export function Source( { destinationUrl, importState, onImport }: Props ) {
 	const [ state, setState ] = useState< SourceState | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ isExporting, setIsExporting ] = useState( false );
@@ -49,7 +52,9 @@ export function Source( { destinationUrl }: Props ) {
 				state?.theme.needed ? theme : undefined
 			);
 			setState( next );
-			speak( __( 'The site source is ready to download.', 'staticberg' ) );
+			speak(
+				__( 'The site source is ready to download.', 'staticberg' )
+			);
 		} catch ( caught ) {
 			setError(
 				errorMessage(
@@ -141,6 +146,42 @@ export function Source( { destinationUrl }: Props ) {
 					destinationUrl={ destinationUrl }
 					workflow={ state.workflow }
 				/>
+			) }
+			{ importState && (
+				<Card.Root>
+					<Card.Content>
+						<Stack direction="column" gap="md" align="flex-start">
+							<h2>
+								{ __(
+									'Load a site from source',
+									'staticberg'
+								) }
+							</h2>
+							{ importState.available ? (
+								<>
+									<p>
+										{ __(
+											'This WordPress site is empty, so you can load an existing site into it.',
+											'staticberg'
+										) }
+									</p>
+									<Button
+										variant="secondary"
+										onClick={ onImport }
+										__next40pxDefaultSize
+									>
+										{ __(
+											'Start from existing source',
+											'staticberg'
+										) }
+									</Button>
+								</>
+							) : (
+								<p>{ importState.reason }</p>
+							) }
+						</Stack>
+					</Card.Content>
+				</Card.Root>
 			) }
 		</>
 	);

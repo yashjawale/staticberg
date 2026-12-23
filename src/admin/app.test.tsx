@@ -12,7 +12,13 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { App } from './app';
-import type { BuildState, Job, LastBuild } from './types';
+import type {
+	BuildState,
+	ImportState,
+	ImportUpload,
+	Job,
+	LastBuild,
+} from './types';
 
 vi.mock( './api', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('./api') >() ),
@@ -24,6 +30,11 @@ vi.mock( './api', async ( importOriginal ) => ( {
 		cancel: vi.fn(),
 		source: vi.fn(),
 		createSource: vi.fn(),
+		importState: vi.fn(),
+		uploadSource: vi.fn(),
+		discardUpload: vi.fn(),
+		installTheme: vi.fn(),
+		importSource: vi.fn(),
 	},
 } ) );
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
@@ -62,6 +73,63 @@ const state = ( overrides: Partial< BuildState > = {} ): BuildState => ( {
 	...overrides,
 } );
 
+const importState = (
+	overrides: Partial< ImportState > = {}
+): ImportState => ( {
+	available: false,
+	reason: 'This site already has content.',
+	sampleContent: false,
+	maxUploadBytes: 8 * 1024 * 1024,
+	...overrides,
+} );
+const upload: ImportUpload = {
+	id: 'abc',
+	title: 'Old site',
+	counts: {
+		posts: 2,
+		pages: 1,
+		categories: 0,
+		tags: 0,
+		media: 0,
+		templates: 0,
+		parts: 0,
+		patterns: 0,
+		menus: 0,
+		fonts: 0,
+		documents: 0,
+	},
+	theme: {
+		slug: 'mytheme',
+		origin: 'https://example.com/mytheme.zip',
+		change: 'install',
+	},
+	sampleContent: true,
+};
+
+/**
+ * Opens the import screen from the first run and chooses a file.
+ *
+ * @param size Size of the chosen file in bytes.
+ */
+async function chooseSource( size = 1000 ): Promise< void > {
+	vi.mocked( api.status ).mockResolvedValue( state() );
+	vi.mocked( api.importState ).mockResolvedValue(
+		importState( { available: true, reason: '', sampleContent: true } )
+	);
+	const view = render( <App /> );
+	fireEvent.click(
+		await screen.findByRole( 'button', {
+			name: 'Start from existing source',
+		} )
+	);
+	const file = new File( [ 'zip' ], 'source.zip' );
+	Object.defineProperty( file, 'size', { value: size } );
+	fireEvent.change(
+		view.container.querySelector( 'input[type="file"]' ) as Element,
+		{ target: { files: [ file ] } }
+	);
+}
+
 beforeEach( () => {
 	// The tabs measure themselves; jsdom has no layout to measure.
 	vi.stubGlobal(
@@ -73,6 +141,7 @@ beforeEach( () => {
 		}
 	);
 	vi.mocked( api.advance ).mockReturnValue( new Promise( () => {} ) );
+	vi.mocked( api.importState ).mockResolvedValue( importState() );
 } );
 afterEach( () => {
 	cleanup();
@@ -326,5 +395,114 @@ describe( 'App', () => {
 		);
 		expect( await screen.findByText( 'Set up GitHub Pages' ) ).toBeTruthy();
 		expect( screen.getByText( /Save the website address under Settings/ ) ).toBeTruthy();
+	} );
+
+	it( 'imports only after both changes are confirmed', async () => {
+		vi.mocked( api.uploadSource ).mockResolvedValue( upload );
+		vi.mocked( api.installTheme ).mockResolvedValue( {} );
+		vi.mocked( api.importSource ).mockResolvedValue( {} );
+		await chooseSource();
+
+		const button = await screen.findByRole( 'button', { name: 'Import' } );
+		expect( screen.getByText( 'Old site' ) ).toBeTruthy();
+		expect( screen.getByText( '2 posts, 1 page' ) ).toBeTruthy();
+		const boxes = screen.getAllByRole( 'checkbox' );
+		expect( boxes ).toHaveLength( 2 );
+		fireEvent.click( boxes[ 0 ] );
+		expect( button.getAttribute( 'aria-disabled' ) ).toBe( 'true' );
+		fireEvent.click( button );
+		expect( api.installTheme ).not.toHaveBeenCalled();
+
+		fireEvent.click(
+			screen.getByRole( 'checkbox', {
+				name: 'Install and activate the theme "mytheme" from https://example.com/mytheme.zip',
+			} )
+		);
+		fireEvent.click( button );
+
+		expect(
+			await screen.findByRole( 'heading', {
+				name: 'Your site was imported',
+			} )
+		).toBeTruthy();
+		expect( api.installTheme ).toHaveBeenCalledWith( 'abc', true, true );
+		expect( api.importSource ).toHaveBeenCalledWith( 'abc', true );
+	} );
+
+	it( 'stops offering an import that failed partway', async () => {
+		vi.mocked( api.uploadSource ).mockResolvedValue( {
+			...upload,
+			theme: { ...upload.theme, change: 'none' },
+			sampleContent: false,
+		} );
+		vi.mocked( api.installTheme ).mockResolvedValue( {} );
+		vi.mocked( api.importSource ).mockRejectedValue( {
+			code: 'staticberg_import_failed',
+			message: 'WordPress rejected a page. Reset the site.',
+			data: { partial: true },
+		} );
+		await chooseSource();
+
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Import' } )
+		);
+
+		expect(
+			(
+				await screen.findAllByText(
+					'WordPress rejected a page. Reset the site.'
+				)
+			).length
+		).toBeGreaterThan( 0 );
+		expect( screen.queryByRole( 'button', { name: 'Import' } ) ).toBeNull();
+		expect( screen.getByRole( 'button', { name: 'Close' } ) ).toBeTruthy();
+	} );
+
+	it( 'refuses a file larger than the server takes without sending it', async () => {
+		await chooseSource( 9 * 1024 * 1024 );
+
+		expect(
+			(
+				await screen.findAllByText(
+					/This file is 9.0 MB, and this server accepts up to 8.0 MB/
+				)
+			).length
+		).toBeGreaterThan( 0 );
+		expect( api.uploadSource ).not.toHaveBeenCalled();
+	} );
+
+	it( 'discards the upload when cancelled', async () => {
+		vi.mocked( api.uploadSource ).mockResolvedValue( upload );
+		vi.mocked( api.discardUpload ).mockResolvedValue( {} );
+		await chooseSource();
+		await screen.findByRole( 'button', { name: 'Import' } );
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+
+		expect(
+			await screen.findByRole( 'button', { name: 'Build site' } )
+		).toBeTruthy();
+		expect( api.discardUpload ).toHaveBeenCalled();
+	} );
+
+	it( 'does not offer import on a site with content, and says why', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		render( <App /> );
+
+		vi.mocked( api.source ).mockResolvedValue( {
+			theme: { name: 'Theme', needed: false, message: '' },
+			workflow: '',
+			download: null,
+		} );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
+
+		expect(
+			await screen.findByText( 'This site already has content.' )
+		).toBeTruthy();
+		expect(
+			screen.queryByRole( 'button', {
+				name: 'Start from existing source',
+			} )
+		).toBeNull();
 	} );
 } );
