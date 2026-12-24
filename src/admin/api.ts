@@ -2,10 +2,11 @@
  * Calls to the Staticberg REST endpoints. WordPress adds the REST nonce to each.
  */
 import apiFetch from '@wordpress/api-fetch';
-import type { BuildState } from './types';
+import type { BuildState, SourceState, ThemeRequest } from './types';
 
 const PATH = '/staticberg/v1/build';
 const SETTINGS_PATH = '/staticberg/v1/settings';
+const SOURCE_PATH = '/staticberg/v1/source';
 
 export const api = {
 	status: () => apiFetch< BuildState >( { path: PATH } ),
@@ -26,6 +27,13 @@ export const api = {
 		apiFetch< BuildState >( {
 			path: `${ PATH }/advance`,
 			method: 'POST',
+		} ),
+	source: () => apiFetch< SourceState >( { path: SOURCE_PATH } ),
+	createSource: ( theme?: ThemeRequest ) =>
+		apiFetch< SourceState >( {
+			path: SOURCE_PATH,
+			method: 'POST',
+			data: theme ? { theme } : {},
 		} ),
 	cancel: () =>
 		apiFetch< BuildState >( { path: PATH, method: 'DELETE' } ),

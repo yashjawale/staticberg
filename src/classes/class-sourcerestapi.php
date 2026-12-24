@@ -1,0 +1,202 @@
+<?php
+/**
+ * REST endpoints for downloading portable source.
+ *
+ * @package Staticberg
+ */
+
+namespace Staticberg;
+
+use Staticberg\Build\BuildStore;
+use Staticberg\Build\RenderException;
+use Staticberg\Source\SiteTheme;
+use Staticberg\Source\SourceException;
+use Staticberg\Source\SourceExporter;
+use Staticberg\Source\ThemeDeclaration;
+use Staticberg\Traits\Singleton;
+
+/**
+ * Adapts {@see SourceExporter} to the admin screen's Source tab, with the permission the build endpoints need.
+ */
+final class SourceRestApi {
+	use Singleton;
+
+	/** Workflow the GitHub Pages guide shows, relative to the plugin directory. */
+	private const WORKFLOW = 'examples/github-pages/staticberg.yml';
+
+	/**
+	 * Registers the endpoints.
+	 */
+	public function init(): void {
+		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+	}
+
+	/**
+	 * Registers the source endpoints.
+	 */
+	public function register_routes(): void {
+		$permission = array( RestApi::get_instance(), 'can_build' );
+		register_rest_route(
+			RestApi::NAMESPACE,
+			'/source',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_source' ),
+					'permission_callback' => $permission,
+				),
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'create' ),
+					'permission_callback' => $permission,
+					'args'                => array(
+						'theme' => array(
+							'type'       => 'object',
+							'properties' => array(
+								'source'       => array( 'type' => 'string' ),
+								'repository'   => array( 'type' => 'string' ),
+								'commit'       => array( 'type' => 'string' ),
+								'subdirectory' => array( 'type' => 'string' ),
+							),
+						),
+					),
+				),
+			)
+		);
+		register_rest_route(
+			RestApi::NAMESPACE,
+			'/source/download',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'download' ),
+				'permission_callback' => $permission,
+			)
+		);
+	}
+
+	/**
+	 * Returns what the Source tab needs before anything is exported.
+	 *
+	 * @return \WP_REST_Response State.
+	 */
+	public function get_source(): \WP_REST_Response {
+		return $this->respond( array() );
+	}
+
+	/**
+	 * Exports the site's source to a private ZIP, replacing the previous one.
+	 *
+	 * @param \WP_REST_Request $request Request with an optional `theme`: where the active theme comes from.
+	 * @return \WP_REST_Response|\WP_Error State with counts and warnings, or why the export failed.
+	 */
+	public function create( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		try {
+			$store   = BuildStore::get_instance();
+			$path    = $store->new_source_path();
+			$summary = ( new SourceExporter() )->export( $path, $this->theme_request( $request['theme'] ) );
+			$store->keep_only_source( $path );
+		} catch ( SourceException $exception ) {
+			$message = $exception->getMessage();
+			if ( '' !== $exception->get_source_path() ) {
+				/* translators: 1: error message, 2: path of a file in the source. */
+				$message = sprintf( __( '%1$s (%2$s)', 'staticberg' ), $message, $exception->get_source_path() );
+			}
+
+			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $message, array( 'status' => 422 ) );
+		} catch ( RenderException $exception ) {
+			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), __( 'A private location for the download could not be created. Check that the uploads folder is writable.', 'staticberg' ), array( 'status' => 500 ) );
+		}
+
+		return $this->respond( array( 'summary' => $summary ) );
+	}
+
+	/**
+	 * Prepares the source ZIP for download; {@see RestApi::send_file()} streams it.
+	 *
+	 * @return \WP_REST_Response|\WP_Error File response, or an error before an export.
+	 */
+	public function download(): \WP_REST_Response|\WP_Error {
+		$path = BuildStore::get_instance()->source_path();
+		if ( null === $path ) {
+			return new \WP_Error( 'staticberg_no_source', __( 'There is no source to download yet.', 'staticberg' ), array( 'status' => 404 ) );
+		}
+
+		return new \WP_REST_Response( $path, 200, array( RestApi::FILE_HEADER => 'staticberg-source.zip' ) );
+	}
+
+	/**
+	 * Builds the Source tab's state.
+	 *
+	 * @param array<string, mixed> $extra Values to add.
+	 * @return \WP_REST_Response State.
+	 */
+	private function respond( array $extra ): \WP_REST_Response {
+		$path     = BuildStore::get_instance()->source_path();
+		$workflow = dirname( __DIR__, 2 ) . '/' . self::WORKFLOW;
+
+		return new \WP_REST_Response(
+			$extra + array(
+				'theme'    => $this->theme_state(),
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a file shipped with the plugin.
+				'workflow' => is_file( $workflow ) ? (string) file_get_contents( $workflow ) : '',
+				'download' => null === $path ? null : array(
+					'createdAt' => (int) filemtime( $path ),
+					// Plain links cannot send the nonce header, so it travels in the address.
+					'url'       => add_query_arg( '_wpnonce', wp_create_nonce( 'wp_rest' ), rest_url( RestApi::NAMESPACE . '/source/download' ) ),
+				),
+			),
+			200,
+			array( 'Cache-Control' => 'no-store' )
+		);
+	}
+
+	/**
+	 * Tells whether export needs to be told where the theme comes from.
+	 *
+	 * @return array{name: string, needed: bool, message: string} Theme name, whether to ask, and why when there is a reason.
+	 */
+	private function theme_state(): array {
+		$site  = new SiteTheme();
+		$state = array(
+			'name'    => (string) wp_get_theme()->get( 'Name' ),
+			'needed'  => ! $site->has_saved(),
+			'message' => '',
+		);
+		try {
+			if ( ! $state['needed'] ) {
+				$site->declare( null );
+			}
+		} catch ( SourceException $exception ) {
+			// The exporter's own message points to CLI options, which this screen replaces with fields.
+			$state['needed']  = 'theme_mismatch' === $exception->get_error_code();
+			$state['message'] = $state['needed']
+				? __( 'The theme’s files have changed since it was recorded as coming from GitHub. Say where it comes from now.', 'staticberg' )
+				: $exception->getMessage();
+		}
+
+		return $state;
+	}
+
+	/**
+	 * Keeps only the fields that belong to the chosen theme source.
+	 *
+	 * @param mixed $theme `theme` request parameter.
+	 * @return array<string, string>|null Request for {@see SiteTheme::declare()}, or null to use what is recorded.
+	 */
+	private function theme_request( mixed $theme ): ?array {
+		if ( ! is_array( $theme ) || empty( $theme['source'] ) ) {
+			return null;
+		}
+		$request = array( 'source' => (string) $theme['source'] );
+		if ( ThemeDeclaration::GIT === $request['source'] ) {
+			foreach ( array( 'repository', 'commit', 'subdirectory' ) as $field ) {
+				$value = trim( (string) ( $theme[ $field ] ?? '' ) );
+				if ( '' !== $value ) {
+					$request[ $field ] = $value;
+				}
+			}
+		}
+
+		return $request;
+	}
+}

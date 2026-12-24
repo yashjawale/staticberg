@@ -55,3 +55,30 @@ export type BuildState = {
 	// Only on progress requests: false when another process is running the build.
 	worked?: boolean;
 };
+
+export type ThemeRequest = {
+	source: 'wordpress.org' | 'git' | 'local';
+	repository?: string;
+	commit?: string;
+	subdirectory?: string;
+};
+
+export type SourceState = {
+	theme: { name: string; needed: boolean; message: string };
+	workflow: string;
+	download: { createdAt: number; url: string } | null;
+	// Only in the answer to an export.
+	summary?: {
+		posts: number;
+		pages: number;
+		categories: number;
+		tags: number;
+		media: number;
+		templates: number;
+		parts: number;
+		patterns: number;
+		menus: number;
+		fonts: number;
+		warnings: string[];
+	};
+};

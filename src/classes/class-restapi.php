@@ -31,7 +31,7 @@ final class RestApi {
 	private const LISTED_CHANGES = 20;
 
 	/** Response header that marks a response whose body is a file to send. */
-	private const FILE_HEADER = 'X-Staticberg-File';
+	public const FILE_HEADER = 'X-Staticberg-File';
 
 	/**
 	 * Registers the endpoints.

@@ -22,6 +22,8 @@ vi.mock( './api', async ( importOriginal ) => ( {
 		saveSettings: vi.fn(),
 		advance: vi.fn(),
 		cancel: vi.fn(),
+		source: vi.fn(),
+		createSource: vi.fn(),
 	},
 } ) );
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
@@ -250,5 +252,79 @@ describe( 'App', () => {
 		} );
 		expect( api.saveSettings ).toHaveBeenCalledWith( 'https://example.org' );
 		expect( screen.getByText( 'Settings saved.' ) ).toBeTruthy();
+	} );
+
+	it( 'asks where the theme comes from, then offers the source and the guide', async () => {
+		const source = {
+			theme: { name: 'Field Theme', needed: true, message: '' },
+			workflow: 'name: Staticberg site',
+			download: null,
+		};
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.source ).mockResolvedValue( source );
+		vi.mocked( api.createSource ).mockResolvedValue( {
+			...source,
+			theme: { ...source.theme, needed: false },
+			download: { createdAt: 1700000000, url: 'https://example.com/source' },
+			summary: {
+				posts: 2,
+				pages: 1,
+				categories: 1,
+				tags: 0,
+				media: 0,
+				templates: 0,
+				parts: 0,
+				patterns: 0,
+				menus: 0,
+				fonts: 0,
+				warnings: [ 'One plugin is not part of source.' ],
+			},
+		} );
+		render( <App /> );
+
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
+		expect(
+			await screen.findByText( 'Where does the theme "Field Theme" come from?' )
+		).toBeTruthy();
+		expect( screen.getByText( 'https://example.com/blog/' ) ).toBeTruthy();
+		fireEvent.click( screen.getByLabelText( 'A GitHub repository' ) );
+		fireEvent.change( screen.getByLabelText( 'Repository URL' ), {
+			target: { value: 'https://github.com/owner/name' },
+		} );
+		await act( async () => {
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Create source download' } )
+			);
+		} );
+		expect( api.createSource ).toHaveBeenCalledWith( {
+			source: 'git',
+			repository: 'https://github.com/owner/name',
+		} );
+		expect( screen.getByText( '2 posts, 1 page, 1 category or tag' ) ).toBeTruthy();
+		expect( screen.getByText( 'One plugin is not part of source.' ) ).toBeTruthy();
+		expect(
+			screen
+				.getByRole( 'link', { name: /Download site source/ } )
+				.getAttribute( 'href' )
+		).toBe( 'https://example.com/source' );
+		expect( screen.queryByLabelText( 'Repository URL' ) ).toBeNull();
+	} );
+
+	it( 'offers the GitHub Pages guide on the first run', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state() );
+		vi.mocked( api.source ).mockResolvedValue( {
+			theme: { name: 'Field Theme', needed: false, message: '' },
+			workflow: 'name: Staticberg site',
+			download: null,
+		} );
+		render( <App /> );
+
+		fireEvent.click(
+			await screen.findByRole( 'button', {
+				name: 'Set up GitHub Pages instead',
+			} )
+		);
+		expect( await screen.findByText( 'Set up GitHub Pages' ) ).toBeTruthy();
+		expect( screen.getByText( /Save the website address under Settings/ ) ).toBeTruthy();
 	} );
 } );

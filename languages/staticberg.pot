@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T20:03:56+00:00\n"
+"POT-Creation-Date: 2026-12-23T20:09:25+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -17,7 +17,7 @@ msgstr ""
 #: staticberg.php:3
 #: src/classes/class-admin.php:31
 #: src/classes/class-admin.php:32
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "Staticberg"
 msgstr ""
 
@@ -751,6 +751,24 @@ msgstr ""
 
 #: src/classes/class-restapi.php:381
 msgid "The build could not be completed. Check that the site’s pages load, then build again."
+msgstr ""
+
+#. translators: 1: error message, 2: path of a file in the source.
+#: src/classes/class-sourcerestapi.php:102
+#, php-format
+msgid "%1$s (%2$s)"
+msgstr ""
+
+#: src/classes/class-sourcerestapi.php:107
+msgid "A private location for the download could not be created. Check that the uploads folder is writable."
+msgstr ""
+
+#: src/classes/class-sourcerestapi.php:121
+msgid "There is no source to download yet."
+msgstr ""
+
+#: src/classes/class-sourcerestapi.php:173
+msgid "The theme’s files have changed since it was recorded as coming from GitHub. Say where it comes from now."
 msgstr ""
 
 #. translators: 1: block name, 2: attribute name.
@@ -1677,6 +1695,10 @@ msgstr ""
 msgid "Build the static site"
 msgstr ""
 
+#: build/admin/index.js:2
+msgid "Set up GitHub Pages instead"
+msgstr ""
+
 #. translators: accessibility text appended to link text
 #: build/admin/index.js:4
 msgid "Find published pages"
@@ -1740,6 +1762,18 @@ msgstr ""
 
 #: build/admin/index.js:6
 msgid "Cancel build"
+msgstr ""
+
+#: build/admin/index.js:6
+msgid "Keep the site in Git?"
+msgstr ""
+
+#: build/admin/index.js:6
+msgid "Site source is the editable version of your content and design, not the files you upload to a host."
+msgstr ""
+
+#: build/admin/index.js:6
+msgid "Save site source or set up GitHub Pages"
 msgstr ""
 
 #: build/admin/index.js:6
@@ -1900,6 +1934,7 @@ msgid "Download website files from %s"
 msgstr ""
 
 #: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "The build was cancelled."
 msgstr ""
 
@@ -1912,53 +1947,255 @@ msgid "Save"
 msgstr ""
 
 #: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "Settings"
 msgstr ""
 
 #: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "Settings saved."
 msgstr ""
 
 #: build/admin/index.js:22
+msgid "Workflow copied."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Set up GitHub Pages"
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "GitHub builds and publishes the site from its source. Staticberg does not connect to GitHub; you do these steps there."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Create a repository and put the contents of the site source ZIP at its top level, including the hidden <code>.staticberg</code> folder."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Add the workflow file below as <code>.github/workflows/staticberg.yml</code>."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "In the repository’s Settings > Pages, set Source to GitHub Actions."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "In Settings > Secrets and variables > Actions > Variables, set <code>STATICBERG_DESTINATION</code> to this address:"
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Save the website address under Settings here first, so this guide can say what to set on GitHub."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Push to the <code>main</code> branch. The Actions tab shows the build; it publishes only if the checks pass."
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Workflow file"
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Copy workflow"
+msgstr ""
+
+#: build/admin/index.js:22
+msgid "Download workflow file"
+msgstr ""
+
+#. translators: %d: number of posts.
+#: build/admin/index.js:23
+#, js-format
+msgid "%d post"
+msgid_plural "%d posts"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of pages.
+#: build/admin/index.js:24
+#, js-format
+msgid "%d page"
+msgid_plural "%d pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of media files.
+#: build/admin/index.js:25
+#, js-format
+msgid "%d media file"
+msgid_plural "%d media files"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of categories and tags.
+#: build/admin/index.js:26
+#, js-format
+msgid "%d category or tag"
+msgid_plural "%d categories and tags"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of edited templates and template parts.
+#: build/admin/index.js:27
+#, js-format
+msgid "%d edited template"
+msgid_plural "%d edited templates"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of patterns.
+#: build/admin/index.js:28
+#, js-format
+msgid "%d pattern"
+msgid_plural "%d patterns"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of menus.
+#: build/admin/index.js:29
+#, js-format
+msgid "%d menu"
+msgid_plural "%d menus"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of font families.
+#: build/admin/index.js:30
+#, js-format
+msgid "%d font"
+msgid_plural "%d fonts"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: date and time.
+#: build/admin/index.js:31
+#, js-format
+msgid "Download site source (%s)"
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "The source settings could not be loaded. Reload the page."
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "Site source"
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "Website files are the finished pages, for a web host. Site source is your content and design as editable files, to keep in Git and build from again."
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "Included"
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme to use."
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "Left out"
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "Drafts, private and password-protected content, comments, users, plugins and their data, custom post types, unused media, and Markdown documentation files."
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "The site source is ready to download."
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "The source could not be created. A large site may take longer than the server allows; use \"wp staticberg export\" instead."
+msgstr ""
+
+#: build/admin/index.js:31
+msgid "Create source download"
+msgstr ""
+
+#. translators: %s: theme name.
+#: build/admin/index.js:32
+#, js-format
+msgid "Where does the theme \"%s\" come from?"
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "A rebuild installs the theme from here. This is asked once."
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "The WordPress.org theme directory"
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "A GitHub repository"
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "Neither: include its files in the source"
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "Repository URL"
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "Commit SHA"
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "The full 40 characters of the installed version."
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "Folder in the repository (optional)"
+msgstr ""
+
+#: build/admin/index.js:32
 msgid "The build status could not be loaded. Reload the page."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "The server did not answer. The build is saved and is tried again in a few seconds."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "The site is built and ready to download."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "Finding published pages."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "Rendering pages."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "Checking links and files."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "Creating the ZIP."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "The build could not be started. Reload the page and try again."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "The build could not be cancelled."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "The settings could not be saved."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:32
 msgid "Overview"
+msgstr ""
+
+#: build/admin/index.js:32
+msgid "Source"
 msgstr ""

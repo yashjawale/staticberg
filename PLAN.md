@@ -255,7 +255,7 @@ Markdown documents are initially read-only in the WordPress editor and marked as
 
 ### Milestone 5 — Admin dashboard
 
-Status: 5A and 5B are implemented (see section 16); 5C and 5D are not.
+Status: 5A to 5C are implemented (see section 16); 5D is not.
 
 Goal: someone comfortable with WordPress but not Git can build a static site, see whether it is ready to publish, and fix what is not, without WP-CLI.
 
@@ -683,4 +683,11 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Components: `Button`, `TextControl`, `ProgressBar`, and `Spinner` come from WordPress 7.1's `wp-components` (checked in the browser); `@wordpress/ui` 0.24.0 is not a WordPress script and is bundled.
 - Validation: the 5A checks, plus unit tests for comparing snapshots and for the settings and out-of-date screens, and `test:dashboard` cases for no change after a build or a no-op save, edited, added, and removed items, menu, style, setting, and address changes, undone edits, and an edit during a build. In a browser, a build was started and the tabs, address, and details used by keyboard alone; the result was announced and received focus, and the saved address survived a reload.
 - Known gaps: theme or plugin file changes without a new version number and media files replaced under the same name are not detected; classic menus and widgets are not compared; every load of the screen reads all published content, which will be slow on large sites. No screen reader was run: announcements were checked in the page's live region.
+
+### 5C — Source download and GitHub Pages guide (on `milestone/5c-source-download`)
+
+- Shipped: a Source tab. It exports through `SourceExporter` to a private ZIP (`staticberg-source.zip`), says what source includes and leaves out, and shows counts and warnings. It asks where the theme comes from only when nothing is recorded, or a GitHub theme's files changed. A GitHub Pages checklist shows the workflow file (now packaged with the plugin), with copy and download, and the saved destination for `STATICBERG_DESTINATION`. It does not connect to GitHub. New endpoints: `staticberg/v1/source` and `/source/download`, with the build endpoints' permission and nonce.
+- The workflow template's `STATICBERG_REF` moves to `a86c8057eba342aa826dd4604b31d61d137339e0` on the 5A branch, because an older build fails a default site on its author links. That commit stays reachable only if 5A is merged with a merge commit; after a squash or rebase, the pin must move.
+- Validation: the 5B checks, plus UI tests for the theme question, export, and guide, and `test:dashboard` cases for permissions, a refused unpinned commit, a download equal to a CLI export, nonce over HTTP, and keeping one ZIP. Source downloaded from the screen in a browser was built by `build-environment/build.sh` from the pinned commit and passed `check-static-site.mjs` at a project path (38 routes).
+- Not verified: an actual GitHub Pages deployment from the dashboard's source (the workflow itself deployed in 3D and 4C). Known gap: the export is one request, so a large site can exceed a server's time limit.
 

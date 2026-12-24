@@ -32,6 +32,13 @@ function buildPlugin() {
 			fs.cpSync( languagesDirectory, path.join( stagingOutput, 'languages' ), { recursive: true } );
 		}
 
+		// The dashboard's GitHub Pages guide shows this workflow.
+		fs.cpSync(
+			path.join( projectRoot, 'examples', 'github-pages' ),
+			path.join( stagingOutput, 'examples', 'github-pages' ),
+			{ recursive: true }
+		);
+
 		fs.mkdirSync( path.join( stagingOutput, 'src' ), { recursive: true } );
 		for ( const directory of [ 'classes', 'traits' ] ) {
 			fs.cpSync(

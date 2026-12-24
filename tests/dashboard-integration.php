@@ -191,6 +191,9 @@ try {
 		array( 'POST', '/build/advance' ),
 		array( 'GET', '/build/download' ),
 		array( 'POST', '/settings' ),
+		array( 'GET', '/source' ),
+		array( 'POST', '/source' ),
+		array( 'GET', '/source/download' ),
 	);
 	foreach ( array(
 		0     => 401,
@@ -402,6 +405,45 @@ try {
 	}
 	staticberg_source_test_assert( 'succeeded' === $store->job()['status'] && false === wp_next_scheduled( BuildScheduler::HOOK, array( $build_id ) ), 'WP-Cron must finish the build and stop.' );
 	staticberg_source_test_assert( array( $store->archive_path( $build_id ) ) === glob( $store->directory() . '/builds/*.zip' ), 'Only the latest successful build may be kept.' );
+
+	// The source tab asks about the theme only until it is recorded.
+	delete_option( 'staticberg_themes' );
+	$source = staticberg_dashboard_test_rest( 'GET', '/source' )->get_data();
+	staticberg_source_test_assert( $source['theme']['needed'] && null === $source['download'] && str_contains( $source['workflow'], 'STATICBERG_REF' ), 'A new site must be asked about its theme and offered the workflow.' );
+	$response = staticberg_dashboard_test_rest(
+		'POST',
+		'/source',
+		array(
+			'theme' => array(
+				'source'     => 'git',
+				'repository' => 'https://github.com/owner/name',
+				'commit'     => 'main',
+			),
+		)
+	);
+	staticberg_source_test_assert( 422 === $response->get_status() && null === $store->source_path(), 'An unpinned theme commit must be refused.' );
+	$response = staticberg_dashboard_test_rest( 'POST', '/source', array( 'theme' => array( 'source' => 'wordpress.org' ) ) );
+	staticberg_source_test_assert( 200 === $response->get_status() && $response->get_data()['summary']['pages'] >= 1, 'The export must succeed: ' . wp_json_encode( $response->get_data() ) );
+	staticberg_source_test_assert( ! $response->get_data()['theme']['needed'], 'A recorded theme must not be asked about again.' );
+
+	// The download holds what a CLI export of the same site writes.
+	$zip = new ZipArchive();
+	staticberg_source_test_assert( true === $zip->open( $store->source_path() ) && $zip->extractTo( $scratch . '/source-admin' ), 'The source ZIP must open.' );
+	$zip->close();
+	$result = WP_CLI::runcommand(
+		'--user=admin staticberg export --output=' . escapeshellarg( $scratch . '/source-cli' ),
+		array(
+			'return'     => 'all',
+			'exit_error' => false,
+		)
+	);
+	staticberg_source_test_assert( 0 === $result->return_code, 'The CLI export failed: ' . $result->stderr . $result->stdout );
+	staticberg_source_test_assert( staticberg_source_test_hashes( $scratch . '/source-cli' ) === staticberg_source_test_hashes( $scratch . '/source-admin' ), 'The downloaded source must equal a CLI export.' );
+	staticberg_source_test_assert( 401 === wp_remote_retrieve_response_code( staticberg_dashboard_test_http( '/source/download', array(), $cookies ) ), 'A login cookie without a nonce must not download the source.' );
+	$response = staticberg_dashboard_test_http( '/source/download', array( '_wpnonce' => $nonce ), $cookies );
+	staticberg_source_test_assert( SourceFilesystem::read_file( $store->source_path() ) === wp_remote_retrieve_body( $response ), 'An administrator must download the source.' );
+	// A second export needs no theme and replaces the first.
+	staticberg_source_test_assert( 200 === staticberg_dashboard_test_rest( 'POST', '/source' )->get_status() && 1 === count( glob( $store->directory() . '/source/*.zip' ) ), 'Only the latest source may be kept.' );
 
 	// Uninstalling removes the private directory and records.
 	$directory = $store->directory();
