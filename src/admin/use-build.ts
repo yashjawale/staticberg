@@ -112,7 +112,40 @@ export function useBuild() {
 		announced.current = message || ( state ? ' ' : '' );
 	}, [ message, state ] );
 
-	async function start( destinationUrl: string ): Promise< void > {
+	// The user may have edited the site in another tab; ask again what changed when they come back.
+	useEffect( () => {
+		if ( runningId ) {
+			return;
+		}
+		const refresh = () => {
+			if ( document.visibilityState === 'visible' ) {
+				// A failed refresh keeps what is on screen.
+				api.status().then( setState, () => {} );
+			}
+		};
+		document.addEventListener( 'visibilitychange', refresh );
+
+		return () => document.removeEventListener( 'visibilitychange', refresh );
+	}, [ runningId ] );
+
+	async function saveSettings( destinationUrl: string ): Promise< boolean > {
+		setError( '' );
+		try {
+			setState( await api.saveSettings( destinationUrl ) );
+			speak( __( 'Settings saved.', 'staticberg' ) );
+			return true;
+		} catch ( caught ) {
+			setError(
+				errorMessage(
+					caught,
+					__( 'The settings could not be saved.', 'staticberg' )
+				)
+			);
+			return false;
+		}
+	}
+
+	async function start( destinationUrl?: string ): Promise< void > {
 		if ( isStartingRef.current ) {
 			return;
 		}
@@ -147,5 +180,5 @@ export function useBuild() {
 		}
 	}
 
-	return { state, error, isStarting, start, cancel };
+	return { state, error, isStarting, start, cancel, saveSettings };
 }

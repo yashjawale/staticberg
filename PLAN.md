@@ -255,7 +255,7 @@ Markdown documents are initially read-only in the WordPress editor and marked as
 
 ### Milestone 5 — Admin dashboard
 
-Status: 5A is implemented (see section 16); 5B to 5D are not.
+Status: 5A and 5B are implemented (see section 16); 5C and 5D are not.
 
 Goal: someone comfortable with WordPress but not Git can build a static site, see whether it is ready to publish, and fix what is not, without WP-CLI.
 
@@ -675,3 +675,12 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Playground check (preview of PR 36), **not met for large sites**: the first run found that `wp_tempnam()` is not loaded in REST requests (fixed) and that progress requests stall. With the default 8-second steps the preview's 11-page site did not finish in 3 runs; with 1-second steps, set by the preview through the `staticberg/step_seconds` filter (default 8, at most 20), it built in 7 of 7. A site with 40 added posts (61 pages and feeds) built once, in 101 seconds, and stalled on repeat runs. The stall is inside a request that runs PHP subprocesses; its cause is not known, and reading the child's output through a pipe or not waiting for its exit did not remove it. The same builds run in wp-env and CI, outside Playground.
 - Validation on WordPress 7.1/PHP 8.4: `composer lint`, `composer cs`, `composer test`, `npm run check:types`, `npm run test:admin`, `npm run build`, the source, theme, ci-build, docs, export, and build-environment suites, and the new `test:dashboard`: permissions and nonce over real HTTP, a second start refused, cancel, one unit per request with the same output as a CLI build, a broken link and a failing page reported together, a footer link as one problem, step and abandonment limits, completion through the cron hook, and uninstall cleanup. A 90-post site was built from the screen in a browser.
 - Known gaps: one page or asset request may wait 30 seconds, longer than some proxies allow (the step is then retried); route planning and each taxonomy batch are single units whose time grows with the site; a problem produced by theme PHP or a plugin has no edit link; the `uploads` folder is protected by `.htaccess` only on Apache. Not verified: a host with a persistent object cache, multisite, and Windows.
+
+### 5B — Overview and settings (on `milestone/5b-overview-settings`)
+
+- Shipped: Overview and Settings tabs. A first run asks only for the address; after that the overview shows building, problems, out of date, or ready. The address is saved (`staticberg_destination_url`), explained as the path links will start with, and used by later builds. Route names, codes, and manifest warnings are under Technical details.
+- Out of date: a build records a content fingerprint when it starts (`SiteSnapshot`), so edits made while it runs count as newer. The screen lists posts, pages, documentation, menus, synced patterns, templates, template parts, categories, and tags added, edited, or removed, and changes to styles, theme, plugins, settings, or the address. The menu WordPress creates by itself is ignored.
+- Components: `Button`, `TextControl`, `ProgressBar`, and `Spinner` come from WordPress 7.1's `wp-components` (checked in the browser); `@wordpress/ui` 0.24.0 is not a WordPress script and is bundled.
+- Validation: the 5A checks, plus unit tests for comparing snapshots and for the settings and out-of-date screens, and `test:dashboard` cases for no change after a build or a no-op save, edited, added, and removed items, menu, style, setting, and address changes, undone edits, and an edit during a build. In a browser, a build was started and the tabs, address, and details used by keyboard alone; the result was announced and received focus, and the saved address survived a reload.
+- Known gaps: theme or plugin file changes without a new version number and media files replaced under the same name are not detected; classic menus and widgets are not compared; every load of the screen reads all published content, which will be slow on large sites. No screen reader was run: announcements were checked in the page's live region.
+

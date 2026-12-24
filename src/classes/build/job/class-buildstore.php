@@ -29,6 +29,9 @@ final class BuildStore {
 	/** Option holding the record of the last successful build. */
 	public const LAST_OPTION = 'staticberg_last_build';
 
+	/** Option holding the public URL the site is published at. */
+	public const DESTINATION_OPTION = 'staticberg_destination_url';
+
 	/**
 	 * Returns the private directory, creating it when needed.
 	 *
@@ -74,6 +77,47 @@ final class BuildStore {
 	 */
 	public function archive_path( string $id ): string {
 		return $this->directory() . '/builds/' . $this->safe_id( $id ) . '.zip';
+	}
+
+	/**
+	 * Returns the saved public URL of the site.
+	 *
+	 * @return string URL, or an empty string before one was entered.
+	 */
+	public function destination_url(): string {
+		return (string) get_option( self::DESTINATION_OPTION, '' );
+	}
+
+	/**
+	 * Saves the public URL of the site.
+	 *
+	 * @param string $destination_url A valid public URL.
+	 */
+	public function save_destination_url( string $destination_url ): void {
+		update_option( self::DESTINATION_OPTION, $destination_url, false );
+	}
+
+	/**
+	 * Reads the site snapshot taken when a running build started.
+	 *
+	 * @param string $id Build ID.
+	 * @return array<string, array{hash: string, kind: string, title: string, time: int}> Snapshot, empty when missing.
+	 */
+	public function read_snapshot( string $id ): array {
+		$path     = $this->job_directory( $id ) . '/snapshot.json';
+		$snapshot = is_file( $path ) ? json_decode( SourceFilesystem::read_file( $path ), true ) : null;
+
+		return is_array( $snapshot ) ? $snapshot : array();
+	}
+
+	/**
+	 * Keeps the snapshot of a starting build until it succeeds.
+	 *
+	 * @param string                                                                     $id       Build ID.
+	 * @param array<string, array{hash: string, kind: string, title: string, time: int}> $snapshot Snapshot.
+	 */
+	public function write_snapshot( string $id, array $snapshot ): void {
+		SourceFilesystem::write_file( $this->job_directory( $id ) . '/snapshot.json', (string) wp_json_encode( $snapshot ) );
 	}
 
 	/**
@@ -208,6 +252,7 @@ final class BuildStore {
 		delete_option( self::TOKEN_OPTION );
 		delete_option( self::JOB_OPTION );
 		delete_option( self::LAST_OPTION );
+		delete_option( self::DESTINATION_OPTION );
 	}
 
 	/**

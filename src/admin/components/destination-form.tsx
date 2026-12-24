@@ -1,16 +1,18 @@
 /**
- * Asks where the site will be published and starts a build.
+ * Asks where the site will be published.
  */
 import { Button, TextControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Stack } from '@wordpress/ui';
 
 type Props = {
 	initialUrl: string;
-	isStarting: boolean;
+	isBusy: boolean;
 	submitLabel: string;
+	formLabel: string;
 	onSubmit: ( url: string ) => void;
+	onChange?: () => void;
 };
 
 /**
@@ -27,11 +29,37 @@ export function isDestinationUrl( value: string ): boolean {
 	}
 }
 
+/**
+ * Says what an address means for the links of the built site.
+ *
+ * @param value Entered address.
+ * @return Explanation.
+ */
+export function describePath( value: string ): string {
+	if ( ! isDestinationUrl( value ) ) {
+		return __(
+			'The public address, including the folder if the site is not at the top of its domain.',
+			'staticberg'
+		);
+	}
+	const path = new URL( value ).pathname.replace( /\/?$/, '/' );
+
+	return path === '/'
+		? __( 'The site will sit at the top of its domain.', 'staticberg' )
+		: sprintf(
+				/* translators: %s: folder path, such as /field-notes/. */
+				__( 'Links will start with %s.', 'staticberg' ),
+				path
+			);
+}
+
 export function DestinationForm( {
 	initialUrl,
-	isStarting,
+	isBusy,
 	submitLabel,
+	formLabel,
 	onSubmit,
+	onChange,
 }: Props ) {
 	const [ url, setUrl ] = useState( initialUrl );
 	const [ isInvalid, setIsInvalid ] = useState( false );
@@ -39,7 +67,7 @@ export function DestinationForm( {
 	return (
 		<form
 			className="staticberg-destination"
-			aria-label={ __( 'Build the static site', 'staticberg' ) }
+			aria-label={ formLabel }
 			noValidate
 			onSubmit={ ( event ) => {
 				event.preventDefault();
@@ -64,23 +92,21 @@ export function DestinationForm( {
 									'Enter a valid HTTP or HTTPS destination URL.',
 									'staticberg'
 								)
-							: __(
-									'The public address, including the folder if the site is not at the top of its domain.',
-									'staticberg'
-								)
+							: describePath( url )
 					}
 					aria-invalid={ isInvalid }
 					onChange={ ( value ) => {
 						setUrl( value );
 						setIsInvalid( false );
+						onChange?.();
 					} }
 					__next40pxDefaultSize
 				/>
 				<Button
 					variant="primary"
 					type="submit"
-					isBusy={ isStarting }
-					disabled={ isStarting }
+					isBusy={ isBusy }
+					disabled={ isBusy }
 					accessibleWhenDisabled
 					__next40pxDefaultSize
 				>
