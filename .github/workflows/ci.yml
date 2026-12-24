@@ -96,6 +96,8 @@ jobs:
         run: npm run test:docs
       - name: Dashboard background build and REST endpoints
         run: npm run test:dashboard
+      - name: Dashboard import into an empty site
+        run: npm run test:import
       - name: Reset the site and import the fixture
         run: |
           npm run env:reset

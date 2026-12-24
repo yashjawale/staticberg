@@ -18,3 +18,4 @@ require_once __DIR__ . '/vendor/autoload.php';
 \Staticberg\Build\BuildStore::get_instance()->remove_all();
 wp_unschedule_hook( \Staticberg\Build\BuildScheduler::HOOK );
 delete_option( 'staticberg_build.lock' );
+delete_option( 'staticberg_import.lock' );

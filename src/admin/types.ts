@@ -68,17 +68,41 @@ export type SourceState = {
 	workflow: string;
 	download: { createdAt: number; url: string } | null;
 	// Only in the answer to an export.
-	summary?: {
-		posts: number;
-		pages: number;
-		categories: number;
-		tags: number;
-		media: number;
-		templates: number;
-		parts: number;
-		patterns: number;
-		menus: number;
-		fonts: number;
-		warnings: string[];
+	summary?: SourceCounts & { warnings: string[] };
+};
+
+export type SourceCounts = {
+	posts: number;
+	pages: number;
+	categories: number;
+	tags: number;
+	media: number;
+	templates: number;
+	parts: number;
+	patterns: number;
+	menus: number;
+	fonts: number;
+	// Only an upload counts Markdown files; export leaves them out.
+	documents?: number;
+};
+
+export type ImportState = {
+	available: boolean;
+	// Why not, when unavailable.
+	reason: string;
+	sampleContent: boolean;
+	maxUploadBytes: number;
+};
+
+export type ImportUpload = {
+	id: string;
+	title: string;
+	counts: SourceCounts;
+	theme: {
+		slug: string;
+		// Package URL; empty when the theme's files are in the source.
+		origin: string;
+		change: 'install' | 'activate' | 'none';
 	};
+	sampleContent: boolean;
 };

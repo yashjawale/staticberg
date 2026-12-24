@@ -15,6 +15,59 @@ namespace Staticberg\Source;
  */
 final class SourceImporter {
 	/**
+	 * Whether the last import got as far as changing the site.
+	 *
+	 * @var bool
+	 */
+	private bool $changed_site = false;
+
+	/**
+	 * Validates a source as import would, without changing the site.
+	 *
+	 * The theme need not be installed yet, and whether the site is empty is {@see ImportGuard}'s question.
+	 *
+	 * @param string $source_path Source directory, or a ZIP archive of one.
+	 * @return array{title: string, theme: ThemeDeclaration, counts: array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int}} What import would create.
+	 * @throws SourceException With a code describing the first problem.
+	 */
+	public function check( string $source_path ): array {
+		return SourceArchive::with_directory(
+			$source_path,
+			function ( string $directory ): array {
+				$source = $this->read( $directory );
+				$types  = array_count_values( array_column( $source->documents, 'type' ) );
+
+				return array(
+					'title'  => (string) ( $source->settings['title'] ?? '' ),
+					'theme'  => $source->theme,
+					'counts' => array(
+						'posts'      => $types['post'] ?? 0,
+						'pages'      => $types['page'] ?? 0,
+						'categories' => count( $source->categories ),
+						'tags'       => count( $source->tags ),
+						'media'      => count( $source->media ),
+						'templates'  => count( $source->design->templates ),
+						'parts'      => count( $source->design->parts ),
+						'patterns'   => count( $source->design->patterns ),
+						'menus'      => count( $source->design->menus ),
+						'fonts'      => count( $source->design->font_families ),
+						'documents'  => count( $source->docs->documents ),
+					),
+				);
+			}
+		);
+	}
+
+	/**
+	 * Tells whether a failed import left the site changed, so that it has to be reset.
+	 *
+	 * @return bool True once {@see self::import()} passed all its checks.
+	 */
+	public function has_changed_site(): bool {
+		return $this->changed_site;
+	}
+
+	/**
 	 * Imports a source.
 	 *
 	 * The declared theme must already be active; import never installs code.
@@ -40,16 +93,14 @@ final class SourceImporter {
 	 * @throws SourceException When validation or WordPress rejects the source.
 	 */
 	private function import_directory( string $directory, bool $remove_sample_content ): array {
-		$source = ( new SourceReader() )->read( $directory );
+		$source = $this->read( $directory );
 		$media  = new MediaImporter();
-		$media->assert_allowed( $source->media );
-		$fonts = new FontImporter();
-		$fonts->assert_allowed( $source->design->font_files );
-		$docs = new DocsImporter();
-		$docs->assert_allowed( $source->docs );
-		$theme = new SiteTheme();
+		$fonts  = new FontImporter();
+		$docs   = new DocsImporter();
+		$theme  = new SiteTheme();
 		$theme->assert_active( $source->theme, $source->theme_files );
 		( new ImportGuard() )->prepare( $remove_sample_content );
+		$this->changed_site = true;
 
 		$settings = new SiteSettings();
 		$settings->apply_general( $source->settings );
@@ -104,5 +155,21 @@ final class SourceImporter {
 			'fonts'      => $font_count,
 			'documents'  => count( $doc_ids ),
 		);
+	}
+
+	/**
+	 * Reads a source and checks everything that does not depend on the active theme.
+	 *
+	 * @param string $directory Source directory.
+	 * @return Source Validated source.
+	 * @throws SourceException When the source or this site rules out importing it.
+	 */
+	private function read( string $directory ): Source {
+		$source = ( new SourceReader() )->read( $directory );
+		( new MediaImporter() )->assert_allowed( $source->media );
+		( new FontImporter() )->assert_allowed( $source->design->font_files );
+		( new DocsImporter() )->assert_allowed( $source->docs );
+
+		return $source;
 	}
 }

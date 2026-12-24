@@ -11,6 +11,8 @@ type Props = {
 	isStarting: boolean;
 	onBuild: ( url: string ) => void;
 	onOpenSource: () => void;
+	// Given only while the site can take an import.
+	onImport?: () => void;
 };
 
 export function FirstRun( {
@@ -18,40 +20,76 @@ export function FirstRun( {
 	isStarting,
 	onBuild,
 	onOpenSource,
+	onImport,
 }: Props ) {
 	return (
-		<Card.Root>
-			<Card.Content>
-				<Stack direction="column" gap="md">
-					<h2>
-						{ __(
-							'Turn this site into static files',
-							'staticberg'
-						) }
-					</h2>
-					<p>
-						{ __(
-							'Staticberg builds your published pages and posts into files you can put on any web host. Drafts and private content stay out.',
-							'staticberg'
-						) }
-					</p>
-					<DestinationForm
-						initialUrl={ initialUrl }
-						isBusy={ isStarting }
-						submitLabel={ __( 'Build site', 'staticberg' ) }
-						formLabel={ __( 'Build the static site', 'staticberg' ) }
-						onSubmit={ onBuild }
-					/>
-					<div>
-						<Button variant="link" onClick={ onOpenSource }>
+		<>
+			<Card.Root>
+				<Card.Content>
+					<Stack direction="column" gap="md">
+						<h2>
 							{ __(
-								'Set up GitHub Pages instead',
+								'Turn this site into static files',
 								'staticberg'
 							) }
-						</Button>
-					</div>
-				</Stack>
-			</Card.Content>
-		</Card.Root>
+						</h2>
+						<p>
+							{ __(
+								'Staticberg builds your published pages and posts into files you can put on any web host. Drafts and private content stay out.',
+								'staticberg'
+							) }
+						</p>
+						<DestinationForm
+							initialUrl={ initialUrl }
+							isBusy={ isStarting }
+							submitLabel={ __( 'Build site', 'staticberg' ) }
+							formLabel={ __(
+								'Build the static site',
+								'staticberg'
+							) }
+							onSubmit={ onBuild }
+						/>
+						<div>
+							<Button variant="link" onClick={ onOpenSource }>
+								{ __(
+									'Set up GitHub Pages instead',
+									'staticberg'
+								) }
+							</Button>
+						</div>
+					</Stack>
+				</Card.Content>
+			</Card.Root>
+			{ onImport && (
+				<Card.Root>
+					<Card.Content>
+						<Stack direction="column" gap="md" align="flex-start">
+							<h3>
+								{ __(
+									'Already have a Staticberg site?',
+									'staticberg'
+								) }
+							</h3>
+							<p>
+								{ __(
+									'This WordPress site is empty, so you can load one from its source files.',
+									'staticberg'
+								) }
+							</p>
+							<Button
+								variant="secondary"
+								onClick={ onImport }
+								__next40pxDefaultSize
+							>
+								{ __(
+									'Start from existing source',
+									'staticberg'
+								) }
+							</Button>
+						</Stack>
+					</Card.Content>
+				</Card.Root>
+			) }
+		</>
 	);
 }

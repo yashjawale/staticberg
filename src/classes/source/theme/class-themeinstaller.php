@@ -35,6 +35,37 @@ final class ThemeInstaller {
 	}
 
 	/**
+	 * Says what installing a declared theme would have to change, without changing anything.
+	 *
+	 * Differences in the files of an installed GitHub or local theme are only found by {@see self::install()}.
+	 *
+	 * @param ThemeDeclaration $declaration Declared theme.
+	 * @return array{slug: string, origin: string, change: string} Theme directory, package URL (empty for a local theme), and `install`, `activate`, or `none`.
+	 * @throws SourceException With code `forbidden`, or `theme_conflict` for another version of a WordPress.org theme.
+	 */
+	public function plan( ThemeDeclaration $declaration ): array {
+		$this->refresh( $declaration->slug );
+		$installed = $this->is_installed( $declaration->slug );
+		$change    = 'install';
+		if ( $installed ) {
+			$change = get_stylesheet() === $declaration->slug ? 'none' : 'activate';
+		}
+		if ( ( 'none' !== $change && ! current_user_can( 'switch_themes' ) ) || ( 'install' === $change && ! current_user_can( 'install_themes' ) ) ) {
+			throw SourceException::create( 'forbidden', __( 'Installing a theme requires an administrator. With WP-CLI, pass --user=<administrator>.', 'staticberg' ) );
+		}
+		// A release's version is cheap to compare now; other sources need their files, which installing fetches.
+		if ( $installed && ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
+			$this->assert_matches( $declaration, array(), false );
+		}
+
+		return array(
+			'slug'   => $declaration->slug,
+			'origin' => $declaration->package_url(),
+			'change' => $change,
+		);
+	}
+
+	/**
 	 * Installs and activates a theme from a GitHub commit, which export then declares.
 	 *
 	 * @param string $repository   GitHub repository URL.
@@ -81,7 +112,7 @@ final class ThemeInstaller {
 		}
 		$this->refresh( $declaration->slug );
 		$target    = get_theme_root() . '/' . $declaration->slug;
-		$installed = file_exists( $target ) || is_link( $target ) || wp_get_theme( $declaration->slug )->exists();
+		$installed = $this->is_installed( $declaration->slug );
 		$active    = get_stylesheet() === $declaration->slug;
 
 		if ( ! current_user_can( 'switch_themes' ) || ( ( ! $installed || $replace ) && ! current_user_can( 'install_themes' ) ) ) {
@@ -118,6 +149,18 @@ final class ThemeInstaller {
 			'replaced'  => $replaced,
 			'activated' => ! $active,
 		);
+	}
+
+	/**
+	 * Tells whether anything already occupies a theme's directory.
+	 *
+	 * @param string $slug Theme directory name.
+	 * @return bool True also for a broken theme or a symlink, which must not be overwritten.
+	 */
+	private function is_installed( string $slug ): bool {
+		$target = get_theme_root() . '/' . $slug;
+
+		return file_exists( $target ) || is_link( $target ) || wp_get_theme( $slug )->exists();
 	}
 
 	/**

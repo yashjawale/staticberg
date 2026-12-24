@@ -119,6 +119,24 @@ final class BuildStore {
 	}
 
 	/**
+	 * Returns where an uploaded source is kept until it is imported or discarded.
+	 *
+	 * @param string $id Upload ID.
+	 * @return string Absolute path; it may not exist.
+	 * @throws RenderException With `invalid_output_path` or `temporary_directory`.
+	 */
+	public function import_path( string $id ): string {
+		return $this->directory() . '/import/' . $this->safe_id( $id ) . '.zip';
+	}
+
+	/**
+	 * Removes every uploaded source.
+	 */
+	public function remove_imports(): void {
+		SourceFilesystem::remove_tree( $this->directory() . '/import' );
+	}
+
+	/**
 	 * Returns the saved public URL of the site.
 	 *
 	 * @return string URL, or an empty string before one was entered.

@@ -2,11 +2,18 @@
  * Calls to the Staticberg REST endpoints. WordPress adds the REST nonce to each.
  */
 import apiFetch from '@wordpress/api-fetch';
-import type { BuildState, SourceState, ThemeRequest } from './types';
+import type {
+	BuildState,
+	ImportState,
+	ImportUpload,
+	SourceState,
+	ThemeRequest,
+} from './types';
 
 const PATH = '/staticberg/v1/build';
 const SETTINGS_PATH = '/staticberg/v1/settings';
 const SOURCE_PATH = '/staticberg/v1/source';
+const IMPORT_PATH = '/staticberg/v1/import';
 
 export const api = {
 	status: () => apiFetch< BuildState >( { path: PATH } ),
@@ -35,8 +42,36 @@ export const api = {
 			method: 'POST',
 			data: theme ? { theme } : {},
 		} ),
-	cancel: () =>
-		apiFetch< BuildState >( { path: PATH, method: 'DELETE' } ),
+	cancel: () => apiFetch< BuildState >( { path: PATH, method: 'DELETE' } ),
+	importState: () => apiFetch< ImportState >( { path: IMPORT_PATH } ),
+	uploadSource: ( file: File ) => {
+		const body = new FormData();
+		body.append( 'file', file );
+
+		return apiFetch< ImportUpload >( {
+			path: `${ IMPORT_PATH }/upload`,
+			method: 'POST',
+			body,
+		} );
+	},
+	discardUpload: () =>
+		apiFetch( { path: `${ IMPORT_PATH }/upload`, method: 'DELETE' } ),
+	installTheme: (
+		id: string,
+		confirmTheme: boolean,
+		removeSampleContent: boolean
+	) =>
+		apiFetch( {
+			path: `${ IMPORT_PATH }/theme`,
+			method: 'POST',
+			data: { id, confirmTheme, removeSampleContent },
+		} ),
+	importSource: ( id: string, removeSampleContent: boolean ) =>
+		apiFetch( {
+			path: IMPORT_PATH,
+			method: 'POST',
+			data: { id, removeSampleContent },
+		} ),
 };
 
 /**

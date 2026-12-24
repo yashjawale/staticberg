@@ -37,6 +37,7 @@
 		"test:ci-build": "wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/ci-build-integration.php",
 		"test:docs": "wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/docs-integration.php",
 		"test:dashboard": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/dashboard-integration.php",
+		"test:import": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/import-integration.php",
 		"test:build-environment": "bash tests/build-environment.sh",
 		"test:export": "wp-env run cli wp rewrite structure '/blog/%postname%/' && wp-env run cli wp eval-file /var/www/html/wp-content/plugins/staticberg/tests/export-integration.php",
 		"env:stop": "wp-env stop",

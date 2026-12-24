@@ -5,12 +5,14 @@ import { Spinner } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Notice, Stack, Tabs } from '@wordpress/ui';
+import { api } from './api';
 import { FirstRun } from './components/first-run';
+import { ImportSource } from './components/import-source';
 import { Overview } from './components/overview';
 import { Settings } from './components/settings';
 import { Source } from './components/source';
 import { useBuild } from './use-build';
-import type { BuildState } from './types';
+import type { BuildState, ImportState } from './types';
 
 /**
  * Names the state the overview is in.
@@ -35,6 +37,10 @@ export function App() {
 	const container = useRef< HTMLDivElement >( null );
 	const view = viewOf( state );
 	const [ tab, setTab ] = useState( 'overview' );
+	const [ importState, setImportState ] = useState< ImportState | null >(
+		null
+	);
+	const [ isImporting, setIsImporting ] = useState( false );
 	const previousView = useRef( view );
 
 	// Replacing a screen removes the button that was pressed; put focus on what took its place.
@@ -43,16 +49,48 @@ export function App() {
 		const wasLoading = previousView.current === 'loading';
 		previousView.current = view;
 		const { activeElement, body } = document;
-		if ( changed && ! wasLoading && ( ! activeElement || activeElement === body ) ) {
+		if (
+			changed &&
+			! wasLoading &&
+			( ! activeElement || activeElement === body )
+		) {
 			const heading = container.current?.querySelector( 'h2' );
 			heading?.setAttribute( 'tabindex', '-1' );
 			heading?.focus();
 		}
 	}, [ view ] );
 
+	// Whether import is possible changes with the site's content, and while a build runs.
+	useEffect( () => {
+		if ( isImporting ) {
+			return;
+		}
+		api.importState()
+			.then( setImportState )
+			.catch( () =>
+				setImportState( {
+					available: false,
+					reason: __(
+						'Whether this site can take an import could not be checked. Reload the page.',
+						'staticberg'
+					),
+					sampleContent: false,
+					maxUploadBytes: 0,
+				} )
+			);
+	}, [ view, isImporting ] );
+
 	function content() {
 		if ( ! state ) {
 			return error ? null : <Spinner />;
+		}
+		if ( isImporting && importState ) {
+			return (
+				<ImportSource
+					state={ importState }
+					onClose={ () => setIsImporting( false ) }
+				/>
+			);
 		}
 		const destinationUrl = state.settings.destinationUrl;
 		// The first run asks one question; the tabs appear once there is something to move between.
@@ -63,6 +101,11 @@ export function App() {
 					isStarting={ isStarting }
 					onBuild={ start }
 					onOpenSource={ () => setTab( 'source' ) }
+					onImport={
+						importState?.available
+							? () => setIsImporting( true )
+							: undefined
+					}
 				/>
 			);
 		}
@@ -93,7 +136,11 @@ export function App() {
 					/>
 				</Tabs.Panel>
 				<Tabs.Panel value="source" className="staticberg-panel">
-					<Source destinationUrl={ destinationUrl } />
+					<Source
+						destinationUrl={ destinationUrl }
+						importState={ importState }
+						onImport={ () => setIsImporting( true ) }
+					/>
 				</Tabs.Panel>
 				<Tabs.Panel value="settings" className="staticberg-panel">
 					<Settings

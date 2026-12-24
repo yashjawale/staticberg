@@ -255,7 +255,7 @@ Markdown documents are initially read-only in the WordPress editor and marked as
 
 ### Milestone 5 — Admin dashboard
 
-Status: 5A to 5C are implemented (see section 16); 5D is not.
+Status: 5A to 5D are implemented (see section 16).
 
 Goal: someone comfortable with WordPress but not Git can build a static site, see whether it is ready to publish, and fix what is not, without WP-CLI.
 
@@ -690,4 +690,12 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - The workflow template's `STATICBERG_REF` moves to `a86c8057eba342aa826dd4604b31d61d137339e0` on the 5A branch, because an older build fails a default site on its author links. That commit stays reachable only if 5A is merged with a merge commit; after a squash or rebase, the pin must move.
 - Validation: the 5B checks, plus UI tests for the theme question, export, and guide, and `test:dashboard` cases for permissions, a refused unpinned commit, a download equal to a CLI export, nonce over HTTP, and keeping one ZIP. Source downloaded from the screen in a browser was built by `build-environment/build.sh` from the pinned commit and passed `check-static-site.mjs` at a project path (38 routes).
 - Not verified: an actual GitHub Pages deployment from the dashboard's source (the workflow itself deployed in 3D and 4C). Known gap: the export is one request, so a large site can exceed a server's time limit.
+
+### 5D — Import into an empty site (on `milestone/5d-import`)
+
+- Shipped: on an empty site, the first screen and the Source tab offer **Start from existing source**; a site with content says on the Source tab why it cannot. A source ZIP is uploaded to the private folder and checked without changing the site, then shown with its counts, theme, and the no-rollback warning. Deleting sample content and installing or activating the theme are separate checkboxes. New endpoints `staticberg/v1/import` (state, import), `/import/upload`, and `/import/theme` require `manage_options`, `import`, and the REST nonce, run one at a time, and refuse while a build runs.
+- Theme installation and import are separate requests, so the new theme's code is loaded before the import. Both checks of emptiness and consent happen before the theme is installed, so a missing confirmation changes nothing. The dashboard cannot replace an installed theme; that stays in the CLI.
+- A failure after the import started changing the site says to reset it.
+- Validation: the 5C checks, plus UI tests for the consents, a partial failure, the upload limit, and cancelling, and `test:import`, which uploads over real HTTP: permissions and nonce, a result equal to a CLI import of the golden fixture, and a non-empty site, unsafe ZIP, and each declined confirmation changing nothing, a local theme installed from the ZIP, and a partial failure. In a browser by keyboard, a source declaring Twenty Twenty-Four (deleted first) was uploaded, installed from WordPress.org, and imported.
+- Known gaps: the import is one request, so a large site can exceed a proxy's time limit, and the screen then says the site may be partly imported even if PHP finishes it; a ZIP with a wrapping folder, such as GitHub's download, is refused; an upload neither imported nor cancelled stays until the next one or uninstall; a GitHub theme install from the screen was not exercised; multisite and a screen reader were not tried.
 
