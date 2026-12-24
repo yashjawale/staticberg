@@ -1,0 +1,52 @@
+/**
+ * Shapes of the Staticberg REST responses.
+ */
+
+export type Problem = {
+	category: 'must_fix' | 'unsupported' | 'adjusted';
+	code: string;
+	target: string;
+	title: string;
+	detail: string;
+	pages: string[];
+	pageCount: number;
+	editUrl: string;
+	editLabel: string;
+	note: string;
+};
+
+export type Job = {
+	id: string;
+	status: 'running' | 'succeeded' | 'failed' | 'cancelled';
+	stage: 'discover' | 'render' | 'validate' | 'package';
+	done: number;
+	total: number;
+	current: string;
+	destinationUrl: string;
+	startedAt: number;
+	updatedAt: number;
+	cancelRequested?: boolean;
+	message: string;
+	problems: Problem[];
+};
+
+export type LastBuild = {
+	id: string;
+	destinationUrl: string;
+	startedAt: number;
+	finishedAt: number;
+	pageCount: number;
+	bytes: number;
+	routes: string[];
+	warnings: { code: string; route: string; target?: string }[];
+	problems: Problem[];
+	downloadUrl: string;
+};
+
+export type BuildState = {
+	job: Job | null;
+	lastBuild: LastBuild | null;
+	runsInBackground: boolean;
+	// Only on progress requests: false when another process is running the build.
+	worked?: boolean;
+};

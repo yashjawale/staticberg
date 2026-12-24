@@ -1,0 +1,341 @@
+<?php
+/**
+ * Exercises the admin's background build and REST endpoints inside the disposable wp-env site.
+ *
+ * Deletes the site's content.
+ *
+ * @package Staticberg\Tests
+ */
+
+use Staticberg\Build\BackgroundBuild;
+use Staticberg\Build\BuildLock;
+use Staticberg\Build\BuildScheduler;
+use Staticberg\Build\BuildStore;
+use Staticberg\Build\RenderException;
+use Staticberg\Build\Renderer;
+use Staticberg\Build\UrlParser;
+use Staticberg\Source\SourceFilesystem;
+
+require_once __DIR__ . '/integration-helpers.php';
+
+/** Public URL the test builds publish to. */
+const STATICBERG_DASHBOARD_TEST_DESTINATION = 'https://example.org/project/';
+
+/**
+ * Advances the running build one unit at a time, as if every request stopped at once.
+ *
+ * @return array{array<string, mixed>, int} The finished record and how many calls it took.
+ * @throws RuntimeException When the build does not finish.
+ */
+function staticberg_dashboard_test_run(): array {
+	for ( $calls = 1; $calls < 2000; ++$calls ) {
+		$job = BackgroundBuild::get_instance()->advance( 0.0 );
+		if ( 'running' !== $job['status'] ) {
+			return array( $job, $calls );
+		}
+	}
+	throw new RuntimeException( 'The background build did not finish.' );
+}
+
+/**
+ * Starts a build and returns the stable code it was refused with.
+ *
+ * @param string $destination Public URL.
+ * @return string Error code, or an empty string when the build started.
+ */
+function staticberg_dashboard_test_start_code( string $destination = STATICBERG_DASHBOARD_TEST_DESTINATION ): string {
+	try {
+		BackgroundBuild::get_instance()->start( $destination );
+	} catch ( RenderException $exception ) {
+		return $exception->get_error_code();
+	}
+
+	return '';
+}
+
+/**
+ * Sends a REST request inside this process as the current user.
+ *
+ * @param string                $method HTTP method.
+ * @param string                $route  Route under the plugin's namespace.
+ * @param array<string, string> $params Request parameters.
+ * @return WP_REST_Response Response.
+ */
+function staticberg_dashboard_test_rest( string $method, string $route, array $params = array() ): WP_REST_Response {
+	$request = new WP_REST_Request( $method, '/staticberg/v1' . $route );
+	foreach ( $params as $name => $value ) {
+		$request->set_param( $name, $value );
+	}
+
+	return rest_do_request( $request );
+}
+
+/**
+ * Sends a real HTTP request to a plugin endpoint.
+ *
+ * @param string                $route   Route under the plugin's namespace.
+ * @param array<string, string> $query   Extra query arguments.
+ * @param array<string, string> $cookies Cookies to send.
+ * @return array<string, mixed> WordPress HTTP response.
+ * @throws RuntimeException When the request fails.
+ */
+function staticberg_dashboard_test_http( string $route, array $query = array(), array $cookies = array() ): array {
+	$home     = UrlParser::parse( home_url( '/' ) );
+	$endpoint = UrlParser::parse( Renderer::get_instance()->get_request_url() );
+	$response = wp_remote_get(
+		add_query_arg( array( 'rest_route' => '/staticberg/v1' . $route ) + $query, UrlParser::origin( $endpoint, 'http' ) . '/' ),
+		array(
+			'headers' => array( 'Host' => UrlParser::authority( $home ) ),
+			'cookies' => $cookies,
+			'timeout' => 30,
+		)
+	);
+	if ( is_wp_error( $response ) ) {
+		throw new RuntimeException( esc_html( $response->get_error_message() ) );
+	}
+
+	return $response;
+}
+
+/**
+ * Reads every file of a directory with publish times normalized.
+ *
+ * @param string $directory Build output.
+ * @return array<string, string> Relative path => content.
+ */
+function staticberg_dashboard_test_snapshot( string $directory ): array {
+	$files = array();
+	foreach ( SourceFilesystem::list_files( $directory ) as $relative => $absolute ) {
+		$files[ $relative ] = (string) preg_replace( '#<(pubDate|lastBuildDate|updated|lastmod)>[^<]*</\1>#', '<$1>T</$1>', SourceFilesystem::read_file( $absolute ) );
+	}
+	ksort( $files );
+
+	return $files;
+}
+
+$builds  = BackgroundBuild::get_instance();
+$store   = BuildStore::get_instance();
+$scratch = trailingslashit( get_temp_dir() ) . 'staticberg-dashboard-' . bin2hex( random_bytes( 4 ) );
+$admin   = get_current_user_id();
+$user    = 0;
+$session = WP_Session_Tokens::get_instance( $admin );
+$created = array();
+
+// The test drives every step itself; a real WP-Cron request would move the build at an unpredictable time.
+$spawned     = 0;
+$block_spawn = static function ( $response, array $args, string $url ) use ( &$spawned ) {
+	if ( ! str_contains( $url, 'wp-cron.php' ) ) {
+		return $response;
+	}
+	++$spawned;
+
+	return array(
+		'headers'  => array(),
+		'body'     => '',
+		'response' => array(
+			'code'    => 200,
+			'message' => 'OK',
+		),
+		'cookies'  => array(),
+		'filename' => null,
+	);
+};
+add_filter( 'pre_http_request', $block_spawn, 10, 3 );
+
+try {
+	staticberg_source_test_wipe();
+	BuildScheduler::get_instance()->unschedule();
+	$store->remove_all();
+	$created['post'] = staticberg_source_test_insert(
+		array(
+			'post_title'   => 'Winter birds',
+			'post_content' => '<!-- wp:paragraph --><p>Robins stay.</p><!-- /wp:paragraph -->',
+		)
+	);
+	// WordPress's own sample page links to the dashboard like this.
+	$created['page'] = staticberg_source_test_insert(
+		array(
+			'post_type'    => 'page',
+			'post_title'   => 'About',
+			'post_content' => '<!-- wp:paragraph --><p>Go to <a href="' . esc_url( admin_url() ) . '">your dashboard</a>.</p><!-- /wp:paragraph -->',
+		)
+	);
+
+	// Only administrators may use the endpoints.
+	$user      = wp_insert_user(
+		array(
+			'user_login' => 'staticberg-subscriber',
+			'user_pass'  => wp_generate_password(),
+			'role'       => 'subscriber',
+		)
+	);
+	$endpoints = array(
+		array( 'GET', '/build' ),
+		array( 'POST', '/build' ),
+		array( 'DELETE', '/build' ),
+		array( 'POST', '/build/advance' ),
+		array( 'GET', '/build/download' ),
+	);
+	foreach ( array(
+		0     => 401,
+		$user => 403,
+	) as $visitor => $expected ) {
+		wp_set_current_user( $visitor );
+		foreach ( $endpoints as list( $method, $route ) ) {
+			$response = staticberg_dashboard_test_rest( $method, $route, array( 'destinationUrl' => STATICBERG_DASHBOARD_TEST_DESTINATION ) );
+			staticberg_source_test_assert( $expected === $response->get_status(), "{$method} {$route} must refuse user {$visitor} with {$expected}." );
+		}
+	}
+	staticberg_source_test_assert( null === $store->job(), 'A refused request must not start a build.' );
+	wp_set_current_user( $admin );
+	staticberg_source_test_assert( 404 === staticberg_dashboard_test_rest( 'GET', '/build/download' )->get_status(), 'There must be nothing to download before the first build.' );
+	staticberg_source_test_assert( 400 === staticberg_dashboard_test_rest( 'POST', '/build', array( 'destinationUrl' => 'ftp://example.org/' ) )->get_status(), 'An invalid destination must be refused.' );
+
+	// Starting over REST schedules the build and refuses a second one; cancelling leaves no output.
+	$response = staticberg_dashboard_test_rest( 'POST', '/build', array( 'destinationUrl' => STATICBERG_DASHBOARD_TEST_DESTINATION ) );
+	$job      = $response->get_data()['job'];
+	staticberg_source_test_assert( 200 === $response->get_status() && 'running' === $job['status'], 'The build must start.' );
+	staticberg_source_test_assert( 1 === $spawned && false !== wp_next_scheduled( BuildScheduler::HOOK, array( $job['id'] ) ), 'Starting must hand the build to WP-Cron.' );
+	BuildScheduler::get_instance()->unschedule();
+	staticberg_source_test_assert( 409 === staticberg_dashboard_test_rest( 'POST', '/build', array( 'destinationUrl' => STATICBERG_DASHBOARD_TEST_DESTINATION ) )->get_status(), 'A second build must not start alongside the first.' );
+	$builds->advance( 0.0 );
+	$response = staticberg_dashboard_test_rest( 'DELETE', '/build' );
+	staticberg_source_test_assert( 'cancelled' === $response->get_data()['job']['status'], 'The build must cancel: ' . wp_json_encode( $response->get_data()['job'] ) );
+	staticberg_source_test_assert( ! is_dir( $store->job_directory( $job['id'] ) ), 'A cancelled build must leave no output.' );
+	staticberg_source_test_assert( null === $store->last_build(), 'A cancelled build must not become downloadable.' );
+
+	// A step held by another process is left alone, then the build resumes one unit per call.
+	staticberg_source_test_assert( '' === staticberg_dashboard_test_start_code(), 'A new build must start after a cancelled one.' );
+	$before = $store->job();
+	BuildLock::get_instance()->acquire();
+	staticberg_source_test_assert( $builds->advance( 0.0 ) === $before, 'A locked build must not move.' );
+	staticberg_source_test_assert( 'build_running' === staticberg_dashboard_test_start_code(), 'A locked build must not be replaced.' );
+	BuildLock::get_instance()->release();
+	list( $job, $calls ) = staticberg_dashboard_test_run();
+	staticberg_source_test_assert( 'succeeded' === $job['status'], 'A default Twenty Twenty-Five site with posts must pass validation: ' . wp_json_encode( $job ) );
+	staticberg_source_test_assert( $calls > 5, 'The build must be split into steps.' );
+	$first = $store->last_build();
+	$codes = array_column( $first['problems'], 'code' );
+	staticberg_source_test_assert( in_array( 'author_archive_link_removed', $codes, true ) && in_array( 'admin_link_removed', $codes, true ), 'Removed links must be reported as adjustments: ' . implode( ', ', $codes ) );
+	staticberg_source_test_assert( ! is_dir( $store->job_directory( $first['id'] ) ), 'A finished build must remove its working files.' );
+
+	// The admin's ZIP holds what a CLI build of the same site produces.
+	$zip = new ZipArchive();
+	staticberg_source_test_assert( true === $zip->open( $store->archive_path( $first['id'] ) ) && $zip->extractTo( $scratch . '/admin' ), 'The build ZIP must open.' );
+	$zip->close();
+	$result = WP_CLI::runcommand(
+		'staticberg build --destination=' . escapeshellarg( STATICBERG_DASHBOARD_TEST_DESTINATION ) . ' --output=' . escapeshellarg( $scratch . '/cli' ),
+		array(
+			'return'     => 'all',
+			'exit_error' => false,
+		)
+	);
+	staticberg_source_test_assert( 0 === $result->return_code, 'The CLI build failed: ' . $result->stderr . $result->stdout );
+	staticberg_source_test_assert_same_build( staticberg_dashboard_test_snapshot( $scratch . '/cli' ), staticberg_dashboard_test_snapshot( $scratch . '/admin' ) );
+
+	// The download needs both the login cookie and the REST nonce.
+	$expires                     = time() + HOUR_IN_SECONDS;
+	$cookie                      = wp_generate_auth_cookie( $admin, $expires, 'logged_in', $session->create( $expires ) );
+	$_COOKIE[ LOGGED_IN_COOKIE ] = $cookie;
+	$nonce                       = wp_create_nonce( 'wp_rest' );
+	$cookies                     = array( LOGGED_IN_COOKIE => $cookie );
+	staticberg_source_test_assert( 401 === wp_remote_retrieve_response_code( staticberg_dashboard_test_http( '/build/download' ) ), 'A visitor must not download the build.' );
+	staticberg_source_test_assert( 401 === wp_remote_retrieve_response_code( staticberg_dashboard_test_http( '/build/download', array(), $cookies ) ), 'A login cookie without a nonce must not download the build.' );
+	$response = staticberg_dashboard_test_http( '/build/download', array( '_wpnonce' => $nonce ), $cookies );
+	staticberg_source_test_assert( 200 === wp_remote_retrieve_response_code( $response ) && SourceFilesystem::read_file( $store->archive_path( $first['id'] ) ) === wp_remote_retrieve_body( $response ), 'An administrator must download the kept ZIP.' );
+
+	// A broken link and a page that cannot be rendered are reported together, and the previous build is kept.
+	$created['broken'] = staticberg_source_test_insert(
+		array(
+			'post_title'   => 'Broken links',
+			'post_content' => '<!-- wp:paragraph --><p><a href="' . esc_url( home_url( '/missing-page/' ) ) . '">Gone</a></p><!-- /wp:paragraph -->',
+		)
+	);
+	$failing           = static function ( $response, array $args, string $url ) {
+		return str_contains( $url, '/about/' )
+			? array(
+				'headers'  => array(),
+				'body'     => '',
+				'response' => array(
+					'code'    => 500,
+					'message' => 'Error',
+				),
+				'cookies'  => array(),
+				'filename' => null,
+			)
+			: $response;
+	};
+	add_filter( 'pre_http_request', $failing, 10, 3 );
+	staticberg_source_test_assert( '' === staticberg_dashboard_test_start_code(), 'The build must start.' );
+	list( $job ) = staticberg_dashboard_test_run();
+	remove_filter( 'pre_http_request', $failing, 10 );
+	staticberg_source_test_assert( 'failed' === $job['status'] && 'problems' === $job['errorCode'], 'A broken link must fail the build: ' . wp_json_encode( $job ) );
+	$problems = array_column( staticberg_dashboard_test_rest( 'GET', '/build' )->get_data()['job']['problems'], null, 'code' );
+	staticberg_source_test_assert( isset( $problems['broken_link'], $problems['unexpected_status'] ), 'Both problems must be reported: ' . implode( ', ', array_keys( $problems ) ) );
+	staticberg_source_test_assert( str_contains( $problems['broken_link']['title'], 'Broken links' ) && str_contains( $problems['broken_link']['editUrl'], 'post=' . $created['broken'] ), 'The problem must name the post and link to it: ' . wp_json_encode( $problems['broken_link'] ) );
+	staticberg_source_test_assert( $store->last_build()['id'] === $first['id'] && ! is_dir( $store->job_directory( $job['id'] ) ), 'A failed build must leave only the previous one.' );
+	wp_delete_post( $created['broken'], true );
+
+	// A footer link breaks every page but is one problem, located in the template part.
+	$created['footer'] = staticberg_source_test_insert(
+		array(
+			'post_type'    => 'wp_template_part',
+			'post_name'    => 'footer',
+			'post_title'   => 'Footer',
+			'post_content' => '<!-- wp:paragraph --><p><a href="' . esc_url( home_url( '/seed-swap/' ) ) . '">Seed swap</a></p><!-- /wp:paragraph -->',
+		)
+	);
+	wp_set_object_terms( $created['footer'], get_stylesheet(), 'wp_theme' );
+	wp_set_object_terms( $created['footer'], 'footer', 'wp_template_part_area' );
+	staticberg_dashboard_test_start_code();
+	staticberg_dashboard_test_run();
+	$problems = staticberg_dashboard_test_rest( 'GET', '/build' )->get_data()['job']['problems'];
+	$broken   = array_values( array_filter( $problems, static fn( array $problem ): bool => 'must_fix' === $problem['category'] ) );
+	staticberg_source_test_assert( 1 === count( $broken ) && $broken[0]['pageCount'] > 2 && str_contains( $broken[0]['title'], 'Footer' ) && str_contains( $broken[0]['editUrl'], 'site-editor' ), 'One footer link must be one problem in the footer: ' . wp_json_encode( $broken ) );
+	wp_delete_post( $created['footer'], true );
+
+	// A step that keeps dying, and a build nobody advances, both end.
+	staticberg_dashboard_test_start_code();
+	$build_id          = $store->job()['id'];
+	$state             = $store->read_state( $build_id );
+	$state['attempts'] = 3;
+	$store->write_state( $build_id, $state );
+	staticberg_source_test_assert( 'step_failed' === $builds->advance()['errorCode'] && ! is_dir( $store->job_directory( $build_id ) ), 'A step that failed three times must end the build.' );
+	staticberg_dashboard_test_start_code();
+	$job              = $store->job();
+	$job['updatedAt'] = time() - 2 * DAY_IN_SECONDS;
+	$store->save_job( $job );
+	staticberg_source_test_assert( 'abandoned' === $builds->status()['errorCode'] && ! is_dir( $store->job_directory( $job['id'] ) ), 'An abandoned build must be removed.' );
+
+	// WP-Cron finishes a build without any progress request, and the new ZIP replaces the old one.
+	staticberg_dashboard_test_start_code();
+	$build_id = $store->job()['id'];
+	BuildScheduler::get_instance()->schedule( $build_id );
+	$runs = 0;
+	while ( $runs++ < 20 && 'running' === $store->job()['status'] ) {
+		do_action( BuildScheduler::HOOK, $build_id );
+	}
+	staticberg_source_test_assert( 'succeeded' === $store->job()['status'] && false === wp_next_scheduled( BuildScheduler::HOOK, array( $build_id ) ), 'WP-Cron must finish the build and stop.' );
+	staticberg_source_test_assert( array( $store->archive_path( $build_id ) ) === glob( $store->directory() . '/builds/*.zip' ), 'Only the latest successful build may be kept.' );
+
+	// Uninstalling removes the private directory and records.
+	$directory = $store->directory();
+	$store->remove_all();
+	staticberg_source_test_assert( ! is_dir( $directory ) && false === get_option( BuildStore::LAST_OPTION ) && false === get_option( BuildStore::JOB_OPTION ), 'Uninstall must remove the stored builds.' );
+} finally {
+	remove_filter( 'pre_http_request', $block_spawn, 10 );
+	BuildLock::get_instance()->release();
+	BuildScheduler::get_instance()->unschedule();
+	$store->remove_all();
+	foreach ( $created as $created_id ) {
+		wp_delete_post( $created_id, true );
+	}
+	if ( is_int( $user ) && $user > 0 ) {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( $user );
+	}
+	$session->destroy_all();
+	SourceFilesystem::remove_tree( $scratch );
+}
+
+WP_CLI::success( 'Background build and REST checks passed.' );

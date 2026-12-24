@@ -14,11 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 add_filter( 'pre_http_request', 'staticberg_playground_loopback', 10, 3 );
 
+// Each page is rendered in its own PHP subprocess, and Playground sometimes stalls while running one. With the default
+// 8-second build steps the preview rarely finished; 1-second steps make its default site build reliably. A larger site
+// can still stall, which this helper cannot recover from.
+add_filter( 'staticberg/step_seconds', static fn(): float => 1.0 );
+
 add_action( 'admin_notices', 'staticberg_playground_notice' );
 
-// Playground stops waiting for a request after 25 seconds, and an export is one request. WP-Cron (which sends pings
-// after publishing) and the admin's update checks call other hosts through PHP and can hold up an export, so this
-// disposable preview runs neither.
+// Playground cannot send itself the request that starts WP-Cron, so background builds move through the screen's
+// progress requests here, and the screen says to keep the page open. The admin's update checks call other hosts
+// through PHP and can hold up a request past Playground's 25-second limit, so this disposable preview skips them.
 if ( ! defined( 'DISABLE_WP_CRON' ) ) {
 	define( 'DISABLE_WP_CRON', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core's own constant, set for the preview site.
 }
@@ -33,7 +38,7 @@ add_action(
 );
 
 /**
- * Explains on the export screen why a very early export can fail.
+ * Explains on the Staticberg screen why a very early build can fail.
  *
  * Playground boots without most static files and adds them a few seconds later. PHP cannot wait for
  * them inside a request, so the visitor retries instead.
@@ -43,7 +48,7 @@ function staticberg_playground_notice(): void {
 		return;
 	}
 	wp_admin_notice(
-		esc_html__( 'This is a Playground preview. Playground is still downloading some files just after it starts: if an export reports a missing file, wait a few seconds and try again.', 'staticberg' ),
+		esc_html__( 'This is a Playground preview. Playground is still downloading some files just after it starts: if a build reports a missing file, wait a few seconds and build again.', 'staticberg' ),
 		array( 'type' => 'info' )
 	);
 }
@@ -91,6 +96,8 @@ function staticberg_playground_loopback( $response, array $args, string $url ) {
  * @return array<string, mixed>|WP_Error The rendered response, or an error when rendering did not finish.
  */
 function staticberg_playground_render( string $uri, array $args ) {
+	// Builds run in REST requests, which do not load the file that declares wp_tempnam().
+	require_once ABSPATH . 'wp-admin/includes/file.php';
 	$job = wp_tempnam( 'staticberg-render' );
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Private temporary file in a disposable sandbox.
 	file_put_contents(

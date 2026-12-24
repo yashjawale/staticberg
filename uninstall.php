@@ -13,5 +13,8 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 delete_option( 'staticberg_themes' );
 // The Markdown documentation sections remembered the same way.
 delete_option( 'staticberg_docs' );
-// A lock left behind by an export that was killed.
-delete_option( 'staticberg_export.lock' );
+// Build output, its records, and a lock or scheduled step left behind by a build.
+require_once __DIR__ . '/vendor/autoload.php';
+\Staticberg\Build\BuildStore::get_instance()->remove_all();
+wp_unschedule_hook( \Staticberg\Build\BuildScheduler::HOOK );
+delete_option( 'staticberg_build.lock' );

@@ -80,6 +80,10 @@ final class BuildDiagnostics {
 			'unsupported_taxonomy_archive_link'  => __( '%s links to a custom taxonomy archive, which is not supported.', 'staticberg' ),
 			/* translators: %s: output path. */
 			'unsupported_post_type_link'         => __( '%s links to a custom post type, which is not supported.', 'staticberg' ),
+			/* translators: %s: output path. */
+			'author_archive_link_removed'        => __( 'Author links in %s were replaced by the author names, because author pages are not exported.', 'staticberg' ),
+			/* translators: %s: output path. */
+			'admin_link_removed'                 => __( 'Links to the WordPress admin in %s were replaced by their text.', 'staticberg' ),
 			/* translators: 1: output path, 2: path of the missing file. */
 			'unavailable_script_asset'           => __( 'A script or style in %1$s names %2$s, which could not be copied.', 'staticberg' ),
 		);
@@ -107,5 +111,142 @@ final class BuildDiagnostics {
 		$properties      = '' === $file ? '' : ' file=' . $escape_property( $file );
 
 		return '::' . $level . $properties . '::' . $escape_data( $message );
+	}
+
+	/**
+	 * Words one grouped problem for the dashboard.
+	 *
+	 * @param array{category: string, code: string, target: string, status: int, count: int, routes: list<string>} $group Problem from {@see BuildResults::group()}.
+	 * @param string                                                                                               $place What the problem is in, such as a template part's name or a page's address.
+	 * @return array{title: string, detail: string} Translated, plain-text wording.
+	 */
+	public static function describe_problem( array $group, string $place ): array {
+		$target = $group['target'];
+		$status = $group['status'];
+		switch ( $group['code'] ) {
+			case 'broken_link':
+				/* translators: %s: page or template part. */
+				$title = __( '%s links to a missing page', 'staticberg' );
+				/* translators: %s: address of the link. */
+				$detail = sprintf( __( '%s is not part of the static site. Publish that page, or change the link.', 'staticberg' ), $target );
+				break;
+			case 'outside_base_path':
+				/* translators: %s: page or template part. */
+				$title = __( '%s links outside the published site', 'staticberg' );
+				/* translators: %s: address of the link. */
+				$detail = sprintf( __( '%s does not start with the address the site is published under.', 'staticberg' ), $target );
+				break;
+			case 'missing_asset':
+			case 'asset_request_failed':
+				/* translators: %s: page or template part. */
+				$title = __( '%s uses a file that could not be found', 'staticberg' );
+				/* translators: %s: file name. */
+				$detail = sprintf( __( '%s could not be downloaded. Choose another file, or remove the block that uses it.', 'staticberg' ), wp_basename( $target ) );
+				break;
+			case 'asset_too_large':
+				/* translators: %s: page or template part. */
+				$title = __( '%s uses a file that is too large', 'staticberg' );
+				/* translators: %s: file name. */
+				$detail = sprintf( __( '%s is larger than 100 MB. Use a smaller file.', 'staticberg' ), wp_basename( $target ) );
+				break;
+			case 'unsafe_asset_path':
+				/* translators: %s: page or template part. */
+				$title = __( '%s uses a file at an unsafe address', 'staticberg' );
+				/* translators: %s: address of the file. */
+				$detail = sprintf( __( 'Correct the address %s.', 'staticberg' ), $target );
+				break;
+			case 'authoring_url_present':
+				/* translators: %s: page or template part. */
+				$title = __( '%s still contains this WordPress site’s address', 'staticberg' );
+				/* translators: %s: address. */
+				$detail = sprintf( __( '%s would not work on the published site. Remove it or write it as a link.', 'staticberg' ), $target );
+				break;
+			case 'unexpected_status':
+				/* translators: %s: page address. */
+				$title = __( '%s could not be built', 'staticberg' );
+				/* translators: %d: HTTP status code. */
+				$detail = sprintf( __( 'It returned HTTP status %d. Check that it loads without signing in or redirecting.', 'staticberg' ), $status );
+				break;
+			case 'render_request_failed':
+				/* translators: %s: page address. */
+				$title  = __( '%s could not be built', 'staticberg' );
+				$detail = __( 'The site did not answer the request for it. Check that the page loads.', 'staticberg' );
+				break;
+			case 'response_too_large':
+				/* translators: %s: page address. */
+				$title  = __( '%s is too large', 'staticberg' );
+				$detail = __( 'A page may be at most 10 MB.', 'staticberg' );
+				break;
+			case 'unsupported_content_type':
+			case 'empty_response':
+			case 'invalid_html':
+			case 'invalid_xml':
+				/* translators: %s: page address. */
+				$title  = __( '%s could not be built', 'staticberg' );
+				$detail = __( 'It did not return a readable page. Check that it loads.', 'staticberg' );
+				break;
+			case 'missing_page':
+				/* translators: %s: file name. */
+				$title  = __( '%s is missing', 'staticberg' );
+				$detail = __( 'A static site needs this page.', 'staticberg' );
+				break;
+			case 'unsupported_search_link':
+				/* translators: %s: page or template part. */
+				$title  = __( '%s has a search box', 'staticberg' );
+				$detail = __( 'Search needs WordPress to be running. Visitors will see it, but it will not find anything. Consider removing it.', 'staticberg' );
+				break;
+			case 'unsupported_independent_pagination':
+				/* translators: %s: page or template part. */
+				$title  = __( '%s has a list of posts with its own page numbers', 'staticberg' );
+				$detail = __( 'Only the first page of that list is exported.', 'staticberg' );
+				break;
+			case 'unsupported_multipage_content':
+				/* translators: %s: page or post. */
+				$title  = __( '%s is split into several pages', 'staticberg' );
+				$detail = __( 'Only its first page is exported. Remove the page breaks to publish all of it.', 'staticberg' );
+				break;
+			case 'unavailable_script_asset':
+				/* translators: %s: page address. */
+				$title = __( 'A script or style on %s names a missing file', 'staticberg' );
+				/* translators: %s: address of the file. */
+				$detail = sprintf( __( '%s could not be copied. Something on the page may not work.', 'staticberg' ), $target );
+				break;
+			case 'author_archive_link_removed':
+				return array(
+					'title'  => __( 'Author names are shown as plain text', 'staticberg' ),
+					'detail' => __( 'Author pages are not part of a static site.', 'staticberg' ),
+				);
+			case 'admin_link_removed':
+				return array(
+					'title'  => __( 'Links to the WordPress dashboard are shown as plain text', 'staticberg' ),
+					'detail' => __( 'Visitors cannot sign in to a static site.', 'staticberg' ),
+				);
+			case 'unexported_internal_route_link':
+				return array(
+					'title'  => __( 'Links to unpublished content were removed', 'staticberg' ),
+					'detail' => __( 'Their text stays on the page.', 'staticberg' ),
+				);
+			case 'unsupported_feed_entries_filtered':
+				return array(
+					'title'  => __( 'Some entries were left out of feeds', 'staticberg' ),
+					'detail' => __( 'They point at content that is not exported.', 'staticberg' ),
+				);
+			case 'unsupported_sitemap_urls_filtered':
+				return array(
+					'title'  => __( 'Some addresses were left out of the sitemap', 'staticberg' ),
+					'detail' => __( 'They point at content that is not exported.', 'staticberg' ),
+				);
+			default:
+				/* translators: %s: page or template part. */
+				$title = __( '%s has a link that will not work', 'staticberg' );
+				/* translators: %s: address of the link. */
+				$with_target = __( '%s points to a part of WordPress that a static site does not have.', 'staticberg' );
+				$detail      = '' === $target ? __( 'It points to a part of WordPress that a static site does not have.', 'staticberg' ) : sprintf( $with_target, $target );
+		}
+
+		return array(
+			'title'  => sprintf( $title, $place ),
+			'detail' => $detail,
+		);
 	}
 }

@@ -18,3 +18,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once __DIR__ . '/vendor/autoload.php';
 
 \Staticberg\Plugin::get_instance()->init();
+
+// A deactivated plugin cannot run its scheduled build steps.
+register_deactivation_hook( __FILE__, array( \Staticberg\Build\BuildScheduler::get_instance(), 'unschedule' ) );

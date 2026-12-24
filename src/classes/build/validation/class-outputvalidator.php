@@ -52,6 +52,13 @@ final class OutputValidator {
 	private array $files = array();
 
 	/**
+	 * Authoring URLs that can be told apart from the destination.
+	 *
+	 * @var string[]
+	 */
+	private array $authoring_urls = array();
+
+	/**
 	 * Validates a completed output directory.
 	 *
 	 * @param string   $output_dir      Directory a build produced.
@@ -61,6 +68,25 @@ final class OutputValidator {
 	 * @throws RenderException With `invalid_destination_url` or `invalid_output_path` when the inputs cannot be checked at all.
 	 */
 	public function validate( string $output_dir, string $destination_url, array $authoring_urls = array() ): array {
+		$paths    = $this->prepare( $output_dir, $destination_url, $authoring_urls );
+		$findings = $this->find_missing_pages();
+		foreach ( $paths as $path ) {
+			array_push( $findings, ...$this->validate_file( $path ) );
+		}
+
+		return $findings;
+	}
+
+	/**
+	 * Reads the output's file list, so its files can be checked a few at a time with {@see self::validate_file()}.
+	 *
+	 * @param string   $output_dir      Directory a build produced.
+	 * @param string   $destination_url Public URL the site is built for, optionally with a project path prefix.
+	 * @param string[] $authoring_urls  URLs of the authoring site that must not appear in the output.
+	 * @return list<string> Relative paths of every output file, in a stable order.
+	 * @throws RenderException With `invalid_destination_url` or `invalid_output_path` when the inputs cannot be checked at all.
+	 */
+	public function prepare( string $output_dir, string $destination_url, array $authoring_urls = array() ): array {
 		$destination = UrlParser::parse( $destination_url );
 		if ( ! is_array( $destination ) || empty( $destination['host'] ) ) {
 			throw new RenderException( 'invalid_destination_url', 'The destination URL must be an absolute URL.' );
@@ -75,10 +101,19 @@ final class OutputValidator {
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin never renders exception text.
 			throw new RenderException( 'invalid_output_path', $exception->getMessage(), $exception );
 		}
-		$this->base_path = rtrim( $destination['path'] ?? '', '/' );
-		$this->authority = strtolower( UrlParser::authority( $destination ) );
-		$authoring_urls  = $this->get_distinguishable_urls( $authoring_urls, $destination_url );
+		$this->base_path      = rtrim( $destination['path'] ?? '', '/' );
+		$this->authority      = strtolower( UrlParser::authority( $destination ) );
+		$this->authoring_urls = $this->get_distinguishable_urls( $authoring_urls, $destination_url );
 
+		return array_map( 'strval', array_keys( $this->files ) );
+	}
+
+	/**
+	 * Reports required files the output does not have. Needs {@see self::prepare()}.
+	 *
+	 * @return list<array{code: string, path: string, target: string}> Findings.
+	 */
+	public function find_missing_pages(): array {
 		$findings = array();
 		foreach ( array( 'index.html', '404.html' ) as $required ) {
 			if ( ! isset( $this->files[ $required ] ) ) {
@@ -86,28 +121,54 @@ final class OutputValidator {
 			}
 		}
 
-		foreach ( $this->files as $path => $absolute ) {
-			$extension = strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
-			if ( ! in_array( $extension, self::TEXT_EXTENSIONS, true ) ) {
-				continue;
-			}
-			$contents = SourceFilesystem::read_file( $absolute );
-			array_push( $findings, ...$this->find_authoring_urls( $path, $contents, $authoring_urls ) );
+		return $findings;
+	}
 
-			// The page URL is what relative references resolve against; a directory index is addressed by its folder.
-			$page_path = $this->base_path . '/' . ( 'index.html' === basename( $path ) ? substr( $path, 0, -strlen( 'index.html' ) ) : $path );
-			if ( in_array( $extension, array( 'html', 'htm' ), true ) ) {
-				array_push( $findings, ...$this->check_html( $path, $page_path, $contents ) );
-			} elseif ( 'xml' === $extension ) {
-				array_push( $findings, ...$this->check_xml( $path, $page_path, $contents ) );
-			} elseif ( 'css' === $extension ) {
-				foreach ( ( new CssReferenceExtractor() )->extract( $contents ) as $reference ) {
-					array_push( $findings, ...$this->check_reference( $path, $page_path, $reference, 'missing_asset' ) );
-				}
+	/**
+	 * Checks one output file. Needs {@see self::prepare()}.
+	 *
+	 * @param string $path Relative path from {@see self::prepare()}.
+	 * @return list<array{code: string, path: string, target: string}> Findings; a binary or unknown file has none.
+	 */
+	public function validate_file( string $path ): array {
+		$extension = strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
+		if ( ! isset( $this->files[ $path ] ) || ! in_array( $extension, self::TEXT_EXTENSIONS, true ) ) {
+			return array();
+		}
+		$contents = SourceFilesystem::read_file( $this->files[ $path ] );
+		$findings = $this->find_authoring_urls( $path, $contents, $this->authoring_urls );
+
+		// The page URL is what relative references resolve against; a directory index is addressed by its folder.
+		$page_path = $this->base_path . '/' . ( 'index.html' === basename( $path ) ? substr( $path, 0, -strlen( 'index.html' ) ) : $path );
+		if ( in_array( $extension, array( 'html', 'htm' ), true ) ) {
+			array_push( $findings, ...$this->check_html( $path, $page_path, $contents ) );
+		} elseif ( 'xml' === $extension ) {
+			array_push( $findings, ...$this->check_xml( $path, $page_path, $contents ) );
+		} elseif ( 'css' === $extension ) {
+			foreach ( ( new CssReferenceExtractor() )->extract( $contents ) as $reference ) {
+				array_push( $findings, ...$this->check_reference( $path, $page_path, $reference, 'missing_asset' ) );
 			}
 		}
 
 		return $findings;
+	}
+
+	/**
+	 * Lists the authoring site's URLs: its own origin and the endpoint the renderer fetches from.
+	 *
+	 * @param string[] $urls Such as the home URL and the request URL.
+	 * @return string[] Origins, which may repeat.
+	 */
+	public static function origins( array $urls ): array {
+		$origins = array();
+		foreach ( $urls as $url ) {
+			$parts = UrlParser::parse( $url );
+			if ( is_array( $parts ) && ! empty( $parts['host'] ) ) {
+				$origins[] = UrlParser::origin( $parts, 'http' );
+			}
+		}
+
+		return $origins;
 	}
 
 	/**
