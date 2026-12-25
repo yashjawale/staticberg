@@ -26,7 +26,7 @@ final class BuildResults {
 	private const LISTED_ROUTES = 5;
 
 	/** Warning codes that report a change the build made. */
-	private const ADJUSTMENTS = array( 'author_archive_link_removed', 'admin_link_removed', 'unexported_internal_route_link', 'unsupported_feed_entries_filtered', 'unsupported_sitemap_urls_filtered' );
+	private const ADJUSTMENTS = array( 'author_archive_link_removed', 'admin_link_removed', 'date_archive_link_removed', 'unexported_internal_route_link', 'unsupported_feed_entries_filtered', 'unsupported_sitemap_urls_filtered' );
 
 	/** Failure and finding codes about a file, whose image size variants are the same problem. */
 	private const FILE_CODES = array( 'missing_asset', 'asset_request_failed', 'asset_too_large', 'unsafe_asset_path' );

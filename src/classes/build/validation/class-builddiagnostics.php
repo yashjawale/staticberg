@@ -83,6 +83,8 @@ final class BuildDiagnostics {
 			/* translators: %s: output path. */
 			'author_archive_link_removed'        => __( 'Author links in %s were replaced by the author names, because author pages are not exported.', 'staticberg' ),
 			/* translators: %s: output path. */
+			'date_archive_link_removed'          => __( 'Date archive links in %s were replaced by their text, because date archives are not exported.', 'staticberg' ),
+			/* translators: %s: output path. */
 			'admin_link_removed'                 => __( 'Links to the WordPress admin in %s were replaced by their text.', 'staticberg' ),
 			/* translators: 1: output path, 2: path of the missing file. */
 			'unavailable_script_asset'           => __( 'A script or style in %1$s names %2$s, which could not be copied.', 'staticberg' ),
@@ -215,6 +217,11 @@ final class BuildDiagnostics {
 				return array(
 					'title'  => __( 'Author names are shown as plain text', 'staticberg' ),
 					'detail' => __( 'Author pages are not part of a static site.', 'staticberg' ),
+				);
+			case 'date_archive_link_removed':
+				return array(
+					'title'  => __( 'Links to date archives are shown as plain text', 'staticberg' ),
+					'detail' => __( 'Archives by day, month, or year are not part of a static site.', 'staticberg' ),
 				);
 			case 'admin_link_removed':
 				return array(
