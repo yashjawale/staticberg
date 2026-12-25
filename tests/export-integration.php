@@ -304,7 +304,7 @@ try {
 
 	// Keep a literal stylesheet link in content to exercise linked-asset discovery in the renderer.
 	// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- This integration fixture tests static asset collection from rendered HTML rather than WordPress enqueue registration.
-	$page_content = '<!-- wp:html --><link rel="stylesheet" href="' . esc_url( $fixture_url . '/css/main.css' ) . '"><link rel="manifest" href="' . esc_url( $fixture_url . '/manifest/site.webmanifest' ) . '"><link rel="alternate" type="application/rss+xml" href="' . esc_url( get_feed_link( 'rss' ) ) . '"><meta property="og:image" content="' . esc_url( $fixture_url . '/media/featured.svg' ) . '"><img src="' . esc_url( $fixture_url . '/media/page.svg' ) . '" alt="Export fixture"><div style="background-image:url(' . esc_url( $fixture_url . '/media/inline-attribute.svg' ) . ')"></div><style>.probe{background-image:url(/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg)}</style><a href="../">Parent route</a><a href="' . esc_url( $fixture_url . '/downloads/guide.pdf' ) . '" download>Download</a><a href="' . esc_url( $fixture_url . '/downloads/brochure.pdf' ) . '">Brochure</a><!-- /wp:html -->';
+	$page_content = '<!-- wp:html --><link rel="stylesheet" href="' . esc_url( $fixture_url . '/css/main.css' ) . '"><link rel="manifest" href="' . esc_url( $fixture_url . '/manifest/site.webmanifest' ) . '"><link rel="alternate" type="application/rss+xml" href="' . esc_url( get_feed_link( 'rss' ) ) . '"><meta property="og:image" content="' . esc_url( $fixture_url . '/media/featured.svg' ) . '"><img src="' . esc_url( $fixture_url . '/media/page.svg' ) . '" alt="Export fixture"><div style="background-image:url(' . esc_url( $fixture_url . '/media/inline-attribute.svg' ) . ')"></div><style>.probe{background-image:url(/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg)}</style><a href="../">Parent route</a><a href="' . esc_url( $fixture_url . '/downloads/guide.pdf' ) . '" download>Download</a><a href="' . esc_url( $fixture_url . '/downloads/brochure.pdf' ) . '">Brochure</a><a href="' . esc_url( get_permalink( end( $excluded_post_ids ) ) ) . '">Link to a protected post</a><!-- /wp:html -->';
 	$page_id      = wp_insert_post(
 		array(
 			'post_title'   => 'Staticberg export integration page',
@@ -361,14 +361,16 @@ try {
 	staticberg_export_test_assert( 'invalid_output_path' === $occupied_build_code && is_file( $occupied_output_dir . '/keep.txt' ), 'A build collided with or removed an existing output directory.' );
 	\Staticberg\Source\SourceFilesystem::remove_tree( $occupied_output_dir );
 
-	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Author archive</a><!-- /wp:html -->';
+	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Author archive</a><!-- /wp:html --><!-- wp:post-comments-form /-->';
 	$fixture_post_id = wp_insert_post(
 		array(
-			'post_title'   => 'Staticberg export integration post',
-			'post_name'    => 'staticberg-export-e2e-post',
-			'post_status'  => 'publish',
-			'post_type'    => 'post',
-			'post_content' => $post_content,
+			'post_title'     => 'Staticberg export integration post',
+			'post_name'      => 'staticberg-export-e2e-post',
+			'post_status'    => 'publish',
+			'post_type'      => 'post',
+			'post_content'   => $post_content,
+			// The build must have a comment form to remove, whatever the site's template and comment default are.
+			'comment_status' => 'open',
 		),
 		true
 	);
@@ -499,9 +501,17 @@ try {
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_rest_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A REST API link did not produce a build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_taxonomy_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A custom taxonomy link with with_front enabled did not produce a build warning.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_post_type_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A custom post-type link with with_front enabled did not produce a build warning.' );
-		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_sitemap_urls_filtered' === $warning['code'] ) ), 'A sitemap entry excluded from public output was not reported.' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the generated post sitemap from the test-owned build output.
+		$post_sitemap = file_get_contents( $output_dir . '/wp-sitemap-posts-post-1.xml' );
+		staticberg_export_test_assert( is_string( $post_sitemap ) && str_contains( $post_sitemap, 'staticberg-export-e2e-post' ) && ! str_contains( $post_sitemap, 'staticberg-private-password' ), 'The post sitemap lists a password-protected post.' );
 		staticberg_export_test_assert( is_string( $home_html ) && ! str_contains( $home_html, 'href="' . $expected_base . '/blog/staticberg-private-' ), 'The homepage links to a draft or password-protected route.' );
-		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unexported_internal_route_link' === $warning['code'] && 'index.html' === $warning['route'] ) ), 'An unexported private post link was not diagnosed.' );
+		// WordPress lists protected posts by title, so neither listings nor feeds may mention one.
+		staticberg_export_test_assert( is_string( $home_html ) && is_string( $feed ) && ! str_contains( $home_html . $feed, 'staticberg-private-password' ), 'A password-protected post is named in a listing or feed.' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the generated post from the test-owned build output.
+		$post_html = file_get_contents( $output_dir . '/blog/staticberg-export-e2e-post/index.html' );
+		staticberg_export_test_assert( is_string( $post_html ) && ! str_contains( $post_html, 'wp-comments-post.php' ) && ! str_contains( $post_html, 'comment-reply.min.js' ), 'A comment form or its script was published.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'comment_form_removed' === $warning['code'] && 'blog/staticberg-export-e2e-post/index.html' === $warning['route'] ) ), 'Removing a comment form was not reported.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unexported_internal_route_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An unexported private post link was not diagnosed.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/downloads/guide.pdf' ), 'The downloadable PDF was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/downloads/brochure.pdf' ), 'A plain link to an uploaded file did not copy it.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/media/inline-attribute.svg' ), 'An inline style attribute dependency was not copied.' );

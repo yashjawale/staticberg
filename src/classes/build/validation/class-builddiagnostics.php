@@ -83,6 +83,12 @@ final class BuildDiagnostics {
 			/* translators: %s: output path. */
 			'author_archive_link_removed'        => __( 'Author links in %s were replaced by the author names, because author pages are not exported.', 'staticberg' ),
 			/* translators: %s: output path. */
+			'comment_form_removed'               => __( 'The comment form in %s was removed, because a static site cannot receive comments.', 'staticberg' ),
+			/* translators: %s: output path. */
+			'login_form_removed'                 => __( 'The login form in %s was removed, because visitors cannot sign in to a static site.', 'staticberg' ),
+			/* translators: %s: output path. */
+			'archive_dropdown_removed'           => __( 'The archives dropdown in %s was removed, because date archives are not exported.', 'staticberg' ),
+			/* translators: %s: output path. */
 			'date_archive_link_removed'          => __( 'Date archive links in %s were replaced by their text, because date archives are not exported.', 'staticberg' ),
 			/* translators: %s: output path. */
 			'admin_link_removed'                 => __( 'Links to the WordPress admin in %s were replaced by their text.', 'staticberg' ),
@@ -196,6 +202,21 @@ final class BuildDiagnostics {
 				/* translators: %s: page or template part. */
 				$title  = __( '%s has a search box', 'staticberg' );
 				$detail = __( 'Search needs WordPress to be running. Visitors will see it, but it will not find anything. Consider removing it.', 'staticberg' );
+				break;
+			case 'comment_form_removed':
+				/* translators: %s: page or template part. */
+				$title  = __( '%s had a comment form, which was removed', 'staticberg' );
+				$detail = __( 'Visitors cannot comment on a static site. Existing comments are still shown.', 'staticberg' );
+				break;
+			case 'login_form_removed':
+				/* translators: %s: page or template part. */
+				$title  = __( '%s had a login form, which was removed', 'staticberg' );
+				$detail = __( 'Visitors cannot sign in to a static site.', 'staticberg' );
+				break;
+			case 'archive_dropdown_removed':
+				/* translators: %s: page or template part. */
+				$title  = __( '%s had an archives dropdown, which was removed', 'staticberg' );
+				$detail = __( 'Archives by day, month, or year are not part of a static site.', 'staticberg' );
 				break;
 			case 'unsupported_independent_pagination':
 				/* translators: %s: page or template part. */
