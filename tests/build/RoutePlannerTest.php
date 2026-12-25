@@ -69,6 +69,16 @@ final class RoutePlannerTest extends TestCase {
 	}
 
 	/**
+	 * Fetches robots.txt by query where WordPress adds no rewrite rule for it: under a path, or with plain permalinks.
+	 */
+	public function test_robots_text_needs_the_query_form_without_a_rewrite_rule(): void {
+		$this->assertFalse( RoutePlanner::needs_robots_query( 'https://author.test/', '/%postname%/' ) );
+		$this->assertFalse( RoutePlanner::needs_robots_query( 'https://author.test', '/%postname%/' ) );
+		$this->assertTrue( RoutePlanner::needs_robots_query( 'https://author.test/blog/', '/%postname%/' ) );
+		$this->assertTrue( RoutePlanner::needs_robots_query( 'https://author.test/', '' ) );
+	}
+
+	/**
 	 * Gives query-style pagination stable directory routes for static hosts.
 	 */
 	public function test_maps_query_style_pagination_to_static_page_routes(): void {
