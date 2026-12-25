@@ -96,13 +96,7 @@ final class SourceRestApi {
 			$summary = ( new SourceExporter() )->export( $path, $this->theme_request( $request['theme'] ) );
 			$store->keep_only_source( $path );
 		} catch ( SourceException $exception ) {
-			$message = $exception->getMessage();
-			if ( '' !== $exception->get_source_path() ) {
-				/* translators: 1: error message, 2: path of a file in the source. */
-				$message = sprintf( __( '%1$s (%2$s)', 'staticberg' ), $message, $exception->get_source_path() );
-			}
-
-			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $message, array( 'status' => 422 ) );
+			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $exception->get_screen_message(), array( 'status' => 422 ) );
 		} catch ( RenderException $exception ) {
 			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), __( 'A private location for the download could not be created. Check that the uploads folder is writable.', 'staticberg' ), array( 'status' => 500 ) );
 		}
@@ -171,7 +165,7 @@ final class SourceRestApi {
 			$state['needed']  = 'theme_mismatch' === $exception->get_error_code();
 			$state['message'] = $state['needed']
 				? __( 'The theme’s files have changed since it was recorded as coming from GitHub. Say where it comes from now.', 'staticberg' )
-				: $exception->getMessage();
+				: $exception->get_screen_message();
 		}
 
 		return $state;

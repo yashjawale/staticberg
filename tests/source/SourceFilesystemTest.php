@@ -60,4 +60,40 @@ final class SourceFilesystemTest extends SourceFilesTestCase {
 			$this->assertSame( 'io_error', $exception->get_error_code() );
 		}
 	}
+
+	/**
+	 * Says whether a copy failed because the file exists or because the folder cannot be written to.
+	 */
+	public function test_copy_failures_say_what_is_wrong(): void {
+		$this->put( 'from.txt', 'new' );
+		$this->put( 'taken/to.txt', 'old' );
+		$this->assertStringContainsString( 'already exists', $this->copy_failure( 'taken/to.txt' ) );
+
+		$this->put( 'locked/other.txt', 'x' );
+		$folder = $this->directory . '/locked';
+		chmod( $folder, 0555 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- WordPress is not loaded in unit tests.
+		try {
+			if ( is_writable( $folder ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- WordPress is not loaded in unit tests.
+				$this->markTestSkipped( 'This user can write to a read-only folder.' );
+			}
+			$this->assertStringContainsString( 'can be written to', $this->copy_failure( 'locked/to.txt' ) );
+		} finally {
+			chmod( $folder, 0755 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- WordPress is not loaded in unit tests.
+		}
+	}
+
+	/**
+	 * Copies `from.txt` and returns why that failed.
+	 *
+	 * @param string $to Destination below the test directory.
+	 * @return string Failure message.
+	 */
+	private function copy_failure( string $to ): string {
+		try {
+			SourceFilesystem::copy_file( $this->directory . '/from.txt', $this->directory . '/' . $to );
+		} catch ( SourceException $exception ) {
+			return $exception->get_explanation();
+		}
+		$this->fail( 'The copy must fail.' );
+	}
 }

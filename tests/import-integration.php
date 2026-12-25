@@ -128,6 +128,8 @@ $admin   = get_current_user_id();
 $user    = 0;
 $session = WP_Session_Tokens::get_instance( $admin );
 $blocker = wp_get_upload_dir()['basedir'] . '/2026/10/photo.png';
+// A must-use plugin reaches the web request that imports, which a filter added here would not.
+$rejector = WPMU_PLUGIN_DIR . '/staticberg-import-test.php';
 
 try {
 	staticberg_source_test_assert( 'twentytwentyfive' === $theme, 'Run this on a site with Twenty Twenty-Five active.' );
@@ -201,6 +203,10 @@ try {
 	staticberg_source_test_assert( true === $archive->open( $unsafe ) && $archive->addFromString( '../outside.txt', 'x' ) && $archive->close(), 'The unsafe ZIP must be written.' );
 	list( $answered, $result ) = staticberg_import_test_http( 'POST', '/upload', $login, array( 'file' => $unsafe ) );
 	staticberg_source_test_assert( 422 === $answered && ! $result['data']['partial'], 'An unsafe ZIP must be refused: ' . wp_json_encode( $result ) );
+	$broken = $scratch . '/broken.zip';
+	SourceFilesystem::write_file( $broken, 'not a ZIP' );
+	list( $answered, $result ) = staticberg_import_test_http( 'POST', '/upload', $login, array( 'file' => $broken ) );
+	staticberg_source_test_assert( 422 === $answered && 'The file is not a readable ZIP archive.' === $result['message'], 'A broken ZIP must be refused without its server path: ' . wp_json_encode( $result ) );
 	staticberg_source_test_assert( staticberg_import_test_site() === $before && array() === (array) glob( $store->directory() . '/import/*' ), 'An unsafe ZIP must change and keep nothing.' );
 
 	// Sample content and a new theme each need their own consent, and either one missing changes nothing.
@@ -287,8 +293,30 @@ try {
 	staticberg_source_test_assert( 200 === $answered && $result['installed'] && STATICBERG_IMPORT_TEST_THEME === get_option( 'stylesheet' ), 'The confirmed theme must be active: ' . wp_json_encode( $result ) );
 	staticberg_source_test_assert( staticberg_import_test_site()['posts'] === $before['posts'], 'Installing the theme must not delete content.' );
 
-	// A failure after the site started changing is reported as partial.
+	// A leftover upload is found before anything changes.
+	$consented = array(
+		'id'                  => $upload_id,
+		'removeSampleContent' => true,
+	);
 	SourceFilesystem::write_file( $blocker, 'leftover' );
+	$with_blocker              = staticberg_import_test_site();
+	list( $answered, $result ) = staticberg_import_test_http( 'POST', '', $login, $consented );
+	staticberg_source_test_assert( 409 === $answered && ! $result['data']['partial'] && str_contains( $result['message'], 'public/media/2026/10/photo.png' ), 'A leftover upload must be refused: ' . wp_json_encode( $result ) );
+	staticberg_source_test_assert( staticberg_import_test_site() === $with_blocker, 'A refused import must change nothing.' );
+	wp_delete_file( $blocker );
+
+	// So is a folder WordPress cannot write to, without showing where it is on the server. A file in its place
+	// stands in for one, because Docker Desktop's file sharing does not enforce read-only modes.
+	SourceFilesystem::remove_tree( dirname( $blocker ) );
+	SourceFilesystem::write_file( dirname( $blocker ), 'not a folder' );
+	$with_blocker              = staticberg_import_test_site();
+	list( $answered, $result ) = staticberg_import_test_http( 'POST', '', $login, $consented );
+	staticberg_source_test_assert( 422 === $answered && ! $result['data']['partial'] && str_contains( $result['message'], '"uploads/2026/10"' ) && ! str_contains( $result['message'], ABSPATH ), 'An unwritable folder must be refused: ' . wp_json_encode( $result ) );
+	staticberg_source_test_assert( staticberg_import_test_site() === $with_blocker, 'A refused import must change nothing.' );
+	wp_delete_file( dirname( $blocker ) );
+
+	// A failure after the site started changing is reported as partial. Only WordPress itself can still cause one.
+	SourceFilesystem::write_file( $rejector, "<?php\nadd_filter( 'wp_insert_post_empty_content', static fn( \$empty, \$post ) => 'attachment' === \$post['post_type'] ? true : \$empty, 10, 2 );\n" );
 	list( $answered, $result ) = staticberg_import_test_http(
 		'POST',
 		'',
@@ -299,13 +327,16 @@ try {
 		)
 	);
 	staticberg_source_test_assert( $answered >= 400 && $result['data']['partial'] && str_contains( $result['message'], 'Reset it' ), 'A partial import must say to reset: ' . wp_json_encode( $result ) );
+	wp_delete_file( $rejector );
 	list( $answered ) = staticberg_import_test_http( 'DELETE', '/upload', $login );
 	staticberg_source_test_assert( 200 === $answered && array() === (array) glob( $store->directory() . '/import/*' ), 'Discarding must delete the upload.' );
 
 	WP_CLI::success( 'Dashboard import matches a CLI import, and refused imports change nothing.' );
 } finally {
-	if ( is_file( $blocker ) ) {
-		wp_delete_file( $blocker );
+	foreach ( array( $blocker, dirname( $blocker ), $rejector ) as $leftover ) {
+		if ( is_file( $leftover ) ) {
+			wp_delete_file( $leftover );
+		}
 	}
 	staticberg_source_test_wipe();
 	switch_theme( $theme );

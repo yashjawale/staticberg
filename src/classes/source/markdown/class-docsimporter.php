@@ -34,16 +34,14 @@ final class DocsImporter {
 	private const MENU_DATE = '2000-01-01 00:00:00';
 
 	/**
-	 * Checks that no image would overwrite a file, before anything is imported.
+	 * Checks that every image can be added without overwriting a file, before anything is imported.
 	 *
 	 * @param DocsSource $docs Validated documents.
-	 * @throws SourceException With code `site_not_empty`.
+	 * @throws SourceException With code `site_not_empty` or `io_error`.
 	 */
 	public function assert_allowed( DocsSource $docs ): void {
 		foreach ( array_keys( $docs->images ) as $path ) {
-			if ( file_exists( $this->image_target( $path ) ) ) {
-				throw SourceException::create( 'site_not_empty', __( 'A file already exists at this upload path. Reset the site, including its uploads folder, and import again.', 'staticberg' ), $path );
-			}
+			ImportGuard::assert_can_add_file( wp_get_upload_dir()['basedir'], self::UPLOAD_FOLDER . '/' . $path, $path );
 		}
 	}
 
@@ -97,7 +95,7 @@ final class DocsImporter {
 	 */
 	public function write_content( DocsSource $docs, array $page_ids ): void {
 		foreach ( $docs->images as $path => $file ) {
-			SourceFilesystem::copy_file( $file, $this->image_target( $path ) );
+			ImportGuard::copy_file( $file, $this->image_target( $path ), $path );
 		}
 
 		$links        = new MarkdownLinks( $docs->documents, $docs->images );

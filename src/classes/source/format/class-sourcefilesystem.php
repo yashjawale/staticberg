@@ -64,9 +64,28 @@ final class SourceFilesystem {
 	 */
 	public static function copy_file( string $from, string $to ): void {
 		self::make_directory( dirname( $to ) );
-		if ( file_exists( $to ) || ! copy( $from, $to ) ) {
-			throw SourceException::create( 'io_error', __( 'The file could not be copied without overwriting.', 'staticberg' ), $to );
+		if ( file_exists( $to ) ) {
+			throw SourceException::create( 'io_error', __( 'A file already exists here, so it was not overwritten.', 'staticberg' ), $to );
 		}
+		// Asked first, because copy() into a folder that cannot be written to also raises a PHP warning.
+		if ( ! is_writable( dirname( $to ) ) || ! copy( $from, $to ) ) {
+			throw SourceException::create( 'io_error', __( 'The file could not be copied. Check that the folder can be written to.', 'staticberg' ), $to );
+		}
+	}
+
+	/**
+	 * Finds what would stop a file from being created, without creating anything.
+	 *
+	 * @param string $path File to be created, possibly below directories that do not exist yet.
+	 * @return string|null The nearest existing ancestor when it is not a writable directory, or null.
+	 */
+	public static function blocked_directory( string $path ): ?string {
+		$directory = dirname( $path );
+		while ( ! file_exists( $directory ) && dirname( $directory ) !== $directory ) {
+			$directory = dirname( $directory );
+		}
+
+		return is_dir( $directory ) && is_writable( $directory ) ? null : $directory;
 	}
 
 	/**

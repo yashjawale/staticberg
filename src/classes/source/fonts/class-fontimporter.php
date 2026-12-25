@@ -15,7 +15,8 @@ final class FontImporter {
 	 * Checks that every file is a font type the Font Library accepts, before anything is imported.
 	 *
 	 * @param array<string, string> $files Absolute path of each font file, by portable path.
-	 * @throws SourceException With code `unsupported_file` for other file types, or `io_error` when the fonts directory is unavailable.
+	 * @throws SourceException With code `unsupported_file` for other file types, `site_not_empty` when a file exists already, or
+	 *                         `io_error` when the fonts directory is unavailable or cannot be written to.
 	 */
 	public function assert_allowed( array $files ): void {
 		if ( array() === $files ) {
@@ -29,6 +30,7 @@ final class FontImporter {
 			if ( false === wp_check_filetype( $path, \WP_Font_Utils::get_allowed_font_mime_types() )['type'] ) {
 				throw SourceException::create( 'unsupported_file', __( 'The Font Library only supports woff2, woff, ttf, and otf font files.', 'staticberg' ), $path );
 			}
+			ImportGuard::assert_can_add_file( $directory['basedir'], substr( $path, strlen( FontReferences::PREFIX ) ), $path );
 		}
 	}
 
@@ -38,17 +40,13 @@ final class FontImporter {
 	 * @param array<string, string>            $files    Absolute path of each font file, by portable path.
 	 * @param array<int, array<string, mixed>> $families Families from {@see FontsDocument}.
 	 * @return int Number of imported families.
-	 * @throws SourceException With code `site_not_empty` when a file exists already, or `import_failed` when WordPress rejects a record.
+	 * @throws SourceException With code `io_error` when a file cannot be copied, or `import_failed` when WordPress rejects a record.
 	 */
 	public function import( array $files, array $families ): int {
 		$directory = wp_font_dir();
 		foreach ( $files as $path => $absolute ) {
 			$target = $directory['basedir'] . '/' . substr( $path, strlen( FontReferences::PREFIX ) );
-			// Never overwrite: an existing font means the site was not empty, for example after a failed import whose files were not cleared.
-			if ( file_exists( $target ) ) {
-				throw SourceException::create( 'site_not_empty', __( 'A font file already exists at this path. Reset the site, including its uploads folder, and import again.', 'staticberg' ), $path );
-			}
-			SourceFilesystem::copy_file( $absolute, $target );
+			ImportGuard::copy_file( $absolute, $target, $path );
 		}
 
 		foreach ( $families as $family ) {

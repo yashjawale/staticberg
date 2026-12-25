@@ -71,6 +71,52 @@ final class ImportGuard {
 	}
 
 	/**
+	 * Checks that a file can be added below an uploads folder without replacing anything, before the site changes.
+	 *
+	 * @param string $base        Absolute uploads or fonts folder.
+	 * @param string $relative    Path below it.
+	 * @param string $source_path Source file, named in diagnostics.
+	 * @throws SourceException With code `site_not_empty` when the file exists, or `io_error` when it cannot be written.
+	 */
+	public static function assert_can_add_file( string $base, string $relative, string $source_path ): void {
+		$target = $base . '/' . $relative;
+		// An existing upload means the site was not empty, for example after a failed import whose files were not cleared.
+		if ( file_exists( $target ) ) {
+			throw SourceException::create( 'site_not_empty', __( 'A file already exists at this upload path. Reset the site, including its uploads folder, and import again.', 'staticberg' ), $source_path );
+		}
+		$blocked = SourceFilesystem::blocked_directory( $target );
+		if ( null === $blocked ) {
+			return;
+		}
+
+		// Named from the uploads folder down, so the message does not show where the site is on the server.
+		$folder = str_starts_with( $blocked . '/', $base . '/' ) ? basename( $base ) . substr( $blocked, strlen( $base ) ) : basename( $blocked );
+
+		throw SourceException::create(
+			'io_error',
+			/* translators: %s: folder such as "uploads/2026/10". */
+			sprintf( __( 'WordPress cannot write to the folder "%s". Fix its permissions and try again.', 'staticberg' ), $folder ),
+			$source_path
+		);
+	}
+
+	/**
+	 * Copies one source file into place, naming the source file rather than the server path when it fails.
+	 *
+	 * @param string $from        Existing file.
+	 * @param string $to          New file.
+	 * @param string $source_path Source file, named in diagnostics.
+	 * @throws SourceException With code `io_error`.
+	 */
+	public static function copy_file( string $from, string $to, string $source_path ): void {
+		try {
+			SourceFilesystem::copy_file( $from, $to );
+		} catch ( SourceException $exception ) {
+			throw SourceException::create( $exception->get_error_code(), $exception->get_explanation(), $source_path, $exception );
+		}
+	}
+
+	/**
 	 * Sorts the site's content into what import may delete and what rules it out.
 	 *
 	 * @return array{samples: int[], automatic: \WP_Post[]} Untouched sample posts, and records WordPress made by itself.

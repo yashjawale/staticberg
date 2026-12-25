@@ -15,7 +15,8 @@ final class MediaImporter {
 	 * Checks that every file may be uploaded, before anything is imported.
 	 *
 	 * @param array<string, array{file: string, alt: string, caption: string, description: string}> $media Source media.
-	 * @throws SourceException With code `unsupported_file` for file types WordPress does not allow, or `io_error` when uploads are unavailable.
+	 * @throws SourceException With code `unsupported_file` for file types WordPress does not allow, `site_not_empty` when a file
+	 *                         exists already, or `io_error` when uploads are unavailable or cannot be written to.
 	 */
 	public function assert_allowed( array $media ): void {
 		$uploads = wp_get_upload_dir();
@@ -27,6 +28,7 @@ final class MediaImporter {
 			if ( false === wp_check_filetype( $path )['type'] ) {
 				throw SourceException::create( 'unsupported_file', __( 'WordPress does not allow uploading files of this type.', 'staticberg' ), $path );
 			}
+			ImportGuard::assert_can_add_file( $uploads['basedir'], substr( $path, strlen( MediaReferences::PREFIX ) ), $path );
 		}
 	}
 
@@ -36,7 +38,7 @@ final class MediaImporter {
 	 * @param array<string, array{file: string, alt: string, caption: string, description: string}> $media     Source media by portable path.
 	 * @param string                                                                                $site_icon Portable path of the file that is the site icon, which WordPress treats differently, or an empty string.
 	 * @return array<string, int> Attachment ID by portable media path.
-	 * @throws SourceException With code `io_error` when a file already exists, or `import_failed` when WordPress rejects an attachment.
+	 * @throws SourceException With code `io_error` when a file cannot be copied, or `import_failed` when WordPress rejects an attachment.
 	 */
 	public function import( array $media, string $site_icon = '' ): array {
 		// These admin files are not loaded outside wp-admin but provide thumbnail generation.
@@ -47,11 +49,7 @@ final class MediaImporter {
 		foreach ( $media as $path => $item ) {
 			$relative = substr( $path, strlen( MediaReferences::PREFIX ) );
 			$target   = $uploads['basedir'] . '/' . $relative;
-			// Never overwrite: an existing upload means the site was not empty, for example after a failed import whose files were not cleared.
-			if ( file_exists( $target ) ) {
-				throw SourceException::create( 'site_not_empty', __( 'A file already exists at this upload path. Reset the site, including its uploads folder, and import again.', 'staticberg' ), $path );
-			}
-			SourceFilesystem::copy_file( $item['file'], $target );
+			ImportGuard::copy_file( $item['file'], $target, $path );
 
 			$attachment_id = wp_insert_attachment(
 				wp_slash(
