@@ -26,6 +26,16 @@
 	align-self: stretch;
 }
 
+// Component buttons keep their label on one line, which pushes a long or
+// translated one off a narrow screen.
+.staticberg .components-button.is-next-40px-default-size {
+	height: auto;
+	min-height: 40px;
+	max-width: 100%;
+	white-space: normal;
+	text-align: center;
+}
+
 .staticberg-destination,
 .staticberg-destination__url {
 	width: 100%;
@@ -152,6 +162,12 @@
 	code {
 		overflow-wrap: anywhere;
 	}
+}
+
+.staticberg-copied {
+	display: inline-flex;
+	gap: 0.25rem;
+	align-items: center;
 }
 
 .staticberg-workflow textarea {

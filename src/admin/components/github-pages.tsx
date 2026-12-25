@@ -1,12 +1,19 @@
 /**
  * The steps that publish the site source with GitHub Pages.
  */
-import { Button, TextareaControl } from '@wordpress/components';
+import { Button, Dashicon, TextareaControl } from '@wordpress/components';
 import { useCopyToClipboard } from '@wordpress/compose';
 import { speak } from '@wordpress/a11y';
-import { createInterpolateElement } from '@wordpress/element';
+import {
+	createInterpolateElement,
+	useEffect,
+	useState,
+} from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
+
+// How long the confirmation of a copy stays on screen.
+const COPIED_MS = 4000;
 
 type Props = {
 	destinationUrl: string;
@@ -14,9 +21,19 @@ type Props = {
 };
 
 export function GitHubPages( { destinationUrl, workflow }: Props ) {
-	const copyRef = useCopyToClipboard< HTMLButtonElement >( workflow, () =>
-		speak( __( 'Workflow copied.', 'staticberg' ) )
-	);
+	const [ isCopied, setIsCopied ] = useState( false );
+	const copyRef = useCopyToClipboard< HTMLButtonElement >( workflow, () => {
+		setIsCopied( true );
+		speak( __( 'Workflow copied.', 'staticberg' ) );
+	} );
+	useEffect( () => {
+		if ( ! isCopied ) {
+			return;
+		}
+		const timer = setTimeout( () => setIsCopied( false ), COPIED_MS );
+
+		return () => clearTimeout( timer );
+	}, [ isCopied ] );
 	const code = <code />;
 
 	return (
@@ -115,6 +132,16 @@ export function GitHubPages( { destinationUrl, workflow }: Props ) {
 										'staticberg'
 									) }
 								</Button>
+								{ /* After the buttons, so that neither moves when it appears. */ }
+								{ isCopied && (
+									<span className="staticberg-copied">
+										<Dashicon icon="yes-alt" />
+										{ __(
+											'Workflow copied.',
+											'staticberg'
+										) }
+									</span>
+								) }
 							</Stack>
 						</>
 					) }

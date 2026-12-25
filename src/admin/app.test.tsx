@@ -538,6 +538,44 @@ describe( 'App', () => {
 		).toBeTruthy();
 	} );
 
+	it( 'says for a moment that the workflow was copied', async () => {
+		const writeText = vi.fn().mockResolvedValue( undefined );
+		Object.defineProperty( navigator, 'clipboard', {
+			configurable: true,
+			value: { writeText },
+		} );
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.source ).mockResolvedValue( {
+			theme: {
+				name: 'Field Theme',
+				needed: false,
+				message: '',
+				recorded: null,
+			},
+			workflow: 'name: Staticberg site',
+			download: null,
+			summary: null,
+		} );
+		render( <App /> );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
+		const copy = await screen.findByRole( 'button', {
+			name: 'Copy workflow',
+		} );
+		expect( screen.queryByText( 'Workflow copied.' ) ).toBeNull();
+
+		vi.useFakeTimers();
+		await act( async () => {
+			fireEvent.click( copy );
+		} );
+		expect( writeText ).toHaveBeenCalledWith( 'name: Staticberg site' );
+		expect( screen.getByText( 'Workflow copied.' ) ).toBeTruthy();
+		act( () => {
+			vi.advanceTimersByTime( 4000 );
+		} );
+		expect( screen.queryByText( 'Workflow copied.' ) ).toBeNull();
+		Reflect.deleteProperty( navigator, 'clipboard' );
+	} );
+
 	it( 'offers the GitHub Pages guide on the first run', async () => {
 		vi.mocked( api.status ).mockResolvedValue( state() );
 		vi.mocked( api.source ).mockResolvedValue( {
