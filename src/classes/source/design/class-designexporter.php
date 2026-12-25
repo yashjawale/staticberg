@@ -254,7 +254,7 @@ final class DesignExporter {
 		$styles = GlobalStylesMedia::remap( $styles, static fn( int|string $id ): int|string => is_int( $id ) ? ( $paths[ $id ] ?? $id ) : $id );
 
 		// URLs convert as text, which is safe here: they only ever sit inside quoted JSON strings.
-		return SiteLinks::to_portable( MediaReferences::to_portable( GlobalStylesDocument::serialize( $styles ), $uploads_url, array(), $this->media->renamed() ), home_url() );
+		return SiteLinks::json_to_portable( MediaReferences::to_portable( GlobalStylesDocument::serialize( $styles ), $uploads_url, array(), $this->media->renamed() ), home_url() );
 	}
 
 	/**

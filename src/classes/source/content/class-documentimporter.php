@@ -66,7 +66,7 @@ final class DocumentImporter {
 	private function insert( ContentDocument $document, int $parent_id ): int {
 		$file    = $document->file_path();
 		$gmt     = ( new \DateTimeImmutable( $document->date ) )->format( 'Y-m-d H:i:s' );
-		$content = MediaReferences::to_wordpress( $document->content, wp_get_upload_dir()['baseurl'], $this->media_ids );
+		$content = MediaReferences::to_wordpress( SiteLinks::to_wordpress( $document->content, home_url() ), wp_get_upload_dir()['baseurl'], $this->media_ids );
 
 		$arguments = array(
 			'post_type'     => $document->type,
