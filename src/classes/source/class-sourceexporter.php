@@ -239,7 +239,9 @@ final class SourceExporter {
 			(string) get_page_template_slug( $post ),
 			0 < $thumbnail_id ? $media->register_id( $thumbnail_id, $file ) : '',
 			(int) $post->menu_order,
-			$markup
+			$markup,
+			ContentDocument::POST === $type && is_sticky( $post->ID ),
+			ContentDocument::POST === $type ? (string) get_post_format( $post ) : ''
 		);
 
 		$writer->write( $file, $document->serialize() );

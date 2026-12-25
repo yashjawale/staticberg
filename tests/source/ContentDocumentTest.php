@@ -39,6 +39,22 @@ final class ContentDocumentTest extends TestCase {
 	}
 
 	/**
+	 * Carries a post's sticky state and format, and writes neither for the defaults.
+	 */
+	public function test_round_trips_sticky_and_format(): void {
+		$document = new ContentDocument( 'post', 'a', 'T', '2026-10-18T10:00:00Z', '', array(), array(), '', '', 0, 'x', true, 'aside' );
+
+		$this->assertSame( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nsticky: true\nformat: aside\n---\n\nx\n", $document->serialize() );
+		$this->assertEquals( $document, ContentDocument::parse( 'post', 'a', $document->serialize() ) );
+
+		$plain = ContentDocument::parse( 'post', 'a', "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nsticky: false\nformat: standard\n---\n\nx\n" );
+		$this->assertFalse( $plain->sticky );
+		$this->assertSame( '', $plain->format );
+		$this->assertStringNotContainsString( 'sticky', $plain->serialize() );
+		$this->assertStringNotContainsString( 'format', $plain->serialize() );
+	}
+
+	/**
 	 * Reads nested page paths as slug and parent.
 	 */
 	public function test_derives_slug_and_parent_from_path(): void {
@@ -92,6 +108,9 @@ final class ContentDocumentTest extends TestCase {
 			'unknown key'            => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nstatus: draft\n---\n\nx\n" ),
 			'categories not a list'  => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\ncategories: news\n---\n\nx\n" ),
 			'menu order not integer' => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nmenuOrder: first\n---\n\nx\n" ),
+			'sticky not a boolean'   => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nsticky: 'yes'\n---\n\nx\n" ),
+			'unknown post format'    => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nformat: recipe\n---\n\nx\n" ),
+			'sticky page'            => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nsticky: true\n---\n\nx\n", 'page' ),
 			'tags on a page'         => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\ntags: [x]\n---\n\nx\n", 'page' ),
 		);
 	}
