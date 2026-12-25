@@ -512,8 +512,8 @@ final class BuildService {
 			if ( $route['url'] === $sitemap_url ) {
 				$route['optional'] = true;
 			}
-			// Without rewrite rules WordPress treats /robots.txt as the front page and redirects it, so fetch the query form of the same document.
-			if ( $route['url'] === $robots_url && '' === (string) get_option( 'permalink_structure' ) ) {
+			// Without its rewrite rule WordPress does not serve /robots.txt, so fetch the query form of the same document.
+			if ( $route['url'] === $robots_url && RoutePlanner::needs_robots_query( $site_url, (string) get_option( 'permalink_structure' ) ) ) {
 				$route['fetch_url'] = home_url( '/?robots=1' );
 			}
 		}

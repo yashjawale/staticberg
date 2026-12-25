@@ -25,6 +25,22 @@ final class RoutePlanner {
 	);
 
 	/**
+	 * Tells whether robots.txt has to be fetched by its query form, `?robots=1`.
+	 *
+	 * WordPress answers `/robots.txt` through a rewrite rule, which it adds only with pretty permalinks and only
+	 * for a site whose home is at the domain root. Elsewhere that address is not served.
+	 *
+	 * @param string $home_url            The site's home URL.
+	 * @param string $permalink_structure Stored permalink structure, empty for plain permalinks.
+	 * @return bool True when `/robots.txt` cannot be requested directly.
+	 */
+	public static function needs_robots_query( string $home_url, string $permalink_structure ): bool {
+		$parts = UrlParser::parse( $home_url );
+
+		return '' === $permalink_structure || '' !== trim( (string) ( $parts['path'] ?? '' ), '/' );
+	}
+
+	/**
 	 * Maps one URL to its output route, or null when it cannot be an exported route.
 	 *
 	 * Feed and sitemap entries may point anywhere, so a URL that would make `plan()` throw is treated as "not a route".
