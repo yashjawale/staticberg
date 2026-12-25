@@ -9,9 +9,10 @@ import { DestinationForm } from './destination-form';
 type Props = {
 	destinationUrl: string;
 	onSave: ( url: string ) => Promise< boolean >;
+	onEdit: () => void;
 };
 
-export function Settings( { destinationUrl, onSave }: Props ) {
+export function Settings( { destinationUrl, onSave, onEdit }: Props ) {
 	const [ isSaving, setIsSaving ] = useState( false );
 	const [ isSaved, setIsSaved ] = useState( false );
 
@@ -31,7 +32,10 @@ export function Settings( { destinationUrl, onSave }: Props ) {
 						isBusy={ isSaving }
 						submitLabel={ __( 'Save', 'staticberg' ) }
 						formLabel={ __( 'Settings', 'staticberg' ) }
-						onChange={ () => setIsSaved( false ) }
+						onChange={ () => {
+							setIsSaved( false );
+							onEdit();
+						} }
 						onSubmit={ async ( url ) => {
 							setIsSaving( true );
 							setIsSaved( await onSave( url ) );

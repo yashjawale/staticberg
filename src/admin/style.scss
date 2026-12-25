@@ -33,6 +33,18 @@
 
 .staticberg-destination__url {
 	max-width: 32rem;
+
+	// The doubled attribute outranks the control's own border.
+	input[aria-invalid="true"][aria-invalid="true"] {
+		border-color: #cc1818;
+	}
+}
+
+.staticberg-destination__error {
+	display: flex;
+	gap: 0.25rem;
+	align-items: flex-start;
+	color: #cc1818;
 }
 
 // The doubled class outranks the component's own fixed width.

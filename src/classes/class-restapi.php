@@ -365,7 +365,7 @@ final class RestApi {
 	 */
 	private function error_message( string $code ): string {
 		$messages = array(
-			'invalid_destination_url' => __( 'Enter a valid HTTP or HTTPS destination URL.', 'staticberg' ),
+			'invalid_destination_url' => __( 'Enter an HTTP or HTTPS address without spaces, a user name, a password, "?", or "#".', 'staticberg' ),
 			'build_running'           => __( 'A build is already running. Wait for it to finish, or cancel it.', 'staticberg' ),
 			'temporary_directory'     => __( 'A private build location could not be created. Check that the uploads folder is writable.', 'staticberg' ),
 			'invalid_output_path'     => __( 'A private build location could not be created. Check that the uploads folder is writable.', 'staticberg' ),

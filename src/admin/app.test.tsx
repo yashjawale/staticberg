@@ -9,6 +9,7 @@ import {
 	screen,
 	waitFor,
 } from '@testing-library/react';
+import { speak } from '@wordpress/a11y';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { App } from './app';
@@ -21,6 +22,8 @@ import type {
 	Job,
 	LastBuild,
 } from './types';
+
+vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
 
 vi.mock( './api', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('./api') >() ),
@@ -163,8 +166,15 @@ describe( 'App', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 		expect( api.start ).not.toHaveBeenCalled();
 		expect(
-			screen.getByText( 'Enter a valid HTTP or HTTPS destination URL.' )
-		).toBeTruthy();
+			screen.getAllByText(
+				'Enter an address that starts with https:// or http://.'
+			).length
+		).toBeGreaterThan( 0 );
+		expect( input.getAttribute( 'aria-invalid' ) ).toBe( 'true' );
+		expect( speak ).toHaveBeenCalledWith(
+			'Enter an address that starts with https:// or http://.',
+			'assertive'
+		);
 
 		fireEvent.change( input, {
 			target: { value: 'https://example.com/blog/' },
@@ -172,6 +182,81 @@ describe( 'App', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 		expect( api.start ).toHaveBeenCalledWith( 'https://example.com/blog/' );
 		expect( await screen.findByText( 'Rendering page 2 of 4' ) ).toBeTruthy();
+	} );
+
+	it.each( [
+		[ 'https://example.com/a b', 'Remove the spaces' ],
+		[ 'https:example.com', 'starts with https://' ],
+		[ 'https://', 'Enter a complete address' ],
+		[ 'https://user:pass@example.com/', 'user name and password' ],
+		[ 'https://@example.com/', 'user name and password' ],
+		[ 'https://example.com/blog/?a=1', 'Remove the "?"' ],
+		[ 'https://example.com/blog/?', 'Remove the "?"' ],
+		[ 'https://example.com/blog/#top', 'Remove the "#"' ],
+	] )( 'names what is wrong with %s', async ( address, problem ) => {
+		vi.mocked( api.status ).mockResolvedValue( state() );
+		render( <App /> );
+
+		const input = await screen.findByLabelText(
+			'Where will the site live?'
+		);
+		fireEvent.change( input, { target: { value: address } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
+
+		expect( api.start ).not.toHaveBeenCalled();
+		expect(
+			screen.getByRole( 'form' ).textContent
+		).toContain( problem );
+		expect( screen.queryByText( /Links will start with/ ) ).toBeNull();
+	} );
+
+	it( 'sends an address the way the server reads it', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state() );
+		vi.mocked( api.start ).mockResolvedValue( state( { job } ) );
+		render( <App /> );
+
+		fireEvent.change(
+			await screen.findByLabelText( 'Where will the site live?' ),
+			{ target: { value: ' HTTPS://Example.com/a@b/ ' } }
+		);
+		await act( async () => {
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Build site' } )
+			);
+		} );
+
+		expect( api.start ).toHaveBeenCalledWith( 'https://Example.com/a@b/' );
+	} );
+
+	it( 'drops a refusal from the server on editing or leaving the tab', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.saveSettings ).mockRejectedValue( {
+			code: 'staticberg_invalid_destination_url',
+			message: 'The server refused it.',
+		} );
+		render( <App /> );
+		fireEvent.click(
+			await screen.findByRole( 'tab', { name: 'Settings' } )
+		);
+		const save = async () =>
+			act( async () => {
+				fireEvent.click(
+					screen.getByRole( 'button', { name: 'Save' } )
+				);
+			} );
+
+		await save();
+		expect( screen.getByText( 'The server refused it.' ) ).toBeTruthy();
+		fireEvent.change(
+			screen.getByLabelText( 'Where will the site live?' ),
+			{ target: { value: 'https://example.org/' } }
+		);
+		expect( screen.queryByText( 'The server refused it.' ) ).toBeNull();
+
+		await save();
+		expect( screen.getByText( 'The server refused it.' ) ).toBeTruthy();
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Overview' } ) );
+		expect( screen.queryByText( 'The server refused it.' ) ).toBeNull();
 	} );
 
 	it( 'advances a running build until it is ready', async () => {

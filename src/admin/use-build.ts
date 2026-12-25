@@ -1,7 +1,7 @@
 /**
  * Loads the build state and keeps a running build moving while the screen is open.
  */
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __ } from '@wordpress/i18n';
 import { api, errorMessage } from './api';
@@ -180,5 +180,15 @@ export function useBuild() {
 		}
 	}
 
-	return { state, error, isStarting, start, cancel, saveSettings };
+	const clearError = useCallback( () => setError( '' ), [] );
+
+	return {
+		state,
+		error,
+		clearError,
+		isStarting,
+		start,
+		cancel,
+		saveSettings,
+	};
 }

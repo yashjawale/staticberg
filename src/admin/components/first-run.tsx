@@ -10,6 +10,7 @@ type Props = {
 	initialUrl: string;
 	isStarting: boolean;
 	onBuild: ( url: string ) => void;
+	onEdit: () => void;
 	onOpenSource: () => void;
 	// Given only while the site can take an import.
 	onImport?: () => void;
@@ -21,6 +22,7 @@ export function FirstRun( {
 	initialUrl,
 	isStarting,
 	onBuild,
+	onEdit,
 	onOpenSource,
 	onImport,
 	importNotice,
@@ -56,6 +58,7 @@ export function FirstRun( {
 								'staticberg'
 							) }
 							onSubmit={ onBuild }
+							onChange={ onEdit }
 						/>
 						<div>
 							<Button variant="link" onClick={ onOpenSource }>
