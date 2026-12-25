@@ -210,6 +210,20 @@ final class DesignDocumentsTest extends TestCase {
 	}
 
 	/**
+	 * Accepts the empty list WordPress stores for a part the user has not changed, as after a Site Editor save.
+	 */
+	public function test_global_styles_record_with_empty_lists(): void {
+		$record = '{"version":3,"isGlobalStylesUserThemeJSON":true,"settings":[],"styles":{"color":{"background":"#ffeedd"}}}';
+
+		$styles = GlobalStylesDocument::from_record( $record );
+
+		$this->assertNotNull( $styles );
+		$this->assertObjectNotHasProperty( 'settings', $styles );
+		$this->assertSame( '#ffeedd', GlobalStylesDocument::parse( GlobalStylesDocument::serialize( $styles ) )->styles->color->background );
+		$this->assertNull( GlobalStylesDocument::from_record( '{"version":3,"isGlobalStylesUserThemeJSON":true,"settings":[],"styles":[]}' ) );
+	}
+
+	/**
 	 * Treats a record WordPress created by itself, or one that is not JSON, as having nothing to export.
 	 */
 	public function test_global_styles_record_without_customization_is_null(): void {

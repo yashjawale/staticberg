@@ -81,6 +81,12 @@ final class GlobalStylesDocument {
 			return null;
 		}
 		unset( $data->{self::USER_MARKER} );
+		foreach ( array( 'settings', 'styles' ) as $key ) {
+			// WordPress saves a part with nothing in it as `[]`, because PHP cannot tell an empty object from an empty list.
+			if ( isset( $data->$key ) && array() === $data->$key ) {
+				unset( $data->$key );
+			}
+		}
 		if ( ! isset( $data->settings ) && ! isset( $data->styles ) ) {
 			return null;
 		}
