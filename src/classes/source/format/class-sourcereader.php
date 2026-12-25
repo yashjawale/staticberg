@@ -37,7 +37,7 @@ final class SourceReader {
 	public function read( string $directory ): Source {
 		$configuration = SourceFilesystem::list_files( $directory . '/.staticberg' );
 		if ( ! isset( $configuration['site.json'] ) ) {
-			throw SourceException::create( 'invalid_file', __( 'This is not a Staticberg source: .staticberg/site.json is missing.', 'staticberg' ), SiteSettingsDocument::PATH );
+			throw SourceException::create( 'invalid_file', __( 'This file is missing, so this is not a Staticberg source.', 'staticberg' ), SiteSettingsDocument::PATH );
 		}
 		foreach ( array_keys( $configuration ) as $name ) {
 			// Template and part markup files sit in subdirectories; every other file is one of the shared JSON files.

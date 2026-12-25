@@ -359,18 +359,11 @@ final class ImportRestApi {
 		if ( isset( $messages[ $exception->get_error_code() ] ) ) {
 			return $messages[ $exception->get_error_code() ];
 		}
-		$message = $exception->getMessage();
-		$path    = $exception->get_source_path();
 		// Without a path it is about the site's records, which the guard lists by internal post type for the CLI.
-		if ( 'site_not_empty' === $exception->get_error_code() && '' === $path ) {
+		if ( 'site_not_empty' === $exception->get_error_code() && '' === $exception->get_source_path() ) {
 			return __( 'This site already has content, so a source cannot be imported into it. Import needs a new or reset WordPress site.', 'staticberg' );
 		}
-		// Temporary server paths mean nothing to the user; only paths within the source do.
-		if ( '' === $path || str_starts_with( $path, '/' ) || str_starts_with( $path, 'http' ) ) {
-			return $message;
-		}
 
-		/* translators: 1: error message, 2: path of a file in the source. */
-		return sprintf( __( '%1$s (%2$s)', 'staticberg' ), $message, $path );
+		return $exception->get_screen_message();
 	}
 }

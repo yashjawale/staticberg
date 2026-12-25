@@ -11,8 +11,8 @@ namespace Staticberg\Source;
  * Describes why a source snapshot could not be read, validated, exported, or imported.
  *
  * Messages are plain text for CLI output and always lead with the affected source path when one
- * applies. Anything that renders them as HTML must escape them. Error codes are stable and
- * independent of the translated message:
+ * applies; screens use {@see self::get_screen_message()} instead. Anything that renders them as
+ * HTML must escape them. Error codes are stable and independent of the translated message:
  *
  * - `invalid_path`: a path cannot be a safe, portable filename.
  * - `path_collision`: two entities map to the same source path.
@@ -48,6 +48,13 @@ final class SourceException extends \RuntimeException {
 	private string $source_path;
 
 	/**
+	 * Message without the path.
+	 *
+	 * @var string
+	 */
+	private string $explanation;
+
+	/**
 	 * Creates a failure. Use {@see self::create()}.
 	 *
 	 * @param string          $error_code  Stable machine-readable code.
@@ -59,6 +66,7 @@ final class SourceException extends \RuntimeException {
 		parent::__construct( '' === $source_path ? $message : $source_path . ': ' . $message, 0, $previous );
 		$this->error_code  = $error_code;
 		$this->source_path = $source_path;
+		$this->explanation = $message;
 	}
 
 	/**
@@ -103,5 +111,24 @@ final class SourceException extends \RuntimeException {
 	 */
 	public function get_source_path(): string {
 		return $this->source_path;
+	}
+
+	/**
+	 * Gets the message without the path in front.
+	 *
+	 * @return string Plain-text explanation.
+	 */
+	public function get_explanation(): string {
+		return $this->explanation;
+	}
+
+	/**
+	 * Words the failure for a screen, which must not show where things are on the server.
+	 *
+	 * @return string The message, without its path when that is a location on the server.
+	 */
+	public function get_screen_message(): string {
+		// Source paths are relative and URLs are public. Anything absolute is on the server, such as the private uploads folder.
+		return 1 === preg_match( '#^(?:/|\\\\|(?!https?:)[A-Za-z][A-Za-z0-9+.-]*:[\\\\/])#', $this->source_path ) ? $this->explanation : $this->getMessage();
 	}
 }
