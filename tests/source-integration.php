@@ -676,15 +676,16 @@ try {
 	( new SourceExporter() )->export( $staticberg_tmp . '/c' );
 	staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/c' ) === $files_a, 'The ZIP round trip changed the source.' );
 
-	// Authoring URLs never reach source: importing under a different site URL gives the same source and no stale URLs.
+	// Authoring URLs never reach source: importing under a different site URL, here a WordPress in a subfolder, gives
+	// the same source, no stale URLs, and links that stay inside the subfolder.
 	$authoring_host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $export_a . '/content/posts/hello-source.html' ), $authoring_host ), 'The authoring URL leaked into exported content.' );
-	$other_url = static fn(): string => 'https://other.example';
+	$other_url = static fn(): string => 'https://other.example/wp';
 	staticberg_source_test_wipe();
 	// The uploads URL derives from the WP_CONTENT_URL constant, so move it to the other host explicitly.
 	$other_uploads = static function ( array $dirs ): array {
 		foreach ( array( 'url', 'baseurl' ) as $key ) {
-			$dirs[ $key ] = preg_replace( '#^https?://[^/]+#', 'https://other.example', $dirs[ $key ] );
+			$dirs[ $key ] = preg_replace( '#^https?://[^/]+#', 'https://other.example/wp', $dirs[ $key ] );
 		}
 		return $dirs;
 	};
@@ -696,6 +697,7 @@ try {
 		staticberg_source_test_assert( '' === $result, 'Importing under another site URL failed: ' . $result );
 		$content = get_page_by_path( 'hello-source', OBJECT, 'post' )->post_content;
 		staticberg_source_test_assert( ! str_contains( $content, $authoring_host ) && str_contains( $content, 'https://other.example/' ), 'Imported content does not use the new site URL.' );
+		staticberg_source_test_assert( str_contains( $content, 'href="/wp/docs/"' ), 'A link to a page of the site does not include the subfolder: ' . $content );
 		( new SourceExporter() )->export( $staticberg_tmp . '/d' );
 	} finally {
 		remove_filter( 'pre_option_home', $other_url );

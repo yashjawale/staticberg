@@ -116,7 +116,7 @@ final class DesignImporter {
 					'post_status'  => 'publish',
 					'post_name'    => $slug,
 					'post_title'   => $title,
-					'post_content' => MediaReferences::to_wordpress( $content, wp_get_upload_dir()['baseurl'], $this->media_ids ),
+					'post_content' => MediaReferences::to_wordpress( SiteLinks::to_wordpress( $content, home_url() ), wp_get_upload_dir()['baseurl'], $this->media_ids ),
 					'post_excerpt' => $excerpt,
 				)
 			),
@@ -143,7 +143,8 @@ final class DesignImporter {
 	private function import_global_styles( \stdClass $styles ): void {
 		$record = GlobalStylesDocument::to_record( $styles, \WP_Theme_JSON::LATEST_SCHEMA );
 		// Text conversion is safe because media and font references only ever sit inside quoted JSON strings.
-		$text = FontReferences::to_wordpress( MediaReferences::to_wordpress( SourceJson::encode_native( $record ), wp_get_upload_dir()['baseurl'], $this->media_ids ), wp_get_font_dir()['baseurl'] );
+		$text = SiteLinks::json_to_wordpress( SourceJson::encode_native( $record ), home_url() );
+		$text = FontReferences::to_wordpress( MediaReferences::to_wordpress( $text, wp_get_upload_dir()['baseurl'], $this->media_ids ), wp_get_font_dir()['baseurl'] );
 
 		$post_id = \WP_Theme_JSON_Resolver::get_user_global_styles_post_id();
 		if ( $post_id <= 0 ) {
