@@ -161,4 +161,32 @@ final class BuildResultsTest extends TestCase {
 
 		$this->assertSame( array( 'broken_link' ), array_column( $this->group( $warnings, $details, findings: $findings ), 'code' ) );
 	}
+
+	/**
+	 * Names each link that will not work, once however many pages have it, and leaves head metadata out.
+	 */
+	public function test_names_each_unsupported_link(): void {
+		$warnings = array();
+		$details  = array();
+		foreach ( array( 'index.html', 'about/index.html' ) as $route ) {
+			foreach ( array(
+				'/topics/php/' => 'a',
+				'/books/one/'  => 'a',
+				'/head-only/'  => 'link',
+			) as $target => $tag ) {
+				$warning    = array(
+					'code'   => 'unsupported_post_type_link',
+					'route'  => $route,
+					'target' => $target,
+				);
+				$warnings[] = $warning;
+				$details[]  = $warning + array( 'tag' => $tag );
+			}
+		}
+
+		$groups = $this->group( $warnings, $details );
+
+		$this->assertSame( array( '/books/one/', '/topics/php/' ), array_column( $groups, 'target' ) );
+		$this->assertSame( array( 2, 2 ), array_column( $groups, 'count' ) );
+	}
 }

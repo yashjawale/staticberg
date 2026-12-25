@@ -62,6 +62,21 @@ final class BuildDiagnosticsTest extends TestCase {
 	}
 
 	/**
+	 * Names the link a warning is about.
+	 */
+	public function test_names_the_link_in_a_warning(): void {
+		$message = BuildDiagnostics::describe_warning(
+			array(
+				'code'   => 'unsupported_rest_link',
+				'route'  => 'index.html',
+				'target' => '/wp-json/',
+			)
+		);
+
+		$this->assertStringContainsString( 'index.html links to /wp-json/', $message );
+	}
+
+	/**
 	 * Formats a workflow command with a file property.
 	 */
 	public function test_formats_an_annotation(): void {

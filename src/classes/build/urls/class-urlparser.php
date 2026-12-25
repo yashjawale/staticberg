@@ -61,6 +61,19 @@ final class UrlParser {
 	}
 
 	/**
+	 * Tells whether a path names a file WordPress serves from disk, such as an uploaded PDF or a stylesheet.
+	 *
+	 * Pages are exported as routes, so only addresses under `wp-content` or `wp-includes` that name a file count.
+	 * PHP files are left out: fetching one would run it rather than copy it.
+	 *
+	 * @param string $path URL path.
+	 * @return bool Whether it is copied like any other asset.
+	 */
+	public static function is_file_path( string $path ): bool {
+		return 1 === preg_match( '#(?:^|/)wp-(?:content|includes)/(?:[^/]*/)*[^/]*\.(?!(?:php\d?|phtml|phar)$)[a-z0-9]+$#i', $path );
+	}
+
+	/**
 	 * Removes a WordPress subdirectory install's path prefix, since routes and assets are rooted at the site.
 	 *
 	 * @param string $path      URL path.

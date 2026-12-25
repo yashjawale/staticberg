@@ -38,7 +38,7 @@ final class RouteLinkDiagnostics {
 	 * @param string                                                                $route Static output path containing the link.
 	 * @param string[]                                                              $planned_paths Static paths included in the current route plan.
 	 * @param list<array{code: string, route: string, target: string, tag: string}> $details Gets the address and element of each reported link added to it.
-	 * @return list<array{code: string, route: string}> Unsupported-link diagnostics.
+	 * @return list<array{code: string, route: string, target?: string}> Unsupported-link diagnostics, one per address for links that will not work.
 	 */
 	public function inspect( string &$html, string $route, array $planned_paths, array &$details = array() ): array {
 		$document = Markup::load_html( $html );
@@ -92,7 +92,8 @@ final class RouteLinkDiagnostics {
 					}
 				}
 			}
-			if ( isset( $url['query'] ) ) {
+			// A query on a file, such as a stylesheet's `?ver=`, names no route: the file is copied and served as it is.
+			if ( isset( $url['query'] ) && ! UrlParser::is_file_path( $url['path'] ?? '' ) ) {
 				$query = array();
 				parse_str( $url['query'], $query );
 				if ( isset( $query['s'] ) ) {
@@ -110,7 +111,9 @@ final class RouteLinkDiagnostics {
 					$route_query    = $resolved['remaining'];
 					$supported_feed = array( 'feed' ) === array_keys( $route_query )
 						&& isset( RoutePlanner::FEED_ALIASES[ (string) $route_query['feed'] ] );
-					if ( ! empty( $route_query ) && ! $supported_feed && null === $resolved['path'] ) {
+					// A Query Loop's page numbers are reported once for the page, as independent pagination.
+					$loop_pages = array() === preg_grep( '/^query-.+-page$/', array_keys( $route_query ), PREG_GREP_INVERT );
+					if ( ! empty( $route_query ) && ! $supported_feed && ! $loop_pages && null === $resolved['path'] ) {
 						$code = 'unsupported_internal_route_link';
 					}
 				}
@@ -126,25 +129,24 @@ final class RouteLinkDiagnostics {
 				$modified = true;
 			}
 			if ( '' !== $code ) {
+				$target    = $this->reported_target( $href, $url );
 				$details[] = array(
 					'code'   => $code,
 					'route'  => $route,
-					'target' => $href,
+					'target' => $target,
 					'tag'    => $tag,
 				);
-			}
-			if ( '' !== $code && ! in_array(
-				array(
-					'code'  => $code,
-					'route' => $route,
-				),
-				$warnings,
-				true
-			) ) {
-				$warnings[] = array(
+				$warning   = array(
 					'code'  => $code,
 					'route' => $route,
 				);
+				// Search is one feature however it is linked, and the rest report one change made to every such link.
+				if ( 'unsupported_search_link' !== $code && 'unexported_internal_route_link' !== $code && ! in_array( $code, self::REMOVED_LINKS, true ) ) {
+					$warning['target'] = $target;
+				}
+				if ( ! in_array( $warning, $warnings, true ) ) {
+					$warnings[] = $warning;
+				}
 			}
 		}
 
@@ -152,6 +154,30 @@ final class RouteLinkDiagnostics {
 			$html = (string) $document->saveHTML();
 		}
 		return $warnings;
+	}
+
+	/**
+	 * Writes a link's address for a report, giving an address on the site as its path below the site.
+	 *
+	 * The manifest is published with the site, so what it names must not carry the authoring site's address.
+	 *
+	 * @param string               $href Address as written in the page.
+	 * @param array<string, mixed> $url  Parsed form of the address.
+	 * @return string Path, or the address as written when it was already relative.
+	 */
+	private function reported_target( string $href, array $url ): string {
+		$home   = (array) UrlParser::parse( home_url( '/' ) );
+		$target = (string) strtok( $href, '#' );
+		if ( isset( UrlParser::parse( $href )['host'] ) ) {
+			$path   = UrlParser::strip_base_path( $url['path'] ?? '/', $home['path'] ?? '' );
+			$target = ( '' === $path ? '/' : $path ) . ( isset( $url['query'] ) ? '?' . $url['query'] : '' );
+		}
+		// A query can repeat the site's address, percent-encoded.
+		if ( str_contains( strtolower( rawurldecode( $target ) ), strtolower( (string) ( $home['host'] ?? '' ) ) ) ) {
+			$target = (string) strtok( $target, '?' );
+		}
+
+		return $target;
 	}
 
 	/**

@@ -43,7 +43,7 @@ final class AssetReferenceExtractor {
 			if ( 'object' === $tag && $element->hasAttribute( 'data' ) ) {
 				$assets[] = $element->getAttribute( 'data' );
 			}
-			if ( in_array( $tag, array( 'a', 'area' ), true ) && $element->hasAttribute( 'href' ) && ( $element->hasAttribute( 'download' ) || $this->is_file_link( $element->getAttribute( 'href' ) ) ) ) {
+			if ( in_array( $tag, array( 'a', 'area' ), true ) && $element->hasAttribute( 'href' ) && ( $element->hasAttribute( 'download' ) || UrlParser::is_file_path( (string) ( UrlParser::parse( $element->getAttribute( 'href' ) )['path'] ?? '' ) ) ) ) {
 				$assets[] = $element->getAttribute( 'href' );
 			}
 			if ( 'link' === $tag && $element->hasAttribute( 'href' ) ) {
@@ -84,21 +84,6 @@ final class AssetReferenceExtractor {
 		}
 
 		return array_values( array_unique( $assets ) );
-	}
-
-	/**
-	 * Tells whether a plain link leads to a file WordPress serves from disk, such as an uploaded PDF or a full-size image.
-	 *
-	 * Pages are exported as routes, so only addresses under `wp-content` or `wp-includes` that name a file count.
-	 * PHP files are left out: fetching one would run it rather than copy it.
-	 *
-	 * @param string $href Address as written in the link.
-	 * @return bool Whether the target has to be copied like any other asset.
-	 */
-	private function is_file_link( string $href ): bool {
-		$path = (string) ( UrlParser::parse( $href )['path'] ?? '' );
-
-		return 1 === preg_match( '#(?:^|/)wp-(?:content|includes)/(?:[^/]*/)*[^/]*\.(?!(?:php\d?|phtml|phar)$)[a-z0-9]+$#i', $path );
 	}
 
 	/**
