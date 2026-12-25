@@ -111,10 +111,11 @@ final class UrlRewriter {
 		$document         = Markup::load_xml( $xml ) ?? throw new RenderException( 'invalid_xml', 'The rendered XML could not be parsed for URL rewriting.' );
 
 		$xpath = new \DOMXPath( $document );
+		// Elements are written through textContent: PHP reads a value assigned to their nodeValue as markup, dropping each `&`.
 		// Namespace-independent selection lets RSS, Atom, and sitemap XML share the same rewrite pass.
 		foreach ( $xpath->query( '//*[local-name()="encoded" or local-name()="description" or local-name()="summary" or local-name()="content"]' ) as $content ) {
-			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
-			$content->nodeValue = $this->rewrite_embedded_html( $content->nodeValue, $source_url, $destination_url, $reference_url, $available_feed_aliases );
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.
+			$content->textContent = $this->rewrite_embedded_html( $content->textContent, $source_url, $destination_url, $reference_url, $available_feed_aliases );
 		}
 		foreach ( $xpath->query( '//*[local-name()="comments" or local-name()="commentRss"]' ) as $comment_link ) {
 			// WordPress comment feeds are not exported, so remove their advertised endpoints rather than leave dead links.
@@ -153,11 +154,11 @@ final class UrlRewriter {
 						$node->setAttribute( $attribute, $rewrite );
 					}
 				}
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
-				$node_value = trim( $node->nodeValue );
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.
+				$node_value = trim( $node->textContent );
 				$node_value = $this->rewrite_url( $node_value, $source, $destination_base );
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native nodeValue property in camelCase.
-				$node->nodeValue = $node_value;
+				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native textContent property in camelCase.
+				$node->textContent = $node_value;
 				continue;
 			}
 		}

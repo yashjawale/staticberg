@@ -361,7 +361,7 @@ try {
 	staticberg_export_test_assert( 'invalid_output_path' === $occupied_build_code && is_file( $occupied_output_dir . '/keep.txt' ), 'A build collided with or removed an existing output directory.' );
 	\Staticberg\Source\SourceFilesystem::remove_tree( $occupied_output_dir );
 
-	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Author archive</a><!-- /wp:html --><!-- wp:post-comments-form /-->';
+	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Author archive</a><!-- /wp:html --><!-- wp:post-comments-form /--><!-- wp:categories {"displayAsDropdown":true} /-->';
 	$fixture_post_id = wp_insert_post(
 		array(
 			'post_title'     => 'Staticberg export integration post',
@@ -511,6 +511,8 @@ try {
 		$post_html = file_get_contents( $output_dir . '/blog/staticberg-export-e2e-post/index.html' );
 		staticberg_export_test_assert( is_string( $post_html ) && ! str_contains( $post_html, 'wp-comments-post.php' ) && ! str_contains( $post_html, 'comment-reply.min.js' ), 'A comment form or its script was published.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'comment_form_removed' === $warning['code'] && 'blog/staticberg-export-e2e-post/index.html' === $warning['route'] ) ), 'Removing a comment form was not reported.' );
+		staticberg_export_test_assert( ! str_contains( $post_html, '<select' ), 'A categories dropdown was published.' );
+		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'category_dropdown_removed' === $warning['code'] && 'blog/staticberg-export-e2e-post/index.html' === $warning['route'] ) ), 'Removing a categories dropdown was not reported.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unexported_internal_route_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'An unexported private post link was not diagnosed.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/downloads/guide.pdf' ), 'The downloadable PDF was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/downloads/brochure.pdf' ), 'A plain link to an uploaded file did not copy it.' );

@@ -45,10 +45,29 @@ final class ServerControlRemoverTest extends TestCase {
 	}
 
 	/**
+	 * Removes the Categories block and widget dropdowns, and the parts of a widget shown without its wrapper.
+	 */
+	public function test_removes_category_dropdowns(): void {
+		$html = '<html><body><div class="wp-block-categories-dropdown wp-block-categories"><label for="b">Categories</label><select id="b" name="category_name"></select><script>block()</script></div>'
+			. '<section class="widget widget_categories"><h2>Classic title</h2><form action="https://example.test" method="get"><select name=\'cat\'></select></form><script>widget()</script></section>'
+			. '<div class="legacy"><form action="https://example.test" method="get"><select name="cat"></select></form><script>//# sourceURL=WP_Widget_Categories%3A%3Awidget</script>'
+			. '<label for="d">Month</label><select id="d" name="archive-dropdown"></select><script>//# sourceURL=WP_Widget_Archives%3A%3Awidget</script><script>keep()</script></div></body></html>';
+
+		$codes = ( new ServerControlRemover() )->remove( $html, 'https://example.test/' );
+
+		$this->assertSame( array( 'category_dropdown_removed', 'archive_dropdown_removed' ), $codes );
+		$this->assertStringContainsString( 'keep()', $html );
+		foreach ( array( '<form', '<select', '<label', 'block()', 'widget()', 'Classic title', 'sourceURL' ) as $gone ) {
+			$this->assertStringNotContainsString( $gone, $html );
+		}
+	}
+
+	/**
 	 * Leaves forms that post elsewhere, and pages without any of these controls, exactly as they were.
 	 */
 	public function test_keeps_other_forms(): void {
-		$original = '<p>Sign in <form action="https://members.example.org/wp-login.php"></form><form action="https://forms.example.org/send"></form></p>';
+		$original = '<p>Sign in <form action="https://members.example.org/wp-login.php"></form><form action="https://forms.example.org/send"></form>'
+			. '<form action="https://example.test/"><input name="s"><select name="cat"></select></form></p>';
 		$html     = $original;
 
 		$this->assertSame( array(), ( new ServerControlRemover() )->remove( $html, 'https://example.test/' ) );
