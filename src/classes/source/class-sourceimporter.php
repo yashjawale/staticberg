@@ -22,6 +22,13 @@ final class SourceImporter {
 	private bool $changed_site = false;
 
 	/**
+	 * Creates an importer.
+	 *
+	 * @param \Closure|null $before_change Called once every check has passed, just before the site changes.
+	 */
+	public function __construct( private readonly ?\Closure $before_change = null ) {}
+
+	/**
 	 * Validates a source as import would, without changing the site.
 	 *
 	 * The theme need not be installed yet, and whether the site is empty is {@see ImportGuard}'s question.
@@ -99,8 +106,14 @@ final class SourceImporter {
 		$docs   = new DocsImporter();
 		$theme  = new SiteTheme();
 		$theme->assert_active( $source->theme, $source->theme_files );
-		( new ImportGuard() )->prepare( $remove_sample_content );
+		$guard = new ImportGuard();
+		$guard->assert_allowed( $remove_sample_content );
+		// Set before the first deletion, so that a request stopped during it still counts as having changed the site.
 		$this->changed_site = true;
+		if ( null !== $this->before_change ) {
+			( $this->before_change )();
+		}
+		$guard->prepare( $remove_sample_content );
 
 		$settings = new SiteSettings();
 		$settings->apply_general( $source->settings );

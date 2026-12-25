@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Notice, Stack, Tabs } from '@wordpress/ui';
 import { api } from './api';
+import { IMPORT_CHECK_MS } from './follow-import';
 import { FirstRun } from './components/first-run';
 import { ImportSource } from './components/import-source';
 import { Overview } from './components/overview';
@@ -41,6 +42,7 @@ export function App() {
 		null
 	);
 	const [ isImporting, setIsImporting ] = useState( false );
+	const [ importChecks, setImportChecks ] = useState( 0 );
 	const previousView = useRef( view );
 
 	// Replacing a screen removes the button that was pressed; put focus on what took its place.
@@ -76,9 +78,26 @@ export function App() {
 					),
 					sampleContent: false,
 					maxUploadBytes: 0,
+					import: null,
 				} )
 			);
-	}, [ view, isImporting ] );
+	}, [ view, isImporting, importChecks ] );
+
+	// An import that began before this page was loaded finishes without telling it, so look again.
+	const importStatus = importState?.import?.status;
+	const isImportNews =
+		importStatus === 'running' || !! importState?.import?.partial;
+	useEffect( () => {
+		if ( isImporting || importStatus !== 'running' ) {
+			return;
+		}
+		const timer = setTimeout(
+			() => setImportChecks( ( checks ) => checks + 1 ),
+			IMPORT_CHECK_MS
+		);
+
+		return () => clearTimeout( timer );
+	}, [ importState, importStatus, isImporting ] );
 
 	function content() {
 		if ( ! state ) {
@@ -105,6 +124,9 @@ export function App() {
 						importState?.available
 							? () => setIsImporting( true )
 							: undefined
+					}
+					importNotice={
+						isImportNews ? importState?.reason : undefined
 					}
 				/>
 			);

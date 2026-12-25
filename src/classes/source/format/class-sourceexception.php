@@ -24,6 +24,7 @@ namespace Staticberg\Source;
  * - `io_error`: a filesystem operation failed.
  * - `forbidden`: the current user may not import.
  * - `site_not_empty`: import was requested for a site that already has content.
+ * - `partial_import`: an earlier import stopped partway, and the site has not been reset.
  * - `sample_content_present`: import needs confirmation to remove WordPress's default sample content.
  * - `import_failed`: WordPress rejected a record while importing.
  * - `theme_required`: the source has no theme declaration, or Git options were given without a theme source.

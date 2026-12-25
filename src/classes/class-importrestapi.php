@@ -11,6 +11,7 @@ use Staticberg\Build\BackgroundBuild;
 use Staticberg\Build\BuildStore;
 use Staticberg\Build\RenderException;
 use Staticberg\Source\ImportGuard;
+use Staticberg\Source\ImportRecord;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceImporter;
 use Staticberg\Source\ThemeInstaller;
@@ -21,6 +22,7 @@ use Staticberg\Traits\Singleton;
  *
  * An import takes three requests: uploading checks the source and changes nothing; installing its theme is
  * separate because the new theme's code only runs from the next request on; then the content is imported.
+ * How the last step went is also stored, for a screen whose request was dropped or which was reloaded.
  */
 final class ImportRestApi {
 	use Singleton;
@@ -121,19 +123,25 @@ final class ImportRestApi {
 	}
 
 	/**
-	 * Tells whether this site can take an import, and if not, why.
+	 * Tells whether this site can take an import, if not why, and how the last one went.
 	 *
 	 * @return \WP_REST_Response State.
 	 */
 	public function get_availability(): \WP_REST_Response {
+		$last  = $this->last_import();
 		$state = array(
 			'available'      => false,
 			'reason'         => '',
 			'sampleContent'  => false,
 			'maxUploadBytes' => wp_max_upload_size(),
+			'import'         => $last,
 		);
 		try {
-			if ( $this->is_building() ) {
+			if ( 'running' === ( $last['status'] ?? '' ) ) {
+				$state['reason'] = __( 'An import is running. Wait for it to finish.', 'staticberg' );
+			} elseif ( $last['partial'] ?? false ) {
+				$state['reason'] = ImportRecord::partial_message();
+			} elseif ( $this->is_building() ) {
 				$state['reason'] = __( 'A build is running. Import is possible once it has finished.', 'staticberg' );
 			} else {
 				$state['sampleContent'] = ( new ImportGuard() )->has_sample_content();
@@ -167,6 +175,7 @@ final class ImportRestApi {
 		return $this->locked(
 			function () use ( $file ): array {
 				// Refuses a site that cannot take an import before anything is stored.
+				ImportRecord::assert_no_partial();
 				$sample_content = ( new ImportGuard() )->has_sample_content();
 				$store          = BuildStore::get_instance();
 				$store->remove_imports();
@@ -225,6 +234,7 @@ final class ImportRestApi {
 	public function install_theme( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		return $this->locked(
 			function () use ( $request ): array {
+				ImportRecord::assert_no_partial();
 				( new ImportGuard() )->assert_allowed( $request['removeSampleContent'] );
 
 				return ( new ThemeInstaller() )->install( $this->uploaded( $request['id'] ), $request['confirmTheme'] );
@@ -239,15 +249,23 @@ final class ImportRestApi {
 	 * @return \WP_REST_Response|\WP_Error Imported counts, or why the import failed.
 	 */
 	public function import( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$importer = new SourceImporter();
+		$importer = new SourceImporter( static fn() => ImportRecord::mark_changing() );
 
 		return $this->locked(
 			function () use ( $request, $importer ): array {
+				ImportRecord::assert_no_partial();
 				$path = $this->uploaded( $request['id'] );
+				ImportRecord::start( $request['id'] );
 				// An import stopped halfway cannot resume, so neither a closed page nor PHP's default time limit should stop it.
 				ignore_user_abort( true );
 				set_time_limit( 0 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- A partial import needs a site reset.
-				$counts = $importer->import( $path, $request['removeSampleContent'] );
+				try {
+					$counts = $importer->import( $path, $request['removeSampleContent'] );
+				} catch ( SourceException $exception ) {
+					ImportRecord::fail( $this->failure_message( $exception, $importer ) );
+					throw $exception;
+				}
+				ImportRecord::succeed();
 				BuildStore::get_instance()->remove_imports();
 
 				return array( 'counts' => $counts );
@@ -278,22 +296,19 @@ final class ImportRestApi {
 		try {
 			return new \WP_REST_Response( $operation(), 200, array( 'Cache-Control' => 'no-store' ) );
 		} catch ( SourceException $exception ) {
-			$message = $this->message( $exception );
-			$partial = null !== $importer && $importer->has_changed_site();
-			if ( $partial ) {
-				$message .= ' ' . __( 'The site now holds part of the source. Reset it before importing again.', 'staticberg' );
-			}
-			$status = array(
+			$partial = 'partial_import' === $exception->get_error_code() || ( null !== $importer && $importer->has_changed_site() );
+			$status  = array(
 				'forbidden'              => 403,
 				'site_not_empty'         => 409,
 				'sample_content_present' => 409,
 				'confirmation_required'  => 409,
+				'partial_import'         => 409,
 				'no_upload'              => 404,
 			);
 
 			return new \WP_Error(
 				'staticberg_' . $exception->get_error_code(),
-				$message,
+				$this->failure_message( $exception, $importer ),
 				array(
 					'status'  => $status[ $exception->get_error_code() ] ?? 422,
 					'partial' => $partial,
@@ -304,6 +319,48 @@ final class ImportRestApi {
 		} finally {
 			$this->release();
 		}
+	}
+
+	/**
+	 * Words a failure, saying when it left the site to be reset.
+	 *
+	 * @param SourceException     $exception Failure.
+	 * @param SourceImporter|null $importer  Importer that failed, if the step was an import.
+	 * @return string Translated message.
+	 */
+	private function failure_message( SourceException $exception, ?SourceImporter $importer ): string {
+		$message = $this->message( $exception );
+		if ( null !== $importer && $importer->has_changed_site() ) {
+			$message .= ' ' . __( 'The site now holds part of the source. Reset it before importing again.', 'staticberg' );
+		}
+
+		return $message;
+	}
+
+	/**
+	 * Describes the last import, telling one that still runs from one whose request was stopped.
+	 *
+	 * @return array{id: string, status: string, partial: bool, message: string}|null Its state, or null before any import.
+	 */
+	private function last_import(): ?array {
+		$record = ImportRecord::find();
+		if ( null === $record ) {
+			return null;
+		}
+		$status = $record['status'];
+		// Every step holds the lock while it runs and releases it however it ends.
+		if ( 'running' === $status && (int) get_option( self::LOCK . '.lock' ) <= time() - self::LOCK_EXPIRY ) {
+			// It may have finished between the two reads.
+			$record = ImportRecord::find();
+			$status = 'running' === $record['status'] ? 'interrupted' : $record['status'];
+		}
+
+		return array(
+			'id'      => $record['id'],
+			'status'  => $status,
+			'partial' => $record['changed'] && ( 'failed' === $status || 'interrupted' === $status ),
+			'message' => $record['message'],
+		);
 	}
 
 	/**

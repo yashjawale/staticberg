@@ -86,12 +86,23 @@ export type SourceCounts = {
 	documents?: number;
 };
 
+// The last import from this screen, which the server remembers.
+export type ImportRun = {
+	id: string;
+	// `interrupted`: its request was stopped before it could finish.
+	status: 'running' | 'succeeded' | 'failed' | 'interrupted';
+	// Whether it left the site holding part of the source.
+	partial: boolean;
+	message: string;
+};
+
 export type ImportState = {
 	available: boolean;
 	// Why not, when unavailable.
 	reason: string;
 	sampleContent: boolean;
 	maxUploadBytes: number;
+	import: ImportRun | null;
 };
 
 export type ImportUpload = {

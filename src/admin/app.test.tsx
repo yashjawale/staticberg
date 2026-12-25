@@ -12,8 +12,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { App } from './app';
+import { IMPORT_CHECK_MS } from './follow-import';
 import type {
 	BuildState,
+	ImportRun,
 	ImportState,
 	ImportUpload,
 	Job,
@@ -80,6 +82,7 @@ const importState = (
 	reason: 'This site already has content.',
 	sampleContent: false,
 	maxUploadBytes: 8 * 1024 * 1024,
+	import: null,
 	...overrides,
 } );
 const upload: ImportUpload = {
@@ -145,6 +148,7 @@ beforeEach( () => {
 } );
 afterEach( () => {
 	cleanup();
+	vi.useRealTimers();
 	vi.resetAllMocks();
 } );
 
@@ -456,6 +460,86 @@ describe( 'App', () => {
 		).toBeGreaterThan( 0 );
 		expect( screen.queryByRole( 'button', { name: 'Import' } ) ).toBeNull();
 		expect( screen.getByRole( 'button', { name: 'Close' } ) ).toBeTruthy();
+	} );
+
+	/**
+	 * Starts an import whose request is dropped, then waits for one check of how it went.
+	 *
+	 * @param run What the server says about it.
+	 */
+	async function importWithDroppedRequest( run: ImportRun ): Promise< void > {
+		vi.mocked( api.uploadSource ).mockResolvedValue( {
+			...upload,
+			theme: { ...upload.theme, change: 'none' },
+			sampleContent: false,
+		} );
+		vi.mocked( api.installTheme ).mockResolvedValue( {} );
+		vi.mocked( api.importSource ).mockRejectedValue( {
+			code: 'invalid_json',
+		} );
+		await chooseSource();
+		const button = await screen.findByRole( 'button', { name: 'Import' } );
+		vi.mocked( api.importState ).mockResolvedValue(
+			importState( { import: run } )
+		);
+
+		vi.useFakeTimers();
+		fireEvent.click( button );
+		await act( () => vi.advanceTimersByTimeAsync( IMPORT_CHECK_MS ) );
+	}
+
+	it( 'reports a completed import whose request was dropped', async () => {
+		await importWithDroppedRequest( {
+			id: 'abc',
+			status: 'succeeded',
+			partial: false,
+			message: '',
+		} );
+
+		expect(
+			screen.getByRole( 'heading', { name: 'Your site was imported' } )
+		).toBeTruthy();
+	} );
+
+	it( 'asks for a reset when a dropped import stopped partway', async () => {
+		await importWithDroppedRequest( {
+			id: 'abc',
+			status: 'interrupted',
+			partial: true,
+			message: '',
+		} );
+
+		expect(
+			screen.getAllByText( /stopped partway. Reset the site/ ).length
+		).toBeGreaterThan( 0 );
+		expect( screen.queryByRole( 'button', { name: 'Import' } ) ).toBeNull();
+	} );
+
+	it( 'says on the first screen that an import stopped partway', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state() );
+		vi.mocked( api.importState ).mockResolvedValue(
+			importState( {
+				reason: 'An import stopped partway.',
+				import: {
+					id: 'abc',
+					status: 'failed',
+					partial: true,
+					message: '',
+				},
+			} )
+		);
+		render( <App /> );
+
+		expect(
+			(
+				await screen.findAllByText( 'An import stopped partway.' )
+			).length
+		).toBeGreaterThan( 0 );
+		expect(
+			screen.queryByRole( 'button', {
+				name: 'Start from existing source',
+			} )
+		).toBeNull();
 	} );
 
 	it( 'refuses a file larger than the server takes without sending it', async () => {
