@@ -122,7 +122,7 @@ final class SiteSnapshot {
 			$terms[]  = is_array( $assigned ) ? wp_list_pluck( $assigned, 'term_id' ) : array();
 		}
 
-		return array(
+		$values = array(
 			$post->post_title,
 			$post->post_content,
 			$post->post_excerpt,
@@ -135,6 +135,13 @@ final class SiteSnapshot {
 			$image > 0 ? array( get_post_meta( $image, '_wp_attached_file', true ), get_post_meta( $image, '_wp_attachment_image_alt', true ) ) : null,
 			$terms,
 		);
+		// Stickiness lives in an option rather than on the post. It is added only when set, so that
+		// snapshots taken before it was recorded still match every other post.
+		if ( 'post' === $post->post_type && is_sticky( $post->ID ) ) {
+			$values[] = 'sticky';
+		}
+
+		return $values;
 	}
 
 	/**
