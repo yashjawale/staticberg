@@ -10,7 +10,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Card, Stack } from '@wordpress/ui';
+import { CollapsibleCard, Stack } from '@wordpress/ui';
 
 // How long the confirmation of a copy stays on screen.
 const COPIED_MS = 4000;
@@ -18,9 +18,15 @@ const COPIED_MS = 4000;
 type Props = {
 	destinationUrl: string;
 	workflow: string;
+	// Set when the person asked for the guide, so it is not handed to them closed.
+	defaultOpen: boolean;
 };
 
-export function GitHubPages( { destinationUrl, workflow }: Props ) {
+export function GitHubPages( {
+	destinationUrl,
+	workflow,
+	defaultOpen,
+}: Props ) {
 	const [ isCopied, setIsCopied ] = useState( false );
 	const copyRef = useCopyToClipboard< HTMLButtonElement >( workflow, () => {
 		setIsCopied( true );
@@ -37,10 +43,12 @@ export function GitHubPages( { destinationUrl, workflow }: Props ) {
 	const code = <code />;
 
 	return (
-		<Card.Root>
-			<Card.Content>
+		<CollapsibleCard.Root defaultOpen={ defaultOpen }>
+			<CollapsibleCard.Header render={ <h2 /> }>
+				{ __( 'Set up GitHub Pages', 'staticberg' ) }
+			</CollapsibleCard.Header>
+			<CollapsibleCard.Content>
 				<Stack direction="column" gap="md">
-					<h2>{ __( 'Set up GitHub Pages', 'staticberg' ) }</h2>
 					<p>
 						{ __(
 							'GitHub builds and publishes the site from its source. Staticberg does not connect to GitHub; you do these steps there.',
@@ -146,7 +154,7 @@ export function GitHubPages( { destinationUrl, workflow }: Props ) {
 						</>
 					) }
 				</Stack>
-			</Card.Content>
-		</Card.Root>
+			</CollapsibleCard.Content>
+		</CollapsibleCard.Root>
 	);
 }

@@ -558,6 +558,12 @@ describe( 'App', () => {
 		} );
 		render( <App /> );
 		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
+		const guide = await screen.findByRole( 'button', {
+			name: 'Set up GitHub Pages',
+		} );
+		expect( guide.getAttribute( 'aria-expanded' ) ).toBe( 'false' );
+		fireEvent.click( guide );
+		expect( guide.getAttribute( 'aria-expanded' ) ).toBe( 'true' );
 		const copy = await screen.findByRole( 'button', {
 			name: 'Copy workflow',
 		} );
@@ -596,7 +602,14 @@ describe( 'App', () => {
 				name: 'Set up GitHub Pages instead',
 			} )
 		);
-		expect( await screen.findByText( 'Set up GitHub Pages' ) ).toBeTruthy();
+		// The link asked for the guide, so it arrives open.
+		expect(
+			(
+				await screen.findByRole( 'button', {
+					name: 'Set up GitHub Pages',
+				} )
+			).getAttribute( 'aria-expanded' )
+		).toBe( 'true' );
 		expect( screen.getByText( /Save the website address under Settings/ ) ).toBeTruthy();
 	} );
 
