@@ -322,7 +322,7 @@ final class UrlRewriter {
 				return $destination_base . '/' . $current_path . 'page/' . $paged . '/';
 			}
 
-			$static_path = '' === $query_path ? '' : $query_path . '/';
+			$static_path = '' === $query_path ? '' : $this->encode_path( $query_path ) . '/';
 			if ( $paged > 1 ) {
 				$static_path .= 'page/' . $paged . '/';
 			}
@@ -354,7 +354,7 @@ final class UrlRewriter {
 		$paged            = $resolved['paged'];
 		$query_route_path = $resolved['path'];
 		if ( null !== $query_route_path ) {
-			$path = '' === $query_route_path ? '/' : '/' . $query_route_path . '/';
+			$path = '' === $query_route_path ? '/' : '/' . $this->encode_path( $query_route_path ) . '/';
 		}
 
 		$rewritten = $destination_base . '/' . ltrim( $path, '/' );
@@ -368,6 +368,16 @@ final class UrlRewriter {
 		}
 
 		return $rewritten;
+	}
+
+	/**
+	 * Writes a static route path as part of a URL, as WordPress's own pretty permalinks do for non-Latin slugs.
+	 *
+	 * @param string $path Decoded route path.
+	 * @return string Percent-encoded path with its slashes kept.
+	 */
+	private function encode_path( string $path ): string {
+		return implode( '/', array_map( 'rawurlencode', explode( '/', $path ) ) );
 	}
 
 	/**

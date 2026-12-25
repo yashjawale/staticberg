@@ -56,7 +56,7 @@ final class QueryRouteMapper {
 			if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $page_id ) {
 				return '';
 			}
-			return $this->get_pretty_permalink_path( get_permalink( $page ) ) ?? trim( (string) get_page_uri( $page ), '/' );
+			return $this->get_pretty_permalink_path( get_permalink( $page ) ) ?? $this->decode_slug_path( (string) get_page_uri( $page ) );
 		}
 
 		if ( isset( $query['p'] ) ) {
@@ -67,13 +67,13 @@ final class QueryRouteMapper {
 			if ( 'page' === $post->post_type && 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
 				return '';
 			}
-			return $this->get_pretty_permalink_path( get_permalink( $post ) ) ?? ( 'post' === $post->post_type ? trim( $post->post_name, '/' ) : trim( (string) get_page_uri( $post ), '/' ) );
+			return $this->get_pretty_permalink_path( get_permalink( $post ) ) ?? $this->decode_slug_path( 'post' === $post->post_type ? $post->post_name : (string) get_page_uri( $post ) );
 		}
 
 		// The form of a documentation page's address without pretty permalinks.
 		if ( isset( $query[ DocsPostType::NAME ] ) && is_string( $query[ DocsPostType::NAME ] ) ) {
 			$doc = get_page_by_path( $query[ DocsPostType::NAME ], OBJECT, DocsPostType::NAME );
-			return $doc instanceof \WP_Post && 'publish' === $doc->post_status && '' === $doc->post_password ? trim( (string) get_page_uri( $doc ), '/' ) : null;
+			return $doc instanceof \WP_Post && 'publish' === $doc->post_status && '' === $doc->post_password ? $this->decode_slug_path( (string) get_page_uri( $doc ) ) : null;
 		}
 
 		if ( isset( $query['cat'] ) ) {
@@ -107,7 +107,19 @@ final class QueryRouteMapper {
 		}
 
 		return $this->get_pretty_permalink_path( $term_url )
-			?? ( 'category' === $term->taxonomy ? $this->get_category_path( $term ) : $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) );
+			?? $this->decode_slug_path( 'category' === $term->taxonomy ? $this->get_category_path( $term ) : $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) );
+	}
+
+	/**
+	 * Turns a path of stored slugs into the path a browser's request for it decodes to.
+	 *
+	 * WordPress stores a non-Latin slug percent-encoded, and a folder of that literal name is never requested.
+	 *
+	 * @param string $path Slugs joined by slashes.
+	 * @return string Decoded path without leading or trailing slashes.
+	 */
+	public function decode_slug_path( string $path ): string {
+		return trim( rawurldecode( $path ), '/' );
 	}
 
 	/**

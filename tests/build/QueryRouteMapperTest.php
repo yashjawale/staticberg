@@ -31,6 +31,13 @@ final class QueryRouteMapperTest extends TestCase {
 	}
 
 	/**
+	 * Names folders with the characters of a non-Latin slug, not its percent-encoded stored form.
+	 */
+	public function test_decodes_stored_slugs(): void {
+		$this->assertSame( 'परिचय/日本', ( new QueryRouteMapper() )->decode_slug_path( '%e0%a4%aa%e0%a4%b0%e0%a4%bf%e0%a4%9a%e0%a4%af/%e6%97%a5%e6%9c%ac/' ) );
+	}
+
+	/**
 	 * Ignores page numbers that are not a positive integer above one, but still removes the argument.
 	 *
 	 * @param mixed $paged Raw `paged` value.

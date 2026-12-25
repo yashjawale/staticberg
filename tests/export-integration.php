@@ -649,10 +649,26 @@ try {
 	update_option( 'page_on_front', 0 );
 	update_option( 'page_for_posts', 0 );
 	$wp_rewrite->set_permalink_structure( '' );
+	// WordPress stores these slugs percent-encoded, and plain permalinks leave the build to name the folders from them.
+	$non_latin_post_id = wp_insert_post(
+		array(
+			'post_title'  => 'Staticberg परीक्षण',
+			'post_status' => 'publish',
+			'post_type'   => 'post',
+		),
+		true
+	);
+	if ( is_wp_error( $non_latin_post_id ) ) {
+		throw new RuntimeException( 'A non-Latin export fixture post could not be created.' );
+	}
+	$fixture_post_ids[]             = $non_latin_post_id;
+	$non_latin_tag_id               = staticberg_export_test_create_term( 'Staticberg 日本', 'post_tag' );
+	$fixture_term_ids['post_tag'][] = $non_latin_tag_id;
+	wp_set_post_terms( $non_latin_post_id, array( $non_latin_tag_id ), 'post_tag' );
 	wp_update_post(
 		array(
 			'ID'           => $page_id,
-			'post_content' => get_post_field( 'post_content', $page_id ) . '<!-- wp:html --><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Query-style category link</a><a href="?p=' . (int) $fixture_post_ids[0] . '">Relative query-only post shortlink</a><!-- /wp:html -->',
+			'post_content' => get_post_field( 'post_content', $page_id ) . '<!-- wp:html --><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Query-style category link</a><a href="?p=' . (int) $fixture_post_ids[0] . '">Relative query-only post shortlink</a><a href="' . esc_url( get_permalink( $non_latin_post_id ) ) . '">Non-Latin post</a><!-- /wp:html -->',
 		)
 	);
 	$plain_output_dir = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-query-permalinks-' . wp_generate_password( 12, false );
@@ -675,6 +691,8 @@ try {
 	staticberg_export_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, 'href="' . rtrim( $destination_urls[1], '/' ) . '/' . $plain_page_relative . '/"' ), 'A page shortlink was not rewritten to the query-style page route.' );
 	staticberg_export_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, 'href="' . rtrim( $destination_urls[1], '/' ) . '/' . $plain_post_relative . '/"' ), 'A relative query-only post shortlink was not rewritten to its static route.' );
 	staticberg_export_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, rtrim( $destination_urls[1], '/' ) . '/' . $plain_category . '/' ), 'A query-style category link was not rewritten to its static archive route.' );
+	staticberg_export_test_assert( is_file( $plain_output_dir . '/staticberg-परीक्षण/index.html' ) && is_file( $plain_output_dir . '/tag/staticberg-日本/index.html' ), 'A non-Latin slug did not become a readable folder name.' );
+	staticberg_export_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, rtrim( $destination_urls[1], '/' ) . '/' . rawurlencode( 'staticberg-परीक्षण' ) . '/"' ), 'A link to a non-Latin post was not rewritten to its percent-encoded route.' );
 	$last_tag_id = 0;
 	for ( $term_number = 1; $term_number <= 101; ++$term_number ) {
 		$last_tag_id                    = staticberg_export_test_create_term( 'Staticberg batch tag ' . $term_number, 'post_tag' );
