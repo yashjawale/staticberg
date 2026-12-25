@@ -242,6 +242,23 @@ final class UrlRewriterTest extends TestCase {
 	}
 
 	/**
+	 * Keeps ampersands in feed content and addresses, so the feed stays well-formed XML.
+	 */
+	public function test_keeps_ampersands_in_xml(): void {
+		$xml = '<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><link>http://author.test/?a=1&amp;b=2</link>'
+			. '<item><content:encoded><![CDATA[<p>Fish &amp;amp; chips</p><script>if ( a && b ) {}</script>]]></content:encoded></item></channel></rss>';
+
+		$rewritten = UrlRewriter::get_instance()->rewrite_xml( $xml, 'http://author.test/', 'https://pages.test/' );
+
+		$document = new \DOMDocument();
+		$this->assertTrue( $document->loadXML( $rewritten ) );
+		$this->assertSame( 'https://pages.test/?a=1&b=2', $document->getElementsByTagName( 'link' )->item( 0 )->textContent );
+		$content = $document->getElementsByTagName( 'encoded' )->item( 0 )->textContent;
+		$this->assertStringContainsString( 'if ( a && b ) {}', $content );
+		$this->assertStringContainsString( 'Fish &amp;amp; chips', $content );
+	}
+
+	/**
 	 * Maps a subdirectory install's path to the destination in scripts and styles, in plain and JSON-escaped URLs.
 	 *
 	 * @param string $input    Code naming the source site.
