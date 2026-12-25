@@ -64,11 +64,17 @@ export type ThemeRequest = {
 };
 
 export type SourceState = {
-	theme: { name: string; needed: boolean; message: string };
+	theme: {
+		name: string;
+		needed: boolean;
+		message: string;
+		// What export will use; null while it has to be asked.
+		recorded: ThemeRequest | null;
+	};
 	workflow: string;
 	download: { createdAt: number; url: string } | null;
-	// Only in the answer to an export.
-	summary?: SourceCounts & { warnings: string[] };
+	// What the download's export reported.
+	summary: ( SourceCounts & { warnings: string[] } ) | null;
 };
 
 export type SourceCounts = {

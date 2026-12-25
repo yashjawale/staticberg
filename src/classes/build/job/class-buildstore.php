@@ -106,16 +106,52 @@ final class BuildStore {
 	}
 
 	/**
-	 * Removes every source download but one.
+	 * Keeps a new source download, with what its export reported, in place of any earlier one.
 	 *
-	 * @param string $keep Path to keep.
+	 * @param string               $path    Path from {@see self::new_source_path()}, now written.
+	 * @param array<string, mixed> $summary Counts and warnings of the export.
+	 * @throws SourceException When the summary cannot be written; the new download is then removed.
 	 */
-	public function keep_only_source( string $keep ): void {
-		foreach ( (array) glob( $this->directory() . '/source/*.zip' ) as $archive ) {
-			if ( basename( (string) $archive ) !== basename( $keep ) ) {
-				wp_delete_file( (string) $archive );
+	public function keep_source( string $path, array $summary ): void {
+		$record = $this->summary_path( $path );
+		try {
+			SourceFilesystem::write_file( $record, (string) wp_json_encode( $summary ) );
+		} catch ( SourceException $exception ) {
+			// Without this, two downloads would be left and either one could be served.
+			wp_delete_file( $path );
+			throw $exception;
+		}
+		$directory = $this->directory() . '/source';
+		foreach ( array_merge( (array) glob( $directory . '/*.zip' ), (array) glob( $directory . '/*.json' ) ) as $file ) {
+			if ( ! in_array( basename( (string) $file ), array( basename( $path ), basename( $record ) ), true ) ) {
+				wp_delete_file( (string) $file );
 			}
 		}
+	}
+
+	/**
+	 * Returns what the export of the kept download reported.
+	 *
+	 * @return array<string, mixed>|null Counts and warnings, or null without a download or its record.
+	 */
+	public function source_summary(): ?array {
+		$path = $this->source_path();
+		if ( null === $path || ! is_file( $this->summary_path( $path ) ) ) {
+			return null;
+		}
+		$summary = json_decode( SourceFilesystem::read_file( $this->summary_path( $path ) ), true );
+
+		return is_array( $summary ) ? $summary : null;
+	}
+
+	/**
+	 * Names the record kept beside a source download.
+	 *
+	 * @param string $path Path of the ZIP.
+	 * @return string Path of its summary.
+	 */
+	private function summary_path( string $path ): string {
+		return substr( $path, 0, -strlen( '.zip' ) ) . '.json';
 	}
 
 	/**

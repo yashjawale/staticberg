@@ -90,6 +90,15 @@ final class SiteTheme {
 	}
 
 	/**
+	 * Returns where the active theme was recorded as coming from.
+	 *
+	 * @return array<string, string>|null Declaration in its source form, or null when nothing is recorded.
+	 */
+	public function recorded(): ?array {
+		return $this->record( get_stylesheet() )['theme'] ?? null;
+	}
+
+	/**
 	 * Requires the declared theme to be active before content is imported.
 	 *
 	 * Installed files do not show which Git commit they are, so a Git theme must be one that theme

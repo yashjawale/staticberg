@@ -16,6 +16,11 @@ import type { ImportState, SourceState, ThemeRequest } from '../types';
 import { GitHubPages } from './github-pages';
 import { SourceSummary } from './source-summary';
 
+// An answer to where the theme comes from, before one is chosen.
+type ThemeDraft = Omit< ThemeRequest, 'source' > & {
+	source?: ThemeRequest[ 'source' ];
+};
+
 type Props = {
 	destinationUrl: string;
 	// Null until it is known.
@@ -27,9 +32,10 @@ export function Source( { destinationUrl, importState, onImport }: Props ) {
 	const [ state, setState ] = useState< SourceState | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ isExporting, setIsExporting ] = useState( false );
-	const [ theme, setTheme ] = useState< ThemeRequest >( {
-		source: 'wordpress.org',
-	} );
+	// Nothing is preselected: a wrong guess only shows when a rebuild installs other code.
+	const [ theme, setTheme ] = useState< ThemeDraft >( {} );
+	const [ isChanging, setIsChanging ] = useState( false );
+	const isAsking = !! state && ( state.theme.needed || isChanging );
 
 	useEffect( () => {
 		api.source()
@@ -49,9 +55,12 @@ export function Source( { destinationUrl, importState, onImport }: Props ) {
 		setError( '' );
 		try {
 			const next = await api.createSource(
-				state?.theme.needed ? theme : undefined
+				isAsking && theme.source
+					? { ...theme, source: theme.source }
+					: undefined
 			);
 			setState( next );
+			setIsChanging( false );
 			speak(
 				__( 'The site source is ready to download.', 'staticberg' )
 			);
@@ -68,6 +77,12 @@ export function Source( { destinationUrl, importState, onImport }: Props ) {
 		} finally {
 			setIsExporting( false );
 		}
+	}
+
+	// Starts from the recorded answer, so only what differs has to be retyped.
+	function change(): void {
+		setTheme( state?.theme.recorded ?? {} );
+		setIsChanging( true );
 	}
 
 	return (
@@ -106,12 +121,37 @@ export function Source( { destinationUrl, importState, onImport }: Props ) {
 								</Notice.Description>
 							</Notice.Root>
 						) }
-						{ state?.theme.needed && (
+						{ state?.theme.recorded && ! isChanging && (
+							<p>
+								{ describeTheme(
+									state.theme.name,
+									state.theme.recorded
+								) }{ ' ' }
+								<Button variant="link" onClick={ change }>
+									{ __(
+										'Change where the theme comes from',
+										'staticberg'
+									) }
+								</Button>
+							</p>
+						) }
+						{ state && isAsking && (
 							<ThemeFields
 								name={ state.theme.name }
 								theme={ theme }
 								onChange={ setTheme }
 							/>
+						) }
+						{ isChanging && (
+							<Button
+								variant="link"
+								onClick={ () => setIsChanging( false ) }
+							>
+								{ __(
+									'Keep the recorded answer',
+									'staticberg'
+								) }
+							</Button>
 						) }
 						{ error && (
 							<Notice.Root intent="error" className="staticberg-notice">
@@ -125,7 +165,10 @@ export function Source( { destinationUrl, importState, onImport }: Props ) {
 								variant="primary"
 								onClick={ create }
 								isBusy={ isExporting }
-								disabled={ isExporting }
+								disabled={
+									isExporting ||
+									( isAsking && ! theme.source )
+								}
 								accessibleWhenDisabled
 								__next40pxDefaultSize
 							>
@@ -188,6 +231,47 @@ export function Source( { destinationUrl, importState, onImport }: Props ) {
 }
 
 /**
+ * Says where the active theme was recorded as coming from.
+ *
+ * @param name     Active theme's name.
+ * @param recorded Recorded answer.
+ * @return Sentence to show.
+ */
+function describeTheme( name: string, recorded: ThemeRequest ): string {
+	if ( recorded.source === 'git' ) {
+		return sprintf(
+			/* translators: 1: theme name, 2: GitHub repository URL, 3: short commit SHA. */
+			__(
+				'The theme "%1$s" is recorded as coming from %2$s, commit %3$s.',
+				'staticberg'
+			),
+			name,
+			recorded.repository ?? '',
+			( recorded.commit ?? '' ).slice( 0, 7 )
+		);
+	}
+	if ( recorded.source === 'local' ) {
+		return sprintf(
+			/* translators: %s: theme name. */
+			__(
+				'The source includes the files of the theme "%s".',
+				'staticberg'
+			),
+			name
+		);
+	}
+
+	return sprintf(
+		/* translators: %s: theme name. */
+		__(
+			'The theme "%s" is recorded as coming from the WordPress.org theme directory.',
+			'staticberg'
+		),
+		name
+	);
+}
+
+/**
  * Asks where the active theme comes from, so a rebuild can install it.
  *
  * @param props          Component properties.
@@ -201,8 +285,8 @@ function ThemeFields( {
 	onChange,
 }: {
 	name: string;
-	theme: ThemeRequest;
-	onChange: ( theme: ThemeRequest ) => void;
+	theme: ThemeDraft;
+	onChange: ( theme: ThemeDraft ) => void;
 } ) {
 	return (
 		<div className="staticberg-theme">
@@ -213,7 +297,7 @@ function ThemeFields( {
 					name
 				) }
 				help={ __(
-					'A rebuild installs the theme from here. This is asked once.',
+					'A rebuild installs the theme from here. Your answer is remembered.',
 					'staticberg'
 				) }
 				selected={ theme.source }

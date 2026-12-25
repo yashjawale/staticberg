@@ -329,9 +329,15 @@ describe( 'App', () => {
 
 	it( 'asks where the theme comes from, then offers the source and the guide', async () => {
 		const source = {
-			theme: { name: 'Field Theme', needed: true, message: '' },
+			theme: {
+				name: 'Field Theme',
+				needed: true,
+				message: '',
+				recorded: null,
+			},
 			workflow: 'name: Staticberg site',
 			download: null,
+			summary: null,
 		};
 		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
 		vi.mocked( api.source ).mockResolvedValue( source );
@@ -360,6 +366,16 @@ describe( 'App', () => {
 			await screen.findByText( 'Where does the theme "Field Theme" come from?' )
 		).toBeTruthy();
 		expect( screen.getByText( 'https://example.com/blog/' ) ).toBeTruthy();
+		// Nothing is assumed about the theme until an origin is chosen.
+		expect(
+			screen
+				.getAllByRole( 'radio' )
+				.filter( ( radio ) => ( radio as HTMLInputElement ).checked )
+		).toHaveLength( 0 );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Create source download' } )
+		);
+		expect( api.createSource ).not.toHaveBeenCalled();
 		fireEvent.click( screen.getByLabelText( 'A GitHub repository' ) );
 		fireEvent.change( screen.getByLabelText( 'Repository URL' ), {
 			target: { value: 'https://github.com/owner/name' },
@@ -383,12 +399,72 @@ describe( 'App', () => {
 		expect( screen.queryByLabelText( 'Repository URL' ) ).toBeNull();
 	} );
 
+	it( 'shows what the last export recorded and reported, and lets the theme be changed', async () => {
+		const source = {
+			theme: {
+				name: 'Field Theme',
+				needed: false,
+				message: '',
+				recorded: { source: 'wordpress.org' as const },
+			},
+			workflow: 'name: Staticberg site',
+			download: {
+				createdAt: 1700000000,
+				url: 'https://example.com/source',
+			},
+			summary: {
+				...upload.counts,
+				warnings: [ 'One plugin is not part of source.' ],
+			},
+		};
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.source ).mockResolvedValue( source );
+		vi.mocked( api.createSource ).mockResolvedValue( {
+			...source,
+			theme: { ...source.theme, recorded: { source: 'local' } },
+		} );
+		render( <App /> );
+
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
+		expect(
+			await screen.findByText( 'One plugin is not part of source.' )
+		).toBeTruthy();
+		expect(
+			screen.getByText( /coming from the WordPress\.org theme directory/ )
+		).toBeTruthy();
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'Change where the theme comes from',
+			} )
+		);
+		fireEvent.click(
+			screen.getByLabelText( 'Neither: include its files in the source' )
+		);
+		await act( async () => {
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Create source download' } )
+			);
+		} );
+		expect( api.createSource ).toHaveBeenCalledWith( { source: 'local' } );
+		expect(
+			screen.getByText(
+				'The source includes the files of the theme "Field Theme".'
+			)
+		).toBeTruthy();
+	} );
+
 	it( 'offers the GitHub Pages guide on the first run', async () => {
 		vi.mocked( api.status ).mockResolvedValue( state() );
 		vi.mocked( api.source ).mockResolvedValue( {
-			theme: { name: 'Field Theme', needed: false, message: '' },
+			theme: {
+				name: 'Field Theme',
+				needed: false,
+				message: '',
+				recorded: null,
+			},
 			workflow: 'name: Staticberg site',
 			download: null,
+			summary: null,
 		} );
 		render( <App /> );
 
@@ -574,9 +650,15 @@ describe( 'App', () => {
 		render( <App /> );
 
 		vi.mocked( api.source ).mockResolvedValue( {
-			theme: { name: 'Theme', needed: false, message: '' },
+			theme: {
+				name: 'Theme',
+				needed: false,
+				message: '',
+				recorded: null,
+			},
 			workflow: '',
 			download: null,
+			summary: null,
 		} );
 		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
 
