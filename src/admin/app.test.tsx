@@ -575,8 +575,19 @@ describe( 'App', () => {
 		} );
 		expect( writeText ).toHaveBeenCalledWith( 'name: Staticberg site' );
 		expect( screen.getByText( 'Workflow copied.' ) ).toBeTruthy();
+		// Copying again keeps the confirmation for its full time.
 		act( () => {
-			vi.advanceTimersByTime( 4000 );
+			vi.advanceTimersByTime( 3000 );
+		} );
+		await act( async () => {
+			fireEvent.click( copy );
+		} );
+		act( () => {
+			vi.advanceTimersByTime( 3000 );
+		} );
+		expect( screen.getByText( 'Workflow copied.' ) ).toBeTruthy();
+		act( () => {
+			vi.advanceTimersByTime( 1000 );
 		} );
 		expect( screen.queryByText( 'Workflow copied.' ) ).toBeNull();
 		Reflect.deleteProperty( navigator, 'clipboard' );

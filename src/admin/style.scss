@@ -19,6 +19,11 @@
 	h3 {
 		font-size: 1em;
 	}
+
+	// A collapsible card resets its heading's size; the class outranks that.
+	h2.staticberg-card-title {
+		font-size: 1.4em;
+	}
 }
 
 // Cards align their controls to the start, which would squeeze a notice into a narrow column.

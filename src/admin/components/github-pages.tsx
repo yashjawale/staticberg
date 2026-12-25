@@ -27,24 +27,28 @@ export function GitHubPages( {
 	workflow,
 	defaultOpen,
 }: Props ) {
-	const [ isCopied, setIsCopied ] = useState( false );
+	// Counted rather than a flag, so that copying again starts the time over. 0 hides the confirmation.
+	const [ copies, setCopies ] = useState( 0 );
 	const copyRef = useCopyToClipboard< HTMLButtonElement >( workflow, () => {
-		setIsCopied( true );
+		setCopies( ( count ) => count + 1 );
 		speak( __( 'Workflow copied.', 'staticberg' ) );
 	} );
 	useEffect( () => {
-		if ( ! isCopied ) {
+		if ( ! copies ) {
 			return;
 		}
-		const timer = setTimeout( () => setIsCopied( false ), COPIED_MS );
+		const timer = setTimeout( () => setCopies( 0 ), COPIED_MS );
 
 		return () => clearTimeout( timer );
-	}, [ isCopied ] );
+	}, [ copies ] );
 	const code = <code />;
 
 	return (
 		<CollapsibleCard.Root defaultOpen={ defaultOpen }>
-			<CollapsibleCard.Header render={ <h2 /> }>
+			<CollapsibleCard.Header
+				className="staticberg-card-title"
+				render={ <h2 /> }
+			>
 				{ __( 'Set up GitHub Pages', 'staticberg' ) }
 			</CollapsibleCard.Header>
 			<CollapsibleCard.Content>
@@ -141,7 +145,7 @@ export function GitHubPages( {
 									) }
 								</Button>
 								{ /* After the buttons, so that neither moves when it appears. */ }
-								{ isCopied && (
+								{ copies > 0 && (
 									<span className="staticberg-copied">
 										<Dashicon icon="yes-alt" />
 										{ __(
