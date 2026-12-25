@@ -2,7 +2,9 @@
 
 Staticberg is a WordPress plugin that builds downloadable static sites. The current export work expands the renderer to discover and export published pages and posts, including the homepage and configured posts page.
 
-[![Try in WordPress Playground](https://img.shields.io/badge/Try-WordPress%20Playground-3858e9?logo=wordpress)](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/yashjawale/staticberg/playground-main/blueprint.json)
+<a href="https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/yashjawale/staticberg/playground-main/blueprint.json">
+  <img src="https://raw.githubusercontent.com/adamziel/playground-preview/refs/heads/trunk/assets/playground-preview-button.svg" alt="Try in WordPress Playground" width="220" height="57">
+</a>
 
 ## Playground previews
 
