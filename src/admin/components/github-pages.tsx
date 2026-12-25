@@ -6,11 +6,12 @@ import { speak } from '@wordpress/a11y';
 import {
 	createInterpolateElement,
 	useEffect,
+	useRef,
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { CollapsibleCard, Stack } from '@wordpress/ui';
-import { copyText } from '../copy-text';
+import type { MouseEvent } from 'react';
 
 // How long the confirmation of a copy stays on screen.
 const COPIED_MS = 4000;
@@ -27,26 +28,29 @@ export function GitHubPages( {
 	workflow,
 	defaultOpen,
 }: Props ) {
-	// The last try to copy. A new object each time, so that copying again starts the confirmation's time over.
-	const [ copy, setCopy ] = useState< { done: boolean } | null >( null );
+	// Counted rather than a flag, so that copying again starts the time over. 0 hides the confirmation.
+	const [ copies, setCopies ] = useState( 0 );
+	const workflowRef = useRef< HTMLTextAreaElement >( null );
 	useEffect( () => {
-		// A failure stays, since it says what to do instead.
-		if ( ! copy?.done ) {
+		if ( ! copies ) {
 			return;
 		}
-		const timer = setTimeout( () => setCopy( null ), COPIED_MS );
+		const timer = setTimeout( () => setCopies( 0 ), COPIED_MS );
 
 		return () => clearTimeout( timer );
-	}, [ copy ] );
-	const copyFailed = __(
-		'The workflow could not be copied. Select the text in the box, or download the file.',
-		'staticberg'
-	);
+	}, [ copies ] );
 
-	async function copyWorkflow(): Promise< void > {
-		const done = await copyText( workflow );
-		setCopy( { done } );
-		speak( done ? __( 'Workflow copied.', 'staticberg' ) : copyFailed );
+	// The older copy command, because WordPress Playground's frame is refused the Clipboard API.
+	function copyWorkflow( {
+		currentTarget,
+	}: MouseEvent< HTMLButtonElement > ): void {
+		workflowRef.current?.select();
+		// If it is refused, the text stays selected to copy by hand.
+		if ( document.execCommand( 'copy' ) ) {
+			currentTarget.focus();
+			setCopies( ( count ) => count + 1 );
+			speak( __( 'Workflow copied.', 'staticberg' ) );
+		}
 	}
 	const code = <code />;
 
@@ -123,6 +127,7 @@ export function GitHubPages( {
 					{ workflow && (
 						<>
 							<TextareaControl
+								ref={ workflowRef }
 								label={ __( 'Workflow file', 'staticberg' ) }
 								value={ workflow }
 								onChange={ () => {} }
@@ -152,21 +157,13 @@ export function GitHubPages( {
 									) }
 								</Button>
 								{ /* After the buttons, so that neither moves when it appears. */ }
-								{ copy && (
+								{ copies > 0 && (
 									<span className="staticberg-copied">
-										<Dashicon
-											icon={
-												copy.done
-													? 'yes-alt'
-													: 'warning'
-											}
-										/>
-										{ copy.done
-											? __(
-													'Workflow copied.',
-													'staticberg'
-												)
-											: copyFailed }
+										<Dashicon icon="yes-alt" />
+										{ __(
+											'Workflow copied.',
+											'staticberg'
+										) }
 									</span>
 								) }
 							</Stack>
