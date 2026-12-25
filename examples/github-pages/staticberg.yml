@@ -25,7 +25,7 @@ concurrency:
 
 env:
   # The Staticberg commit that supplies the build environment. Move it deliberately when you want a newer one.
-  STATICBERG_REF: a86c8057eba342aa826dd4604b31d61d137339e0
+  STATICBERG_REF: cfe4d21add433e90e8c8ff95051870b7b3b76ce0
 
 jobs:
   build:
