@@ -133,19 +133,50 @@ final class SourceFilesystem {
 			return;
 		}
 
+		// A file can appear while the tree is being deleted: another request rewriting a guard file, or a shared
+		// filesystem listing it late. Sweep again a few times before giving up.
+		for ( $sweep = 1; $sweep <= 3; ++$sweep ) {
+			self::remove_contents( $path );
+			// Looked at first, because rmdir() on a directory with something in it also raises a PHP warning.
+			if ( self::is_empty_directory( $path ) && rmdir( $path ) ) {
+				return;
+			}
+		}
+
+		throw SourceException::create( 'io_error', __( 'The directory could not be deleted.', 'staticberg' ), $path );
+	}
+
+	/**
+	 * Deletes what a directory holds, deepest entries first.
+	 *
+	 * @param string $directory Existing directory.
+	 * @throws SourceException With code `io_error` when something cannot be deleted.
+	 */
+	private static function remove_contents( string $directory ): void {
 		$iterator = new \RecursiveIteratorIterator(
-			new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ),
+			new \RecursiveDirectoryIterator( $directory, \FilesystemIterator::SKIP_DOTS ),
 			\RecursiveIteratorIterator::CHILD_FIRST
 		);
 		foreach ( $iterator as $entry ) {
-			$removed = $entry->isDir() && ! $entry->isLink() ? rmdir( $entry->getPathname() ) : unlink( $entry->getPathname() );
-			if ( ! $removed ) {
+			$is_directory = $entry->isDir() && ! $entry->isLink();
+			// One that gained a file since it was listed is left for the next sweep.
+			if ( $is_directory && ! self::is_empty_directory( $entry->getPathname() ) ) {
+				continue;
+			}
+			if ( ! ( $is_directory ? rmdir( $entry->getPathname() ) : unlink( $entry->getPathname() ) ) ) {
 				throw SourceException::create( 'io_error', __( 'The path could not be deleted.', 'staticberg' ), $entry->getPathname() );
 			}
 		}
-		if ( ! rmdir( $path ) ) {
-			throw SourceException::create( 'io_error', __( 'The directory could not be deleted.', 'staticberg' ), $path );
-		}
+	}
+
+	/**
+	 * Tells whether a directory holds nothing.
+	 *
+	 * @param string $directory Existing directory.
+	 * @return bool True when it has no entries.
+	 */
+	private static function is_empty_directory( string $directory ): bool {
+		return ! ( new \FilesystemIterator( $directory ) )->valid();
 	}
 }
 
