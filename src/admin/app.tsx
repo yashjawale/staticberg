@@ -33,8 +33,15 @@ function viewOf( state: BuildState | null ): string {
 }
 
 export function App() {
-	const { state, error, isStarting, start, cancel, saveSettings } =
-		useBuild();
+	const {
+		state,
+		error,
+		clearError,
+		isStarting,
+		start,
+		cancel,
+		saveSettings,
+	} = useBuild();
 	const container = useRef< HTMLDivElement >( null );
 	const view = viewOf( state );
 	const [ tab, setTab ] = useState( 'overview' );
@@ -99,6 +106,12 @@ export function App() {
 		return () => clearTimeout( timer );
 	}, [ importState, importStatus, isImporting ] );
 
+	// An error answers what was done on one tab, so it does not follow to another.
+	function openTab( value: string ): void {
+		clearError();
+		setTab( value );
+	}
+
 	function content() {
 		if ( ! state ) {
 			return error ? null : <Spinner />;
@@ -119,7 +132,8 @@ export function App() {
 					initialUrl={ destinationUrl }
 					isStarting={ isStarting }
 					onBuild={ start }
-					onOpenSource={ () => setTab( 'source' ) }
+					onEdit={ clearError }
+					onOpenSource={ () => openTab( 'source' ) }
 					onImport={
 						importState?.available
 							? () => setIsImporting( true )
@@ -135,7 +149,7 @@ export function App() {
 		return (
 			<Tabs.Root
 				value={ tab }
-				onValueChange={ ( value ) => setTab( String( value ) ) }
+				onValueChange={ ( value ) => openTab( String( value ) ) }
 			>
 				<Tabs.List>
 					<Tabs.Tab value="overview">
@@ -154,7 +168,7 @@ export function App() {
 						isStarting={ isStarting }
 						onBuild={ () => start() }
 						onCancel={ cancel }
-						onOpenSource={ () => setTab( 'source' ) }
+						onOpenSource={ () => openTab( 'source' ) }
 					/>
 				</Tabs.Panel>
 				<Tabs.Panel value="source" className="staticberg-panel">
@@ -168,6 +182,7 @@ export function App() {
 					<Settings
 						destinationUrl={ destinationUrl }
 						onSave={ saveSettings }
+						onEdit={ clearError }
 					/>
 				</Tabs.Panel>
 			</Tabs.Root>
