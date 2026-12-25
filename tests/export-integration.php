@@ -361,14 +361,16 @@ try {
 	staticberg_export_test_assert( 'invalid_output_path' === $occupied_build_code && is_file( $occupied_output_dir . '/keep.txt' ), 'A build collided with or removed an existing output directory.' );
 	\Staticberg\Source\SourceFilesystem::remove_tree( $occupied_output_dir );
 
-	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Author archive</a><!-- /wp:html -->';
+	$post_content    = '<!-- wp:html --><p>Staticberg feed integration fixture</p><img src="' . esc_url( $fixture_url . '/media/feed.svg' ) . '" alt="Feed image"><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Author archive</a><!-- /wp:html --><!-- wp:post-comments-form /-->';
 	$fixture_post_id = wp_insert_post(
 		array(
-			'post_title'   => 'Staticberg export integration post',
-			'post_name'    => 'staticberg-export-e2e-post',
-			'post_status'  => 'publish',
-			'post_type'    => 'post',
-			'post_content' => $post_content,
+			'post_title'     => 'Staticberg export integration post',
+			'post_name'      => 'staticberg-export-e2e-post',
+			'post_status'    => 'publish',
+			'post_type'      => 'post',
+			'post_content'   => $post_content,
+			// The build must have a comment form to remove, whatever the site's template and comment default are.
+			'comment_status' => 'open',
 		),
 		true
 	);
