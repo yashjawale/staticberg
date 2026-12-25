@@ -143,6 +143,8 @@ function staticberg_source_test_seed(): void {
 		)
 	);
 	set_post_thumbnail( $post_id, $attachment_id );
+	stick_post( $post_id );
+	set_post_format( $post_id, 'aside' );
 
 	// IDs nested in block attributes: post lists filtered by term, page and post, and a gallery saved before WordPress 5.9.
 	$template = '<!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template -->';
@@ -496,6 +498,7 @@ function staticberg_source_test_assert_design_exported( array $files, string $ex
 	staticberg_source_test_assert( str_contains( $read( '.staticberg/parts/header.html' ), '"ref":"navigation:main-menu"' ), 'A menu reference in a part was not made portable.' );
 	staticberg_source_test_assert( str_contains( $read( '.staticberg/templates/single.html' ), '"ref":"pattern:callout"' ), 'A pattern reference in a template was not made portable.' );
 	staticberg_source_test_assert( str_contains( $read( 'content/posts/hello-source.html' ), '"ref":"pattern:hero"' ), 'A pattern reference in a post was not made portable.' );
+	staticberg_source_test_assert( str_contains( $read( 'content/posts/hello-source.html' ), "sticky: true\nformat: aside\n" ), 'The sticky state and post format were not exported.' );
 	foreach ( array( '\\"id\\":\\"page:docs\\"', '\\"id\\":\\"category:world\\"', '\\"id\\":\\"post:hello-source\\"' ) as $reference ) {
 		staticberg_source_test_assert( str_contains( $read( '.staticberg/navigation.json' ), $reference ), 'The menu does not contain ' . $reference . '.' );
 	}
@@ -526,6 +529,8 @@ function staticberg_source_test_assert_design_exported( array $files, string $ex
  * Checks that import rebuilt the design with this site's own IDs.
  */
 function staticberg_source_test_assert_design_imported(): void {
+	$post = get_page_by_path( 'hello-source', OBJECT, 'post' );
+	staticberg_source_test_assert( is_sticky( $post->ID ) && 'aside' === get_post_format( $post ), 'The sticky state or post format was not imported.' );
 	$theme  = get_stylesheet();
 	$single = get_block_template( $theme . '//single', 'wp_template' );
 	staticberg_source_test_assert( $single instanceof WP_Block_Template && 'custom' === $single->source && 'Shows one post.' === $single->description, 'The customized template was not imported.' );

@@ -104,6 +104,15 @@ final class DocumentImporter {
 		if ( '' !== $document->featured_image ) {
 			set_post_thumbnail( $post_id, $this->media_ids[ $document->featured_image ] );
 		}
+		if ( $document->sticky ) {
+			stick_post( $post_id );
+		}
+		if ( '' !== $document->format ) {
+			$result = set_post_format( $post_id, $document->format );
+			if ( is_wp_error( $result ) ) {
+				throw SourceException::from_wp_error( $result, $file );
+			}
+		}
 
 		return $post_id;
 	}

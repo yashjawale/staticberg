@@ -299,6 +299,10 @@ try {
 		)
 	);
 	staticberg_source_test_assert( array() === staticberg_dashboard_test_changes(), 'Undone edits leave the build up to date: ' . implode( ', ', staticberg_dashboard_test_changes() ) );
+	stick_post( $created['post'] );
+	staticberg_source_test_assert( array( 'edited post Winter birds' ) === staticberg_dashboard_test_changes(), 'Making a post sticky must count as an edit: ' . implode( ', ', staticberg_dashboard_test_changes() ) );
+	unstick_post( $created['post'] );
+	staticberg_source_test_assert( array() === staticberg_dashboard_test_changes(), 'Unsticking it again leaves the build up to date: ' . implode( ', ', staticberg_dashboard_test_changes() ) );
 	wp_update_post(
 		array(
 			'ID'          => $created['page'],

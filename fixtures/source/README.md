@@ -49,6 +49,8 @@ tags: [php]                       # posts only
 featuredImage: public/media/2026/10/photo.png
 template: ''                      # pages only, optional
 menuOrder: 0                      # optional
+sticky: true                      # posts only, optional: kept at the top of the posts page
+format: aside                     # posts only, optional: aside, audio, chat, gallery, image, link, quote, status, or video
 ---
 
 <!-- wp:paragraph -->…

@@ -44,7 +44,14 @@ final readonly class ContentDocument {
 	 *
 	 * @var string[]
 	 */
-	private const KEYS = array( 'title', 'date', 'excerpt', 'categories', 'tags', 'template', 'featuredImage', 'menuOrder' );
+	private const KEYS = array( 'title', 'date', 'excerpt', 'categories', 'tags', 'template', 'featuredImage', 'menuOrder', 'sticky', 'format' );
+
+	/**
+	 * Post formats WordPress knows. `standard` is what a post without a format has.
+	 *
+	 * @var string[]
+	 */
+	private const FORMATS = array( 'standard', 'aside', 'audio', 'chat', 'gallery', 'image', 'link', 'quote', 'status', 'video' );
 
 	/**
 	 * Creates a document.
@@ -60,6 +67,8 @@ final readonly class ContentDocument {
 	 * @param string   $featured_image Portable media path such as `public/media/2026/10/photo.jpg`, or an empty string.
 	 * @param int      $menu_order     Menu order; zero is the default.
 	 * @param string   $content        Block markup body.
+	 * @param bool     $sticky         Whether the post is kept at the top of the posts page (posts only).
+	 * @param string   $format         Post format such as `aside`, or an empty string for the standard one (posts only).
 	 */
 	public function __construct(
 		public string $type,
@@ -72,7 +81,9 @@ final readonly class ContentDocument {
 		public string $template,
 		public string $featured_image,
 		public int $menu_order,
-		public string $content
+		public string $content,
+		public bool $sticky = false,
+		public string $format = ''
 	) {}
 
 	/**
@@ -142,6 +153,14 @@ final readonly class ContentDocument {
 		if ( self::PAGE === $type && ( isset( $data['categories'] ) || isset( $data['tags'] ) ) ) {
 			throw SourceException::create( 'invalid_file', __( 'Pages cannot have categories or tags.', 'staticberg' ), $file_path );
 		}
+		if ( self::PAGE === $type && ( isset( $data['sticky'] ) || isset( $data['format'] ) ) ) {
+			throw SourceException::create( 'invalid_file', __( 'Pages cannot be sticky or have a post format.', 'staticberg' ), $file_path );
+		}
+		$format = SourceFields::string( $data, 'format', $file_path );
+		if ( '' !== $format && ! in_array( $format, self::FORMATS, true ) ) {
+			/* translators: %s: comma-separated list of post formats. */
+			throw SourceException::create( 'invalid_file', sprintf( __( 'The "format" must be one of: %s.', 'staticberg' ), implode( ', ', self::FORMATS ) ), $file_path );
+		}
 
 		$body = $matches[2];
 		$body = str_starts_with( $body, "\n" ) ? substr( $body, 1 ) : $body;
@@ -158,7 +177,9 @@ final readonly class ContentDocument {
 			SourceFields::string( $data, 'template', $file_path ),
 			SourceFields::string( $data, 'featuredImage', $file_path ),
 			SourceFields::int( $data, 'menuOrder', $file_path, 0 ),
-			$body
+			$body,
+			SourceFields::bool( $data, 'sticky', $file_path ),
+			'standard' === $format ? '' : $format
 		);
 	}
 
@@ -177,9 +198,11 @@ final readonly class ContentDocument {
 			'template'      => $this->template,
 			'featuredImage' => $this->featured_image,
 			'menuOrder'     => $this->menu_order,
+			'sticky'        => $this->sticky,
+			'format'        => $this->format,
 		);
 		// Empty optional values are omitted so unchanged defaults never show up in diffs.
-		$frontmatter = array_filter( $frontmatter, static fn( mixed $value ): bool => array() !== $value && '' !== $value && 0 !== $value );
+		$frontmatter = array_filter( $frontmatter, static fn( mixed $value ): bool => array() !== $value && '' !== $value && 0 !== $value && false !== $value );
 		// Inline level 1 keeps lists on one line; the literal-block flag keeps multi-line excerpts readable.
 		$yaml = Yaml::dump( $frontmatter, 1, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK );
 

@@ -131,6 +131,8 @@ $session = WP_Session_Tokens::get_instance( $admin );
 $blocker = wp_get_upload_dir()['basedir'] . '/2026/10/photo.png';
 // A must-use plugin reaches the web request that imports, which a filter added here would not.
 $rejector = WPMU_PLUGIN_DIR . '/staticberg-import-test.php';
+// A file of its own: for a couple of seconds PHP's opcode cache serves the old code of a path that is written again.
+$slower = WPMU_PLUGIN_DIR . '/staticberg-import-test-slow.php';
 
 try {
 	staticberg_source_test_assert( 'twentytwentyfive' === $theme, 'Run this on a site with Twenty Twenty-Five active.' );
@@ -194,7 +196,7 @@ try {
 	// A server or proxy can drop a long request. The import carries on, and the screen can ask how it ended.
 	staticberg_source_test_wipe();
 	$upload = staticberg_import_test_http( 'POST', '/upload', $login, array( 'file' => $zip ) )[1];
-	SourceFilesystem::write_file( $rejector, "<?php\nadd_filter( 'wp_insert_attachment_data', static function ( \$data ) { sleep( 3 ); return \$data; } );\n" );
+	SourceFilesystem::write_file( $slower, "<?php\nadd_filter( 'wp_insert_attachment_data', static function ( \$data ) { sleep( 3 ); return \$data; } );\n" );
 	$dropped = wp_remote_post(
 		add_query_arg( 'rest_route', '/staticberg/v1/import', UrlParser::origin( UrlParser::parse( Renderer::get_instance()->get_request_url() ), 'http' ) . '/' ),
 		array(
@@ -219,7 +221,7 @@ try {
 		}
 		sleep( 1 );
 	}
-	wp_delete_file( $rejector );
+	wp_delete_file( $slower );
 	staticberg_source_test_assert( 'running' === $seen[0] && 'succeeded' === end( $seen ) && $upload['id'] === $last['id'], 'A dropped import must be reported as running, then as completed: ' . implode( ', ', $seen ) );
 
 	// A site with content is refused with a reason, and keeps nothing.
@@ -387,12 +389,18 @@ try {
 
 	WP_CLI::success( 'Dashboard import matches a CLI import, and refused imports change nothing.' );
 } finally {
-	foreach ( array( $blocker, dirname( $blocker ), $rejector ) as $leftover ) {
+	foreach ( array( $blocker, dirname( $blocker ), $rejector, $slower ) as $leftover ) {
 		if ( is_file( $leftover ) ) {
 			wp_delete_file( $leftover );
 		}
 	}
 	staticberg_source_test_wipe();
+	// The forced partial import copies a file that gets no attachment record, so the wipe cannot know about it.
+	foreach ( array_keys( SourceFilesystem::list_files( $fixture . '/public/media' ) ) as $relative ) {
+		if ( is_file( wp_get_upload_dir()['basedir'] . '/' . $relative ) ) {
+			wp_delete_file( wp_get_upload_dir()['basedir'] . '/' . $relative );
+		}
+	}
 	switch_theme( $theme );
 	SourceFilesystem::remove_tree( get_theme_root() . '/' . STATICBERG_IMPORT_TEST_THEME );
 	SourceFilesystem::remove_tree( $scratch );
