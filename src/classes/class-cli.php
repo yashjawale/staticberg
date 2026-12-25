@@ -37,7 +37,9 @@ final class CLI {
 	}
 
 	/**
-	 * Builds the static site into a new directory.
+	 * Builds the static site into a new directory and checks it for broken links and missing files.
+	 *
+	 * Exits nonzero when the check finds a problem. The output is then kept for inspection and must not be published.
 	 *
 	 * ## OPTIONS
 	 *
@@ -49,6 +51,9 @@ final class CLI {
 	 *
 	 * [--request-url=<url>]
 	 * : Optional reachable WordPress endpoint for HTTP rendering.
+	 *
+	 * [--skip-validation]
+	 * : Do not check the output. ci-build uses this because it validates the output itself.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -66,9 +71,14 @@ final class CLI {
 		}
 
 		try {
-			$result = BuildService::get_instance()->build( $destination_url, $output_dir, $request_url );
+			$result   = BuildService::get_instance()->build( $destination_url, $output_dir, $request_url );
+			$findings = isset( $assoc_args['skip-validation'] ) ? array() : BuildService::get_instance()->validate( $output_dir, $destination_url, $request_url );
 		} catch ( RenderException $exception ) {
 			\WP_CLI::error( $exception->getMessage() );
+			return;
+		}
+		if ( array() !== $findings ) {
+			$this->halt_on_findings( $findings, $output_dir );
 			return;
 		}
 
@@ -312,19 +322,7 @@ final class CLI {
 			$this->log_line( 'warning', BuildDiagnostics::describe_warning( $warning ) );
 		}
 		if ( array() !== $result['findings'] ) {
-			foreach ( $result['findings'] as $finding ) {
-				$this->log_line( 'error', BuildDiagnostics::describe_finding( $finding ), $finding['path'] );
-			}
-			$this->log_line(
-				'error',
-				sprintf(
-					/* translators: 1: number of problems, 2: output directory. */
-					_n( 'The build has %1$d problem and must not be published. The output was kept at %2$s for inspection.', 'The build has %1$d problems and must not be published. The output was kept at %2$s for inspection.', count( $result['findings'] ), 'staticberg' ),
-					count( $result['findings'] ),
-					$output
-				)
-			);
-			\WP_CLI::halt( 1 );
+			$this->halt_on_findings( $result['findings'], $output );
 			return;
 		}
 
@@ -370,7 +368,8 @@ final class CLI {
 	 */
 	private function get_fresh_process_build_runner( RepositoryBuilder $builder ): \Closure {
 		return function ( string $destination_url, string $output_dir, ?string $request_url ) use ( $builder ): array {
-			$command = 'staticberg build --destination=' . escapeshellarg( $destination_url ) . ' --output=' . escapeshellarg( $output_dir );
+			// ci-build validates the finished output itself, so that it can report every finding.
+			$command = 'staticberg build --skip-validation --destination=' . escapeshellarg( $destination_url ) . ' --output=' . escapeshellarg( $output_dir );
 			if ( null !== $request_url ) {
 				$command .= ' --request-url=' . escapeshellarg( $request_url );
 			}
@@ -410,6 +409,28 @@ final class CLI {
 	 */
 	private function describe_process_error( object $process ): string {
 		return (string) preg_replace( '/^Error:\s*/', '', trim( $process->stderr ) );
+	}
+
+	/**
+	 * Reports every validation finding and exits nonzero.
+	 *
+	 * @param list<array{code: string, path: string, target: string}> $findings Problems found; at least one.
+	 * @param string                                                  $output_dir Output directory, which is kept.
+	 */
+	private function halt_on_findings( array $findings, string $output_dir ): void {
+		foreach ( $findings as $finding ) {
+			$this->log_line( 'error', BuildDiagnostics::describe_finding( $finding ), $finding['path'] );
+		}
+		$this->log_line(
+			'error',
+			sprintf(
+				/* translators: 1: number of problems, 2: output directory. */
+				_n( 'The build has %1$d problem and must not be published. The output was kept at %2$s for inspection.', 'The build has %1$d problems and must not be published. The output was kept at %2$s for inspection.', count( $findings ), 'staticberg' ),
+				count( $findings ),
+				$output_dir
+			)
+		);
+		\WP_CLI::halt( 1 );
 	}
 
 	/**

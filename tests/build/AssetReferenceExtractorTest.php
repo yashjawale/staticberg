@@ -76,6 +76,26 @@ final class AssetReferenceExtractorTest extends TestCase {
 	}
 
 	/**
+	 * Collects plain links to files WordPress serves from disk, but not links to pages or PHP files.
+	 */
+	public function test_extracts_plain_links_to_uploaded_files(): void {
+		$html = '<a href="https://example.test/blog/wp-content/uploads/2026/12/brochure.pdf#page=2">PDF</a>'
+			. '<a href="/wp-content/uploads/photo.jpg?ver=2">Photo</a>'
+			. '<map><area href="wp-includes/images/plan.png" alt="Plan"></map>'
+			. '<a href="/about/">About</a><a href="/2026/12/version-1.0/">Post</a>'
+			. '<a href="/wp-content/plugins/example/download.php?id=1">Script</a><a href="/wp-content/uploads/">Folder</a>';
+
+		$this->assertSame(
+			array(
+				'https://example.test/blog/wp-content/uploads/2026/12/brochure.pdf#page=2',
+				'/wp-content/uploads/photo.jpg?ver=2',
+				'wp-includes/images/plan.png',
+			),
+			( new AssetReferenceExtractor() )->extract( $html )
+		);
+	}
+
+	/**
 	 * Collects explicit downloadable links without treating ordinary navigation as an asset.
 	 */
 	public function test_extracts_downloadable_links(): void {

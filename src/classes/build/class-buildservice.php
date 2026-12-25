@@ -66,6 +66,24 @@ final class BuildService {
 	}
 
 	/**
+	 * Checks the output of a finished build for broken links, missing files, and leftover addresses of this site.
+	 *
+	 * For one-process callers; a background build drives {@see OutputValidator} a few files at a time instead.
+	 *
+	 * @param string      $output_dir      Directory a build produced.
+	 * @param string      $destination_url Public URL the site is built for.
+	 * @param string|null $request_url     The endpoint the build was given, if any.
+	 * @return list<array{code: string, path: string, target: string}> Findings; a non-empty list means the output must not be published.
+	 * @throws RenderException When the destination or output cannot be checked at all.
+	 */
+	public function validate( string $output_dir, string $destination_url, ?string $request_url = null ): array {
+		// The endpoint the renderer fetched from may be a container alias, which must not appear in the output either.
+		$authoring = OutputValidator::origins( array( home_url( '/' ), Renderer::get_instance()->get_request_url( $request_url ) ) );
+
+		return ( new OutputValidator() )->validate( $output_dir, $destination_url, $authoring );
+	}
+
+	/**
 	 * Creates the output directory and the state of a build that has not rendered anything yet.
 	 *
 	 * @param string      $destination_url Published destination URL, optionally with a path prefix.

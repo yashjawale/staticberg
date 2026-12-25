@@ -50,14 +50,11 @@ final class RepositoryBuilder {
 		// taxonomies earlier would plan archives under the old bases. The build runs in a new process too.
 		$build = $build_runner( $destination_url, $output_dir, $request_url );
 
-		// The endpoint the renderer fetched from may be a container alias.
-		$authoring = OutputValidator::origins( array( home_url( '/' ), Renderer::get_instance()->get_request_url( $request_url ) ) );
-
 		return array(
 			'environment' => $this->get_environment(),
 			'theme'       => $theme['slug'],
 			'build'       => $build,
-			'findings'    => ( new OutputValidator() )->validate( $output_dir, $destination_url, $authoring ),
+			'findings'    => BuildService::get_instance()->validate( $output_dir, $destination_url, $request_url ),
 		);
 	}
 
