@@ -45,6 +45,7 @@ export function App() {
 	const container = useRef< HTMLDivElement >( null );
 	const view = viewOf( state );
 	const [ tab, setTab ] = useState( 'overview' );
+	const [ isGuideOpen, setIsGuideOpen ] = useState( false );
 	const [ importState, setImportState ] = useState< ImportState | null >(
 		null
 	);
@@ -109,6 +110,7 @@ export function App() {
 	// An error answers what was done on one tab, so it does not follow to another.
 	function openTab( value: string ): void {
 		clearError();
+		setIsGuideOpen( false );
 		setTab( value );
 	}
 
@@ -133,7 +135,10 @@ export function App() {
 					isStarting={ isStarting }
 					onBuild={ start }
 					onEdit={ clearError }
-					onOpenSource={ () => openTab( 'source' ) }
+					onOpenSource={ () => {
+						openTab( 'source' );
+						setIsGuideOpen( true );
+					} }
 					onImport={
 						importState?.available
 							? () => setIsImporting( true )
@@ -174,6 +179,7 @@ export function App() {
 				<Tabs.Panel value="source" className="staticberg-panel">
 					<Source
 						destinationUrl={ destinationUrl }
+						isGuideOpen={ isGuideOpen }
 						importState={ importState }
 						onImport={ () => setIsImporting( true ) }
 					/>

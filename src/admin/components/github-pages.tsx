@@ -1,29 +1,69 @@
 /**
  * The steps that publish the site source with GitHub Pages.
  */
-import { Button, TextareaControl } from '@wordpress/components';
-import { useCopyToClipboard } from '@wordpress/compose';
+import { Button, Dashicon, TextareaControl } from '@wordpress/components';
 import { speak } from '@wordpress/a11y';
-import { createInterpolateElement } from '@wordpress/element';
+import {
+	createInterpolateElement,
+	useEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Card, Stack } from '@wordpress/ui';
+import { CollapsibleCard, Stack } from '@wordpress/ui';
+import type { MouseEvent } from 'react';
+
+// How long the confirmation of a copy stays on screen.
+const COPIED_MS = 4000;
 
 type Props = {
 	destinationUrl: string;
 	workflow: string;
+	// Set when the person asked for the guide, so it is not handed to them closed.
+	defaultOpen: boolean;
 };
 
-export function GitHubPages( { destinationUrl, workflow }: Props ) {
-	const copyRef = useCopyToClipboard< HTMLButtonElement >( workflow, () =>
-		speak( __( 'Workflow copied.', 'staticberg' ) )
-	);
+export function GitHubPages( {
+	destinationUrl,
+	workflow,
+	defaultOpen,
+}: Props ) {
+	// Counted rather than a flag, so that copying again starts the time over. 0 hides the confirmation.
+	const [ copies, setCopies ] = useState( 0 );
+	const workflowRef = useRef< HTMLTextAreaElement >( null );
+	useEffect( () => {
+		if ( ! copies ) {
+			return;
+		}
+		const timer = setTimeout( () => setCopies( 0 ), COPIED_MS );
+
+		return () => clearTimeout( timer );
+	}, [ copies ] );
+
+	// The older copy command, because WordPress Playground's frame is refused the Clipboard API.
+	function copyWorkflow( {
+		currentTarget,
+	}: MouseEvent< HTMLButtonElement > ): void {
+		workflowRef.current?.select();
+		// If it is refused, the text stays selected to copy by hand.
+		if ( document.execCommand( 'copy' ) ) {
+			currentTarget.focus();
+			setCopies( ( count ) => count + 1 );
+			speak( __( 'Workflow copied.', 'staticberg' ) );
+		}
+	}
 	const code = <code />;
 
 	return (
-		<Card.Root>
-			<Card.Content>
+		<CollapsibleCard.Root defaultOpen={ defaultOpen }>
+			<CollapsibleCard.Header
+				className="staticberg-card-title"
+				render={ <h2 /> }
+			>
+				{ __( 'Set up GitHub Pages', 'staticberg' ) }
+			</CollapsibleCard.Header>
+			<CollapsibleCard.Content>
 				<Stack direction="column" gap="md">
-					<h2>{ __( 'Set up GitHub Pages', 'staticberg' ) }</h2>
 					<p>
 						{ __(
 							'GitHub builds and publishes the site from its source. Staticberg does not connect to GitHub; you do these steps there.',
@@ -87,6 +127,7 @@ export function GitHubPages( { destinationUrl, workflow }: Props ) {
 					{ workflow && (
 						<>
 							<TextareaControl
+								ref={ workflowRef }
 								label={ __( 'Workflow file', 'staticberg' ) }
 								value={ workflow }
 								onChange={ () => {} }
@@ -97,7 +138,7 @@ export function GitHubPages( { destinationUrl, workflow }: Props ) {
 							<Stack direction="row" gap="sm" wrap="wrap">
 								<Button
 									variant="secondary"
-									ref={ copyRef }
+									onClick={ copyWorkflow }
 									__next40pxDefaultSize
 								>
 									{ __( 'Copy workflow', 'staticberg' ) }
@@ -115,11 +156,21 @@ export function GitHubPages( { destinationUrl, workflow }: Props ) {
 										'staticberg'
 									) }
 								</Button>
+								{ /* After the buttons, so that neither moves when it appears. */ }
+								{ copies > 0 && (
+									<span className="staticberg-copied">
+										<Dashicon icon="yes-alt" />
+										{ __(
+											'Workflow copied.',
+											'staticberg'
+										) }
+									</span>
+								) }
 							</Stack>
 						</>
 					) }
 				</Stack>
-			</Card.Content>
-		</Card.Root>
+			</CollapsibleCard.Content>
+		</CollapsibleCard.Root>
 	);
 }

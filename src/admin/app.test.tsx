@@ -538,6 +538,58 @@ describe( 'App', () => {
 		).toBeTruthy();
 	} );
 
+	it( 'says for a moment that the workflow was copied', async () => {
+		// jsdom has no copy command.
+		document.execCommand = vi.fn( () => true );
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.source ).mockResolvedValue( {
+			theme: {
+				name: 'Field Theme',
+				needed: false,
+				message: '',
+				recorded: null,
+			},
+			workflow: 'name: Staticberg site',
+			download: null,
+			summary: null,
+		} );
+		render( <App /> );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
+		const guide = await screen.findByRole( 'button', {
+			name: 'Set up GitHub Pages',
+		} );
+		expect( guide.getAttribute( 'aria-expanded' ) ).toBe( 'false' );
+		fireEvent.click( guide );
+		expect( guide.getAttribute( 'aria-expanded' ) ).toBe( 'true' );
+		const copy = await screen.findByRole( 'button', {
+			name: 'Copy workflow',
+		} );
+		expect( screen.queryByText( 'Workflow copied.' ) ).toBeNull();
+
+		vi.useFakeTimers();
+		await act( async () => {
+			fireEvent.click( copy );
+		} );
+		expect( document.execCommand ).toHaveBeenCalledWith( 'copy' );
+		expect( screen.getByText( 'Workflow copied.' ) ).toBeTruthy();
+		// Copying again keeps the confirmation for its full time.
+		act( () => {
+			vi.advanceTimersByTime( 3000 );
+		} );
+		await act( async () => {
+			fireEvent.click( copy );
+		} );
+		act( () => {
+			vi.advanceTimersByTime( 3000 );
+		} );
+		expect( screen.getByText( 'Workflow copied.' ) ).toBeTruthy();
+		act( () => {
+			vi.advanceTimersByTime( 1000 );
+		} );
+		expect( screen.queryByText( 'Workflow copied.' ) ).toBeNull();
+		Reflect.deleteProperty( document, 'execCommand' );
+	} );
+
 	it( 'offers the GitHub Pages guide on the first run', async () => {
 		vi.mocked( api.status ).mockResolvedValue( state() );
 		vi.mocked( api.source ).mockResolvedValue( {
@@ -558,7 +610,14 @@ describe( 'App', () => {
 				name: 'Set up GitHub Pages instead',
 			} )
 		);
-		expect( await screen.findByText( 'Set up GitHub Pages' ) ).toBeTruthy();
+		// The link asked for the guide, so it arrives open.
+		expect(
+			(
+				await screen.findByRole( 'button', {
+					name: 'Set up GitHub Pages',
+				} )
+			).getAttribute( 'aria-expanded' )
+		).toBe( 'true' );
 		expect( screen.getByText( /Save the website address under Settings/ ) ).toBeTruthy();
 	} );
 

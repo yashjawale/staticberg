@@ -19,11 +19,26 @@
 	h3 {
 		font-size: 1em;
 	}
+
+	// A collapsible card resets its heading's size; the class outranks that.
+	h2.staticberg-card-title {
+		font-size: 1.4em;
+	}
 }
 
 // Cards align their controls to the start, which would squeeze a notice into a narrow column.
 .staticberg-notice {
 	align-self: stretch;
+}
+
+// Component buttons keep their label on one line, which pushes a long or
+// translated one off a narrow screen.
+.staticberg .components-button.is-next-40px-default-size {
+	height: auto;
+	min-height: 40px;
+	max-width: 100%;
+	white-space: normal;
+	text-align: center;
 }
 
 .staticberg-destination,
@@ -152,6 +167,12 @@
 	code {
 		overflow-wrap: anywhere;
 	}
+}
+
+.staticberg-copied {
+	display: inline-flex;
+	gap: 0.25rem;
+	align-items: center;
 }
 
 .staticberg-workflow textarea {

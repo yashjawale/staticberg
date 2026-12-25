@@ -23,12 +23,18 @@ type ThemeDraft = Omit< ThemeRequest, 'source' > & {
 
 type Props = {
 	destinationUrl: string;
+	isGuideOpen: boolean;
 	// Null until it is known.
 	importState: ImportState | null;
 	onImport: () => void;
 };
 
-export function Source( { destinationUrl, importState, onImport }: Props ) {
+export function Source( {
+	destinationUrl,
+	isGuideOpen,
+	importState,
+	onImport,
+}: Props ) {
 	const [ state, setState ] = useState< SourceState | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ isExporting, setIsExporting ] = useState( false );
@@ -188,6 +194,7 @@ export function Source( { destinationUrl, importState, onImport }: Props ) {
 				<GitHubPages
 					destinationUrl={ destinationUrl }
 					workflow={ state.workflow }
+					defaultOpen={ isGuideOpen }
 				/>
 			) }
 			{ importState && (
