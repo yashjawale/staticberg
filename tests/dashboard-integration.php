@@ -413,7 +413,7 @@ try {
 	// The source tab asks about the theme only until it is recorded.
 	delete_option( 'staticberg_themes' );
 	$source = staticberg_dashboard_test_rest( 'GET', '/source' )->get_data();
-	staticberg_source_test_assert( $source['theme']['needed'] && null === $source['download'] && str_contains( $source['workflow'], 'STATICBERG_REF' ), 'A new site must be asked about its theme and offered the workflow.' );
+	staticberg_source_test_assert( $source['theme']['needed'] && null === $source['theme']['recorded'] && null === $source['download'] && null === $source['summary'] && str_contains( $source['workflow'], 'STATICBERG_REF' ), 'A new site must be asked about its theme and offered the workflow.' );
 	$response = staticberg_dashboard_test_rest(
 		'POST',
 		'/source',
@@ -428,7 +428,9 @@ try {
 	staticberg_source_test_assert( 422 === $response->get_status() && null === $store->source_path(), 'An unpinned theme commit must be refused.' );
 	$response = staticberg_dashboard_test_rest( 'POST', '/source', array( 'theme' => array( 'source' => 'wordpress.org' ) ) );
 	staticberg_source_test_assert( 200 === $response->get_status() && $response->get_data()['summary']['pages'] >= 1, 'The export must succeed: ' . wp_json_encode( $response->get_data() ) );
-	staticberg_source_test_assert( ! $response->get_data()['theme']['needed'], 'A recorded theme must not be asked about again.' );
+	staticberg_source_test_assert( ! $response->get_data()['theme']['needed'] && 'wordpress.org' === $response->get_data()['theme']['recorded']['source'], 'A recorded theme must be shown rather than asked about again.' );
+	// Opening the tab again must not lose what the export reported.
+	staticberg_source_test_assert( staticberg_dashboard_test_rest( 'GET', '/source' )->get_data()['summary'] === $response->get_data()['summary'], 'The counts and warnings must be kept with the download.' );
 
 	// The download holds what a CLI export of the same site writes.
 	$zip = new ZipArchive();
@@ -447,7 +449,7 @@ try {
 	$response = staticberg_dashboard_test_http( '/source/download', array( '_wpnonce' => $nonce ), $cookies );
 	staticberg_source_test_assert( SourceFilesystem::read_file( $store->source_path() ) === wp_remote_retrieve_body( $response ), 'An administrator must download the source.' );
 	// A second export needs no theme and replaces the first.
-	staticberg_source_test_assert( 200 === staticberg_dashboard_test_rest( 'POST', '/source' )->get_status() && 1 === count( glob( $store->directory() . '/source/*.zip' ) ), 'Only the latest source may be kept.' );
+	staticberg_source_test_assert( 200 === staticberg_dashboard_test_rest( 'POST', '/source' )->get_status() && 1 === count( glob( $store->directory() . '/source/*.zip' ) ) && 1 === count( glob( $store->directory() . '/source/*.json' ) ), 'Only the latest source and its summary may be kept.' );
 
 	// Uninstalling removes the private directory and records.
 	$directory = $store->directory();
