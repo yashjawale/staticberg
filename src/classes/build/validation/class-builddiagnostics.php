@@ -89,6 +89,8 @@ final class BuildDiagnostics {
 			/* translators: %s: output path. */
 			'archive_dropdown_removed'           => __( 'The archives dropdown in %s was removed, because date archives are not exported.', 'staticberg' ),
 			/* translators: %s: output path. */
+			'category_dropdown_removed'          => __( 'The categories dropdown in %s was removed, because it needs WordPress to open the chosen page.', 'staticberg' ),
+			/* translators: %s: output path. */
 			'date_archive_link_removed'          => __( 'Date archive links in %s were replaced by their text, because date archives are not exported.', 'staticberg' ),
 			/* translators: %s: output path. */
 			'admin_link_removed'                 => __( 'Links to the WordPress admin in %s were replaced by their text.', 'staticberg' ),
@@ -217,6 +219,11 @@ final class BuildDiagnostics {
 				/* translators: %s: page or template part. */
 				$title  = __( '%s had an archives dropdown, which was removed', 'staticberg' );
 				$detail = __( 'Archives by day, month, or year are not part of a static site.', 'staticberg' );
+				break;
+			case 'category_dropdown_removed':
+				/* translators: %s: page or template part. */
+				$title  = __( '%s had a categories dropdown, which was removed', 'staticberg' );
+				$detail = __( 'The dropdown needs WordPress. A list of categories with links works on a static site.', 'staticberg' );
 				break;
 			case 'unsupported_independent_pagination':
 				/* translators: %s: page or template part. */

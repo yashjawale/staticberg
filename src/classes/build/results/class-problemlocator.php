@@ -86,6 +86,9 @@ final class ProblemLocator {
 		if ( 'archive_dropdown_removed' === $code ) {
 			return '#<!--\s*wp:archives\b#';
 		}
+		if ( 'category_dropdown_removed' === $code ) {
+			return '#<!--\s*wp:categories\b#';
+		}
 		if ( 'comment_form_removed' === $code ) {
 			return '#<!--\s*wp:post-comments-form\b#';
 		}

@@ -8,7 +8,7 @@
 namespace Staticberg\Build;
 
 /**
- * Takes comment forms, login forms, and archive dropdowns out of a rendered page.
+ * Takes comment forms, login forms, and archive and category dropdowns out of a rendered page.
  *
  * A static host cannot receive what they submit or serve where they lead. It needs no WordPress.
  */
@@ -22,7 +22,7 @@ final class ServerControlRemover {
 	 */
 	public function remove( string &$html, string $site_url ): array {
 		// Most pages have none of these, and are left byte for byte as WordPress rendered them.
-		if ( 1 !== preg_match( '/wp-comments-post\.php|wp-login\.php|comment-reply|archive-dropdown/', $html ) ) {
+		if ( 1 !== preg_match( '/wp-comments-post\.php|wp-login\.php|comment-reply|archive-dropdown|wp-block-categories-dropdown|name=["\']cat["\']/', $html ) ) {
 			return array();
 		}
 		$document = Markup::load_html( $html );
@@ -49,6 +49,11 @@ final class ServerControlRemover {
 				$this->remove_with_wrapper( $xpath, $form, 'parent::*[' . $this->has_class( 'wp-block-loginout' ) . ']' );
 				$codes['login_form_removed'] = true;
 				$modified                    = true;
+			} elseif ( $xpath->query( './/select[@name="cat"]', $form )->length > 0 && 0 === $xpath->query( './/input[@name="s"]', $form )->length ) {
+				// The classic Categories widget. A search form with a category filter is left to the search warning.
+				$this->remove_dropdown( $xpath, $form, array( 'widget_categories' ), 'WP_Widget_Categories' );
+				$codes['category_dropdown_removed'] = true;
+				$modified                           = true;
 			}
 		}
 		// Reply links reopen the comment form, so they go with it.
@@ -64,9 +69,15 @@ final class ServerControlRemover {
 		}
 		foreach ( $xpath->query( '//select[@name="archive-dropdown"]' ) as $select ) {
 			// Choosing a month would open a date archive, which is not exported.
-			$this->remove_with_wrapper( $xpath, $select, 'ancestor::*[' . $this->has_class( 'wp-block-archives-dropdown' ) . '][1]' );
+			$this->remove_dropdown( $xpath, $select, array( 'wp-block-archives-dropdown', 'widget_archive' ), 'WP_Widget_Archives' );
 			$codes['archive_dropdown_removed'] = true;
 			$modified                          = true;
+		}
+		foreach ( $xpath->query( '//*[' . $this->has_class( 'wp-block-categories-dropdown' ) . ']//select' ) as $select ) {
+			// The block's script opens the category by query string, which a static host ignores.
+			$this->remove_dropdown( $xpath, $select, array( 'wp-block-categories-dropdown' ), 'render_block_core_categories' );
+			$codes['category_dropdown_removed'] = true;
+			$modified                           = true;
 		}
 
 		if ( $modified ) {
@@ -74,6 +85,25 @@ final class ServerControlRemover {
 		}
 
 		return array_keys( $codes );
+	}
+
+	/**
+	 * Removes a dropdown that opens a page when an option is chosen: its block or widget, or else its parts.
+	 *
+	 * @param \DOMXPath   $xpath    Query object of the page.
+	 * @param \DOMElement $control  The select element, or the form around it.
+	 * @param string[]    $wrappers Class names of the block or widget that holds the dropdown.
+	 * @param string      $script   Text that identifies the script WordPress prints after the control.
+	 */
+	private function remove_dropdown( \DOMXPath $xpath, \DOMElement $control, array $wrappers, string $script ): void {
+		$classes = implode( ' or ', array_map( array( $this, 'has_class' ), $wrappers ) );
+		if ( null === $xpath->query( 'ancestor::*[' . $classes . ']', $control )->item( 0 ) ) {
+			// A widget shown without its usual wrapper leaves a label and a script that would fail without the control.
+			foreach ( $xpath->query( 'preceding-sibling::*[1][self::label] | following-sibling::script[contains(., "' . $script . '")][1]', $control ) as $part ) {
+				$this->remove_with_wrapper( $xpath, $part );
+			}
+		}
+		$this->remove_with_wrapper( $xpath, $control, 'ancestor::*[' . $classes . '][1]' );
 	}
 
 	/**
