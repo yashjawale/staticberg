@@ -2,7 +2,6 @@
  * The steps that publish the site source with GitHub Pages.
  */
 import { Button, Dashicon, TextareaControl } from '@wordpress/components';
-import { useCopyToClipboard } from '@wordpress/compose';
 import { speak } from '@wordpress/a11y';
 import {
 	createInterpolateElement,
@@ -11,6 +10,7 @@ import {
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { CollapsibleCard, Stack } from '@wordpress/ui';
+import { copyText } from '../copy-text';
 
 // How long the confirmation of a copy stays on screen.
 const COPIED_MS = 4000;
@@ -27,20 +27,27 @@ export function GitHubPages( {
 	workflow,
 	defaultOpen,
 }: Props ) {
-	// Counted rather than a flag, so that copying again starts the time over. 0 hides the confirmation.
-	const [ copies, setCopies ] = useState( 0 );
-	const copyRef = useCopyToClipboard< HTMLButtonElement >( workflow, () => {
-		setCopies( ( count ) => count + 1 );
-		speak( __( 'Workflow copied.', 'staticberg' ) );
-	} );
+	// The last try to copy. A new object each time, so that copying again starts the confirmation's time over.
+	const [ copy, setCopy ] = useState< { done: boolean } | null >( null );
 	useEffect( () => {
-		if ( ! copies ) {
+		// A failure stays, since it says what to do instead.
+		if ( ! copy?.done ) {
 			return;
 		}
-		const timer = setTimeout( () => setCopies( 0 ), COPIED_MS );
+		const timer = setTimeout( () => setCopy( null ), COPIED_MS );
 
 		return () => clearTimeout( timer );
-	}, [ copies ] );
+	}, [ copy ] );
+	const copyFailed = __(
+		'The workflow could not be copied. Select the text in the box, or download the file.',
+		'staticberg'
+	);
+
+	async function copyWorkflow(): Promise< void > {
+		const done = await copyText( workflow );
+		setCopy( { done } );
+		speak( done ? __( 'Workflow copied.', 'staticberg' ) : copyFailed );
+	}
 	const code = <code />;
 
 	return (
@@ -126,7 +133,7 @@ export function GitHubPages( {
 							<Stack direction="row" gap="sm" wrap="wrap">
 								<Button
 									variant="secondary"
-									ref={ copyRef }
+									onClick={ copyWorkflow }
 									__next40pxDefaultSize
 								>
 									{ __( 'Copy workflow', 'staticberg' ) }
@@ -145,13 +152,21 @@ export function GitHubPages( {
 									) }
 								</Button>
 								{ /* After the buttons, so that neither moves when it appears. */ }
-								{ copies > 0 && (
+								{ copy && (
 									<span className="staticberg-copied">
-										<Dashicon icon="yes-alt" />
-										{ __(
-											'Workflow copied.',
-											'staticberg'
-										) }
+										<Dashicon
+											icon={
+												copy.done
+													? 'yes-alt'
+													: 'warning'
+											}
+										/>
+										{ copy.done
+											? __(
+													'Workflow copied.',
+													'staticberg'
+												)
+											: copyFailed }
 									</span>
 								) }
 							</Stack>

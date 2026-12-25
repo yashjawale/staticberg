@@ -538,6 +538,59 @@ describe( 'App', () => {
 		).toBeTruthy();
 	} );
 
+	it.each( [
+		[ true, 'Workflow copied.' ],
+		[ false, /could not be copied/ ],
+	] )(
+		'copies another way when the clipboard is refused (worked: %s)',
+		async ( accepted, message ) => {
+			Object.defineProperty( navigator, 'clipboard', {
+				configurable: true,
+				value: {
+					writeText: vi.fn().mockRejectedValue( new Error() ),
+				},
+			} );
+			let selected = '';
+			document.execCommand = vi.fn( () => {
+				// The temporary field is the newest thing on the page.
+				selected = ( document.body.lastElementChild as HTMLTextAreaElement )
+					.value;
+				return accepted;
+			} );
+			vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+			vi.mocked( api.source ).mockResolvedValue( {
+				theme: {
+					name: 'Field Theme',
+					needed: false,
+					message: '',
+					recorded: null,
+				},
+				workflow: 'name: Staticberg site',
+				download: null,
+				summary: null,
+			} );
+			render( <App /> );
+			fireEvent.click(
+				await screen.findByRole( 'tab', { name: 'Source' } )
+			);
+			fireEvent.click(
+				await screen.findByRole( 'button', {
+					name: 'Set up GitHub Pages',
+				} )
+			);
+			await act( async () => {
+				fireEvent.click(
+					screen.getByRole( 'button', { name: 'Copy workflow' } )
+				);
+			} );
+
+			expect( selected ).toBe( 'name: Staticberg site' );
+			expect( screen.getByText( message ) ).toBeTruthy();
+			Reflect.deleteProperty( navigator, 'clipboard' );
+			Reflect.deleteProperty( document, 'execCommand' );
+		}
+	);
+
 	it( 'says for a moment that the workflow was copied', async () => {
 		const writeText = vi.fn().mockResolvedValue( undefined );
 		Object.defineProperty( navigator, 'clipboard', {
