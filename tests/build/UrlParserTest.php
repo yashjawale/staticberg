@@ -58,4 +58,15 @@ final class UrlParserTest extends TestCase {
 			'base without a path'     => array( 'b.css', '/', '/b.css' ),
 		);
 	}
+
+	/**
+	 * Counts only files under the content and includes folders that are safe to copy.
+	 */
+	public function test_tells_files_from_routes(): void {
+		$this->assertTrue( UrlParser::is_file_path( '/blog/wp-includes/blocks/cover/style.css' ) );
+		$this->assertTrue( UrlParser::is_file_path( 'wp-content/uploads/guide.pdf' ) );
+		$this->assertFalse( UrlParser::is_file_path( '/wp-content/plugins/x/download.php' ) );
+		$this->assertFalse( UrlParser::is_file_path( '/notes.pdf' ) );
+		$this->assertFalse( UrlParser::is_file_path( '/about/' ) );
+	}
 }

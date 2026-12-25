@@ -1,6 +1,6 @@
 <?php
 /**
- * Removes controls that need WordPress to answer them.
+ * Removes controls and advertisements that need WordPress to answer them.
  *
  * @package Staticberg
  */
@@ -8,7 +8,8 @@
 namespace Staticberg\Build;
 
 /**
- * Takes comment forms, login forms, and archive and category dropdowns out of a rendered page.
+ * Takes comment forms, login forms, and archive and category dropdowns out of a rendered page, along
+ * with the head links that advertise WordPress's own endpoints.
  *
  * A static host cannot receive what they submit or serve where they lead. It needs no WordPress.
  */
@@ -18,11 +19,11 @@ final class ServerControlRemover {
 	 *
 	 * @param string $html     Rendered page, updated when something is removed.
 	 * @param string $site_url The WordPress home URL; forms that post to another site keep working and stay.
-	 * @return list<string> Warning codes for what was removed, each once.
+	 * @return list<string> Warning codes for what was removed, each once. Discovery links are removed without one.
 	 */
 	public function remove( string &$html, string $site_url ): array {
-		// Most pages have none of these, and are left byte for byte as WordPress rendered them.
-		if ( 1 !== preg_match( '/wp-comments-post\.php|wp-login\.php|comment-reply|archive-dropdown|wp-block-categories-dropdown|name=["\']cat["\']/', $html ) ) {
+		// A page with none of these is left byte for byte as WordPress rendered it.
+		if ( 1 !== preg_match( '/wp-comments-post\.php|wp-login\.php|comment-reply|archive-dropdown|wp-block-categories-dropdown|name=["\']cat["\']|api\.w\.org|EditURI|pingback|wlwmanifest|oembed|wp-json|rest_route/', $html ) ) {
 			return array();
 		}
 		$document = Markup::load_html( $html );
@@ -34,6 +35,13 @@ final class ServerControlRemover {
 		$xpath    = new \DOMXPath( $document );
 		$codes    = array();
 		$modified = false;
+		foreach ( $xpath->query( '//link[@rel and @href]' ) as $link ) {
+			// Nobody sees these and nothing on a static host answers them, so there is nothing to warn about.
+			if ( $this->is_discovery_link( $link, $site ) ) {
+				$this->remove_with_wrapper( $xpath, $link );
+				$modified = true;
+			}
+		}
 		foreach ( $xpath->query( '//form[@action]' ) as $form ) {
 			$action = UrlParser::parse( $form->getAttribute( 'action' ) );
 			if ( false === $action || ! UrlParser::is_same_site( $action, $site ) ) {
@@ -85,6 +93,32 @@ final class ServerControlRemover {
 		}
 
 		return array_keys( $codes );
+	}
+
+	/**
+	 * Tells whether a `<link>` advertises the REST API, oEmbed, or XML-RPC of this site.
+	 *
+	 * @param \DOMElement          $link A `<link>` element.
+	 * @param array<string, mixed> $site Parsed WordPress home URL.
+	 * @return bool Whether it only makes sense with WordPress running.
+	 */
+	private function is_discovery_link( \DOMElement $link, array $site ): bool {
+		$url = UrlParser::parse( $link->getAttribute( 'href' ) );
+		if ( false === $url || ! UrlParser::is_same_site( $url, $site ) ) {
+			return false;
+		}
+		$relations = (array) preg_split( '/\s+/', strtolower( trim( $link->getAttribute( 'rel' ) ) ) );
+		if ( array() !== array_intersect( $relations, array( 'https://api.w.org/', 'edituri', 'pingback', 'wlwmanifest' ) ) ) {
+			return true;
+		}
+		if ( ! in_array( 'alternate', $relations, true ) ) {
+			return false;
+		}
+		$type = strtolower( $link->getAttribute( 'type' ) );
+		// A JSON alternate can also be a feed file that is exported, so only a REST address counts.
+		$is_rest = str_contains( (string) ( $url['path'] ?? '' ), '/wp-json/' ) || str_contains( (string) ( $url['query'] ?? '' ), 'rest_route=' );
+
+		return str_contains( $type, 'oembed' ) || ( 'application/json' === $type && $is_rest );
 	}
 
 	/**

@@ -62,24 +62,24 @@ final class BuildDiagnostics {
 			'unsupported_multipage_content'      => __( '%s has multipage content, which is not supported.', 'staticberg' ),
 			/* translators: %s: output path. */
 			'unexported_internal_route_link'     => __( '%s links to content that is not exported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_internal_route_link'    => __( '%s links to a route type that is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_rest_link'              => __( '%s links to a REST API or oEmbed endpoint, which the static site does not have.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_admin_link'             => __( '%s links to the WordPress admin, which the static site does not have.', 'staticberg' ),
+			/* translators: 1: output path, 2: link. */
+			'unsupported_internal_route_link'    => __( '%1$s links to %2$s, a route type that is not supported.', 'staticberg' ),
+			/* translators: 1: output path, 2: link. */
+			'unsupported_rest_link'              => __( '%1$s links to %2$s, a REST API or oEmbed endpoint, which the static site does not have.', 'staticberg' ),
+			/* translators: 1: output path, 2: link. */
+			'unsupported_admin_link'             => __( '%1$s links to %2$s in the WordPress admin, which the static site does not have.', 'staticberg' ),
 			/* translators: %s: output path. */
 			'unsupported_search_link'            => __( '%s links to search, which is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_preview_link'           => __( '%s links to a preview, which is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_author_archive_link'    => __( '%s links to an author archive, which is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_date_archive_link'      => __( '%s links to a date archive, which is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_taxonomy_archive_link'  => __( '%s links to a custom taxonomy archive, which is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_post_type_link'         => __( '%s links to a custom post type, which is not supported.', 'staticberg' ),
+			/* translators: 1: output path, 2: link. */
+			'unsupported_preview_link'           => __( '%1$s links to %2$s, a preview, which is not supported.', 'staticberg' ),
+			/* translators: 1: output path, 2: link. */
+			'unsupported_author_archive_link'    => __( '%1$s links to %2$s, an author archive, which is not supported.', 'staticberg' ),
+			/* translators: 1: output path, 2: link. */
+			'unsupported_date_archive_link'      => __( '%1$s links to %2$s, a date archive, which is not supported.', 'staticberg' ),
+			/* translators: 1: output path, 2: link. */
+			'unsupported_taxonomy_archive_link'  => __( '%1$s links to %2$s, a custom taxonomy archive, which is not supported.', 'staticberg' ),
+			/* translators: 1: output path, 2: link. */
+			'unsupported_post_type_link'         => __( '%1$s links to %2$s, a custom post type, which is not supported.', 'staticberg' ),
 			/* translators: %s: output path. */
 			'author_archive_link_removed'        => __( 'Author links in %s were replaced by the author names, because author pages are not exported.', 'staticberg' ),
 			/* translators: %s: output path. */

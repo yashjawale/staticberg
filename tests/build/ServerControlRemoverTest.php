@@ -63,6 +63,36 @@ final class ServerControlRemoverTest extends TestCase {
 	}
 
 	/**
+	 * Drops the head links to the REST API, oEmbed, and XML-RPC, and keeps the ones a static site can serve.
+	 */
+	public function test_removes_discovery_links_without_a_warning(): void {
+		$dropped = array(
+			'<link rel="https://api.w.org/" href="https://example.test/blog/wp-json/">',
+			'<link rel="alternate" type="application/json" href="https://example.test/blog/wp-json/wp/v2/pages/1">',
+			'<link rel="alternate" type="application/json" href="https://example.test/blog/?rest_route=%2Fwp%2Fv2%2Fpages%2F1">',
+			'<link rel="alternate" type="text/xml+oembed" href="https://example.test/blog/wp-json/oembed/1.0/embed?url=x&amp;format=xml">',
+			'<link rel="EditURI" type="application/rsd+xml" href="https://example.test/blog/xmlrpc.php?rsd">',
+			'<link rel="pingback" href="https://example.test/blog/xmlrpc.php">',
+		);
+		$kept    = array(
+			'<link rel="canonical" href="https://example.test/blog/about/">',
+			'<link rel="alternate" type="application/rss+xml" href="https://example.test/blog/feed/">',
+			'<link rel="alternate" type="application/json" href="https://example.test/blog/feed.json">',
+			'<link rel="alternate" type="application/json+oembed" href="https://other.example.org/oembed">',
+		);
+		$html    = '<html><head>' . implode( '', array_merge( $dropped, $kept ) ) . '</head><body></body></html>';
+
+		$this->assertSame( array(), ( new ServerControlRemover() )->remove( $html, 'https://example.test/blog/' ) );
+
+		foreach ( $dropped as $link ) {
+			$this->assertStringNotContainsString( $link, $html );
+		}
+		foreach ( $kept as $link ) {
+			$this->assertStringContainsString( $link, $html );
+		}
+	}
+
+	/**
 	 * Leaves forms that post elsewhere, and pages without any of these controls, exactly as they were.
 	 */
 	public function test_keeps_other_forms(): void {

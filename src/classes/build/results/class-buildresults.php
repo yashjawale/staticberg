@@ -34,7 +34,7 @@ final class BuildResults {
 	/**
 	 * Groups a build's results.
 	 *
-	 * @param list<array{code: string, route: string, target?: string}>                             $warnings        Manifest warnings.
+	 * @param list<array{code: string, route: string, target?: string}>                             $warnings        Manifest warnings; a link that will not work names its address.
 	 * @param list<array{code: string, route: string, target: string, tag: string}>                 $link_details    Which link caused each link warning.
 	 * @param array<string, array{code: string, target: string, status: int, routes: list<string>}> $failures Pages and assets that could not be built.
 	 * @param list<array{code: string, path: string, target: string}>                               $findings        Validation findings.
@@ -73,16 +73,19 @@ final class BuildResults {
 		$visible = array();
 		$targets = array();
 		foreach ( $link_details as $detail ) {
-			$key               = $detail['code'] . '|' . $detail['route'];
-			$visible[ $key ] ??= false;
+			// A warning names either its page, or its page and one address.
+			foreach ( array( $detail['code'] . '|' . $detail['route'], $detail['code'] . '|' . $detail['route'] . '|' . $detail['target'] ) as $key ) {
+				$visible[ $key ] ??= false;
+				$visible[ $key ]   = $visible[ $key ] || 'link' !== $detail['tag'];
+			}
 			if ( 'link' !== $detail['tag'] ) {
-				$visible[ $key ]                                 = true;
 				$targets[ $detail['code'] ][ $detail['target'] ] = true;
 			}
 		}
 		foreach ( $warnings as $warning ) {
 			$code = $warning['code'];
-			if ( 'optional_route_not_found' === $code || false === ( $visible[ $code . '|' . $warning['route'] ] ?? true ) ) {
+			$key  = $code . '|' . $warning['route'] . ( isset( $warning['target'] ) ? '|' . $warning['target'] : '' );
+			if ( 'optional_route_not_found' === $code || false === ( $visible[ $key ] ?? true ) ) {
 				continue;
 			}
 			// One address shared by every report is worth naming; several are not.
