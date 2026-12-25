@@ -17,6 +17,7 @@ final class RouteLinkDiagnostics {
 	private const REMOVED_LINKS = array(
 		'unsupported_author_archive_link' => 'author_archive_link_removed',
 		'unsupported_admin_link'          => 'admin_link_removed',
+		'unsupported_date_archive_link'   => 'date_archive_link_removed',
 	);
 
 	/**
@@ -29,8 +30,9 @@ final class RouteLinkDiagnostics {
 	/**
 	 * Scans rendered HTML and returns diagnostics for unsupported internal links.
 	 *
-	 * Links that can never work without WordPress (author archives and the admin) are replaced by their
-	 * text, and links to content that is not exported lose their address.
+	 * Links that can never work without WordPress (author and date archives, and the admin) are replaced by
+	 * their text, links to content that is not exported lose their address, and the page numbers of a post
+	 * split by Page Breaks are removed.
 	 *
 	 * @param string                                                                $html Rendered route HTML, updated when links are removed.
 	 * @param string                                                                $route Static output path containing the link.
@@ -48,6 +50,13 @@ final class RouteLinkDiagnostics {
 		$warnings  = array();
 		$modified  = false;
 		$xpath     = new \DOMXPath( $document );
+		if ( $this->remove_page_numbers( $xpath ) ) {
+			$warnings[] = array(
+				'code'  => 'unsupported_multipage_content',
+				'route' => $route,
+			);
+			$modified   = true;
+		}
 		foreach ( $xpath->query( '//*[@href or @action]' ) as $element ) {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
 			$tag        = strtolower( $element->tagName );
@@ -60,7 +69,14 @@ final class RouteLinkDiagnostics {
 			}
 
 			// Resolve pretty and query-style links through WordPress so private or omitted posts can be distinguished from unknown URLs.
-			$code           = $this->get_unsupported_path_link_code( $url['path'] ?? '' );
+			$code = $this->get_unsupported_path_link_code( $url['path'] ?? '' );
+			// An address the build exports works, even when it looks like an unsupported one (a page named `author`, say).
+			if ( '' !== $code ) {
+				$own_route = ( new RoutePlanner() )->plan_one( home_url( '/' ), $lookup_url );
+				if ( null !== $own_route && in_array( $own_route['path'], $planned_paths, true ) ) {
+					$code = '';
+				}
+			}
 			$linked_post_id = url_to_postid( $lookup_url );
 			if ( $linked_post_id > 0 ) {
 				$linked_post = get_post( $linked_post_id );
@@ -87,7 +103,8 @@ final class RouteLinkDiagnostics {
 					$code = 'unsupported_author_archive_link';
 				} elseif ( isset( $query['m'] ) || isset( $query['year'] ) ) {
 					$code = 'unsupported_date_archive_link';
-				} else {
+				} elseif ( '' === $code ) {
+					// A code the path already gave is more specific, as for `wp-login.php?redirect_to=…`, so it stays.
 					// Feed endpoints are exported separately; their query-style URLs are valid even though they are not content routes.
 					$resolved       = ( new QueryRouteMapper() )->resolve( $query );
 					$route_query    = $resolved['remaining'];
@@ -138,6 +155,32 @@ final class RouteLinkDiagnostics {
 	}
 
 	/**
+	 * Removes the page numbers WordPress adds under a post split by Page Breaks.
+	 *
+	 * Only the first page is exported, so the numbers would lead nowhere. Core's surrounding paragraph goes
+	 * with them; under a theme's own wrapper only the numbers do.
+	 *
+	 * @param \DOMXPath $xpath Query object of the page.
+	 * @return bool Whether the page had any.
+	 */
+	private function remove_page_numbers( \DOMXPath $xpath ): bool {
+		$has_class = static fn( string $name ): string => 'contains(concat(" ", normalize-space(@class), " "), " ' . $name . ' ")';
+		$found     = false;
+		foreach ( $xpath->query( '//*[' . $has_class( 'post-page-numbers' ) . ']' ) as $number ) {
+			$found = true;
+			$node  = $xpath->query( 'parent::*[' . $has_class( 'post-nav-links' ) . ']', $number )->item( 0 ) ?? $number;
+			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase parentNode property.
+			$parent = $node->parentNode;
+			// Null once an earlier number took the shared paragraph out.
+			if ( null !== $parent ) {
+				$parent->removeChild( $node );
+			}
+		}
+
+		return $found;
+	}
+
+	/**
 	 * Replaces an element with its contents.
 	 *
 	 * @param \DOMElement $element Element to remove.
@@ -182,7 +225,7 @@ final class RouteLinkDiagnostics {
 		if ( '' !== $author_base && ( $path === $author_base || str_starts_with( $path, $author_base . '/' ) ) ) {
 			return 'unsupported_author_archive_link';
 		}
-		if ( preg_match( '#(?:^|/)\d{4}/(?:0[1-9]|1[0-2])(?:/(?:0[1-9]|[12]\d|3[01]))?/?$#', $path ) ) {
+		if ( $this->is_date_archive_path( $path ) ) {
 			return 'unsupported_date_archive_link';
 		}
 
@@ -193,6 +236,40 @@ final class RouteLinkDiagnostics {
 		}
 
 		return '';
+	}
+
+	/**
+	 * Tells whether a path is a year, month, or day archive under the configured permalinks.
+	 *
+	 * WordPress's own structures decide the order and any prefix, so `category/2026` is not taken for a year.
+	 * Plain permalinks have none; their `?m=` and `?year=` links are recognized from the query.
+	 *
+	 * @param string $path Path below the site, without surrounding slashes.
+	 * @return bool Whether it names a date archive.
+	 */
+	private function is_date_archive_path( string $path ): bool {
+		global $wp_rewrite;
+		if ( ! is_object( $wp_rewrite ) ) {
+			return false;
+		}
+		foreach ( array( $wp_rewrite->get_year_permastruct(), $wp_rewrite->get_month_permastruct(), $wp_rewrite->get_day_permastruct() ) as $structure ) {
+			if ( ! is_string( $structure ) || '' === $structure ) {
+				continue;
+			}
+			$pattern = strtr(
+				preg_quote( trim( $structure, '/' ), '#' ),
+				array(
+					'%year%'     => '\d{4}',
+					'%monthnum%' => '(?:0[1-9]|1[0-2])',
+					'%day%'      => '(?:0[1-9]|[12]\d|3[01])',
+				)
+			);
+			if ( 1 === preg_match( '#^' . $pattern . '$#', $path ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

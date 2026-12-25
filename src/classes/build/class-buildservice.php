@@ -386,12 +386,6 @@ final class BuildService {
 				'route' => $route_path,
 			);
 		}
-		if ( preg_match( '/class=["\'][^"\']*post-page-numbers/i', $html ) ) {
-			$warnings[] = array(
-				'code'  => 'unsupported_multipage_content',
-				'route' => $route_path,
-			);
-		}
 
 		return $warnings;
 	}
