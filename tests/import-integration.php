@@ -11,6 +11,7 @@ use Staticberg\Build\BackgroundBuild;
 use Staticberg\Build\BuildStore;
 use Staticberg\Build\Renderer;
 use Staticberg\Build\UrlParser;
+use Staticberg\Source\ImportRecord;
 use Staticberg\Source\SourceArchive;
 use Staticberg\Source\SourceFilesystem;
 
@@ -134,6 +135,7 @@ $rejector = WPMU_PLUGIN_DIR . '/staticberg-import-test.php';
 try {
 	staticberg_source_test_assert( 'twentytwentyfive' === $theme, 'Run this on a site with Twenty Twenty-Five active.' );
 	$store->remove_all();
+	delete_option( ImportRecord::OPTION );
 	$expires                     = time() + HOUR_IN_SECONDS;
 	$cookie                      = wp_generate_auth_cookie( $admin, $expires, 'logged_in', $session->create( $expires ) );
 	$_COOKIE[ LOGGED_IN_COOKIE ] = $cookie;
@@ -184,8 +186,41 @@ try {
 	list( $answered, $result ) = staticberg_import_test_http( 'POST', '', $login, array( 'id' => $upload['id'] ) );
 	staticberg_source_test_assert( 200 === $answered && 4 === $result['counts']['posts'], 'The import must succeed: ' . wp_json_encode( $result ) );
 	staticberg_source_test_assert( ! is_file( $store->import_path( $upload['id'] ) ), 'An imported upload must be deleted.' );
+	$last = staticberg_import_test_http( 'GET', '', $login )[1]['import'];
+	staticberg_source_test_assert( 'succeeded' === $last['status'] && $upload['id'] === $last['id'], 'A finished import must be remembered: ' . wp_json_encode( $last ) );
 	staticberg_import_test_cli( 'export --output=' . escapeshellarg( $scratch . '/dashboard' ) );
 	staticberg_source_test_assert( staticberg_source_test_hashes( $scratch . '/cli' ) === staticberg_source_test_hashes( $scratch . '/dashboard' ), 'A dashboard import must equal a CLI import.' );
+
+	// A server or proxy can drop a long request. The import carries on, and the screen can ask how it ended.
+	staticberg_source_test_wipe();
+	$upload = staticberg_import_test_http( 'POST', '/upload', $login, array( 'file' => $zip ) )[1];
+	SourceFilesystem::write_file( $rejector, "<?php\nadd_filter( 'wp_insert_attachment_data', static function ( \$data ) { sleep( 3 ); return \$data; } );\n" );
+	$dropped = wp_remote_post(
+		add_query_arg( 'rest_route', '/staticberg/v1/import', UrlParser::origin( UrlParser::parse( Renderer::get_instance()->get_request_url() ), 'http' ) . '/' ),
+		array(
+			'headers' => array(
+				'Host'         => UrlParser::authority( UrlParser::parse( home_url( '/' ) ) ),
+				'X-WP-Nonce'   => $login['nonce'],
+				'Content-Type' => 'application/json',
+			),
+			'cookies' => array( LOGGED_IN_COOKIE => $login['cookie'] ),
+			'body'    => wp_json_encode( array( 'id' => $upload['id'] ) ),
+			'timeout' => 1,
+		)
+	);
+	staticberg_source_test_assert( is_wp_error( $dropped ), 'The request was meant to be dropped before the import ended.' );
+	$seen = array();
+	for ( $check = 0; $check < 60; ++$check ) {
+		$last            = staticberg_import_test_http( 'GET', '', $login )[1]['import'];
+		$seen[]          = $last['status'];
+		$still_importing = $upload['id'] === $last['id'] && 'running' === $last['status'];
+		if ( ! $still_importing ) {
+			break;
+		}
+		sleep( 1 );
+	}
+	wp_delete_file( $rejector );
+	staticberg_source_test_assert( 'running' === $seen[0] && 'succeeded' === end( $seen ) && $upload['id'] === $last['id'], 'A dropped import must be reported as running, then as completed: ' . implode( ', ', $seen ) );
 
 	// A site with content is refused with a reason, and keeps nothing.
 	$before                   = staticberg_import_test_site();
@@ -314,6 +349,8 @@ try {
 	staticberg_source_test_assert( 422 === $answered && ! $result['data']['partial'] && str_contains( $result['message'], '"uploads/2026/10"' ) && ! str_contains( $result['message'], ABSPATH ), 'An unwritable folder must be refused: ' . wp_json_encode( $result ) );
 	staticberg_source_test_assert( staticberg_import_test_site() === $with_blocker, 'A refused import must change nothing.' );
 	wp_delete_file( dirname( $blocker ) );
+	$state = staticberg_import_test_http( 'GET', '', $login )[1];
+	staticberg_source_test_assert( $state['available'] && 'failed' === $state['import']['status'] && ! $state['import']['partial'], 'A failure that changed nothing must allow another try: ' . wp_json_encode( $state ) );
 
 	// A failure after the site started changing is reported as partial. Only WordPress itself can still cause one.
 	SourceFilesystem::write_file( $rejector, "<?php\nadd_filter( 'wp_insert_post_empty_content', static fn( \$empty, \$post ) => 'attachment' === \$post['post_type'] ? true : \$empty, 10, 2 );\n" );
@@ -328,6 +365,23 @@ try {
 	);
 	staticberg_source_test_assert( $answered >= 400 && $result['data']['partial'] && str_contains( $result['message'], 'Reset it' ), 'A partial import must say to reset: ' . wp_json_encode( $result ) );
 	wp_delete_file( $rejector );
+
+	// The site remembers it, so the screen does not offer to import over what is left.
+	$state = staticberg_import_test_http( 'GET', '', $login )[1];
+	staticberg_source_test_assert( ! $state['available'] && 'failed' === $state['import']['status'] && $state['import']['partial'] && str_contains( $state['reason'], 'stopped partway' ), 'A partial import must be remembered: ' . wp_json_encode( $state ) );
+	staticberg_import_test_refused( staticberg_import_test_http( 'POST', '/upload', $login, array( 'file' => $zip ) ), 409, 'staticberg_partial_import', 'A partly imported site must refuse an upload.' );
+	staticberg_import_test_refused( staticberg_import_test_http( 'POST', '', $login, $consented ), 409, 'staticberg_partial_import', 'A partly imported site must refuse another try.' );
+
+	// A request that was stopped leaves its record running without the lock; a running one holds it.
+	ImportRecord::start( $upload_id );
+	ImportRecord::mark_changing();
+	$last = staticberg_import_test_http( 'GET', '', $login )[1]['import'];
+	staticberg_source_test_assert( 'interrupted' === $last['status'] && $last['partial'], 'A stopped import must be told apart: ' . wp_json_encode( $last ) );
+	WP_Upgrader::create_lock( 'staticberg_import' );
+	$state = staticberg_import_test_http( 'GET', '', $login )[1];
+	WP_Upgrader::release_lock( 'staticberg_import' );
+	staticberg_source_test_assert( 'running' === $state['import']['status'] && ! $state['available'], 'A running import must be reported: ' . wp_json_encode( $state ) );
+
 	list( $answered ) = staticberg_import_test_http( 'DELETE', '/upload', $login );
 	staticberg_source_test_assert( 200 === $answered && array() === (array) glob( $store->directory() . '/import/*' ), 'Discarding must delete the upload.' );
 
@@ -344,6 +398,7 @@ try {
 	SourceFilesystem::remove_tree( $scratch );
 	$store->remove_all();
 	delete_option( 'staticberg_themes' );
+	delete_option( ImportRecord::OPTION );
 	if ( is_int( $user ) && $user > 0 ) {
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		wp_delete_user( $user );

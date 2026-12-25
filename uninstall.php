@@ -9,6 +9,8 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
+// How the last import from the admin screen went.
+delete_option( 'staticberg_import_status' );
 // The theme declaration remembered between source import and export.
 delete_option( 'staticberg_themes' );
 // The Markdown documentation sections remembered the same way.

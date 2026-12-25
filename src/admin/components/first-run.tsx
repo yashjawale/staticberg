@@ -3,7 +3,7 @@
  */
 import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { Card, Stack } from '@wordpress/ui';
+import { Card, Notice, Stack } from '@wordpress/ui';
 import { DestinationForm } from './destination-form';
 
 type Props = {
@@ -13,6 +13,8 @@ type Props = {
 	onOpenSource: () => void;
 	// Given only while the site can take an import.
 	onImport?: () => void;
+	// An import that still runs or stopped partway, which the person has to know about.
+	importNotice?: string;
 };
 
 export function FirstRun( {
@@ -21,9 +23,15 @@ export function FirstRun( {
 	onBuild,
 	onOpenSource,
 	onImport,
+	importNotice,
 }: Props ) {
 	return (
 		<>
+			{ importNotice && (
+				<Notice.Root intent="warning" className="staticberg-notice">
+					<Notice.Description>{ importNotice }</Notice.Description>
+				</Notice.Root>
+			) }
 			<Card.Root>
 				<Card.Content>
 					<Stack direction="column" gap="md">

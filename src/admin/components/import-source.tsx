@@ -14,6 +14,7 @@ import { Card, Notice, Stack } from '@wordpress/ui';
 import { api, errorMessage } from '../api';
 import { describeCounts } from '../describe-counts';
 import { formatSize } from '../format';
+import { followImport } from '../follow-import';
 import type { ImportState, ImportUpload } from '../types';
 
 type Props = {
@@ -21,7 +22,7 @@ type Props = {
 	onClose: () => void;
 };
 
-type Busy = '' | 'uploading' | 'theme' | 'content';
+type Busy = '' | 'uploading' | 'theme' | 'content' | 'checking';
 
 /**
  * Names the step the screen is on.
@@ -115,6 +116,10 @@ export function ImportSource( { state, onClose }: Props ) {
 
 	async function run( source: ImportUpload ): Promise< void > {
 		let current: Busy = 'theme';
+		const finish = () => {
+			setIsDone( true );
+			speak( __( 'Your site was imported.', 'staticberg' ) );
+		};
 		setError( '' );
 		setBusy( current );
 		speak( __( 'Preparing the theme.', 'staticberg' ) );
@@ -125,18 +130,31 @@ export function ImportSource( { state, onClose }: Props ) {
 			setBusy( current );
 			speak( __( 'Importing your content.', 'staticberg' ) );
 			await api.importSource( source.id, removeSample );
-			setIsDone( true );
-			speak( __( 'Your site was imported.', 'staticberg' ) );
+			finish();
 		} catch ( caught ) {
 			const { code, data } = ( caught ?? {} ) as {
 				code?: string;
 				data?: { partial?: boolean };
 			};
-			// Without an answer from the plugin, the content request may have stopped anywhere.
-			const isUnknown = ! code?.startsWith( 'staticberg_' );
-			setIsBroken(
-				current === 'content' && ( isUnknown || !! data?.partial )
-			);
+			// A server or proxy can drop a long request while the import carries on, so ask how it went.
+			if (
+				current === 'content' &&
+				! code?.startsWith( 'staticberg_' )
+			) {
+				setBusy( 'checking' );
+				speak(
+					__( 'Checking whether the import finished.', 'staticberg' )
+				);
+				const outcome = await followImport( source.id );
+				if ( outcome.status === 'succeeded' ) {
+					finish();
+				} else {
+					setIsBroken( outcome.partial );
+					setError( outcome.message );
+				}
+				return;
+			}
+			setIsBroken( !! data?.partial );
 			if ( code === 'staticberg_no_upload' ) {
 				setUpload( null );
 			}
@@ -378,18 +396,12 @@ function Review( {
 					disabled={ isBusy }
 				/>
 			) }
-			{ ( busy === 'theme' || busy === 'content' ) && (
+			{ ( busy === 'theme' ||
+				busy === 'content' ||
+				busy === 'checking' ) && (
 				<p>
 					<Spinner />
-					{ busy === 'theme'
-						? __(
-								'Preparing the theme. Keep this page open.',
-								'staticberg'
-							)
-						: __(
-								'Importing your content. Keep this page open.',
-								'staticberg'
-							) }
+					{ progressText( busy ) }
 				</p>
 			) }
 			{ ! isBroken && (
@@ -405,6 +417,29 @@ function Review( {
 				</Button>
 			) }
 		</>
+	);
+}
+
+/**
+ * Words what the running step is doing.
+ *
+ * @param busy Step in progress.
+ * @return Text shown beside the spinner.
+ */
+function progressText( busy: 'theme' | 'content' | 'checking' ): string {
+	if ( busy === 'theme' ) {
+		return __( 'Preparing the theme. Keep this page open.', 'staticberg' );
+	}
+	if ( busy === 'content' ) {
+		return __(
+			'Importing your content. Keep this page open.',
+			'staticberg'
+		);
+	}
+
+	return __(
+		'The server did not answer in time. Checking whether the import finished.',
+		'staticberg'
 	);
 }
 
