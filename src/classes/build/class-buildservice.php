@@ -378,8 +378,16 @@ final class BuildService {
 	 * @return list<array{code: string, route: string}> Diagnostics for the build manifest.
 	 */
 	private function inspect_html( BuildState $state, string &$html, string $route_path ): array {
+		$warnings = array();
+		// Removed first, so what goes with these controls is not also reported as a broken or unsupported link.
+		foreach ( ( new ServerControlRemover() )->remove( $html, home_url( '/' ) ) as $code ) {
+			$warnings[] = array(
+				'code'  => $code,
+				'route' => $route_path,
+			);
+		}
 		$this->link_diagnostics ??= new RouteLinkDiagnostics();
-		$warnings                 = $this->link_diagnostics->inspect( $html, $route_path, $this->get_planned_paths( $state ), $state->link_details );
+		array_push( $warnings, ...$this->link_diagnostics->inspect( $html, $route_path, $this->get_planned_paths( $state ), $state->link_details ) );
 		if ( preg_match( '/(?:\?|&|&amp;)query-[^=&#\s]+-page=/i', $html ) ) {
 			$warnings[] = array(
 				'code'  => 'unsupported_independent_pagination',
@@ -453,12 +461,17 @@ final class BuildService {
 	 * Adds one batch of published page, post, and documentation permalinks.
 	 *
 	 * @param BuildState $state Current build.
+	 * @throws RenderException With `protected_front_page` when the static front page has a password.
 	 */
 	private function discover_content( BuildState $state ): void {
 		if ( 0 === $state->discovery_cursor ) {
 			$state->urls[] = home_url( '/' );
 			$front_page    = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
 			if ( $front_page > 0 ) {
+				// Protected pages are not exported, and a static site cannot do without its front page.
+				if ( '' !== (string) get_post_field( 'post_password', $front_page ) ) {
+					throw new RenderException( 'protected_front_page', 'The front page is password protected, so the site has no home page to publish. Remove its password or choose another front page.' );
+				}
 				$this->remember_source( $state, home_url( '/' ), 'post', $front_page );
 			}
 		}
@@ -597,6 +610,8 @@ final class BuildService {
 					'fields'              => 'ids',
 					'no_found_rows'       => false,
 					'ignore_sticky_posts' => true,
+					// Protected posts are not listed, so they must not add pages of pagination.
+					'has_password'        => false,
 				)
 			)
 		);

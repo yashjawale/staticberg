@@ -48,8 +48,10 @@ final class Renderer {
 				'redirection'         => 0,
 				'limit_response_size' => self::MAX_RESPONSE_BYTES,
 				'headers'             => array(
-					'Accept' => 'text/html, application/xml, text/xml, application/rss+xml, application/atom+xml, application/rdf+xml',
-					'Host'   => UrlParser::authority( $site ),
+					'Accept'              => 'text/html, application/xml, text/xml, application/rss+xml, application/atom+xml, application/rdf+xml',
+					'Host'                => UrlParser::authority( $site ),
+					// Tells the plugin on the answering side to leave out what the static site must not show.
+					RenderRequest::HEADER => '1',
 				),
 			)
 		);

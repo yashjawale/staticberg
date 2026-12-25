@@ -8,6 +8,7 @@
 namespace Staticberg;
 
 use Staticberg\Build\BuildScheduler;
+use Staticberg\Build\RenderRequest;
 use Staticberg\Source\DocsPostType;
 use Staticberg\Source\GeneratedPages;
 use Staticberg\Traits\Singleton;
@@ -30,6 +31,7 @@ final class Plugin {
 		BuildScheduler::get_instance()->init();
 		GeneratedPages::get_instance()->init();
 		DocsPostType::get_instance()->init();
+		RenderRequest::get_instance()->register_hooks();
 		add_filter( 'pre_handle_404', array( $this, 'keep_sitemap_status' ), 10, 2 );
 	}
 

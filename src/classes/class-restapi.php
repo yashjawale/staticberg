@@ -376,6 +376,7 @@ final class RestApi {
 			'output_io_failed'        => __( 'The build could not write its files. Check the free disk space and the uploads folder.', 'staticberg' ),
 			'zip_failed'              => __( 'The ZIP file could not be created. Check the free disk space.', 'staticberg' ),
 			'route_collision'         => __( 'Two pages would be written to the same file. Change one page’s address.', 'staticberg' ),
+			'protected_front_page'    => __( 'The front page is password protected, so the site has no home page to publish. Remove its password, or choose another front page.', 'staticberg' ),
 		);
 
 		return $messages[ $code ] ?? __( 'The build could not be completed. Check that the site’s pages load, then build again.', 'staticberg' );

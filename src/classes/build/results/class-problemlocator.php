@@ -80,6 +80,15 @@ final class ProblemLocator {
 		if ( 'unsupported_independent_pagination' === $code ) {
 			return '#<!--\s*wp:query-pagination\b#';
 		}
+		if ( 'login_form_removed' === $code ) {
+			return '#<!--\s*wp:loginout\b#';
+		}
+		if ( 'archive_dropdown_removed' === $code ) {
+			return '#<!--\s*wp:archives\b#';
+		}
+		if ( 'comment_form_removed' === $code ) {
+			return '#<!--\s*wp:post-comments-form\b#';
+		}
 		if ( 'unsupported_multipage_content' === $code ) {
 			return '#<!--nextpage-->#';
 		}
