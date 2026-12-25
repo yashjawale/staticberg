@@ -300,10 +300,11 @@ try {
 	staticberg_export_test_write_file( $fixture_root . '/manifest/site.webmanifest', '{"icons":[{"src":"icons/app.svg"}]}' );
 	staticberg_export_test_write_file( $fixture_root . '/manifest/icons/app.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>' );
 	staticberg_export_test_write_file( $fixture_root . '/downloads/guide.pdf', '%PDF-1.4 test fixture' );
+	staticberg_export_test_write_file( $fixture_root . '/downloads/brochure.pdf', '%PDF-1.4 plain link fixture' );
 
 	// Keep a literal stylesheet link in content to exercise linked-asset discovery in the renderer.
 	// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- This integration fixture tests static asset collection from rendered HTML rather than WordPress enqueue registration.
-	$page_content = '<!-- wp:html --><link rel="stylesheet" href="' . esc_url( $fixture_url . '/css/main.css' ) . '"><link rel="manifest" href="' . esc_url( $fixture_url . '/manifest/site.webmanifest' ) . '"><link rel="alternate" type="application/rss+xml" href="' . esc_url( get_feed_link( 'rss' ) ) . '"><meta property="og:image" content="' . esc_url( $fixture_url . '/media/featured.svg' ) . '"><img src="' . esc_url( $fixture_url . '/media/page.svg' ) . '" alt="Export fixture"><div style="background-image:url(' . esc_url( $fixture_url . '/media/inline-attribute.svg' ) . ')"></div><style>.probe{background-image:url(/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg)}</style><a href="../">Parent route</a><a href="' . esc_url( $fixture_url . '/downloads/guide.pdf' ) . '" download>Download</a><!-- /wp:html -->';
+	$page_content = '<!-- wp:html --><link rel="stylesheet" href="' . esc_url( $fixture_url . '/css/main.css' ) . '"><link rel="manifest" href="' . esc_url( $fixture_url . '/manifest/site.webmanifest' ) . '"><link rel="alternate" type="application/rss+xml" href="' . esc_url( get_feed_link( 'rss' ) ) . '"><meta property="og:image" content="' . esc_url( $fixture_url . '/media/featured.svg' ) . '"><img src="' . esc_url( $fixture_url . '/media/page.svg' ) . '" alt="Export fixture"><div style="background-image:url(' . esc_url( $fixture_url . '/media/inline-attribute.svg' ) . ')"></div><style>.probe{background-image:url(/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg)}</style><a href="../">Parent route</a><a href="' . esc_url( $fixture_url . '/downloads/guide.pdf' ) . '" download>Download</a><a href="' . esc_url( $fixture_url . '/downloads/brochure.pdf' ) . '">Brochure</a><!-- /wp:html -->';
 	$page_id      = wp_insert_post(
 		array(
 			'post_title'   => 'Staticberg export integration page',
@@ -498,6 +499,7 @@ try {
 		staticberg_export_test_assert( is_string( $home_html ) && ! str_contains( $home_html, 'href="' . $expected_base . '/blog/staticberg-private-' ), 'The homepage links to a draft or password-protected route.' );
 		staticberg_export_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unexported_internal_route_link' === $warning['code'] && 'index.html' === $warning['route'] ) ), 'An unexported private post link was not diagnosed.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/downloads/guide.pdf' ), 'The downloadable PDF was not copied.' );
+		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/downloads/brochure.pdf' ), 'A plain link to an uploaded file did not copy it.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/media/inline-attribute.svg' ), 'An inline style attribute dependency was not copied.' );
 		staticberg_export_test_assert( is_file( $output_dir . '/wp-content/uploads/staticberg-export-e2e/media/inline-block.svg' ), 'An inline style block dependency was not copied.' );
 		staticberg_export_test_assert( is_string( $feed ) && str_contains( $feed, $expected_base . '/wp-content/uploads/staticberg-export-e2e/media/feed.svg' ), 'The feed image URL was not rewritten for static output.' );
@@ -680,16 +682,39 @@ try {
 	$parity_zip->close();
 	$cli_output    = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-cli-' . wp_generate_password( 12, false );
 	$output_dirs[] = $cli_output;
-	$cli_result    = WP_CLI::runcommand(
-		'staticberg build --destination=' . escapeshellarg( $destination_urls[0] ) . ' --output=' . escapeshellarg( $cli_output ),
-		array( 'return' => 'all' )
+	// The fixtures hold unsupported and stale links on purpose, so this comparison skips the output check.
+	$cli_result = WP_CLI::runcommand(
+		'staticberg build --skip-validation --destination=' . escapeshellarg( $destination_urls[0] ) . ' --output=' . escapeshellarg( $cli_output ),
+		array(
+			'return'     => 'all',
+			'exit_error' => false,
+		)
 	);
+	staticberg_export_test_assert( 0 === $cli_result->return_code, 'The WP-CLI build failed: ' . $cli_result->stdout . $cli_result->stderr );
 	staticberg_export_test_assert( 0 === $cli_result->return_code && str_contains( $cli_result->stdout, 'Exported ' ) && is_file( $cli_output . '/staticberg-manifest.json' ), 'The WP-CLI build command did not invoke the shared build service successfully.' );
 	// The admin adapter packages this same service output; compare its extracted normalized files with the CLI build.
 	$service_snapshot = staticberg_export_test_snapshot( $packaged_service_output );
 	$cli_snapshot     = staticberg_export_test_snapshot( $cli_output );
 	$differing_files  = array_unique( array_merge( array_keys( array_diff_assoc( $service_snapshot, $cli_snapshot ) ), array_keys( array_diff_assoc( $cli_snapshot, $service_snapshot ) ) ) );
 	staticberg_export_test_assert( $service_snapshot === $cli_snapshot, 'The shared-service and CLI builds differed in: ' . implode( ', ', $differing_files ) );
+
+	// The command must not report success for a site with a dead link.
+	wp_update_post(
+		array(
+			'ID'           => $page_id,
+			'post_content' => '<!-- wp:paragraph --><p><a href="' . esc_url( home_url( '/staticberg-nowhere/' ) ) . '">Nowhere</a></p><!-- /wp:paragraph -->',
+		)
+	);
+	$broken_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-broken-' . wp_generate_password( 12, false );
+	$output_dirs[] = $broken_output;
+	$broken_result = WP_CLI::runcommand(
+		'staticberg build --destination=' . escapeshellarg( $destination_urls[0] ) . ' --output=' . escapeshellarg( $broken_output ),
+		array(
+			'return'     => 'all',
+			'exit_error' => false,
+		)
+	);
+	staticberg_export_test_assert( 0 !== $broken_result->return_code && str_contains( $broken_result->stdout, '/staticberg-nowhere/' ) && ! str_contains( $broken_result->stdout, 'Success:' ), 'The WP-CLI build command reported success for a dead link: ' . $broken_result->stdout . $broken_result->stderr );
 } finally {
 	if ( is_callable( $missing_feed_filter ) ) {
 		remove_filter( 'pre_http_request', $missing_feed_filter, 10 );
