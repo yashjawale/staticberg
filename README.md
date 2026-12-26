@@ -237,7 +237,7 @@ What each trigger does:
 
 The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site`. It takes the address from the output's `staticberg-manifest.json`, which records the address the site was built for; `--destination <url>` overrides it.
 
-The workflow's build step is the root [`action.yml`](action.yml), a composite action: `uses: yashjawale/staticberg@v1`. The version after `@` is the only Staticberg version in the workflow. The action, the [Docker build environment](#docker-build-environment), and the serve check are all read from that tag or commit, and the image is built on every run (about three minutes cold). It builds and checks the site but does not publish it, so the same action can feed any host.
+The workflow's build step is the root [`action.yml`](action.yml), a composite action: `uses: yashjawale/staticberg@v0`. The version after `@` is the only Staticberg version in the workflow. The action, the [Docker build environment](#docker-build-environment), and the serve check are all read from that tag or commit, and the image is built on every run (about three minutes cold). It builds and checks the site but does not publish it, so the same action can feed any host.
 
 | Input | Default | Purpose |
 | --- | --- | --- |
@@ -247,7 +247,7 @@ The workflow's build step is the root [`action.yml`](action.yml), a composite ac
 
 It returns `path` (the built site, for `actions/upload-pages-artifact` or any other deploy step) and `url`.
 
-`@v1` follows each compatible release. A source that needs a later feature needs a release that has it. To pin exactly, use a full commit SHA with the version beside it, `uses: yashjawale/staticberg@<sha> # v1.0.0`, or an exact tag such as `@v1.0.0`. Dependabot reads those references and opens a pull request when a newer release exists:
+`@v0` follows each release of the 0.x series. While the major version is 0, a minor release may still change the action's inputs or the source format, so read the release notes before moving between minor versions; `@v1` will promise compatibility. A source that needs a later feature needs a release that has it. To pin exactly, use a full commit SHA with the version beside it, `uses: yashjawale/staticberg@<sha> # v0.1.0`, or an exact tag such as `@v0.1.0`. Dependabot reads those references and opens a pull request when a newer release exists:
 
 ```yaml
 # .github/dependabot.yml in your source repository
@@ -261,7 +261,7 @@ updates:
 
 A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
 
-**Releasing (maintainers):** tag the release commit `vMAJOR.MINOR.PATCH`, then move the `vMAJOR` tag to it (`git tag -f v1 <commit> && git push -f origin v1`). A change that stops an existing source from building needs a new major tag. The workflow template and the action are released together, so a published template always matches a published action.
+**Releasing (maintainers):** tag the release commit `vMAJOR.MINOR.PATCH`, then move the `vMAJOR` tag to it (`git tag -f v0 <commit> && git push -f origin v0`). Once the major version is 1, a change that stops an existing source from building needs a new major tag; until then it needs at least a new minor version and a note in the release. The workflow template and the action are released together, so a published template always matches a published action.
 
 ## Build from the admin screen
 

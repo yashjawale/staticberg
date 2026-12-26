@@ -37,7 +37,7 @@ jobs:
       # The public address of the site is the "destination" in .staticberg/site.json, which Staticberg writes from the
       # address saved in its settings. Pass "destination:" here only to override it.
       - id: site
-        uses: yashjawale/staticberg@v1
+        uses: yashjawale/staticberg@v0
 
       - uses: actions/upload-pages-artifact@v5
         with:
