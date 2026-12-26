@@ -360,6 +360,24 @@ function Review( {
 				<dd>{ describeCounts( upload.counts ).join( ', ' ) }</dd>
 				<dt>{ __( 'Theme', 'staticberg' ) }</dt>
 				<dd>{ theme.slug }</dd>
+				{ upload.destination && (
+					<>
+						<dt>{ __( 'Website address', 'staticberg' ) }</dt>
+						<dd>
+							{ upload.replaces
+								? sprintf(
+										/* translators: 1: the address the source records, 2: the address saved in this site's settings, which it replaces. */
+										__(
+											'%1$s (replaces the saved address %2$s)',
+											'staticberg'
+										),
+										upload.destination,
+										upload.replaces
+									)
+								: upload.destination }
+						</dd>
+					</>
+				) }
 			</dl>
 			<Notice.Root intent="warning" className="staticberg-notice">
 				<Notice.Description>

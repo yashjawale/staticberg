@@ -24,6 +24,13 @@ final class SourceImporter {
 	private bool $changed_site = false;
 
 	/**
+	 * The saved website address that the last import replaced, or an empty string.
+	 *
+	 * @var string
+	 */
+	private string $replaced_destination = '';
+
+	/**
 	 * Creates an importer.
 	 *
 	 * @param \Closure|null $before_change Called once every check has passed, just before the site changes.
@@ -36,7 +43,7 @@ final class SourceImporter {
 	 * The theme need not be installed yet, and whether the site is empty is {@see ImportGuard}'s question.
 	 *
 	 * @param string $source_path Source directory, or a ZIP archive of one.
-	 * @return array{title: string, theme: ThemeDeclaration, counts: array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int}} What import would create.
+	 * @return array{title: string, theme: ThemeDeclaration, destination: string, replaces: string, counts: array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int}} What import would create; `destination` is the address the source records, and `replaces` the saved address it would replace.
 	 * @throws SourceException With a code describing the first problem.
 	 */
 	public function check( string $source_path ): array {
@@ -47,9 +54,11 @@ final class SourceImporter {
 				$types  = array_count_values( array_column( $source->documents, 'type' ) );
 
 				return array(
-					'title'  => (string) ( $source->settings['title'] ?? '' ),
-					'theme'  => $source->theme,
-					'counts' => array(
+					'title'       => (string) ( $source->settings['title'] ?? '' ),
+					'theme'       => $source->theme,
+					'destination' => $source->destination,
+					'replaces'    => $this->replaced_address( $source ),
+					'counts'      => array(
 						'posts'      => $types['post'] ?? 0,
 						'pages'      => $types['page'] ?? 0,
 						'categories' => count( $source->categories ),
@@ -65,6 +74,29 @@ final class SourceImporter {
 				);
 			}
 		);
+	}
+
+	/**
+	 * Gives the saved website address that the last import replaced.
+	 *
+	 * @return string The previous address, or an empty string when none was saved or the source's was the same.
+	 */
+	public function replaced_destination(): string {
+		return $this->replaced_destination;
+	}
+
+	/**
+	 * Finds the saved website address that importing a source would replace.
+	 *
+	 * A source that records none leaves the saved address alone, and the same address replaces nothing.
+	 *
+	 * @param Source $source Validated source.
+	 * @return string The saved address that would be lost, or an empty string.
+	 */
+	private function replaced_address( Source $source ): string {
+		$saved = BuildStore::get_instance()->destination_url();
+
+		return '' !== $source->destination && $saved !== $source->destination ? $saved : '';
 	}
 
 	/**
@@ -121,6 +153,7 @@ final class SourceImporter {
 		$settings->apply_general( $source->settings );
 		// Not a WordPress setting, but Staticberg's own: the dashboard builds for this address and the next export keeps it.
 		if ( '' !== $source->destination ) {
+			$this->replaced_destination = $this->replaced_address( $source );
 			BuildStore::get_instance()->save_destination_url( $source->destination );
 		}
 		$media_ids = $media->import( $source->media, $source->settings['icon'] ?? '' );

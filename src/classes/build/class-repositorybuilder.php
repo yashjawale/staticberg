@@ -26,7 +26,7 @@ final class RepositoryBuilder {
 	 * @param string $source_path Source directory, or a ZIP archive of one.
 	 * @param string $override    Address given directly, or an empty string.
 	 * @return string The address to build for.
-	 * @throws SourceException With code `destination_required` when neither gives one, or a source validation code when the source cannot be read.
+	 * @throws SourceException With code `invalid_destination` when the address given is unusable, `destination_required` when neither gives one, or a source validation code when the source cannot be read.
 	 */
 	public function resolve_destination( string $source_path, string $override = '' ): string {
 		return ( new SourceReader() )->resolve_destination( $source_path, $override );

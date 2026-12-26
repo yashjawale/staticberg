@@ -7,6 +7,8 @@
 
 namespace Staticberg\Source;
 
+use Staticberg\Build\UrlParser;
+
 /**
  * Reads only the paths the source format owns, rejecting files this version does not define.
  */
@@ -101,11 +103,16 @@ final class SourceReader {
 	 * @param string $source_path Source directory, or a ZIP archive of one.
 	 * @param string $override    Address given directly, or an empty string.
 	 * @return string The address to build for.
-	 * @throws SourceException With code `destination_required` when neither gives one, or a source validation code when the source cannot be read.
+	 * @throws SourceException With code `invalid_destination` when the address given is unusable, `destination_required` when neither gives one, or a source validation code when the source cannot be read.
 	 */
 	public function resolve_destination( string $source_path, string $override = '' ): string {
 		$override = trim( $override );
 		if ( '' !== $override ) {
+			// The same rule as a recorded address, so a value that site.json would refuse cannot arrive by flag or input.
+			if ( ! UrlParser::is_destination( $override ) ) {
+				throw SourceException::create( 'invalid_destination', __( 'The destination must be an http or https address without spaces, a user name, a password, "?", or "#", such as "https://owner.github.io/project/".', 'staticberg' ), SiteSettingsDocument::PATH );
+			}
+
 			return $override;
 		}
 		$recorded = SourceArchive::with_directory(

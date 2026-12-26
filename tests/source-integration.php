@@ -936,6 +936,17 @@ try {
 	$result = staticberg_source_test_import_code( $staticberg_tmp . '/addressed' );
 	staticberg_source_test_assert( '' === $result, 'Importing a source with an address failed: ' . $result );
 	staticberg_source_test_assert( 'https://kept.example/project/' === $store->destination_url(), 'Import did not save the address the source gives.' );
+	// What import would do to the saved address is told before it runs and after: the same address replaces nothing, another one is named. Checking needs an empty site, as import does.
+	staticberg_source_test_wipe();
+	$preview = ( new SourceImporter() )->check( $staticberg_tmp . '/addressed' );
+	staticberg_source_test_assert( 'https://kept.example/project/' === $preview['destination'] && '' === $preview['replaces'], 'An unchanged address was reported as replaced.' );
+	$store->save_destination_url( 'https://other.example/' );
+	$preview = ( new SourceImporter() )->check( $staticberg_tmp . '/addressed' );
+	staticberg_source_test_assert( 'https://other.example/' === $preview['replaces'], 'The address an import would replace was not reported: ' . $preview['replaces'] );
+	staticberg_source_test_assert( 'https://other.example/' === $store->destination_url(), 'Checking a source changed the saved address.' );
+	$importer = new SourceImporter();
+	$importer->import( $staticberg_tmp . '/addressed', true );
+	staticberg_source_test_assert( 'https://other.example/' === $importer->replaced_destination() && 'https://kept.example/project/' === $store->destination_url(), 'Import did not report the address it replaced.' );
 	( new SourceExporter() )->export( $staticberg_tmp . '/addressed-again' );
 	staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/addressed' ) === staticberg_source_test_hashes( $staticberg_tmp . '/addressed-again' ), 'Export, import, export changed a source that has an address.' );
 	staticberg_source_test_wipe();

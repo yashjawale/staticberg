@@ -502,12 +502,24 @@ final class CLI {
 		}
 
 		try {
-			$summary = $this->import_confirming_sample_removal( $source, $assoc_args );
+			$importer = new SourceImporter();
+			$summary  = $this->import_confirming_sample_removal( $importer, $source, $assoc_args );
+			$replaced = $importer->replaced_destination();
 		} catch ( SourceException $exception ) {
 			\WP_CLI::error( $exception->getMessage() );
 			return;
 		}
 
+		if ( '' !== $replaced ) {
+			\WP_CLI::warning(
+				sprintf(
+					/* translators: 1: the website address saved before the import, 2: the address the source records, which is saved now. */
+					__( 'The saved website address %1$s was replaced by the one the source records, %2$s.', 'staticberg' ),
+					$replaced,
+					BuildStore::get_instance()->destination_url()
+				)
+			);
+		}
 		\WP_CLI::success(
 			sprintf(
 				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: Markdown documents. */
@@ -534,13 +546,13 @@ final class CLI {
 	 * Declining must fail rather than exit successfully, so there is deliberately no interactive
 	 * prompt: WP_CLI::confirm() exits with status 0 when the answer is no.
 	 *
+	 * @param SourceImporter        $importer   Importer to use, which the caller asks afterwards what it replaced.
 	 * @param string                $source     Source directory or ZIP.
 	 * @param array<string, string> $assoc_args Named command arguments, which carry `--yes`.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Imported counts.
 	 * @throws SourceException When the import fails.
 	 */
-	private function import_confirming_sample_removal( string $source, array $assoc_args ): array {
-		$importer = new SourceImporter();
+	private function import_confirming_sample_removal( SourceImporter $importer, string $source, array $assoc_args ): array {
 		try {
 			return $importer->import( $source );
 		} catch ( SourceException $exception ) {

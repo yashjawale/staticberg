@@ -101,7 +101,8 @@ jobs:
           test "$SITE_URL" = "https://example.org/elsewhere/"
           grep -q "https://example.org/elsewhere/" "$SITE_PATH/index.html"
       # A source that records no address, with none given, must be refused rather than guessed at, since a wrong
-      # address would pass every check.
+      # address would pass every check. This only shows that the action fails and produces no site; the refusal's
+      # reason and message are asserted by tests/build-environment.sh in the "Docker build environment" job.
       - name: Remove the address from a copy of the fixture
         run: |
           cp -R fixtures/source "$RUNNER_TEMP/unaddressed"
@@ -115,6 +116,10 @@ jobs:
         env:
           OUTCOME: ${{ steps.refused.outcome }}
         run: test "$OUTCOME" = failure
+      - name: Check that the refused source produced no site
+        env:
+          SITE_PATH: ${{ steps.refused.outputs.path }}
+        run: test -z "$SITE_PATH"
 
   wordpress:
     name: WordPress integration (wp-env)

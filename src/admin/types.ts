@@ -114,6 +114,10 @@ export type ImportState = {
 export type ImportUpload = {
 	id: string;
 	title: string;
+	// The website address the source records, or empty when it records none.
+	destination: string;
+	// The saved address that importing would replace, or empty when nothing is replaced.
+	replaces: string;
 	counts: SourceCounts;
 	theme: {
 		slug: string;

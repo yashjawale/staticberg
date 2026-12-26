@@ -9,6 +9,7 @@ namespace Staticberg\Tests;
 
 require_once __DIR__ . '/class-sourcefilestestcase.php';
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\SourceReader;
@@ -232,6 +233,40 @@ final class SourceReaderTest extends SourceFilesTestCase {
 			$this->assertSame( '.staticberg/site.json', $exception->get_source_path() );
 			$this->assertStringContainsString( '--destination', $exception->getMessage() );
 		}
+	}
+
+	/**
+	 * An address given directly follows the rule a recorded one does, so a flag or input cannot smuggle in what site.json refuses.
+	 *
+	 * @param string $address Address given directly.
+	 */
+	#[DataProvider( 'unusable_overrides' )]
+	public function test_an_unusable_address_given_is_refused( string $address ): void {
+		$directory = $this->copy_fixture();
+
+		try {
+			( new SourceReader() )->resolve_destination( $directory, $address );
+			$this->fail( 'Expected the address to be refused.' );
+		} catch ( SourceException $exception ) {
+			$this->assertSame( 'invalid_destination', $exception->get_error_code() );
+		}
+	}
+
+	/**
+	 * Addresses a build must not be given.
+	 *
+	 * @return array<string, array{string}> Address by description.
+	 */
+	public static function unusable_overrides(): array {
+		return array(
+			'a query'      => array( 'https://example.org/blog/?x=1' ),
+			'a fragment'   => array( 'https://example.org/blog/#top' ),
+			'credentials'  => array( 'https://user:pass@example.org/' ),
+			'a space'      => array( 'https://example.org/my blog/' ),
+			'a newline'    => array( "https://example.org/\nurl=https://evil.example/" ),
+			'another type' => array( 'ftp://example.org/' ),
+			'no scheme'    => array( 'example.org/blog/' ),
+		);
 	}
 
 	/**

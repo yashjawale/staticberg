@@ -91,6 +91,8 @@ const importState = (
 const upload: ImportUpload = {
 	id: 'abc',
 	title: 'Old site',
+	destination: 'https://old.example/site/',
+	replaces: '',
 	counts: {
 		posts: 2,
 		pages: 1,
@@ -659,6 +661,20 @@ describe( 'App', () => {
 		expect( api.createSource ).not.toHaveBeenCalled();
 	} );
 
+	it( 'names the saved address an import would replace', async () => {
+		vi.mocked( api.uploadSource ).mockResolvedValue( {
+			...upload,
+			replaces: 'https://mine.example/',
+		} );
+		await chooseSource();
+
+		expect(
+			await screen.findByText(
+				'https://old.example/site/ (replaces the saved address https://mine.example/)'
+			)
+		).toBeTruthy();
+	} );
+
 	it( 'imports only after both changes are confirmed', async () => {
 		vi.mocked( api.uploadSource ).mockResolvedValue( upload );
 		vi.mocked( api.installTheme ).mockResolvedValue( {} );
@@ -667,6 +683,8 @@ describe( 'App', () => {
 
 		const button = await screen.findByRole( 'button', { name: 'Import' } );
 		expect( screen.getByText( 'Old site' ) ).toBeTruthy();
+		// The address the source records is shown before anything changes.
+		expect( screen.getByText( 'https://old.example/site/' ) ).toBeTruthy();
 		expect( screen.getByText( '2 posts, 1 page' ) ).toBeTruthy();
 		const boxes = screen.getAllByRole( 'checkbox' );
 		expect( boxes ).toHaveLength( 2 );
