@@ -71,7 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Runs the root action.yml as a user's workflow does, so the wiring that tests/build-environment.sh bypasses
       # (the action's own path, its inputs, and its outputs) is checked: build, serve check, and the output path.
       - id: site
