@@ -18,7 +18,7 @@ jobs:
     name: PHP lint, coding standards, unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -33,13 +33,13 @@ jobs:
     name: Admin types, unit tests, package build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: dom, zip
           tools: composer
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -53,7 +53,7 @@ jobs:
     name: Workflow lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Checks this repository's workflows and the Pages workflow template users copy, which lives outside .github/workflows.
       - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color .github/workflows/ci.yml .github/workflows/playground-main.yml .github/workflows/pr-preview-build.yml .github/workflows/pr-preview-publish.yml examples/github-pages/staticberg.yml
 
@@ -62,22 +62,77 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Builds the image, builds the fixture and a failing source inside it, and serves the output over HTTP (see tests/build-environment.sh).
       - run: bash tests/build-environment.sh
+
+  pages-action:
+    name: GitHub Pages action
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # Runs the root action.yml as a user's workflow does, so the wiring that tests/build-environment.sh bypasses
+      # (the action's own path, its inputs, and its outputs) is checked. The fixture records its address in
+      # .staticberg/site.json, so the first case needs no input at all.
+      - id: recorded
+        uses: ./
+        with:
+          source: fixtures/source
+      - name: Check the recorded address
+        env:
+          SITE_PATH: ${{ steps.recorded.outputs.path }}
+          SITE_URL: ${{ steps.recorded.outputs.url }}
+        run: |
+          test -f "$SITE_PATH/index.html"
+          test "$SITE_URL" = "https://example.org/project/"
+      # The destination input overrides the recorded address, for a build that goes somewhere else.
+      - id: overridden
+        uses: ./
+        with:
+          source: fixtures/source
+          destination: https://example.org/elsewhere/
+      - name: Check the overriding address
+        env:
+          SITE_PATH: ${{ steps.overridden.outputs.path }}
+          SITE_URL: ${{ steps.overridden.outputs.url }}
+        run: |
+          test -f "$SITE_PATH/index.html"
+          test "$SITE_URL" = "https://example.org/elsewhere/"
+          grep -q "https://example.org/elsewhere/" "$SITE_PATH/index.html"
+      # A source that records no address, with none given, must be refused rather than guessed at, since a wrong
+      # address would pass every check. This only shows that the action fails and produces no site; the refusal's
+      # reason and message are asserted by tests/build-environment.sh in the "Docker build environment" job.
+      - name: Remove the address from a copy of the fixture
+        run: |
+          cp -R fixtures/source "$RUNNER_TEMP/unaddressed"
+          node -e 'const f = process.argv[1]; const d = JSON.parse(require("fs").readFileSync(f, "utf8")); delete d.destination; require("fs").writeFileSync(f, JSON.stringify(d, null, 4));' "$RUNNER_TEMP/unaddressed/.staticberg/site.json"
+      - id: refused
+        uses: ./
+        continue-on-error: true
+        with:
+          source: ${{ runner.temp }}/unaddressed
+      - name: Check the refusal
+        env:
+          OUTCOME: ${{ steps.refused.outcome }}
+        run: test "$OUTCOME" = failure
+      - name: Check that the refused source produced no site
+        env:
+          SITE_PATH: ${{ steps.refused.outputs.path }}
+        run: test -z "$SITE_PATH"
 
   wordpress:
     name: WordPress integration (wp-env)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: dom, zip
           tools: composer
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm

@@ -159,6 +159,19 @@ export function Source( {
 								) }
 							</Button>
 						) }
+						{ state && ! destinationUrl && (
+							<Notice.Root
+								intent="warning"
+								className="staticberg-notice"
+							>
+								<Notice.Description>
+									{ __(
+										'Save the website address under Settings first. The source records where the site is published, and GitHub builds the site for that address.',
+										'staticberg'
+									) }
+								</Notice.Description>
+							</Notice.Root>
+						) }
 						{ error && (
 							<Notice.Root intent="error" className="staticberg-notice">
 								<Notice.Description>
@@ -173,6 +186,7 @@ export function Source( {
 								isBusy={ isExporting }
 								disabled={
 									isExporting ||
+									! destinationUrl ||
 									( isAsking && ! theme.source )
 								}
 								accessibleWhenDisabled

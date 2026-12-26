@@ -12,6 +12,7 @@ use Staticberg\Build\BuildDiagnostics;
 use Staticberg\Build\BuildScheduler;
 use Staticberg\Build\BuildStore;
 use Staticberg\Build\RenderException;
+use Staticberg\Build\UrlParser;
 use Staticberg\Source\DocsPostType;
 use Staticberg\Traits\Singleton;
 
@@ -156,7 +157,7 @@ final class RestApi {
 	 */
 	public function save_settings( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$url = trim( (string) $request['destinationUrl'] );
-		if ( ! BackgroundBuild::is_destination( $url ) ) {
+		if ( ! UrlParser::is_destination( $url ) ) {
 			return new \WP_Error( 'staticberg_invalid_destination_url', $this->error_message( 'invalid_destination_url' ), array( 'status' => 400 ) );
 		}
 		BuildStore::get_instance()->save_destination_url( $url );

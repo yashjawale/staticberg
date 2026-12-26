@@ -23,6 +23,7 @@ final readonly class Source {
 	 * @param array<string, string>                                                                 $theme_files Local theme files by theme-relative path; empty for other theme sources.
 	 * @param DesignSource                                                                          $design     Customized templates, parts, global styles, patterns, and navigation menus.
 	 * @param DocsSource                                                                            $docs       Markdown documentation sections.
+	 * @param string                                                                                $destination Public address the site is published at; empty when the source does not give one.
 	 */
 	public function __construct(
 		public array $settings,
@@ -33,6 +34,7 @@ final readonly class Source {
 		public ThemeDeclaration $theme,
 		public array $theme_files = array(),
 		public DesignSource $design = new DesignSource(),
-		public DocsSource $docs = new DocsSource()
+		public DocsSource $docs = new DocsSource(),
+		public string $destination = ''
 	) {}
 }

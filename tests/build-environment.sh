@@ -26,24 +26,26 @@ fail() {
 	exit 1
 }
 
-# Builds a source into an output directory at a URL; sets $status and $log without stopping on failure.
+# Builds a source into an output directory; an optional URL overrides the source's address. Sets $status and $log
+# without stopping on failure.
 build() {
 	status=0
-	log="$("$root/build-environment/build.sh" "$1" "$2" "$3" 2>&1)" || status=$?
+	log="$("$root/build-environment/build.sh" "$1" "$2" ${3:+"$3"} 2>&1)" || status=$?
 }
 
-# Runs the HTTP check on an output directory built for a URL; sets $status and $log.
+# Runs the HTTP check on an output directory; sets $status and $log. A URL overrides the address in the output's
+# manifest, and an empty one uses the manifest's.
 serve_check() {
 	status=0
-	log="$(node "$root/scripts/check-static-site.mjs" --output "$1" --destination "$2" "${@:3}" 2>&1)" || status=$?
+	log="$(node "$root/scripts/check-static-site.mjs" --output "$1" ${2:+--destination "$2"} "${@:3}" 2>&1)" || status=$?
 }
 
 rm -rf "$scratch"
 mkdir -p "$scratch/out-project" "$scratch/out-root" "$scratch/out-bad" "$scratch/out-full"
 
-# 1. The golden fixture builds, validates, and is published with its project-path URLs.
+# 1. The golden fixture builds with no address given, since its site.json records https://example.org/project/.
 before="$(cd "$fixture" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)"
-build "$fixture" "$scratch/out-project" "$project_url"
+build "$fixture" "$scratch/out-project"
 [ "$status" -eq 0 ] || { echo "$log" >&2; fail "the fixture build exits 0"; }
 check "the fixture build exits 0"
 project="$scratch/out-project"
@@ -62,8 +64,9 @@ after="$(cd "$fixture" && find . -type f -print0 | sort -z | xargs -0 sha256sum 
 [ "$before" = "$after" ] || fail "the source is unchanged by the build"
 check "the source is unchanged by the build"
 
-# 2. The output is served correctly over HTTP, at the project path and, for the same source, at the root.
-serve_check "$project" "$project_url" "${expected[@]}"
+# 2. The output is served correctly over HTTP, at the recorded project path (taken from its manifest) and, with an
+# address given, at the root for the same source.
+serve_check "$project" "" "${expected[@]}"
 [ "$status" -eq 0 ] || { echo "$log" >&2; fail "the project-path build is served correctly over HTTP"; }
 check "the project-path build is served correctly over HTTP (archives, pagination, feeds, sitemap, 404)"
 build "$fixture" "$scratch/out-root" "$root_url"
@@ -74,9 +77,9 @@ check "the root build is served correctly over HTTP"
 
 # The Markdown documentation example, which has no Gutenberg content and no posts.
 mkdir -p "$scratch/out-docs"
-build "$root/fixtures/docs-source" "$scratch/out-docs" "$project_url"
+build "$root/fixtures/docs-source" "$scratch/out-docs"
 [ "$status" -eq 0 ] || { echo "$log" >&2; fail "the documentation build exits 0"; }
-serve_check "$scratch/out-docs" "$project_url" --expect references/advanced/tuning/index.html --expect contributing/development/index.html --expect wp-sitemap.xml --expect 404.html
+serve_check "$scratch/out-docs" "" --expect references/advanced/tuning/index.html --expect contributing/development/index.html --expect wp-sitemap.xml --expect 404.html
 [ "$status" -eq 0 ] || { echo "$log" >&2; fail "the documentation build is served correctly over HTTP"; }
 check "the documentation build is served correctly over HTTP"
 
@@ -90,16 +93,24 @@ serve_check "$project" "$root_url"
 { [ "$status" -ne 0 ] && echo "$log" | grep -q 'links to /project/.*returned 404'; } || fail "the HTTP check reports a site built for another path"
 check "the HTTP check reports a site built for another path"
 
+# 3b. A source that records no address, with none given, is refused before anything is installed or written.
+cp -R "$fixture" "$scratch/no-address"
+node -e 'const f=process.argv[1]; const j=JSON.parse(require("fs").readFileSync(f,"utf8")); delete j.destination; require("fs").writeFileSync(f, JSON.stringify(j,null,4)+"\n")' "$scratch/no-address/.staticberg/site.json"
+mkdir -p "$scratch/out-none"
+build "$scratch/no-address" "$scratch/out-none"
+{ [ "$status" -ne 0 ] && echo "$log" | grep -q 'does not say where the site is published' && [ -z "$(ls -A "$scratch/out-none")" ]; } || { echo "$log" >&2; fail "a source without an address is refused"; }
+check "a source without an address is refused"
+
 # 4. A non-empty output directory is refused before anything is installed.
 echo keep > "$scratch/out-full/existing.txt"
-build "$fixture" "$scratch/out-full" "$project_url"
+build "$fixture" "$scratch/out-full"
 { [ "$status" -ne 0 ] && echo "$log" | grep -q 'not empty' && [ "$(ls -A "$scratch/out-full")" = "existing.txt" ]; } || fail "a non-empty output is refused untouched"
 check "a non-empty output is refused untouched"
 
 # 5. A source that fails validation exits nonzero and publishes nothing.
 cp -R "$fixture" "$scratch/bad-source"
 rm "$scratch/bad-source/public/media/2026/10/photo.png"
-build "$scratch/bad-source" "$scratch/out-bad" "$project_url"
+build "$scratch/bad-source" "$scratch/out-bad"
 [ "$status" -ne 0 ] || fail "a source with missing media exits nonzero"
 check "a source with missing media exits nonzero"
 [ -z "$(ls -A "$scratch/out-bad")" ] || fail "a failed build publishes nothing"

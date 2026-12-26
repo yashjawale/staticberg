@@ -200,6 +200,8 @@ final class ImportRestApi {
 				return array(
 					'id'            => $id,
 					'title'         => $source['title'],
+					'destination'   => $source['destination'],
+					'replaces'      => $source['replaces'],
 					'counts'        => $source['counts'],
 					'theme'         => $theme,
 					'sampleContent' => $sample_content,

@@ -8,6 +8,8 @@
  * @package Staticberg\Tests
  */
 
+use Staticberg\Build\BuildStore;
+use Staticberg\Source\SiteSettingsDocument;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
@@ -628,6 +630,9 @@ function staticberg_source_test_edit( string $base, string $path, string $search
 
 $staticberg_tmp = trailingslashit( get_temp_dir() ) . 'staticberg-source-test-' . bin2hex( random_bytes( 6 ) );
 SourceFilesystem::make_directory( $staticberg_tmp );
+// The helpers save a project address for the run, and every export records it. Some checks below change it; the site's
+// own is put back by the helpers when the process ends.
+const STATICBERG_SOURCE_TEST_ADDRESS = 'https://example.org/project/';
 
 try {
 	staticberg_source_test_assert( current_user_can( 'unfiltered_html' ), 'Run this test as an administrator (--user=admin).' );
@@ -901,6 +906,63 @@ try {
 	$changed = array_keys( array_diff_assoc( $expected, $actual ) + array_diff_assoc( $actual, $expected ) );
 	staticberg_source_test_assert( array() === $changed, 'Re-exporting the golden fixture changed: ' . implode( ', ', $changed ) );
 	staticberg_source_test_wipe();
+
+	// The address saved in Staticberg's settings travels with the source: export writes it, import saves it again, and a
+	// source that gives none leaves a saved one alone. The golden fixture records one, so it round-trips unchanged above.
+	$store = BuildStore::get_instance();
+	$store->save_destination_url( 'https://kept.example/project/' );
+	staticberg_source_test_variant(
+		$fixture,
+		$staticberg_tmp . '/unaddressed',
+		array( '.staticberg/site.json' => staticberg_source_test_edit( $fixture, '.staticberg/site.json', ",\n    \"destination\": \"" . STATICBERG_SOURCE_TEST_ADDRESS . '"', '' ) )
+	);
+	$result = staticberg_source_test_import_code( $staticberg_tmp . '/unaddressed' );
+	staticberg_source_test_assert( '' === $result, 'Importing a source without an address failed: ' . $result );
+	staticberg_source_test_assert( 'https://kept.example/project/' === $store->destination_url(), 'A source without an address changed the saved one.' );
+	( new SourceExporter() )->export( $staticberg_tmp . '/addressed' );
+	staticberg_source_test_assert( 'https://kept.example/project/' === SiteSettingsDocument::parse_destination( SourceFilesystem::read_file( $staticberg_tmp . '/addressed/.staticberg/site.json' ) ), 'Export did not write the saved address.' );
+	// An address given to the export is recorded in place of the saved one, which stays as it was.
+	( new SourceExporter() )->export( $staticberg_tmp . '/overridden', null, 'https://override.example/site/' );
+	staticberg_source_test_assert( 'https://override.example/site/' === SiteSettingsDocument::parse_destination( SourceFilesystem::read_file( $staticberg_tmp . '/overridden/.staticberg/site.json' ) ) && 'https://kept.example/project/' === $store->destination_url(), 'An address given to the export was not recorded, or changed the saved one.' );
+	// With no address anywhere, or one no build could use, export refuses and writes nothing.
+	delete_option( BuildStore::DESTINATION_OPTION );
+	$result = staticberg_source_test_export_code( $staticberg_tmp . '/no-address' );
+	staticberg_source_test_assert( str_starts_with( $result, 'destination_required|' ) && ! file_exists( $staticberg_tmp . '/no-address' ), 'Export without an address was not refused: ' . $result );
+	$store->save_destination_url( 'ftp://kept.example/project/' );
+	$result = staticberg_source_test_export_code( $staticberg_tmp . '/ftp-address' );
+	staticberg_source_test_assert( str_starts_with( $result, 'invalid_destination|' ) && ! file_exists( $staticberg_tmp . '/ftp-address' ), 'Export with an unusable address was not refused: ' . $result );
+	delete_option( BuildStore::DESTINATION_OPTION );
+	staticberg_source_test_wipe();
+	$result = staticberg_source_test_import_code( $staticberg_tmp . '/addressed' );
+	staticberg_source_test_assert( '' === $result, 'Importing a source with an address failed: ' . $result );
+	staticberg_source_test_assert( 'https://kept.example/project/' === $store->destination_url(), 'Import did not save the address the source gives.' );
+	// What import would do to the saved address is told before it runs and after: the same address replaces nothing, another one is named. Checking needs an empty site, as import does.
+	staticberg_source_test_wipe();
+	$staticberg_preview = ( new SourceImporter() )->check( $staticberg_tmp . '/addressed' );
+	staticberg_source_test_assert( 'https://kept.example/project/' === $staticberg_preview['destination'] && '' === $staticberg_preview['replaces'], 'An unchanged address was reported as replaced.' );
+	$store->save_destination_url( 'https://other.example/' );
+	$staticberg_preview = ( new SourceImporter() )->check( $staticberg_tmp . '/addressed' );
+	staticberg_source_test_assert( 'https://other.example/' === $staticberg_preview['replaces'], 'The address an import would replace was not reported: ' . $staticberg_preview['replaces'] );
+	staticberg_source_test_assert( 'https://other.example/' === $store->destination_url(), 'Checking a source changed the saved address.' );
+	$importer = new SourceImporter();
+	$importer->import( $staticberg_tmp . '/addressed', true );
+	staticberg_source_test_assert( 'https://other.example/' === $importer->replaced_destination() && 'https://kept.example/project/' === $store->destination_url(), 'Import did not report the address it replaced.' );
+	( new SourceExporter() )->export( $staticberg_tmp . '/addressed-again' );
+	staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/addressed' ) === staticberg_source_test_hashes( $staticberg_tmp . '/addressed-again' ), 'Export, import, export changed a source that has an address.' );
+	staticberg_source_test_wipe();
+	// An address no build could use is refused before the site changes, naming the file.
+	staticberg_source_test_variant(
+		$staticberg_tmp . '/addressed',
+		$staticberg_tmp . '/bad-address',
+		array( '.staticberg/site.json' => staticberg_source_test_edit( $staticberg_tmp . '/addressed', '.staticberg/site.json', '"destination": "https://kept.example/project/"', '"destination": "ftp://kept.example/project/"' ) )
+	);
+	delete_option( BuildStore::DESTINATION_OPTION );
+	$result = staticberg_source_test_import_code( $staticberg_tmp . '/bad-address' );
+	staticberg_source_test_assert( str_starts_with( $result, 'invalid_file|' ) && str_contains( $result, '.staticberg/site.json' ), 'An unusable address was not refused: ' . $result );
+	staticberg_source_test_assert( '' === $store->destination_url(), 'A refused source saved its address.' );
+	staticberg_source_test_wipe();
+	// The checks that follow export again, which needs an address.
+	$store->save_destination_url( STATICBERG_SOURCE_TEST_ADDRESS );
 
 	// Large and sideways photos: WordPress makes a `-scaled` or `-rotated` copy the main file but names sizes after the original.
 	// At 3000x1900 the "large" height also rounds to 649 from the original and 648 from the scaled copy.

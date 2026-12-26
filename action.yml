@@ -1,0 +1,91 @@
+# Builds a Staticberg source repository and checks the result. It does not publish: the workflow hands the output
+# directory to whatever deploys it, so one action serves every host.
+#
+# Usage, after checking out the source repository (see examples/github-pages/staticberg.yml):
+#
+#   - id: site
+#     uses: yashjawale/staticberg@v0
+#   - uses: actions/upload-pages-artifact@v5
+#     with:
+#       path: ${{ steps.site.outputs.path }}
+#
+# The address the site is published at comes from the source's .staticberg/site.json ("destination"), which Staticberg
+# writes from the address saved in its settings, so it needs no repository setting and reaches pull requests from forks.
+# The destination input overrides it.
+#
+# The version after "@" selects the Staticberg code that runs: this file, the Docker build environment, and the
+# serve check are all read from that one tag or commit, so there is nothing else to keep in step.
+name: Build Staticberg site
+description: Builds a Staticberg source in a throwaway WordPress, validates it, and serves it as a static host would.
+author: Staticberg
+
+inputs:
+  source:
+    description: Directory that holds the checked-out Staticberg source (the one with .staticberg/).
+    default: .
+  destination:
+    description: >-
+      Public URL of the published site, including any project path, such as https://example.com/. Overrides the
+      "destination" in the source's .staticberg/site.json; leave it empty to use that one. The build fails when
+      neither gives an address, because it is never guessed: a wrong address still passes every check, since the
+      output is consistent with itself, and GitHub serves a project under a different address when the account's
+      user site has a custom domain.
+    default: ''
+  check:
+    description: >-
+      Serve the output over HTTP as a static host would and request every route and local link. Set to false only
+      if a later step runs scripts/check-static-site.mjs itself.
+    default: 'true'
+
+outputs:
+  path:
+    description: Directory that holds the built site, ready for actions/upload-pages-artifact.
+    value: ${{ steps.build.outputs.path }}
+  url:
+    description: The public URL the site was built for, read from the built site's manifest.
+    value: ${{ steps.build.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    # Values from inputs and the GitHub context reach the scripts as environment variables, never by being
+    # pasted into the script text, so a crafted value cannot become shell syntax.
+    - name: Check the inputs
+      shell: bash
+      env:
+        CHECK: ${{ inputs.check }}
+      run: |
+        # Boolean inputs arrive as text, so anything but these two would silently mean "check".
+        [ "$CHECK" = true ] || [ "$CHECK" = false ] || { echo "::error::The check input must be true or false, not \"$CHECK\"." >&2; exit 1; }
+
+    # Installs the declared theme, imports the source into a new WordPress, builds, and validates. The source is
+    # mounted read-only; the site appears in the output directory only if validation passes. The build reads the
+    # address from the source, and refuses before installing anything when there is none.
+    - name: Build
+      id: build
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        SOURCE: ${{ inputs.source }}
+        OVERRIDE_URL: ${{ inputs.destination }}
+      run: |
+        # A new directory for every use, since a job may build more than one site.
+        site="$(mktemp -d "$RUNNER_TEMP/staticberg-site.XXXXXX")"
+        args=("$SOURCE" "$site")
+        [ -z "$OVERRIDE_URL" ] || args+=("$OVERRIDE_URL")
+        "$ACTION_PATH/build-environment/build.sh" "${args[@]}"
+        echo "path=$site" >> "$GITHUB_OUTPUT"
+        # The manifest records the address the site was built for, whichever way it was chosen.
+        url="$(node -p "require(process.argv[1]).destination" "$site/staticberg-manifest.json")"
+        echo "Published address: $url"
+        echo "url=$url" >> "$GITHUB_OUTPUT"
+
+    # Serves the output as a static host would, with WordPress gone, and requests every route and local link. The
+    # script takes the address from the manifest, so it checks the one that was built.
+    - name: Serve and check
+      if: ${{ inputs.check == 'true' }}
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        SITE_PATH: ${{ steps.build.outputs.path }}
+      run: node "$ACTION_PATH/scripts/check-static-site.mjs" --output "$SITE_PATH"

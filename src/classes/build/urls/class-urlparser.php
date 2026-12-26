@@ -30,6 +30,23 @@ final class UrlParser {
 	}
 
 	/**
+	 * Tells whether a string can be a site's public URL.
+	 *
+	 * @param string $url URL to check.
+	 * @return bool True for an absolute http or https URL without credentials, query, or fragment.
+	 */
+	public static function is_destination( string $url ): bool {
+		// The parser is lenient about spaces and quotes, which no usable address contains.
+		if ( preg_match( '/[\s"\'<>\\\\]/', $url ) ) {
+			return false;
+		}
+		$parts = self::parse( $url );
+
+		return is_array( $parts ) && in_array( $parts['scheme'] ?? '', array( 'http', 'https' ), true ) && ! empty( $parts['host'] )
+			&& ! isset( $parts['user'] ) && ! isset( $parts['pass'] ) && ! isset( $parts['query'] ) && ! isset( $parts['fragment'] );
+	}
+
+	/**
 	 * Formats the host and optional port of parsed URL parts, as used in a Host header.
 	 *
 	 * @param array<string, mixed> $parts Parsed URL with a host.

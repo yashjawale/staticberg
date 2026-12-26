@@ -32,6 +32,8 @@ namespace Staticberg\Source;
  * - `theme_conflict`: a different theme is already installed where the declared one belongs.
  * - `theme_install_failed`: the declared theme could not be downloaded, installed, or activated.
  * - `confirmation_required`: installing theme code needs the user's confirmation.
+ * - `destination_required`: no address says where the site is published, so a source or a build has nothing to use.
+ * - `invalid_destination`: an address given directly, as an override, cannot be a site's public URL.
  */
 final class SourceException extends \RuntimeException {
 	/**

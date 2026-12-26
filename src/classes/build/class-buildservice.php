@@ -249,6 +249,8 @@ final class BuildService {
 
 		$manifest = array(
 			'formatVersion' => 1,
+			// Recorded so a later check of the output needs no address from anywhere else.
+			'destination'   => $state->destination_url,
 			'routes'        => array_column( $state->routes, 'path' ),
 			'assets'        => array_keys( $state->assets->copied ),
 			'warnings'      => $state->warnings,

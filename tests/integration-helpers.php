@@ -6,12 +6,27 @@
  */
 
 use Staticberg\Build\BuildService;
+use Staticberg\Build\BuildStore;
 use Staticberg\Source\DocsImporter;
 use Staticberg\Source\GeneratedPages;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\SourceImporter;
+
+// An export always records the site's address, and fails without one. These scripts run against the developer's own
+// site, so the address they need is saved for the run and the site's own is put back when the process ends.
+$staticberg_helper_saved_destination = get_option( BuildStore::DESTINATION_OPTION, null );
+update_option( BuildStore::DESTINATION_OPTION, 'https://example.org/project/', false );
+register_shutdown_function(
+	static function () use ( $staticberg_helper_saved_destination ): void {
+		if ( null === $staticberg_helper_saved_destination ) {
+			delete_option( BuildStore::DESTINATION_OPTION );
+		} else {
+			update_option( BuildStore::DESTINATION_OPTION, $staticberg_helper_saved_destination, false );
+		}
+	}
+);
 
 /**
  * Asserts one integration condition.

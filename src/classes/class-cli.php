@@ -9,6 +9,7 @@ namespace Staticberg;
 
 use Staticberg\Build\BuildDiagnostics;
 use Staticberg\Build\BuildService;
+use Staticberg\Build\BuildStore;
 use Staticberg\Build\RepositoryBuilder;
 use Staticberg\Build\RenderException;
 use Staticberg\Source\SourceException;
@@ -43,11 +44,11 @@ final class CLI {
 	 *
 	 * ## OPTIONS
 	 *
-	 * --destination=<url>
-	 * : Public destination URL, optionally with a project path prefix.
-	 *
 	 * --output=<directory>
 	 * : New output directory. It must not already exist.
+	 *
+	 * [--destination=<url>]
+	 * : Public URL the site is published at, optionally with a project path prefix. Defaults to the address saved in Staticberg's settings, which an import takes from the source's .staticberg/site.json.
 	 *
 	 * [--request-url=<url>]
 	 * : Optional reachable WordPress endpoint for HTTP rendering.
@@ -63,11 +64,15 @@ final class CLI {
 	 * @param array<string, string> $assoc_args Named command arguments.
 	 */
 	public function build( array $args, array $assoc_args ): void {
-		$destination_url = $assoc_args['destination'] ?? '';
+		// A site that was imported or built before has its address saved, so a build needs no flag; a flag overrides it.
+		$destination_url = '' !== ( $assoc_args['destination'] ?? '' ) ? $assoc_args['destination'] : BuildStore::get_instance()->destination_url();
 		$output_dir      = $assoc_args['output'] ?? '';
 		$request_url     = $assoc_args['request-url'] ?? null;
-		if ( '' === $destination_url || '' === $output_dir ) {
-			\WP_CLI::error( __( 'Both --destination and --output are required.', 'staticberg' ) );
+		if ( '' === $output_dir ) {
+			\WP_CLI::error( __( '--output is required.', 'staticberg' ) );
+		}
+		if ( '' === $destination_url ) {
+			\WP_CLI::error( __( 'No address is saved for this site. Pass --destination, or save the website address in Staticberg\'s settings.', 'staticberg' ) );
 		}
 
 		try {
@@ -103,6 +108,9 @@ final class CLI {
 	 * --output=<path>
 	 * : New directory, or a new path ending in .zip. It must not already exist.
 	 *
+	 * [--destination=<url>]
+	 * : Public URL the site is published at, recorded in the source as "destination". Defaults to the address saved in Staticberg's settings; export fails when there is neither.
+	 *
 	 * [--theme-source=<source>]
 	 * : Where the active theme comes from. Defaults to what an import, theme install, or export recorded for the active theme, otherwise wordpress.org.
 	 * ---
@@ -125,6 +133,7 @@ final class CLI {
 	 *
 	 *     wp staticberg export --output=/tmp/site-source
 	 *     wp staticberg export --output=/tmp/site-source.zip --theme-source=local
+	 *     wp staticberg export --output=/tmp/site-source --destination=https://owner.github.io/project/
 	 *
 	 * @param string[]              $args Positional arguments (unused).
 	 * @param array<string, string> $assoc_args Named command arguments.
@@ -143,7 +152,7 @@ final class CLI {
 		}
 
 		try {
-			$summary = ( new SourceExporter() )->export( $output, array() === $theme ? null : $theme );
+			$summary = ( new SourceExporter() )->export( $output, array() === $theme ? null : $theme, $assoc_args['destination'] ?? '' );
 		} catch ( SourceException $exception ) {
 			\WP_CLI::error( $exception->getMessage() );
 			return;
@@ -266,11 +275,11 @@ final class CLI {
 	 * --source=<path>
 	 * : Source directory or ZIP file.
 	 *
-	 * --destination=<url>
-	 * : Public URL the site is published at, with the project path for a GitHub project site.
-	 *
 	 * --output=<directory>
 	 * : New output directory. It must not already exist.
+	 *
+	 * [--destination=<url>]
+	 * : Public URL the site is published at, with the project path for a GitHub project site. Defaults to the "destination" in the source's .staticberg/site.json; a value given here overrides it.
 	 *
 	 * [--request-url=<url>]
 	 * : Optional reachable WordPress endpoint for HTTP rendering.
@@ -280,7 +289,8 @@ final class CLI {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp --user=admin staticberg ci-build --source=/source --destination=https://owner.github.io/project/ --output=/output --yes
+	 *     wp --user=admin staticberg ci-build --source=/source --output=/output --yes
+	 *     wp --user=admin staticberg ci-build --source=/source --destination=https://preview.example.org/ --output=/output --yes
 	 *
 	 * @subcommand ci-build
 	 *
@@ -288,18 +298,25 @@ final class CLI {
 	 * @param array<string, string> $assoc_args Named command arguments.
 	 */
 	public function ci_build( array $args, array $assoc_args ): void {
-		$source      = $assoc_args['source'] ?? '';
-		$destination = $assoc_args['destination'] ?? '';
-		$output      = $assoc_args['output'] ?? '';
-		if ( '' === $source || '' === $destination || '' === $output ) {
-			\WP_CLI::error( __( '--source, --destination, and --output are required.', 'staticberg' ) );
+		$source = $assoc_args['source'] ?? '';
+		$output = $assoc_args['output'] ?? '';
+		if ( '' === $source || '' === $output ) {
+			\WP_CLI::error( __( '--source and --output are required.', 'staticberg' ) );
 		}
 		if ( ! isset( $assoc_args['yes'] ) ) {
 			// Like import, declining exits nonzero instead of prompting, so an unattended job cannot proceed unconfirmed.
 			\WP_CLI::error( __( 'This installs the theme the source declares, deletes WordPress\'s sample content, and builds the site. Theme code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue.', 'staticberg' ) );
 		}
 
-		$builder     = new RepositoryBuilder();
+		$builder = new RepositoryBuilder();
+		// Before anything is installed, so a source with no address changes nothing.
+		try {
+			$destination = $builder->resolve_destination( $source, $assoc_args['destination'] ?? '' );
+		} catch ( SourceException $exception ) {
+			$this->log_line( 'error', $exception->getMessage() );
+			\WP_CLI::halt( 1 );
+			return;
+		}
 		$environment = $builder->get_environment();
 		$this->log_line(
 			'notice',
@@ -485,12 +502,24 @@ final class CLI {
 		}
 
 		try {
-			$summary = $this->import_confirming_sample_removal( $source, $assoc_args );
+			$importer = new SourceImporter();
+			$summary  = $this->import_confirming_sample_removal( $importer, $source, $assoc_args );
+			$replaced = $importer->replaced_destination();
 		} catch ( SourceException $exception ) {
 			\WP_CLI::error( $exception->getMessage() );
 			return;
 		}
 
+		if ( '' !== $replaced ) {
+			\WP_CLI::warning(
+				sprintf(
+					/* translators: 1: the website address saved before the import, 2: the address the source records, which is saved now. */
+					__( 'The saved website address %1$s was replaced by the one the source records, %2$s.', 'staticberg' ),
+					$replaced,
+					BuildStore::get_instance()->destination_url()
+				)
+			);
+		}
 		\WP_CLI::success(
 			sprintf(
 				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: Markdown documents. */
@@ -517,13 +546,13 @@ final class CLI {
 	 * Declining must fail rather than exit successfully, so there is deliberately no interactive
 	 * prompt: WP_CLI::confirm() exits with status 0 when the answer is no.
 	 *
+	 * @param SourceImporter        $importer   Importer to use, which the caller asks afterwards what it replaced.
 	 * @param string                $source     Source directory or ZIP.
 	 * @param array<string, string> $assoc_args Named command arguments, which carry `--yes`.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Imported counts.
 	 * @throws SourceException When the import fails.
 	 */
-	private function import_confirming_sample_removal( string $source, array $assoc_args ): array {
-		$importer = new SourceImporter();
+	private function import_confirming_sample_removal( SourceImporter $importer, string $source, array $assoc_args ): array {
 		try {
 			return $importer->import( $source );
 		} catch ( SourceException $exception ) {

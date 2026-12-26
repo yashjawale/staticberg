@@ -72,6 +72,22 @@ export function GitHubPages( {
 					</p>
 					<ol className="staticberg-guide">
 						<li>
+							{ destinationUrl ? (
+								<>
+									{ __(
+										'The source you download records this website address, and GitHub builds the site for it:',
+										'staticberg'
+									) }{ ' ' }
+									<code>{ destinationUrl }</code>
+								</>
+							) : (
+								__(
+									'Save the website address under Settings here first. The source you download records it, and GitHub builds the site for that address.',
+									'staticberg'
+								)
+							) }
+						</li>
+						<li>
 							{ createInterpolateElement(
 								__(
 									'Create a repository and put the contents of the site source ZIP at its top level, including the hidden <code>.staticberg</code> folder.',
@@ -93,25 +109,6 @@ export function GitHubPages( {
 							{ __(
 								'In the repository’s Settings > Pages, set Source to GitHub Actions.',
 								'staticberg'
-							) }
-						</li>
-						<li>
-							{ destinationUrl ? (
-								<>
-									{ createInterpolateElement(
-										__(
-											'In Settings > Secrets and variables > Actions > Variables, set <code>STATICBERG_DESTINATION</code> to this address:',
-											'staticberg'
-										),
-										{ code }
-									) }{ ' ' }
-									<code>{ destinationUrl }</code>
-								</>
-							) : (
-								__(
-									'Save the website address under Settings here first, so this guide can say what to set on GitHub.',
-									'staticberg'
-								)
 							) }
 						</li>
 						<li>

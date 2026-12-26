@@ -7,6 +7,8 @@
 
 namespace Staticberg\Source;
 
+use Staticberg\Build\UrlParser;
+
 /**
  * Parses and serializes the allowlisted site settings.
  *
@@ -20,6 +22,10 @@ namespace Staticberg\Source;
  * - `permalinks`: `structure` (empty for plain permalinks), `categoryBase`, `tagBase`.
  * - `homepage`: `show` (`posts` or `page`), and for `page`, optional `page` and `postsPage` page paths.
  * - `logo`, `icon`: portable media paths (`public/media/...`) of the site logo and the site icon.
+ *
+ * The file also holds the theme declaration (`theme`), the Markdown documentation sections (`docs`), and the
+ * `destination`: the public address the site is published at, which a build needs and a fork's pull request cannot
+ * get from a repository setting. Each has its own parser, because import and build read them at different times.
  */
 final class SiteSettingsDocument {
 	/**
@@ -38,7 +44,7 @@ final class SiteSettingsDocument {
 	 */
 	public static function parse( string $json ): array {
 		$data = SourceJson::decode( $json, self::PATH );
-		SourceFields::assert_keys( $data, array( 'site', 'theme', 'docs' ), self::PATH );
+		SourceFields::assert_keys( $data, array( 'site', 'theme', 'destination', 'docs' ), self::PATH );
 		$site = SourceFields::mapping( $data, 'site', self::PATH );
 		SourceFields::assert_keys( $site, array( 'title', 'tagline', 'language', 'timezone', 'postsPerPage', 'permalinks', 'homepage', 'logo', 'icon' ), self::PATH );
 
@@ -113,6 +119,27 @@ final class SiteSettingsDocument {
 	}
 
 	/**
+	 * Parses the file's publishing address.
+	 *
+	 * @param string $json File contents.
+	 * @return string The address, or an empty string when the file does not give one.
+	 * @throws SourceException With code `invalid_file` when the file is malformed or the address cannot be a site's public URL.
+	 */
+	public static function parse_destination( string $json ): string {
+		$data = SourceJson::decode( $json, self::PATH );
+		if ( ! array_key_exists( 'destination', $data ) ) {
+			return '';
+		}
+		$destination = SourceFields::string( $data, 'destination', self::PATH, true );
+		// The same rule the dashboard's address field and a build apply, so a source never holds one they would refuse.
+		if ( ! UrlParser::is_destination( $destination ) ) {
+			throw SourceException::create( 'invalid_file', __( 'The "destination" must be an http or https address without spaces, a user name, a password, "?", or "#", such as "https://owner.github.io/project/".', 'staticberg' ), self::PATH );
+		}
+
+		return $destination;
+	}
+
+	/**
 	 * Parses the file's Markdown documentation sections.
 	 *
 	 * @param string $json File contents.
@@ -129,13 +156,17 @@ final class SiteSettingsDocument {
 	 * @param array<string, mixed>                          $settings Normalized settings, with keys already in their output order.
 	 * @param ThemeDeclaration                              $theme    Theme declaration.
 	 * @param list<array{title: string, directory: string}> $sections Markdown documentation sections.
+	 * @param string                                        $destination Public address the site is published at; empty to leave it out.
 	 * @return string File contents.
 	 */
-	public static function serialize( array $settings, ThemeDeclaration $theme, array $sections = array() ): string {
+	public static function serialize( array $settings, ThemeDeclaration $theme, array $sections = array(), string $destination = '' ): string {
 		$data = array(
 			'site'  => $settings,
 			'theme' => $theme->to_array(),
 		);
+		if ( '' !== $destination ) {
+			$data['destination'] = $destination;
+		}
 		if ( array() !== $sections ) {
 			$data['docs'] = array( 'sections' => $sections );
 		}

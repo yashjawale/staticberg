@@ -736,6 +736,40 @@ try {
 	$differing_files  = array_unique( array_merge( array_keys( array_diff_assoc( $service_snapshot, $cli_snapshot ) ), array_keys( array_diff_assoc( $cli_snapshot, $service_snapshot ) ) ) );
 	staticberg_export_test_assert( $service_snapshot === $cli_snapshot, 'The shared-service and CLI builds differed in: ' . implode( ', ', $differing_files ) );
 
+	// --destination is an override: without it the build uses the address saved in the settings, and refuses when there is none.
+	$saved_address = get_option( \Staticberg\Build\BuildStore::DESTINATION_OPTION, null );
+	try {
+		delete_option( \Staticberg\Build\BuildStore::DESTINATION_OPTION );
+		$unsaved_output = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-unsaved-' . wp_generate_password( 12, false );
+		$output_dirs[]  = $unsaved_output;
+		$unsaved_result = WP_CLI::runcommand(
+			'staticberg build --skip-validation --output=' . escapeshellarg( $unsaved_output ),
+			array(
+				'return'     => 'all',
+				'exit_error' => false,
+			)
+		);
+		staticberg_export_test_assert( 0 !== $unsaved_result->return_code && str_contains( $unsaved_result->stderr, '--destination' ) && ! file_exists( $unsaved_output ), 'The WP-CLI build ran without any address: ' . $unsaved_result->stdout . $unsaved_result->stderr );
+		update_option( \Staticberg\Build\BuildStore::DESTINATION_OPTION, $destination_urls[1], false );
+		$saved_output  = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-saved-' . wp_generate_password( 12, false );
+		$output_dirs[] = $saved_output;
+		$saved_result  = WP_CLI::runcommand(
+			'staticberg build --skip-validation --output=' . escapeshellarg( $saved_output ),
+			array(
+				'return'     => 'all',
+				'exit_error' => false,
+			)
+		);
+		$saved_info    = is_file( $saved_output . '/staticberg-manifest.json' ) ? json_decode( \Staticberg\Source\SourceFilesystem::read_file( $saved_output . '/staticberg-manifest.json' ), true ) : array();
+		staticberg_export_test_assert( 0 === $saved_result->return_code && ( $saved_info['destination'] ?? '' ) === $destination_urls[1], 'The WP-CLI build did not use the saved address: ' . $saved_result->stdout . $saved_result->stderr );
+	} finally {
+		if ( null === $saved_address ) {
+			delete_option( \Staticberg\Build\BuildStore::DESTINATION_OPTION );
+		} else {
+			update_option( \Staticberg\Build\BuildStore::DESTINATION_OPTION, $saved_address, false );
+		}
+	}
+
 	// The command must not report success for a site with a dead link.
 	wp_update_post(
 		array(

@@ -9,7 +9,7 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Staticberg\Build\BackgroundBuild;
+use Staticberg\Build\UrlParser;
 
 /**
  * Holds the server to the cases the admin form's test names, so the two checks stay alike.
@@ -44,6 +44,6 @@ final class DestinationTest extends TestCase {
 	 */
 	#[DataProvider( 'addresses' )]
 	public function test_destination( string $url, bool $expected ): void {
-		$this->assertSame( $expected, BackgroundBuild::is_destination( $url ) );
+		$this->assertSame( $expected, UrlParser::is_destination( $url ) );
 	}
 }

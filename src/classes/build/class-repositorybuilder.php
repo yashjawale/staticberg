@@ -8,6 +8,7 @@
 namespace Staticberg\Build;
 
 use Staticberg\Source\SourceException;
+use Staticberg\Source\SourceReader;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\ThemeInstaller;
 
@@ -19,6 +20,18 @@ use Staticberg\Source\ThemeInstaller;
  * not touch a site that already has content, because import refuses one.
  */
 final class RepositoryBuilder {
+	/**
+	 * Chooses the address a source is built for: the one given, else the one the source records.
+	 *
+	 * @param string $source_path Source directory, or a ZIP archive of one.
+	 * @param string $override    Address given directly, or an empty string.
+	 * @return string The address to build for.
+	 * @throws SourceException With code `invalid_destination` when the address given is unusable, `destination_required` when neither gives one, or a source validation code when the source cannot be read.
+	 */
+	public function resolve_destination( string $source_path, string $override = '' ): string {
+		return ( new SourceReader() )->resolve_destination( $source_path, $override );
+	}
+
 	/**
 	 * Builds and validates a static site from a source.
 	 *

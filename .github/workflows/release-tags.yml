@@ -1,0 +1,50 @@
+# Moves the major-version tag (v0, later v1) to a release when its exact tag is pushed.
+#
+# Workflows reference the action as `yashjawale/staticberg@v0`, so each release has to move that tag. Maintainers push
+# only the exact tag (for example v0.1.1), and this does the rest. It never runs repository code and cannot touch a
+# branch or any tag that is not a plain MAJOR.MINOR.PATCH release.
+name: Move the major version tag
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+# Moving a tag needs write access; nothing else here does.
+permissions:
+  contents: write
+
+# Two releases pushed close together must not race to move the same alias.
+concurrency:
+  group: release-tags
+  cancel-in-progress: false
+
+jobs:
+  move:
+    name: Move the major tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Only the repository's tags are read; the token stays so that the push below can use it.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - name: Move the major tag to this release
+        env:
+          RELEASE: ${{ github.ref_name }}
+        run: |
+          # The trigger's pattern is a glob, so check the exact shape again before building a tag name from it.
+          [[ "$RELEASE" =~ ^v([0-9]+)\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$RELEASE is not a MAJOR.MINOR.PATCH release tag."; exit 1; }
+          major="v${BASH_REMATCH[1]}"
+
+          git fetch --tags --force --quiet origin
+          # A fix released for an older line must not pull the alias back from a newer release.
+          newest="$(git tag --list "$major.*" --sort=-v:refname | grep -E "^$major\.[0-9]+\.[0-9]+$" | head -n 1)"
+          if [ "$newest" != "$RELEASE" ]; then
+            echo "::notice::$newest is newer than $RELEASE, so $major stays where it is."
+            exit 0
+          fi
+
+          git tag --force "$major" "$GITHUB_SHA"
+          git push --force origin "refs/tags/$major"
+          echo "::notice::$major now points at $RELEASE ($GITHUB_SHA)."

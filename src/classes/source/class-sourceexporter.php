@@ -7,6 +7,9 @@
 
 namespace Staticberg\Source;
 
+use Staticberg\Build\BuildStore;
+use Staticberg\Build\UrlParser;
+
 /**
  * Writes published posts and pages, taxonomies, referenced media, core settings, design customizations, and the theme declaration to a new directory or ZIP.
  *
@@ -19,11 +22,14 @@ final class SourceExporter {
 	 *
 	 * @param string                     $destination   New directory path, or a new path ending in `.zip` for an archive.
 	 * @param array<string, string>|null $theme_request Theme source the user supplies, see {@see SiteTheme::declare()}; null uses the active theme's record, or assumes WordPress.org.
+	 * @param string                     $address       Public address the site is published at, written to the source instead of the saved one; empty uses the saved address.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts and non-fatal warnings.
-	 * @throws SourceException When the site has content source cannot preserve, a reference is broken, two entities collide, or writing fails.
+	 * @throws SourceException With code `destination_required` or `invalid_destination` when there is no usable address; otherwise when the site has content source cannot preserve, a reference is broken, two entities collide, or writing fails.
 	 */
-	public function export( string $destination, ?array $theme_request = null ): array {
-		$theme = new SiteTheme();
+	public function export( string $destination, ?array $theme_request = null, string $address = '' ): array {
+		// Chosen first, so that a site without one fails before anything is written.
+		$address = $this->choose_address( $address );
+		$theme   = new SiteTheme();
 		// An assumed source is reported and not remembered, so it keeps following the active theme.
 		$assumed     = null === $theme_request && ! $theme->has_saved();
 		$declaration = $theme->declare( $theme_request );
@@ -37,7 +43,7 @@ final class SourceExporter {
 
 		try {
 			SourceFilesystem::make_directory( $staging );
-			$summary = $this->write_snapshot( new SourceWriter( $staging ), $declaration );
+			$summary = $this->write_snapshot( new SourceWriter( $staging ), $declaration, $address );
 
 			if ( str_ends_with( strtolower( $destination ), '.zip' ) ) {
 				SourceArchive::create( $staging, $staging . '.zip' );
@@ -68,14 +74,39 @@ final class SourceExporter {
 	}
 
 	/**
+	 * Chooses the address the source records as where the site is published.
+	 *
+	 * Every source states it, so that a build from the source, in CI or anywhere else, needs no other setting and
+	 * pull requests from forks build for the same address. The address saved in Staticberg's settings is used unless
+	 * one is given.
+	 *
+	 * @param string $given Address passed to the export, or an empty string.
+	 * @return string A usable address.
+	 * @throws SourceException With code `destination_required` when there is none, or `invalid_destination` when it cannot be a site's public URL.
+	 */
+	private function choose_address( string $given ): string {
+		$given   = trim( $given );
+		$address = '' !== $given ? $given : BuildStore::get_instance()->destination_url();
+		if ( '' === $address ) {
+			throw SourceException::create( 'destination_required', __( 'Save the website address under Settings first, or pass one with --destination. The source records where the site is published, and a build needs it.', 'staticberg' ), SiteSettingsDocument::PATH );
+		}
+		if ( ! UrlParser::is_destination( $address ) ) {
+			throw SourceException::create( 'invalid_destination', __( 'The address must be an http or https address without spaces, a user name, a password, "?", or "#", such as "https://owner.github.io/project/".', 'staticberg' ), SiteSettingsDocument::PATH );
+		}
+
+		return $address;
+	}
+
+	/**
 	 * Builds every file of the snapshot.
 	 *
-	 * @param SourceWriter     $writer Writer for the staging directory.
-	 * @param ThemeDeclaration $theme  Theme declaration to record.
+	 * @param SourceWriter     $writer  Writer for the staging directory.
+	 * @param ThemeDeclaration $theme   Theme declaration to record.
+	 * @param string           $address Public address the site is published at.
 	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, warnings: string[]} Counts and warnings.
 	 * @throws SourceException When something cannot be represented, or a page sits inside a documentation section.
 	 */
-	private function write_snapshot( SourceWriter $writer, ThemeDeclaration $theme ): array {
+	private function write_snapshot( SourceWriter $writer, ThemeDeclaration $theme, string $address ): array {
 		$uploads = wp_get_upload_dir();
 		$media   = new ExportedMedia( $uploads['basedir'], $uploads['baseurl'] );
 		$fonts   = wp_get_font_dir();
@@ -126,7 +157,7 @@ final class SourceExporter {
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
 		}
-		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections ) );
+		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections, $address ) );
 		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
 		if ( ThemeDeclaration::LOCAL === $theme->source ) {
 			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );

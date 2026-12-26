@@ -7,6 +7,8 @@
 
 namespace Staticberg\Source;
 
+use Staticberg\Build\UrlParser;
+
 /**
  * Reads only the paths the source format owns, rejecting files this version does not define.
  */
@@ -65,11 +67,63 @@ final class SourceReader {
 			$theme,
 			$this->read_theme( $directory, $theme ),
 			$this->read_design( $directory, $configuration ),
-			( new DocsReader() )->read( $directory, SiteSettingsDocument::parse_docs( $site_json ) )
+			( new DocsReader() )->read( $directory, SiteSettingsDocument::parse_docs( $site_json ) ),
+			SiteSettingsDocument::parse_destination( $site_json )
 		);
 		( new SourceValidator() )->validate( $source );
 
 		return $source;
+	}
+
+	/**
+	 * Reads only the address a source says its site is published at.
+	 *
+	 * A build needs it before it changes anything, so this does not read the rest of the source.
+	 *
+	 * @param string $directory Directory containing `.staticberg/site.json`.
+	 * @return string The address, or an empty string when the source gives none.
+	 * @throws SourceException With code `invalid_file` when the file is missing, malformed, or holds an unusable address.
+	 */
+	public function read_destination( string $directory ): string {
+		$configuration = SourceFilesystem::list_files( $directory . '/.staticberg' );
+		if ( ! isset( $configuration['site.json'] ) ) {
+			throw SourceException::create( 'invalid_file', __( 'This file is missing, so this is not a Staticberg source.', 'staticberg' ), SiteSettingsDocument::PATH );
+		}
+
+		return SiteSettingsDocument::parse_destination( SourceFilesystem::read_file( $configuration['site.json'] ) );
+	}
+
+	/**
+	 * Chooses the address a source is built for.
+	 *
+	 * The source says where its site is published, in `.staticberg/site.json`, and an address given directly takes
+	 * precedence, for a build that goes somewhere else, such as a preview. Neither is a guess: without one this fails
+	 * before anything is installed or imported, because a wrong address would still pass every check.
+	 *
+	 * @param string $source_path Source directory, or a ZIP archive of one.
+	 * @param string $override    Address given directly, or an empty string.
+	 * @return string The address to build for.
+	 * @throws SourceException With code `invalid_destination` when the address given is unusable, `destination_required` when neither gives one, or a source validation code when the source cannot be read.
+	 */
+	public function resolve_destination( string $source_path, string $override = '' ): string {
+		$override = trim( $override );
+		if ( '' !== $override ) {
+			// The same rule as a recorded address, so a value that site.json would refuse cannot arrive by flag or input.
+			if ( ! UrlParser::is_destination( $override ) ) {
+				throw SourceException::create( 'invalid_destination', __( 'The destination must be an http or https address without spaces, a user name, a password, "?", or "#", such as "https://owner.github.io/project/".', 'staticberg' ), SiteSettingsDocument::PATH );
+			}
+
+			return $override;
+		}
+		$recorded = SourceArchive::with_directory(
+			$source_path,
+			fn( string $directory ): string => $this->read_destination( $directory )
+		);
+		if ( '' === $recorded ) {
+			throw SourceException::create( 'destination_required', __( 'This source does not say where the site is published. Add "destination" to .staticberg/site.json, or pass --destination.', 'staticberg' ), SiteSettingsDocument::PATH );
+		}
+
+		return $recorded;
 	}
 
 	/**
