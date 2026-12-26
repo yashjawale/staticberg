@@ -261,7 +261,7 @@ updates:
 
 A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
 
-**Releasing (maintainers):** tag the release commit `vMAJOR.MINOR.PATCH`, then move the `vMAJOR` tag to it (`git tag -f v0 <commit> && git push -f origin v0`). Once the major version is 1, a change that stops an existing source from building needs a new major tag; until then it needs at least a new minor version and a note in the release. The workflow template and the action are released together, so a published template always matches a published action.
+**Releasing (maintainers):** push a `vMAJOR.MINOR.PATCH` tag on the release commit (`git tag v0.1.1 <commit> && git push origin v0.1.1`). [`release-tags.yml`](.github/workflows/release-tags.yml) then moves the `vMAJOR` tag (`v0`) to it, unless a newer release of that major already exists, so a fix to an older release cannot pull the alias back. Moving it by hand is the same two commands with `-f`: `git tag -f v0 <commit> && git push -f origin v0`. Once the major version is 1, a change that stops an existing source from building needs a new major tag; until then it needs at least a new minor version and a note in the release. The workflow template and the action are released together, so a published template always matches a published action.
 
 ## Build from the admin screen
 
