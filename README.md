@@ -231,7 +231,7 @@ Staticberg publishes from a repository that holds your source (`.staticberg/`, `
 
 What each trigger does:
 
-- **Pull request:** builds, validates, and serves the output, then keeps it as a downloadable `github-pages` artifact. The job has a read-only token and no secrets, and nothing is published. GitHub does not give repository variables to pull requests from forks, so the template builds a pull request that has no `STATICBERG_DESTINATION` for `https://<owner>.github.io/<repository>/`; a push without the variable fails. Pages permissions exist only on the `deploy` job, which runs only for a push to the configured branch.
+- **Pull request:** builds, validates, and serves the output, then keeps it as a downloadable `github-pages` artifact. The job has a read-only token and no secrets, and nothing is published. GitHub does not give repository variables to pull requests from forks, so the template passes `pull-request-destination` (`https://<owner>.github.io/<repository>/`) for a pull request that has no `STATICBERG_DESTINATION`; a push without the variable fails. Pages permissions exist only on the `deploy` job, which runs only for a push to the configured branch.
 - **Push to the configured branch:** the same build, then `actions/deploy-pages`.
 
 The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site --destination https://owner.github.io/project/`.
@@ -242,6 +242,7 @@ The workflow's build step is the root [`action.yml`](action.yml), a composite ac
 | --- | --- | --- |
 | `source` | `.` | Directory that holds the checked-out source. |
 | `destination` | required | Public URL of the site, including any project path. The run fails when it is empty. |
+| `pull-request-destination` | none | Address to build for when `destination` is empty in a `pull_request` run, which is what a fork's pull request gets because GitHub gives forks no repository variables. Nothing is published from a pull request. For any other event an empty `destination` still fails. |
 | `check` | `true` | Serve the output over HTTP and request every route and local link. Set `false` only if a later step runs `scripts/check-static-site.mjs` itself. |
 
 It returns `path` (the built site, for `actions/upload-pages-artifact` or any other deploy step) and `url`.

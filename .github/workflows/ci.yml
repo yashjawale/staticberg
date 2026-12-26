@@ -86,14 +86,15 @@ jobs:
         run: |
           test -f "$SITE_PATH/index.html"
           test "$SITE_URL" = "https://example.org/project/"
-      # An empty destination, as an unset repository variable gives, must be refused, not guessed: a wrong address
-      # would pass every check.
+      # An empty destination with no stand-in, as an unset repository variable gives, must be refused, not guessed: a
+      # wrong address would pass every check.
       - id: refused
         uses: ./
         continue-on-error: true
         with:
           source: fixtures/source
           destination: ''
+          pull-request-destination: ''
       - name: Check the refusal
         env:
           OUTCOME: ${{ steps.refused.outcome }}

@@ -28,6 +28,13 @@ inputs:
       the output is consistent with itself, and GitHub serves a project under a different address when the
       account's user site has a custom domain.
     required: true
+  pull-request-destination:
+    description: >-
+      Public URL to build for when destination is empty and the workflow runs for a pull_request event. GitHub
+      gives repository variables to pull requests from the same repository but not from forks, so a destination read
+      from one is empty there. Nothing is published from a pull request, so a stand-in address only affects the
+      preview. It has no effect for any other event, where an empty destination is an error.
+    default: ''
   check:
     description: >-
       Serve the output over HTTP as a static host would and request every route and local link. Set to false only
@@ -52,15 +59,22 @@ runs:
       shell: bash
       env:
         CONFIGURED_URL: ${{ inputs.destination }}
+        PULL_REQUEST_URL: ${{ inputs.pull-request-destination }}
         CHECK: ${{ inputs.check }}
       run: |
         fail() { echo "::error::$1" >&2; exit 1; }
-        # Composite actions do not enforce required inputs, so an empty value is refused here.
-        [ -n "$CONFIGURED_URL" ] || fail "The destination input is empty. Set it to the public URL of the site, such as https://example.com/. The GitHub Pages template reads it from the repository variable STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables)."
         # Boolean inputs arrive as text, so anything but these two would silently mean "check".
         [ "$CHECK" = true ] || [ "$CHECK" = false ] || fail "The check input must be true or false, not \"$CHECK\"."
-        echo "Publishing to $CONFIGURED_URL"
-        echo "url=$CONFIGURED_URL" >> "$GITHUB_OUTPUT"
+        url="$CONFIGURED_URL"
+        # Composite actions do not enforce required inputs, so an empty value is handled here. A pull request may use
+        # its stand-in address because it never publishes; any other event must be told the real one.
+        if [ -z "$url" ] && [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$PULL_REQUEST_URL" ]; then
+          url="$PULL_REQUEST_URL"
+          echo "::notice::The destination input is empty, as it is for pull requests from forks, so this pull request is built for $url. Nothing is published from a pull request."
+        fi
+        [ -n "$url" ] || fail "The destination input is empty. Set it to the public URL of the site, such as https://example.com/. The GitHub Pages template reads it from the repository variable STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables)."
+        echo "Publishing to $url"
+        echo "url=$url" >> "$GITHUB_OUTPUT"
 
     # Installs the declared theme, imports the source into a new WordPress, builds, and validates. The source is
     # mounted read-only; the site appears in the output directory only if validation passes.
