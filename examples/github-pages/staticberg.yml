@@ -39,8 +39,11 @@ jobs:
         with:
           # The public URL of the published site, including any project path. Set the repository variable
           # STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables), for example
-          # https://<owner>.github.io/<repository>/ or your custom domain. The build fails until it is set.
-          destination: ${{ vars.STATICBERG_DESTINATION }}
+          # https://<owner>.github.io/<repository>/ or your custom domain. A push fails until it is set.
+          # GitHub does not give repository variables to pull requests from forks, so a pull request without the
+          # variable is built for the github.io address instead. Pull requests never publish, so a wrong host
+          # there only affects the downloadable preview.
+          destination: ${{ vars.STATICBERG_DESTINATION || (github.event_name == 'pull_request' && format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) || '') }}
 
       - uses: actions/upload-pages-artifact@v5
         with:
