@@ -6,7 +6,7 @@
 #   - id: site
 #     uses: yashjawale/staticberg@v1
 #     with:
-#       host: github-pages     # or omit it and set destination to the public URL
+#       destination: https://example.com/
 #   - uses: actions/upload-pages-artifact@v5
 #     with:
 #       path: ${{ steps.site.outputs.path }}
@@ -23,15 +23,11 @@ inputs:
     default: .
   destination:
     description: >-
-      Public URL of the published site, including any project path, such as https://example.com/. Required
-      unless host supplies a default.
-    default: ''
-  host:
-    description: >-
-      Where the site will be published, used only to choose a default destination when destination is empty. The
-      one supported value is github-pages: https://OWNER.github.io/REPOSITORY/, or the root for a repository named
-      OWNER.github.io. With no host, an empty destination is an error rather than a guess.
-    default: ''
+      Required. Public URL of the published site, including any project path, such as https://example.com/ or
+      https://OWNER.github.io/REPOSITORY/. It is not guessed: a wrong address still passes every check, because
+      the output is consistent with itself, and GitHub serves a project under a different address when the
+      account's user site has a custom domain.
+    required: true
   check:
     description: >-
       Serve the output over HTTP as a static host would and request every route and local link. Set to false only
@@ -51,38 +47,20 @@ runs:
   steps:
     # Values from inputs and the GitHub context reach the scripts as environment variables, never by being
     # pasted into the script text, so a crafted value cannot become shell syntax.
-    - name: Validate the inputs and choose the production URL
+    - name: Validate the inputs
       id: destination
       shell: bash
       env:
         CONFIGURED_URL: ${{ inputs.destination }}
-        HOST: ${{ inputs.host }}
         CHECK: ${{ inputs.check }}
       run: |
         fail() { echo "::error::$1" >&2; exit 1; }
+        # Composite actions do not enforce required inputs, so an empty value is refused here.
+        [ -n "$CONFIGURED_URL" ] || fail "The destination input is empty. Set it to the public URL of the site, such as https://example.com/. The GitHub Pages template reads it from the repository variable STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables)."
         # Boolean inputs arrive as text, so anything but these two would silently mean "check".
         [ "$CHECK" = true ] || [ "$CHECK" = false ] || fail "The check input must be true or false, not \"$CHECK\"."
-        # A mistyped host is refused even when destination is set, so the mistake shows up before it matters.
-        case "$HOST" in "" | github-pages) ;; *) fail "The host input must be github-pages or empty, not \"$HOST\"." ;; esac
-        url="$CONFIGURED_URL"
-        if [ -z "$url" ]; then
-          case "$HOST" in
-            github-pages)
-              owner="${GITHUB_REPOSITORY_OWNER,,}"
-              repository="${GITHUB_REPOSITORY#*/}"
-              repository="${repository,,}"
-              # A repository named <owner>.github.io is served from the root; any other is served under its name.
-              path="$repository/"
-              [ "$repository" = "$owner.github.io" ] && path=""
-              url="https://$owner.github.io/$path"
-              ;;
-            # A wrong address would still pass every check, since the output is consistent with itself, so no host
-            # means no guess.
-            *) fail "Set the destination input to the public URL of the site, or set host: github-pages." ;;
-          esac
-        fi
-        echo "Publishing to $url"
-        echo "url=$url" >> "$GITHUB_OUTPUT"
+        echo "Publishing to $CONFIGURED_URL"
+        echo "url=$CONFIGURED_URL" >> "$GITHUB_OUTPUT"
 
     # Installs the declared theme, imports the source into a new WordPress, builds, and validates. The source is
     # mounted read-only; the site appears in the output directory only if validation passes.

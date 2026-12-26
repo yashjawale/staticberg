@@ -226,7 +226,7 @@ Staticberg publishes from a repository that holds your source (`.staticberg/`, `
 
 1. Copy [`examples/github-pages/staticberg.yml`](examples/github-pages/staticberg.yml) to `.github/workflows/staticberg.yml` in your source repository. Change `branches: [main]` if you publish from another branch.
 2. In the repository's **Settings > Pages**, set **Source** to **GitHub Actions**.
-3. For a custom domain, set the repository variable `STATICBERG_DESTINATION` (**Settings > Secrets and variables > Actions > Variables**) to the full public URL, for example `https://example.com/`. Otherwise the URL is assumed to be `https://<owner>.github.io/<repository>/`, or `https://<owner>.github.io/` for a repository named `<owner>.github.io`. **Set the variable whenever your account's user site (`<owner>.github.io`) has a custom domain**: GitHub then serves every project site of the account under that domain and redirects the `github.io` address to it, so feeds, sitemaps, and canonical links built for the assumed URL would point at a redirect.
+3. Set the repository variable `STATICBERG_DESTINATION` (**Settings > Secrets and variables > Actions > Variables**) to the full public URL, for example `https://<owner>.github.io/<repository>/` (a project site), `https://<owner>.github.io/` (a repository named `<owner>.github.io`), or `https://example.com/` (a custom domain). The build fails until it is set, because Staticberg does not guess the address: a wrong one would still pass every check, and **whenever your account's user site (`<owner>.github.io`) has a custom domain**, GitHub serves every project site of the account under that domain and redirects the `github.io` address to it, so feeds, sitemaps, and canonical links built for the `github.io` address would point at a redirect. **Settings > Pages** shows the address GitHub serves the site at.
 4. Push. The workflow builds the site in the [Docker build environment](#docker-build-environment), validates it, serves it over HTTP with WordPress absent, and then deploys it.
 
 What each trigger does:
@@ -241,8 +241,7 @@ The workflow's build step is the root [`action.yml`](action.yml), a composite ac
 | Input | Default | Purpose |
 | --- | --- | --- |
 | `source` | `.` | Directory that holds the checked-out source. |
-| `destination` | none | Public URL of the site, including any project path. |
-| `host` | none | `github-pages` supplies the default destination in step 3 when `destination` is empty. With no host, an empty `destination` fails the run instead of guessing, because a wrong address would still pass every check. |
+| `destination` | required | Public URL of the site, including any project path. The run fails when it is empty. |
 | `check` | `true` | Serve the output over HTTP and request every route and local link. Set `false` only if a later step runs `scripts/check-static-site.mjs` itself. |
 
 It returns `path` (the built site, for `actions/upload-pages-artifact` or any other deploy step) and `url`.
