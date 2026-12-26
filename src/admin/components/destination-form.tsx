@@ -19,7 +19,7 @@ type Props = {
 /**
  * Says what keeps a string from being the site's public address.
  *
- * The rules are those of `BackgroundBuild::is_destination()`, so that what the field accepts the server does too.
+ * The rules are those of `UrlParser::is_destination()`, so that what the field accepts the server does too.
  *
  * @param value Entered address, without surrounding spaces.
  * @return What to change, or an empty string for a usable address.

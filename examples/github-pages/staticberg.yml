@@ -34,16 +34,10 @@ jobs:
           persist-credentials: false
 
       # The version after "@" chooses the Staticberg build that runs. Dependabot can keep it current (see the README).
+      # The public address of the site is the "destination" in .staticberg/site.json, which Staticberg writes from the
+      # address saved in its settings. Pass "destination:" here only to override it.
       - id: site
         uses: yashjawale/staticberg@v1
-        with:
-          # The public URL of the published site, including any project path. Set the repository variable
-          # STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables), for example
-          # https://<owner>.github.io/<repository>/ or your custom domain. A push fails until it is set.
-          destination: ${{ vars.STATICBERG_DESTINATION }}
-          # GitHub gives no repository variables to pull requests from forks, so they are built for this address
-          # instead. Pull requests never publish, so a wrong host here only affects the downloadable preview.
-          pull-request-destination: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
 
       - uses: actions/upload-pages-artifact@v5
         with:

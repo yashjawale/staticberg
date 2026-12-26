@@ -7,6 +7,8 @@
 
 namespace Staticberg\Source;
 
+use Staticberg\Build\BuildStore;
+
 /**
  * Writes published posts and pages, taxonomies, referenced media, core settings, design customizations, and the theme declaration to a new directory or ZIP.
  *
@@ -126,7 +128,8 @@ final class SourceExporter {
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
 		}
-		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections ) );
+		// The address saved in Staticberg's settings travels with the source, so a build in CI needs no other setting.
+		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections, BuildStore::get_instance()->destination_url() ) );
 		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
 		if ( ThemeDeclaration::LOCAL === $theme->source ) {
 			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );

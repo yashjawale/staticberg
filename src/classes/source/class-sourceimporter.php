@@ -7,6 +7,8 @@
 
 namespace Staticberg\Source;
 
+use Staticberg\Build\BuildStore;
+
 /**
  * Reads and validates a source directory or ZIP, then creates its records in an empty site.
  *
@@ -117,6 +119,10 @@ final class SourceImporter {
 
 		$settings = new SiteSettings();
 		$settings->apply_general( $source->settings );
+		// Not a WordPress setting, but Staticberg's own: the dashboard builds for this address and the next export keeps it.
+		if ( '' !== $source->destination ) {
+			BuildStore::get_instance()->save_destination_url( $source->destination );
+		}
 		$media_ids = $media->import( $source->media, $source->settings['icon'] ?? '' );
 		$settings->apply_media( $source->settings, $media_ids );
 		$term_ids   = ( new TermImporter() )->import( $source->categories, $source->tags );

@@ -561,6 +561,11 @@ describe( 'App', () => {
 		expect( guide.getAttribute( 'aria-expanded' ) ).toBe( 'false' );
 		fireEvent.click( guide );
 		expect( guide.getAttribute( 'aria-expanded' ) ).toBe( 'true' );
+		// The address travels in the source, so the guide asks for no repository setting.
+		expect( screen.getByText( 'https://example.com/blog/' ) ).toBeTruthy();
+		expect(
+			screen.queryByText( /STATICBERG_DESTINATION|variable/ )
+		).toBeNull();
 		const copy = await screen.findByRole( 'button', {
 			name: 'Copy workflow',
 		} );

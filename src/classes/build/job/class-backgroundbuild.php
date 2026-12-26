@@ -48,7 +48,7 @@ final class BackgroundBuild {
 	 * @throws RenderException With `invalid_destination_url`, `build_running`, or `temporary_directory`.
 	 */
 	public function start( string $destination_url ): array {
-		if ( ! self::is_destination( $destination_url ) ) {
+		if ( ! UrlParser::is_destination( $destination_url ) ) {
 			throw new RenderException( 'invalid_destination_url', 'The destination must be an absolute http or https URL.' );
 		}
 		$store = BuildStore::get_instance();
@@ -211,23 +211,6 @@ final class BackgroundBuild {
 		}
 
 		return $job;
-	}
-
-	/**
-	 * Tells whether a string can be a site's public URL.
-	 *
-	 * @param string $url URL to check.
-	 * @return bool True for an absolute http or https URL without credentials, query, or fragment.
-	 */
-	public static function is_destination( string $url ): bool {
-		// The parser is lenient about spaces and quotes, which no usable address contains.
-		if ( preg_match( '/[\s"\'<>\\\\]/', $url ) ) {
-			return false;
-		}
-		$parts = UrlParser::parse( $url );
-
-		return is_array( $parts ) && in_array( $parts['scheme'] ?? '', array( 'http', 'https' ), true ) && ! empty( $parts['host'] )
-			&& ! isset( $parts['user'] ) && ! isset( $parts['pass'] ) && ! isset( $parts['query'] ) && ! isset( $parts['fragment'] );
 	}
 
 	/**

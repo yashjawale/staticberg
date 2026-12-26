@@ -5,11 +5,12 @@
 #
 #   - id: site
 #     uses: yashjawale/staticberg@v1
-#     with:
-#       destination: https://example.com/
 #   - uses: actions/upload-pages-artifact@v5
 #     with:
 #       path: ${{ steps.site.outputs.path }}
+#
+# The address the site is published at comes from the source's .staticberg/site.json ("destination"), which Staticberg
+# writes from the address saved in its settings, so it needs no repository setting and reaches pull requests from forks.
 #
 # The version after "@" selects the Staticberg code that runs: this file, the Docker build environment, and the
 # serve check are all read from that one tag or commit, so there is nothing else to keep in step.
@@ -23,17 +24,10 @@ inputs:
     default: .
   destination:
     description: >-
-      Required. Public URL of the published site, including any project path, such as https://example.com/ or
-      https://OWNER.github.io/REPOSITORY/. It is not guessed: a wrong address still passes every check, because
-      the output is consistent with itself, and GitHub serves a project under a different address when the
-      account's user site has a custom domain.
-    required: true
-  pull-request-destination:
-    description: >-
-      Public URL to build for when destination is empty and the workflow runs for a pull_request event. GitHub
-      gives repository variables to pull requests from the same repository but not from forks, so a destination read
-      from one is empty there. Nothing is published from a pull request, so a stand-in address only affects the
-      preview. It has no effect for any other event, where an empty destination is an error.
+      Public URL of the published site, including any project path, such as https://example.com/. Overrides the
+      "destination" in the source's .staticberg/site.json; leave it empty to use that one. It is never guessed: a
+      wrong address still passes every check, because the output is consistent with itself, and GitHub serves a
+      project under a different address when the account's user site has a custom domain.
     default: ''
   check:
     description: >-
@@ -54,25 +48,25 @@ runs:
   steps:
     # Values from inputs and the GitHub context reach the scripts as environment variables, never by being
     # pasted into the script text, so a crafted value cannot become shell syntax.
-    - name: Validate the inputs
+    - name: Choose the destination
       id: destination
       shell: bash
       env:
+        ACTION_PATH: ${{ github.action_path }}
         CONFIGURED_URL: ${{ inputs.destination }}
-        PULL_REQUEST_URL: ${{ inputs.pull-request-destination }}
+        SOURCE: ${{ inputs.source }}
         CHECK: ${{ inputs.check }}
       run: |
         fail() { echo "::error::$1" >&2; exit 1; }
         # Boolean inputs arrive as text, so anything but these two would silently mean "check".
         [ "$CHECK" = true ] || [ "$CHECK" = false ] || fail "The check input must be true or false, not \"$CHECK\"."
         url="$CONFIGURED_URL"
-        # Composite actions do not enforce required inputs, so an empty value is handled here. A pull request may use
-        # its stand-in address because it never publishes; any other event must be told the real one.
-        if [ -z "$url" ] && [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$PULL_REQUEST_URL" ]; then
-          url="$PULL_REQUEST_URL"
-          echo "::notice::The destination input is empty, as it is for pull requests from forks, so this pull request is built for $url. Nothing is published from a pull request."
+        if [ -z "$url" ]; then
+          # Read before the build starts, so a source without an address fails in seconds, and so that the build and
+          # the HTTP check get the same one. The script's own message says what is wrong with an unreadable source.
+          url="$(node "$ACTION_PATH/scripts/read-destination.mjs" "$SOURCE" 2>&1)" || fail "$url"
         fi
-        [ -n "$url" ] || fail "The destination input is empty. Set it to the public URL of the site, such as https://example.com/. The GitHub Pages template reads it from the repository variable STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables)."
+        [ -n "$url" ] || fail "The source does not say where the site is published. Save the website address in Staticberg's Settings and download the source again, add \"destination\": \"https://example.com/\" to .staticberg/site.json, or set the destination input."
         echo "Publishing to $url"
         echo "url=$url" >> "$GITHUB_OUTPUT"
 
@@ -86,8 +80,8 @@ runs:
         SOURCE: ${{ inputs.source }}
         SITE_URL: ${{ steps.destination.outputs.url }}
       run: |
-        site="$RUNNER_TEMP/staticberg-site"
-        mkdir "$site"
+        # A new directory for every use, since a job may build more than one site.
+        site="$(mktemp -d "$RUNNER_TEMP/staticberg-site.XXXXXX")"
         "$ACTION_PATH/build-environment/build.sh" "$SOURCE" "$site" "$SITE_URL"
         echo "path=$site" >> "$GITHUB_OUTPUT"
 

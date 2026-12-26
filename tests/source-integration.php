@@ -8,6 +8,8 @@
  * @package Staticberg\Tests
  */
 
+use Staticberg\Build\BuildStore;
+use Staticberg\Source\SiteSettingsDocument;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
@@ -628,6 +630,9 @@ function staticberg_source_test_edit( string $base, string $path, string $search
 
 $staticberg_tmp = trailingslashit( get_temp_dir() ) . 'staticberg-source-test-' . bin2hex( random_bytes( 6 ) );
 SourceFilesystem::make_directory( $staticberg_tmp );
+// A saved destination is written into every export, so the checks start without one and the site's own is put back afterwards.
+$staticberg_saved_destination = get_option( BuildStore::DESTINATION_OPTION, null );
+delete_option( BuildStore::DESTINATION_OPTION );
 
 try {
 	staticberg_source_test_assert( current_user_can( 'unfiltered_html' ), 'Run this test as an administrator (--user=admin).' );
@@ -902,6 +907,35 @@ try {
 	staticberg_source_test_assert( array() === $changed, 'Re-exporting the golden fixture changed: ' . implode( ', ', $changed ) );
 	staticberg_source_test_wipe();
 
+	// The address saved in Staticberg's settings travels with the source: export writes it, import saves it again, and a
+	// source that gives none leaves a saved one alone. The golden fixture gives none, so it round-trips unchanged above.
+	$store = BuildStore::get_instance();
+	$store->save_destination_url( 'https://kept.example/project/' );
+	$result = staticberg_source_test_import_code( $fixture );
+	staticberg_source_test_assert( '' === $result, 'Importing a source without an address failed: ' . $result );
+	staticberg_source_test_assert( 'https://kept.example/project/' === $store->destination_url(), 'A source without an address changed the saved one.' );
+	( new SourceExporter() )->export( $staticberg_tmp . '/addressed' );
+	staticberg_source_test_assert( 'https://kept.example/project/' === SiteSettingsDocument::parse_destination( SourceFilesystem::read_file( $staticberg_tmp . '/addressed/.staticberg/site.json' ) ), 'Export did not write the saved address.' );
+	staticberg_source_test_wipe();
+	delete_option( BuildStore::DESTINATION_OPTION );
+	$result = staticberg_source_test_import_code( $staticberg_tmp . '/addressed' );
+	staticberg_source_test_assert( '' === $result, 'Importing a source with an address failed: ' . $result );
+	staticberg_source_test_assert( 'https://kept.example/project/' === $store->destination_url(), 'Import did not save the address the source gives.' );
+	( new SourceExporter() )->export( $staticberg_tmp . '/addressed-again' );
+	staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/addressed' ) === staticberg_source_test_hashes( $staticberg_tmp . '/addressed-again' ), 'Export, import, export changed a source that has an address.' );
+	staticberg_source_test_wipe();
+	// An address no build could use is refused before the site changes, naming the file.
+	staticberg_source_test_variant(
+		$staticberg_tmp . '/addressed',
+		$staticberg_tmp . '/bad-address',
+		array( '.staticberg/site.json' => staticberg_source_test_edit( $staticberg_tmp . '/addressed', '.staticberg/site.json', '"destination": "https://kept.example/project/"', '"destination": "ftp://kept.example/project/"' ) )
+	);
+	delete_option( BuildStore::DESTINATION_OPTION );
+	$result = staticberg_source_test_import_code( $staticberg_tmp . '/bad-address' );
+	staticberg_source_test_assert( str_starts_with( $result, 'invalid_file|' ) && str_contains( $result, '.staticberg/site.json' ), 'An unusable address was not refused: ' . $result );
+	staticberg_source_test_assert( '' === $store->destination_url(), 'A refused source saved its address.' );
+	staticberg_source_test_wipe();
+
 	// Large and sideways photos: WordPress makes a `-scaled` or `-rotated` copy the main file but names sizes after the original.
 	// At 3000x1900 the "large" height also rounds to 649 from the original and 648 from the scaled copy.
 	$large    = staticberg_source_test_photo( 'large.jpg', 3000, 1900 );
@@ -938,4 +972,9 @@ try {
 	WP_CLI::success( 'Source export/import integration checks passed.' );
 } finally {
 	SourceFilesystem::remove_tree( $staticberg_tmp );
+	if ( null === $staticberg_saved_destination ) {
+		delete_option( BuildStore::DESTINATION_OPTION );
+	} else {
+		update_option( BuildStore::DESTINATION_OPTION, $staticberg_saved_destination, false );
+	}
 }
