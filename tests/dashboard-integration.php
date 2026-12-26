@@ -413,7 +413,7 @@ try {
 	// The source tab asks about the theme only until it is recorded.
 	delete_option( 'staticberg_themes' );
 	$source = staticberg_dashboard_test_rest( 'GET', '/source' )->get_data();
-	staticberg_source_test_assert( $source['theme']['needed'] && null === $source['theme']['recorded'] && null === $source['download'] && null === $source['summary'] && str_contains( $source['workflow'], 'STATICBERG_REF' ), 'A new site must be asked about its theme and offered the workflow.' );
+	staticberg_source_test_assert( $source['theme']['needed'] && null === $source['theme']['recorded'] && null === $source['download'] && null === $source['summary'] && str_contains( $source['workflow'], 'yashjawale/staticberg@' ), 'A new site must be asked about its theme and offered the workflow.' );
 	$response = staticberg_dashboard_test_rest(
 		'POST',
 		'/source',

@@ -1,0 +1,78 @@
+# Builds a Staticberg source repository and checks the result, for use in a GitHub Pages workflow.
+#
+# Usage, after checking out the source repository (see examples/github-pages/staticberg.yml):
+#
+#   - id: site
+#     uses: yashjawale/staticberg@v1
+#   - uses: actions/upload-pages-artifact@v5
+#     with:
+#       path: ${{ steps.site.outputs.path }}
+#
+# The version after "@" selects the Staticberg code that runs: this file, the Docker build environment, and the
+# serve check are all read from that one tag or commit, so there is nothing else to keep in step.
+name: Build Staticberg site
+description: Builds a Staticberg source in a throwaway WordPress, validates it, and serves it as a static host would.
+author: Staticberg
+
+inputs:
+  source:
+    description: Directory that holds the checked-out Staticberg source (the one with .staticberg/).
+    default: .
+  destination:
+    description: >-
+      Public URL of the published site, including any project path, such as https://example.com/. When empty, it
+      is https://OWNER.github.io/REPOSITORY/, or the root for a repository named OWNER.github.io.
+    default: ''
+
+outputs:
+  path:
+    description: Directory that holds the built site, ready for actions/upload-pages-artifact.
+    value: ${{ steps.build.outputs.path }}
+  url:
+    description: The public URL the site was built for.
+    value: ${{ steps.destination.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    # Values from inputs and the GitHub context reach the scripts as environment variables, never by being
+    # pasted into the script text, so a crafted value cannot become shell syntax.
+    - name: Choose the production URL
+      id: destination
+      shell: bash
+      env:
+        CONFIGURED_URL: ${{ inputs.destination }}
+      run: |
+        owner="${GITHUB_REPOSITORY_OWNER,,}"
+        repository="${GITHUB_REPOSITORY#*/}"
+        repository="${repository,,}"
+        # A repository named <owner>.github.io is served from the root; any other is served under its name.
+        path="$repository/"
+        [ "$repository" = "$owner.github.io" ] && path=""
+        url="${CONFIGURED_URL:-https://$owner.github.io/$path}"
+        echo "Publishing to $url"
+        echo "url=$url" >> "$GITHUB_OUTPUT"
+
+    # Installs the declared theme, imports the source into a new WordPress, builds, and validates. The source is
+    # mounted read-only; the site appears in the output directory only if validation passes.
+    - name: Build
+      id: build
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        SOURCE: ${{ inputs.source }}
+        SITE_URL: ${{ steps.destination.outputs.url }}
+      run: |
+        site="$RUNNER_TEMP/staticberg-site"
+        mkdir "$site"
+        "$ACTION_PATH/build-environment/build.sh" "$SOURCE" "$site" "$SITE_URL"
+        echo "path=$site" >> "$GITHUB_OUTPUT"
+
+    # Serves the output as a static host would, with WordPress gone, and requests every route and local link.
+    - name: Serve and check
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        SITE_PATH: ${{ steps.build.outputs.path }}
+        SITE_URL: ${{ steps.destination.outputs.url }}
+      run: node "$ACTION_PATH/scripts/check-static-site.mjs" --output "$SITE_PATH" --destination "$SITE_URL"

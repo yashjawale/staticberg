@@ -236,7 +236,23 @@ What each trigger does:
 
 The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site --destination https://owner.github.io/project/`.
 
-The workflow checks out Staticberg at the commit in `STATICBERG_REF` and builds the image on every run (about three minutes cold). Move that commit deliberately to update. The template's pinned commit includes Markdown documentation, sticky posts and post formats; a source that needs a later feature needs a later commit. A workflow you copied earlier keeps its old commit until you change it. A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
+The workflow's build step is the root [`action.yml`](action.yml), a composite action: `uses: yashjawale/staticberg@v1`. The version after `@` is the only Staticberg version in the workflow. The action, the [Docker build environment](#docker-build-environment), and the serve check are all read from that tag or commit, and the image is built on every run (about three minutes cold). The action takes `source` (the directory holding the checked-out source, default `.`) and `destination` (the public URL, default as in step 3), and returns `path` (the built site, for `actions/upload-pages-artifact`) and `url`.
+
+`@v1` follows each compatible release. A source that needs a later feature needs a release that has it. To pin exactly, use a full commit SHA with the version beside it, `uses: yashjawale/staticberg@<sha> # v1.0.0`, or an exact tag such as `@v1.0.0`. Dependabot reads those references and opens a pull request when a newer release exists:
+
+```yaml
+# .github/dependabot.yml in your source repository
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
+
+**Releasing (maintainers):** tag the release commit `vMAJOR.MINOR.PATCH`, then move the `vMAJOR` tag to it (`git tag -f v1 <commit> && git push -f origin v1`). A change that stops an existing source from building needs a new major tag. The workflow template and the action are released together, so a published template always matches a published action.
 
 ## Build from the admin screen
 

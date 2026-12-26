@@ -66,6 +66,27 @@ jobs:
       # Builds the image, builds the fixture and a failing source inside it, and serves the output over HTTP (see tests/build-environment.sh).
       - run: bash tests/build-environment.sh
 
+  pages-action:
+    name: GitHub Pages action
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Runs the root action.yml as a user's workflow does, so the wiring that tests/build-environment.sh bypasses
+      # (the action's own path, its inputs, and its outputs) is checked: build, serve check, and the output path.
+      - id: site
+        uses: ./
+        with:
+          source: fixtures/source
+          destination: https://example.org/project/
+      - name: Check the outputs
+        env:
+          SITE_PATH: ${{ steps.site.outputs.path }}
+          SITE_URL: ${{ steps.site.outputs.url }}
+        run: |
+          test -f "$SITE_PATH/index.html"
+          test "$SITE_URL" = "https://example.org/project/"
+
   wordpress:
     name: WordPress integration (wp-env)
     runs-on: ubuntu-latest
