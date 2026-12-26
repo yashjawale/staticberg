@@ -37,8 +37,10 @@ jobs:
       - id: site
         uses: yashjawale/staticberg@v1
         with:
-          # The public URL of the published site, including any project path. Set the repository variable
-          # STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables) for a custom domain.
+          # Without a destination, the site is built for https://<owner>.github.io/<repository>/. Set the repository
+          # variable STATICBERG_DESTINATION (Settings > Secrets and variables > Actions > Variables) for a custom
+          # domain.
+          host: github-pages
           destination: ${{ vars.STATICBERG_DESTINATION }}
 
       - uses: actions/upload-pages-artifact@v5

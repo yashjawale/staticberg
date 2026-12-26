@@ -236,7 +236,16 @@ What each trigger does:
 
 The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site --destination https://owner.github.io/project/`.
 
-The workflow's build step is the root [`action.yml`](action.yml), a composite action: `uses: yashjawale/staticberg@v1`. The version after `@` is the only Staticberg version in the workflow. The action, the [Docker build environment](#docker-build-environment), and the serve check are all read from that tag or commit, and the image is built on every run (about three minutes cold). The action takes `source` (the directory holding the checked-out source, default `.`) and `destination` (the public URL, default as in step 3), and returns `path` (the built site, for `actions/upload-pages-artifact`) and `url`.
+The workflow's build step is the root [`action.yml`](action.yml), a composite action: `uses: yashjawale/staticberg@v1`. The version after `@` is the only Staticberg version in the workflow. The action, the [Docker build environment](#docker-build-environment), and the serve check are all read from that tag or commit, and the image is built on every run (about three minutes cold). It builds and checks the site but does not publish it, so the same action can feed any host.
+
+| Input | Default | Purpose |
+| --- | --- | --- |
+| `source` | `.` | Directory that holds the checked-out source. |
+| `destination` | none | Public URL of the site, including any project path. |
+| `host` | none | `github-pages` supplies the default destination in step 3 when `destination` is empty. With no host, an empty `destination` fails the run instead of guessing, because a wrong address would still pass every check. |
+| `check` | `true` | Serve the output over HTTP and request every route and local link. Set `false` only if a later step runs `scripts/check-static-site.mjs` itself. |
+
+It returns `path` (the built site, for `actions/upload-pages-artifact` or any other deploy step) and `url`.
 
 `@v1` follows each compatible release. A source that needs a later feature needs a release that has it. To pin exactly, use a full commit SHA with the version beside it, `uses: yashjawale/staticberg@<sha> # v1.0.0`, or an exact tag such as `@v1.0.0`. Dependabot reads those references and opens a pull request when a newer release exists:
 

@@ -86,6 +86,16 @@ jobs:
         run: |
           test -f "$SITE_PATH/index.html"
           test "$SITE_URL" = "https://example.org/project/"
+      # With neither a destination nor a host the action must refuse, not guess an address that would pass every check.
+      - id: refused
+        uses: ./
+        continue-on-error: true
+        with:
+          source: fixtures/source
+      - name: Check the refusal
+        env:
+          OUTCOME: ${{ steps.refused.outcome }}
+        run: test "$OUTCOME" = failure
 
   wordpress:
     name: WordPress integration (wp-env)
