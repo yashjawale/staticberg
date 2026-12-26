@@ -11,6 +11,7 @@
 #
 # The address the site is published at comes from the source's .staticberg/site.json ("destination"), which Staticberg
 # writes from the address saved in its settings, so it needs no repository setting and reaches pull requests from forks.
+# The destination input overrides it.
 #
 # The version after "@" selects the Staticberg code that runs: this file, the Docker build environment, and the
 # serve check are all read from that one tag or commit, so there is nothing else to keep in step.
@@ -25,9 +26,10 @@ inputs:
   destination:
     description: >-
       Public URL of the published site, including any project path, such as https://example.com/. Overrides the
-      "destination" in the source's .staticberg/site.json; leave it empty to use that one. It is never guessed: a
-      wrong address still passes every check, because the output is consistent with itself, and GitHub serves a
-      project under a different address when the account's user site has a custom domain.
+      "destination" in the source's .staticberg/site.json; leave it empty to use that one. The build fails when
+      neither gives an address, because it is never guessed: a wrong address still passes every check, since the
+      output is consistent with itself, and GitHub serves a project under a different address when the account's
+      user site has a custom domain.
     default: ''
   check:
     description: >-
@@ -40,57 +42,50 @@ outputs:
     description: Directory that holds the built site, ready for actions/upload-pages-artifact.
     value: ${{ steps.build.outputs.path }}
   url:
-    description: The public URL the site was built for.
-    value: ${{ steps.destination.outputs.url }}
+    description: The public URL the site was built for, read from the built site's manifest.
+    value: ${{ steps.build.outputs.url }}
 
 runs:
   using: composite
   steps:
     # Values from inputs and the GitHub context reach the scripts as environment variables, never by being
     # pasted into the script text, so a crafted value cannot become shell syntax.
-    - name: Choose the destination
-      id: destination
+    - name: Check the inputs
       shell: bash
       env:
-        ACTION_PATH: ${{ github.action_path }}
-        CONFIGURED_URL: ${{ inputs.destination }}
-        SOURCE: ${{ inputs.source }}
         CHECK: ${{ inputs.check }}
       run: |
-        fail() { echo "::error::$1" >&2; exit 1; }
         # Boolean inputs arrive as text, so anything but these two would silently mean "check".
-        [ "$CHECK" = true ] || [ "$CHECK" = false ] || fail "The check input must be true or false, not \"$CHECK\"."
-        url="$CONFIGURED_URL"
-        if [ -z "$url" ]; then
-          # Read before the build starts, so a source without an address fails in seconds, and so that the build and
-          # the HTTP check get the same one. The script's own message says what is wrong with an unreadable source.
-          url="$(node "$ACTION_PATH/scripts/read-destination.mjs" "$SOURCE" 2>&1)" || fail "$url"
-        fi
-        [ -n "$url" ] || fail "The source does not say where the site is published. Save the website address in Staticberg's Settings and download the source again, add \"destination\": \"https://example.com/\" to .staticberg/site.json, or set the destination input."
-        echo "Publishing to $url"
-        echo "url=$url" >> "$GITHUB_OUTPUT"
+        [ "$CHECK" = true ] || [ "$CHECK" = false ] || { echo "::error::The check input must be true or false, not \"$CHECK\"." >&2; exit 1; }
 
     # Installs the declared theme, imports the source into a new WordPress, builds, and validates. The source is
-    # mounted read-only; the site appears in the output directory only if validation passes.
+    # mounted read-only; the site appears in the output directory only if validation passes. The build reads the
+    # address from the source, and refuses before installing anything when there is none.
     - name: Build
       id: build
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
         SOURCE: ${{ inputs.source }}
-        SITE_URL: ${{ steps.destination.outputs.url }}
+        OVERRIDE_URL: ${{ inputs.destination }}
       run: |
         # A new directory for every use, since a job may build more than one site.
         site="$(mktemp -d "$RUNNER_TEMP/staticberg-site.XXXXXX")"
-        "$ACTION_PATH/build-environment/build.sh" "$SOURCE" "$site" "$SITE_URL"
+        args=("$SOURCE" "$site")
+        [ -z "$OVERRIDE_URL" ] || args+=("$OVERRIDE_URL")
+        "$ACTION_PATH/build-environment/build.sh" "${args[@]}"
         echo "path=$site" >> "$GITHUB_OUTPUT"
+        # The manifest records the address the site was built for, whichever way it was chosen.
+        url="$(node -p "require(process.argv[1]).destination" "$site/staticberg-manifest.json")"
+        echo "Published address: $url"
+        echo "url=$url" >> "$GITHUB_OUTPUT"
 
-    # Serves the output as a static host would, with WordPress gone, and requests every route and local link.
+    # Serves the output as a static host would, with WordPress gone, and requests every route and local link. The
+    # script takes the address from the manifest, so it checks the one that was built.
     - name: Serve and check
       if: ${{ inputs.check == 'true' }}
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
         SITE_PATH: ${{ steps.build.outputs.path }}
-        SITE_URL: ${{ steps.destination.outputs.url }}
-      run: node "$ACTION_PATH/scripts/check-static-site.mjs" --output "$SITE_PATH" --destination "$SITE_URL"
+      run: node "$ACTION_PATH/scripts/check-static-site.mjs" --output "$SITE_PATH"

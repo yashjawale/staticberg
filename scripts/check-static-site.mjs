@@ -4,7 +4,10 @@
  * WordPress is not involved: the output directory is the only input. The check complements the file-based
  * validation in `wp staticberg ci-build` by requesting every route, every local link and asset, and a missing path.
  *
- * Usage: node scripts/check-static-site.mjs --output <dir> --destination <url> [--expect <route-file>]...
+ * Usage: node scripts/check-static-site.mjs --output <dir> [--destination <url>] [--expect <route-file>]...
+ *
+ * The address the site was built for is read from the output's manifest. `--destination` overrides it, for checking
+ * the output as if it were published elsewhere.
  *
  * @package
  */
@@ -24,7 +27,7 @@ const FOLLOWED_RELATIONS =
  * Reads the command line.
  *
  * @param {string[]} argv Arguments after the script name.
- * @return {{output: string, destination: URL, expected: string[]}} Parsed options.
+ * @return {{output: string, destination: string|undefined, expected: string[]}} Parsed options; the address is not yet resolved.
  */
 function parseArguments( argv ) {
 	const { values } = parseArgs( {
@@ -35,19 +38,37 @@ function parseArguments( argv ) {
 			expect: { type: 'string', multiple: true, default: [] },
 		},
 	} );
-	if ( ! values.output || ! values.destination ) {
-		throw new Error( '--output and --destination are required.' );
-	}
-	const destination = new URL( values.destination );
-	if ( ! destination.pathname.endsWith( '/' ) ) {
-		destination.pathname += '/';
+	if ( ! values.output ) {
+		throw new Error( '--output is required.' );
 	}
 
 	return {
 		output: path.resolve( values.output ),
-		destination,
+		destination: values.destination,
 		expected: values.expect,
 	};
+}
+
+/**
+ * Chooses the address to check against: the one given, else the one the build recorded in the manifest.
+ *
+ * @param {string|undefined}       given    Address from the command line.
+ * @param {{destination?: string}} manifest Build manifest.
+ * @return {URL} The address, with a trailing slash on its path.
+ */
+function chooseDestination( given, manifest ) {
+	const address = given || manifest.destination;
+	if ( ! address ) {
+		throw new Error(
+			'The output does not record its address, so pass --destination.'
+		);
+	}
+	const destination = new URL( address );
+	if ( ! destination.pathname.endsWith( '/' ) ) {
+		destination.pathname += '/';
+	}
+
+	return destination;
 }
 
 /**
@@ -160,15 +181,18 @@ function findReferences( html, page ) {
  * @return {Promise<number>} Process exit status.
  */
 async function main() {
-	const { output, destination, expected } = parseArguments(
-		process.argv.slice( 2 )
-	);
+	const {
+		output,
+		destination: given,
+		expected,
+	} = parseArguments( process.argv.slice( 2 ) );
 	const manifest = JSON.parse(
 		fs.readFileSync(
 			path.join( output, 'staticberg-manifest.json' ),
 			'utf8'
 		)
 	);
+	const destination = chooseDestination( given, manifest );
 	const notFoundPage = fs.readFileSync(
 		path.join( output, '404.html' ),
 		'utf8'

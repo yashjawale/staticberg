@@ -111,11 +111,12 @@ Local stylesheets are scanned recursively for CSS `url()` and `@import` dependen
 
 ```bash
 wp staticberg export --output=./snapshot   # a new directory, or a path ending in .zip
+wp staticberg export --output=./snapshot --destination=https://owner.github.io/project/   # records this address instead of the saved one
 wp --user=<administrator> staticberg install-theme --source=./snapshot --yes
 wp --user=<administrator> staticberg import --source=./snapshot [--yes]  # a directory or a ZIP
 ```
 
-- **Included:** published posts and pages (frontmatter plus native block markup, including whether a post is sticky and its post format), categories and tags with hierarchy, the media they reference, core settings (title, tagline, language, timezone, permalinks, front page and posts page, posts per page), the site logo and site icon, the active theme's design customizations (templates, template parts, global styles, patterns with their categories, navigation menus, and installed Font Library fonts with their files), the theme declaration, and the website address saved in Staticberg's settings (`destination` in `.staticberg/site.json`, which import saves again). Drafts, private, scheduled, and password-protected content are never exported. Design records of themes that are not active are not exported; export warns. A font file on another server (for example a CDN fallback in a font's sources) stays a URL; export warns for each active font that loads one, because the published site depends on that server.
+- **Included:** published posts and pages (frontmatter plus native block markup, including whether a post is sticky and its post format), categories and tags with hierarchy, the media they reference, core settings (title, tagline, language, timezone, permalinks, front page and posts page, posts per page), the site logo and site icon, the active theme's design customizations (templates, template parts, global styles, patterns with their categories, navigation menus, and installed Font Library fonts with their files), the theme declaration, and the website address saved in Staticberg's settings (`destination` in `.staticberg/site.json`, which import saves again). Every export records it, so the source always says where the site is published, and export fails with a message when no address is saved; `wp staticberg export --destination=<url>` records another one for that export. The dashboard's download asks for the address under **Settings** first. Drafts, private, scheduled, and password-protected content are never exported. Design records of themes that are not active are not exported; export warns. A font file on another server (for example a CDN fallback in a font's sources) stays a URL; export warns for each active font that loads one, because the published site depends on that server.
 - **Import** requires an empty site. WordPress's untouched sample content is removed only when you pass `--yes`; without it, import stops and changes nothing. It also stops before changing anything when a media, image, or font file already exists in uploads, for example after resetting only the database, or when its folder cannot be written to. Run it as an administrator (`--user=`), because other users' markup is rewritten by WordPress's KSES filters. If an import fails, reset the site and retry; there is no rollback.
 - **Export fails** instead of losing data when a reference is broken: a template, pattern, or menu that points at an unpublished page or menu, media that is not in the media library, a menu link or Query Loop filter that points at something other than a page, post, category, or tag (such as a custom post type or taxonomy), or an author filter, since users are not part of source; and a font face whose file is missing. Messages name the affected file. The menu WordPress creates by itself when a block theme first renders, a plain list of all pages, is left out unless a template or part uses it.
 - **Git workflow:** the plugin never runs Git. To update a repository, delete its Staticberg-owned paths (`.staticberg/`, `content/`, `public/media/`, `public/design/`, and `themes/<slug>/` for a local theme), extract or copy the new snapshot over the checkout, and review `git diff`; only real changes appear.
@@ -192,12 +193,11 @@ If the home page is a documentation page, do not save **Settings → Reading** i
 ```bash
 wp --user=<administrator> staticberg ci-build \
   --source=./site-source \
-  --destination=https://owner.github.io/project/ \
   --output=./site-output \
   --yes
 ```
 
-It installs and activates the theme the source declares, imports the source and builds the site, each in a new process (a process that has just installed the theme or imported would hold stale theme and permalink state), and validates the output. `--yes` is required, because the command installs theme code and deletes WordPress's sample content; it refuses a site that already has content. `--destination` is the public URL, with the project path for a GitHub project site, and `--output` must not exist.
+It installs and activates the theme the source declares, imports the source and builds the site, each in a new process (a process that has just installed the theme or imported would hold stale theme and permalink state), and validates the output. `--yes` is required, because the command installs theme code and deletes WordPress's sample content; it refuses a site that already has content. The site is built for the `destination` recorded in the source's `.staticberg/site.json`: the public URL, with the project path for a GitHub project site. `--destination=<url>` overrides it, for a build that goes somewhere else, such as a preview. With neither, the command stops before it installs or imports anything, because a wrong address would still pass every check. `--output` must not exist.
 
 Validation re-reads the finished files the way a static host would. It fails the command (nonzero exit, output kept at `--output` for inspection and not to be published) for:
 
@@ -210,10 +210,11 @@ External URLs are never fetched. REST, oEmbed, and XML-RPC advertisements are re
 
 ### Docker build environment
 
-[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.2, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it. `build.sh` takes the source directory (mounted read-only), a new empty output directory, and the public site URL, runs the build as your user so the output stays yours, and removes the services afterwards so every build gets a fresh database.
+[`build-environment/`](build-environment/) packages everything `ci-build` needs, so a clean checkout builds without WordPress installed: a pinned image (PHP 8.4, WordPress 7.2, WP-CLI 3.0.1, each download checksum-verified, plus the production plugin) and a separate throwaway MariaDB service that lives in memory and publishes no port. Each run installs WordPress, starts PHP's web server on loopback, and runs `ci-build` against it. `build.sh` takes the source directory (mounted read-only), a new empty output directory, and optionally a public site URL that overrides the one the source records, runs the build as your user so the output stays yours, and removes the services afterwards so every build gets a fresh database.
 
 ```bash
-build-environment/build.sh /absolute/path/to/site-source /absolute/path/to/new-empty-directory https://owner.github.io/project/
+build-environment/build.sh /absolute/path/to/site-source /absolute/path/to/new-empty-directory
+build-environment/build.sh /absolute/path/to/site-source /absolute/path/to/new-empty-directory https://preview.example.com/   # override
 ```
 
 The site is built in scratch space and copied to the output directory only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
@@ -234,7 +235,7 @@ What each trigger does:
 - **Pull request:** builds, validates, and serves the output, then keeps it as a downloadable `github-pages` artifact. The job has a read-only token and no secrets, and nothing is published. Pages permissions exist only on the `deploy` job, which runs only for a push to the configured branch.
 - **Push to the configured branch:** the same build, then `actions/deploy-pages`.
 
-The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site --destination https://owner.github.io/project/`.
+The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site`. It takes the address from the output's `staticberg-manifest.json`, which records the address the site was built for; `--destination <url>` overrides it.
 
 The workflow's build step is the root [`action.yml`](action.yml), a composite action: `uses: yashjawale/staticberg@v1`. The version after `@` is the only Staticberg version in the workflow. The action, the [Docker build environment](#docker-build-environment), and the serve check are all read from that tag or commit, and the image is built on every run (about three minutes cold). It builds and checks the site but does not publish it, so the same action can feed any host.
 
@@ -300,7 +301,7 @@ The renderer can also be invoked directly with `wp eval`. WP-CLI exposes the sam
 npx wp-env run cli wp staticberg build --destination=https://example.org/project/ --output=/tmp/staticberg-site
 ```
 
-The output directory must not already exist. Pass `--request-url=<reachable-wordpress-url>` when the configured homepage URL is not reachable from the CLI runtime. The ZIP packaging and admin page remain separate adapters around the shared build service.
+`--destination` defaults to the address saved in Staticberg's settings (an import saves the one its source records), and the command stops when there is none. The output directory must not already exist. Pass `--request-url=<reachable-wordpress-url>` when the configured homepage URL is not reachable from the CLI runtime. The ZIP packaging and admin page remain separate adapters around the shared build service.
 
 ## Manual scaffold smoke test
 

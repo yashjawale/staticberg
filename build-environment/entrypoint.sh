@@ -5,10 +5,9 @@
 #   /source   the repository source, mounted read-only
 #   /output   an empty directory that receives the finished site, and only after validation passes
 #   /workspace  scratch space, discarded with the container
-#   STATICBERG_DESTINATION  the public URL of the published site, including the project path
+#   STATICBERG_DESTINATION  optional: the public URL of the published site, including the project path. Overrides the
+#                           "destination" in the source's .staticberg/site.json.
 set -euo pipefail
-
-: "${STATICBERG_DESTINATION:?Set STATICBERG_DESTINATION to the public URL, for example https://owner.github.io/project/}"
 
 SOURCE=/source
 OUTPUT=/output
@@ -57,7 +56,12 @@ done
 curl -fsS -o /dev/null "http://localhost:${SERVER_PORT}/" || fail "The local web server did not start. Log: $(tail -n 5 /workspace/server.log)"
 
 # ci-build validates the output and exits nonzero for any finding; with `set -e` that stops here, leaving /output empty.
-wp --user=admin staticberg ci-build --source="$SOURCE" --destination="$STATICBERG_DESTINATION" --output="$WORK_OUTPUT" --yes
+# ci-build reads the address from the source unless one is given here, and refuses before changing anything when neither is.
+destination_args=()
+if [ -n "${STATICBERG_DESTINATION:-}" ]; then
+	destination_args=(--destination="$STATICBERG_DESTINATION")
+fi
+wp --user=admin staticberg ci-build --source="$SOURCE" "${destination_args[@]}" --output="$WORK_OUTPUT" --yes
 
 # Publish only the validated site. The dot form also copies hidden files such as .nojekyll.
 cp -a "$WORK_OUTPUT"/. "$OUTPUT"/

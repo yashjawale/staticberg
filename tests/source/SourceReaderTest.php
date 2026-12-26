@@ -194,6 +194,57 @@ final class SourceReaderTest extends SourceFilesTestCase {
 	}
 
 	/**
+	 * Reads the address the fixture records, both with the rest of the source and on its own.
+	 */
+	public function test_reads_the_recorded_destination(): void {
+		$directory = $this->copy_fixture();
+
+		$this->assertSame( 'https://example.org/project/', ( new SourceReader() )->read( $directory )->destination );
+		$this->assertSame( 'https://example.org/project/', ( new SourceReader() )->read_destination( $directory ) );
+		$this->assertSame( 'https://example.org/project/', ( new SourceReader() )->resolve_destination( $directory ) );
+	}
+
+	/**
+	 * An address given directly wins over the recorded one, and needs no readable source.
+	 */
+	public function test_an_address_given_overrides_the_recorded_one(): void {
+		$directory = $this->copy_fixture();
+
+		$this->assertSame( 'https://preview.example/', ( new SourceReader() )->resolve_destination( $directory, ' https://preview.example/ ' ) );
+		$this->assertSame( 'https://preview.example/', ( new SourceReader() )->resolve_destination( $this->directory . '/missing', 'https://preview.example/' ) );
+	}
+
+	/**
+	 * A source that records no address is refused unless one is given, and says how to fix it.
+	 */
+	public function test_requires_an_address_from_somewhere(): void {
+		$directory = $this->copy_fixture();
+		$file      = $directory . '/.staticberg/site.json';
+		SourceFilesystem::write_file( $file, str_replace( ",\n    \"destination\": \"https://example.org/project/\"", '', SourceFilesystem::read_file( $file ) ) );
+
+		$this->assertSame( '', ( new SourceReader() )->read_destination( $directory ) );
+		$this->assertSame( 'https://given.example/', ( new SourceReader() )->resolve_destination( $directory, 'https://given.example/' ) );
+		try {
+			( new SourceReader() )->resolve_destination( $directory );
+			$this->fail( 'Expected a source without an address to be refused.' );
+		} catch ( SourceException $exception ) {
+			$this->assertSame( 'destination_required', $exception->get_error_code() );
+			$this->assertSame( '.staticberg/site.json', $exception->get_source_path() );
+			$this->assertStringContainsString( '--destination', $exception->getMessage() );
+		}
+	}
+
+	/**
+	 * A directory that is not a source cannot say where it is published.
+	 */
+	public function test_a_directory_without_settings_has_no_address(): void {
+		$this->put( 'content/posts/a.html', 'x' );
+
+		$this->expectException( SourceException::class );
+		( new SourceReader() )->read_destination( $this->directory );
+	}
+
+	/**
 	 * Rejects configuration files that this version does not define instead of ignoring them.
 	 */
 	public function test_rejects_unknown_configuration_files(): void {

@@ -73,47 +73,48 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Runs the root action.yml as a user's workflow does, so the wiring that tests/build-environment.sh bypasses
-      # (the action's own path, its inputs, and its outputs) is checked. The first case gives the address as an
-      # input, which overrides whatever the source says.
-      - id: explicit
-        uses: ./
-        with:
-          source: fixtures/source
-          destination: https://example.org/project/
-      - name: Check the explicit address
-        env:
-          SITE_PATH: ${{ steps.explicit.outputs.path }}
-          SITE_URL: ${{ steps.explicit.outputs.url }}
-        run: |
-          test -f "$SITE_PATH/index.html"
-          test "$SITE_URL" = "https://example.org/project/"
-      # The fixture records no address, so nothing tells the action where the site is published. It must refuse
-      # rather than guess, since a wrong address would pass every check.
-      - id: refused
-        uses: ./
-        continue-on-error: true
-        with:
-          source: fixtures/source
-      - name: Check the refusal
-        env:
-          OUTCOME: ${{ steps.refused.outcome }}
-        run: test "$OUTCOME" = failure
-      # A source that records its address, as the dashboard's download does, needs no input at all.
-      - name: Record an address in a copy of the fixture
-        run: |
-          cp -R fixtures/source "$RUNNER_TEMP/recorded"
-          node -e 'const f = process.argv[1]; const d = JSON.parse(require("fs").readFileSync(f, "utf8")); d.destination = "https://example.org/recorded/"; require("fs").writeFileSync(f, JSON.stringify(d, null, 4));' "$RUNNER_TEMP/recorded/.staticberg/site.json"
+      # (the action's own path, its inputs, and its outputs) is checked. The fixture records its address in
+      # .staticberg/site.json, so the first case needs no input at all.
       - id: recorded
         uses: ./
         with:
-          source: ${{ runner.temp }}/recorded
+          source: fixtures/source
       - name: Check the recorded address
         env:
           SITE_PATH: ${{ steps.recorded.outputs.path }}
           SITE_URL: ${{ steps.recorded.outputs.url }}
         run: |
           test -f "$SITE_PATH/index.html"
-          test "$SITE_URL" = "https://example.org/recorded/"
+          test "$SITE_URL" = "https://example.org/project/"
+      # The destination input overrides the recorded address, for a build that goes somewhere else.
+      - id: overridden
+        uses: ./
+        with:
+          source: fixtures/source
+          destination: https://example.org/elsewhere/
+      - name: Check the overriding address
+        env:
+          SITE_PATH: ${{ steps.overridden.outputs.path }}
+          SITE_URL: ${{ steps.overridden.outputs.url }}
+        run: |
+          test -f "$SITE_PATH/index.html"
+          test "$SITE_URL" = "https://example.org/elsewhere/"
+          grep -q "https://example.org/elsewhere/" "$SITE_PATH/index.html"
+      # A source that records no address, with none given, must be refused rather than guessed at, since a wrong
+      # address would pass every check.
+      - name: Remove the address from a copy of the fixture
+        run: |
+          cp -R fixtures/source "$RUNNER_TEMP/unaddressed"
+          node -e 'const f = process.argv[1]; const d = JSON.parse(require("fs").readFileSync(f, "utf8")); delete d.destination; require("fs").writeFileSync(f, JSON.stringify(d, null, 4));' "$RUNNER_TEMP/unaddressed/.staticberg/site.json"
+      - id: refused
+        uses: ./
+        continue-on-error: true
+        with:
+          source: ${{ runner.temp }}/unaddressed
+      - name: Check the refusal
+        env:
+          OUTCOME: ${{ steps.refused.outcome }}
+        run: test "$OUTCOME" = failure
 
   wordpress:
     name: WordPress integration (wp-env)

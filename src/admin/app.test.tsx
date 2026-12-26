@@ -623,7 +623,40 @@ describe( 'App', () => {
 				} )
 			).getAttribute( 'aria-expanded' )
 		).toBe( 'true' );
-		expect( screen.getByText( /Save the website address under Settings/ ) ).toBeTruthy();
+		// Both the source tab and the guide ask for the address.
+		expect(
+			screen.getAllByText( /Save the website address under Settings/ )
+				.length
+		).toBeGreaterThan( 0 );
+	} );
+
+	it( 'asks for the website address before creating a source', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state() );
+		vi.mocked( api.source ).mockResolvedValue( {
+			theme: {
+				name: 'Field Theme',
+				needed: false,
+				message: '',
+				recorded: null,
+			},
+			workflow: 'name: Staticberg site',
+			download: null,
+			summary: null,
+		} );
+		render( <App /> );
+
+		fireEvent.click(
+			await screen.findByRole( 'button', {
+				name: 'Set up GitHub Pages instead',
+			} )
+		);
+		const create = await screen.findByRole( 'button', {
+			name: 'Create source download',
+		} );
+		// The source records the address and a build needs it, so there is nothing to create without one.
+		expect( create.getAttribute( 'aria-disabled' ) ).toBe( 'true' );
+		fireEvent.click( create );
+		expect( api.createSource ).not.toHaveBeenCalled();
 	} );
 
 	it( 'imports only after both changes are confirmed', async () => {
