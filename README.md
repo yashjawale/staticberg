@@ -188,7 +188,7 @@ If the home page is a documentation page, do not save **Settings → Reading** i
 
 ## Search
 
-Search is off by default. Turn on **Search on the static site** before your first build, or later on the **Settings** tab and then build again. Your theme's core **Search** block keeps its design and submits to a results page at `/search/`, which is the theme's search template with [Pagefind](https://pagefind.app) results in place of the list of posts. Searching happens in the visitor's browser; no server or third-party service is involved. It needs JavaScript.
+Search is off by default. Turn on **Search on the static site** before your first build, or later on the **Settings** tab and then build again. Your theme's core **Search** block keeps its design and submits to a results page at `/search/`, which is the theme's search template with [Pagefind](https://pagefind.app) results in place of the list of posts. When nothing is found it shows that list's **No Results** block, so its wording is edited in the Site Editor; a template without one gets a plain message. Searching happens in the visitor's browser; no server or third-party service is involved. It needs JavaScript.
 
 Posts, pages, and Markdown documentation are searched by their title and content, as on WordPress. What the template adds around them, such as the author or categories, is not searched. A template without the Post Content block has its whole `<main>` element searched, without menus, comments, post navigation, and Query Loops. Listings and archives are not results, so a post is found once. A Search block limited to pages or posts finds only those.
 

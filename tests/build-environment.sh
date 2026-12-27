@@ -91,6 +91,8 @@ grep -q 'data-staticberg-search' "$search/search/index.html" || fail "the result
 check "the Search block submits to the results page"
 grep -q 'staticberg-search/search\.js?ver=[0-9a-f]\{12\}"' "$search/search/index.html" || fail "the results script is versioned"
 check "the results script is versioned"
+grep -q 'class="staticberg-search__none" hidden.*wp-block-query-no-results' <(tr '\n' ' ' <"$search/search/index.html") || fail "the theme's No Results block is kept for the script"
+check "the theme's No Results block is kept for the script"
 grep -q 'data-pagefind-body' "$search/index.html" && ! grep -q 'data-pagefind-body' "$search/blog/index.html" || fail "content is indexed and listings are not"
 check "content is indexed and listings are not"
 grep -q 'data-pagefind-filter="type\[content\]" content="page"' "$search/index.html" && grep -q 'wp-block-post-content[^"]*" data-pagefind-body' "$search/about/index.html" || fail "pages are indexed by their content and type"

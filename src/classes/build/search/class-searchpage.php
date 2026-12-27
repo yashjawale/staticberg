@@ -13,7 +13,8 @@ use Staticberg\Traits\Singleton;
  * Changes how WordPress answers a build's request for the search template.
  *
  * The build asks for an empty search, so the page shows the theme's own header, search box, and layout without
- * naming a term. The query loop that would list results becomes an empty container the script fills.
+ * naming a term. The query loop that would list results becomes an empty container the script fills; the loop's No
+ * Results block is kept in it, for the script to show when a search finds nothing.
  */
 final class SearchPage {
 	use Singleton;
@@ -51,7 +52,7 @@ final class SearchPage {
 		}
 		$this->placed = true;
 
-		return $this->container();
+		return $this->container( $this->render_no_results( $block ) );
 	}
 
 	/**
@@ -88,9 +89,10 @@ final class SearchPage {
 	 *
 	 * The published site has no WordPress, so the script cannot translate and receives finished strings.
 	 *
+	 * @param string $no_results The theme's No Results block, rendered; empty to use the built-in message.
 	 * @return string Markup.
 	 */
-	public function container(): string {
+	public function container( string $no_results = '' ): string {
 		$text = array(
 			'prompt'  => __( 'Type something to search for.', 'staticberg' ),
 			'loading' => __( 'Searching…', 'staticberg' ),
@@ -102,10 +104,58 @@ final class SearchPage {
 		);
 
 		return sprintf(
-			'<div class="staticberg-search" data-staticberg-search data-text="%1$s"><p class="staticberg-search__status" role="status"></p><ol class="staticberg-search__results"></ol><button type="button" class="staticberg-search__more wp-element-button" hidden>%2$s</button><noscript><p>%3$s</p></noscript></div>',
+			'<div class="staticberg-search" data-staticberg-search data-text="%1$s"><p class="staticberg-search__status" role="status"></p><ol class="staticberg-search__results"></ol><button type="button" class="staticberg-search__more wp-element-button" hidden>%2$s</button>%4$s<noscript><p>%3$s</p></noscript></div>',
 			esc_attr( (string) wp_json_encode( $text ) ),
 			esc_html__( 'More results', 'staticberg' ),
-			esc_html__( 'Search needs JavaScript. Turn it on to see results.', 'staticberg' )
+			esc_html__( 'Search needs JavaScript. Turn it on to see results.', 'staticberg' ),
+			// The wrapper carries `hidden`, which a theme's display rule on the block itself cannot undo.
+			'' === $no_results ? '' : '<div class="staticberg-search__none" hidden>' . $no_results . '</div>'
 		);
+	}
+
+	/**
+	 * Renders the No Results block of a query loop as core prints it when nothing is found.
+	 *
+	 * @param array<string, mixed> $query_block Parsed Query Loop block.
+	 * @return string Markup, or nothing when the loop has no such block.
+	 */
+	private function render_no_results( array $query_block ): string {
+		$block = $this->find_no_results( $query_block['innerBlocks'] ?? array() );
+		if ( null === $block ) {
+			return '';
+		}
+
+		// Core prints the block only when the main query found nothing, and the build's empty search matches every post.
+		global $wp_query;
+		$found = $wp_query;
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below; core reads the global query, with no other way to ask for this block.
+		$wp_query = new \WP_Query();
+		try {
+			return ( new \WP_Block( $block, array( 'query' => array( 'inherit' => true ) ) ) )->render();
+		} finally {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Puts back the query saved above.
+			$wp_query = $found;
+		}
+	}
+
+	/**
+	 * Finds a loop's No Results block, at any depth, leaving out those of loops nested in it.
+	 *
+	 * @param array<int, array<string, mixed>> $blocks Parsed blocks.
+	 * @return array<string, mixed>|null The block, or null.
+	 */
+	private function find_no_results( array $blocks ): ?array {
+		foreach ( $blocks as $block ) {
+			$name = $block['blockName'] ?? '';
+			if ( 'core/query-no-results' === $name ) {
+				return $block;
+			}
+			$inner = 'core/query' === $name ? null : $this->find_no_results( $block['innerBlocks'] ?? array() );
+			if ( null !== $inner ) {
+				return $inner;
+			}
+		}
+
+		return null;
 	}
 }

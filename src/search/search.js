@@ -78,6 +78,13 @@ async function search( root ) {
 					.replace( '%2$d', () => results.length )
 					.replace( '%1$s', () => term )
 			: text.none.replace( '%s', () => term );
+		// The theme's own message, when its template has one, is what people see in place of ours.
+		const none = root.querySelector( '.staticberg-search__none' );
+		if ( ! results.length && none ) {
+			none.hidden = false;
+			// Ours stays for screen readers, which would not hear the other appear.
+			status.classList.add( 'staticberg-search__status--quiet' );
+		}
 		more.hidden = list.children.length >= results.length;
 		more.addEventListener( 'click', async () => {
 			more.disabled = true;
