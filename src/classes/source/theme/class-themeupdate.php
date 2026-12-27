@@ -15,6 +15,29 @@ final class ThemeUpdate {
 	private const CACHE = 'staticberg_theme_update';
 
 	/**
+	 * Takes WordPress's own update offers away from themes installed from a GitHub tag.
+	 *
+	 * WordPress matches themes by folder name, so it can offer wordpress.org's theme of the same name. Applying
+	 * that, by hand or automatically, would replace the pinned code. The dashboard offers newer tags instead.
+	 *
+	 * @param mixed $updates Value of the `update_themes` site transient.
+	 * @return mixed The same value, without offers for those themes.
+	 */
+	public function hide_other_offers( mixed $updates ): mixed {
+		if ( ! is_object( $updates ) || empty( $updates->response ) ) {
+			return $updates;
+		}
+		$site = new SiteTheme();
+		foreach ( array_keys( $updates->response ) as $slug ) {
+			if ( $site->is_tagged_git_theme( (string) $slug ) ) {
+				unset( $updates->response[ $slug ] );
+			}
+		}
+
+		return $updates;
+	}
+
+	/**
 	 * Finds a newer version of the active theme.
 	 *
 	 * @return array{current: string, latest: string, commit: string, repository: string, currentCommit: string}|null The update, or null when there is none to offer.

@@ -167,6 +167,25 @@ final class SiteTheme {
 	}
 
 	/**
+	 * Tells whether an installed theme still is the GitHub code installed under a tag.
+	 *
+	 * @param string $slug Theme directory name.
+	 * @return bool False also when the files cannot be compared.
+	 */
+	public function is_tagged_git_theme( string $slug ): bool {
+		// Looked up first, because comparing means reading every file of the theme.
+		if ( ! isset( $this->record( $slug )['theme']['ref'] ) ) {
+			return false;
+		}
+		try {
+			return $this->is_untouched_git_theme( $slug );
+		} catch ( SourceException $exception ) {
+			// A symlink or unreadable file means the folder is not what was installed. This runs on admin pages, which must still load.
+			return false;
+		}
+	}
+
+	/**
 	 * Records where an installed theme came from, replacing any earlier record for its directory.
 	 *
 	 * @param ThemeDeclaration $declaration Declaration describing the files now installed.

@@ -438,6 +438,41 @@ try {
 	// Answering the theme question again for the same commit, as the Source tab does, keeps the tag.
 	( new SourceExporter() )->export( $staticberg_tmp . '/answered', $requests['git'] );
 	staticberg_source_test_assert( 'v1.0.0' === ( staticberg_theme_test_declared( $staticberg_tmp . '/answered' )['ref'] ?? '' ), 'Answering again lost the tag.' );
+	// WordPress offers updates by folder name. A theme installed from a tag does not get them, so nothing
+	// replaces the pinned code; an unrelated theme still does.
+	$offer   = array(
+		'new_version' => '9.0.0',
+		'package'     => 'https://downloads.wordpress.org/theme/x.zip',
+	);
+	$offered = static function () use ( $offer ): array {
+		set_site_transient(
+			'update_themes',
+			(object) array(
+				'response'     => array(
+					STATICBERG_TEST_THEME => $offer,
+					'twentytwentyfour'    => $offer,
+				),
+				'last_checked' => time(),
+			)
+		);
+
+		return array_keys( get_site_transient( 'update_themes' )->response );
+	};
+	staticberg_source_test_assert( array( 'twentytwentyfour' ) === $offered(), 'A tagged GitHub theme was offered another update.' );
+	SourceFilesystem::write_file( $theme_directory . '/notes.txt', 'Local work.' );
+	staticberg_source_test_assert( in_array( STATICBERG_TEST_THEME, $offered(), true ), 'A changed theme lost its WordPress updates.' );
+	SourceFilesystem::remove_tree( $theme_directory . '/notes.txt' );
+	// A symlink cannot be compared, and must not break the admin pages that read the offers.
+	symlink( $theme_directory . '/style.css', $theme_directory . '/linked.css' );
+	staticberg_source_test_assert( in_array( STATICBERG_TEST_THEME, $offered(), true ), 'A theme with a symlink was treated as untouched.' );
+	SourceFilesystem::remove_tree( $theme_directory . '/linked.css' );
+	// A commit without a tag gets no notice from Staticberg, so WordPress's own stays.
+	delete_option( 'staticberg_themes' );
+	( new ThemeInstaller() )->install_repository( ...array_merge( $arguments, array( true ) ) );
+	staticberg_source_test_assert( in_array( STATICBERG_TEST_THEME, $offered(), true ), 'A commit-only theme lost its WordPress updates.' );
+	( new ThemeInstaller() )->install_repository( ...$tagged );
+	delete_site_transient( 'update_themes' );
+
 	// Only the commit is trusted, so a source whose tag differs still imports.
 	$site_json = $staticberg_tmp . '/tagged/.staticberg/site.json';
 	SourceFilesystem::write_file( $site_json, str_replace( '"v1.0.0"', '"v0.9.0"', SourceFilesystem::read_file( $site_json ) ) );
