@@ -146,6 +146,7 @@ For a theme installed with `--ref`, or imported from a source that records one, 
 
 - Only plain version tags such as `v1.3.0` or `1.3.0` count. Pre-releases, branches, and names such as `theme/v1.2.0` are ignored.
 - The update follows the rules of `--replace`: a theme you edited is not overwritten, and a new version that cannot run is rolled back.
+- If WordPress.org lists a theme under the same folder name, WordPress may offer its own update under **Appearance → Themes**. Do not use it for a GitHub theme: it replaces the files with the WordPress.org copy, which stops both export and this update.
 - Afterwards, build again. If the source is in Git, export it and commit, so `.staticberg/site.json` names the new tag and commit; a pull request then builds with them.
 - The check asks GitHub's API without signing in (60 requests an hour from one address) and keeps the answer for 12 hours, so a new tag can take that long to show. Builds and imports never ask.
 

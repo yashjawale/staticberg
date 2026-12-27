@@ -2,7 +2,7 @@
  * Says when the theme's repository has a newer version, and installs it on request.
  */
 import { Button, Modal } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
 import { Link, Notice, Stack } from '@wordpress/ui';
@@ -22,6 +22,14 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 	const [ isUpdating, setIsUpdating ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ updated, setUpdated ] = useState( '' );
+	const success = useRef< HTMLDivElement >( null );
+
+	// The pressed button is gone after an update; put focus on what took its place.
+	useEffect( () => {
+		if ( updated ) {
+			success.current?.focus();
+		}
+	}, [ updated ] );
 
 	useEffect( () => {
 		// The dashboard works without this answer, so a failed request shows nothing.
@@ -52,15 +60,15 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 			speak( message );
 			onUpdated();
 		} catch ( caught ) {
-			setError(
-				errorMessage(
-					caught,
-					__(
-						'The server did not answer, so the theme may or may not have been updated. Reload the page to check.',
-						'staticberg'
-					)
+			const reason = errorMessage(
+				caught,
+				__(
+					'The server did not answer, so the theme may or may not have been updated. Reload the page to check.',
+					'staticberg'
 				)
 			);
+			setError( reason );
+			speak( reason, 'assertive' );
 		} finally {
 			setIsUpdating( false );
 		}
@@ -68,9 +76,11 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 
 	if ( updated ) {
 		return (
-			<Notice.Root intent="success">
-				<Notice.Description>{ updated }</Notice.Description>
-			</Notice.Root>
+			<div ref={ success } tabIndex={ -1 }>
+				<Notice.Root intent="success">
+					<Notice.Description>{ updated }</Notice.Description>
+				</Notice.Root>
+			</div>
 		);
 	}
 	if ( state?.error ) {
@@ -131,7 +141,7 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 						) : (
 							<span>
 								{ __(
-									'Ask an administrator who can install themes to update it.',
+									'Your account cannot install themes on this site, so it cannot be updated here.',
 									'staticberg'
 								) }
 							</span>

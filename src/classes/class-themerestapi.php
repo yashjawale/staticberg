@@ -82,7 +82,8 @@ final class ThemeRestApi {
 				$data['update'] = $update + array( 'name' => (string) wp_get_theme()->get( 'Name' ) );
 			}
 		} catch ( SourceException $exception ) {
-			$data['error'] = $exception->get_screen_message();
+			// Without the repository address in front, which the message does not need.
+			$data['error'] = $exception->get_explanation();
 		}
 
 		return new \WP_REST_Response( $data, 200, array( 'Cache-Control' => 'no-store' ) );
@@ -111,7 +112,7 @@ final class ThemeRestApi {
 			// The installer's own message is about the command line.
 			$message = 'theme_conflict' === $exception->get_error_code()
 				? __( 'The theme was not updated, because its files were changed on this site or it holds extra files, such as a Git checkout. Updating would delete them.', 'staticberg' )
-				: $exception->get_screen_message();
+				: $exception->get_explanation();
 
 			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $message, array( 'status' => 422 ) );
 		} finally {

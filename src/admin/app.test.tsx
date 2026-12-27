@@ -985,6 +985,13 @@ describe( 'Theme update', () => {
 		expect(
 			( await screen.findAllByText( /is now at v1\.3\.0/ ) ).length
 		).toBeGreaterThan( 0 );
+		// Focus moves to what replaced the pressed button.
+		const { ownerDocument } = screen.getByRole( 'heading', { level: 1 } );
+		await waitFor( () =>
+			expect( ownerDocument.activeElement?.textContent ).toMatch(
+				/is now at v1\.3\.0/
+			)
+		);
 		// The build is asked about again, since it no longer matches the theme.
 		expect( api.status ).toHaveBeenCalledTimes( 2 );
 	} );
