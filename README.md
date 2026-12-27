@@ -43,7 +43,7 @@ Common local commands:
 | `npm run start:admin` | Watch and rebuild admin UI assets during development. |
 | `npm run build:admin` | Build admin UI assets once. |
 | `npm run test:admin` | Run JavaScript unit tests. |
-| `npm run check:types` | Type-check the admin UI. |
+| `npm run check:types` | Type-check the admin UI and the search results script. |
 | `npm run test:export` | Run WordPress end-to-end export checks (requires wp-env and the imported fixture; sets `/blog/%postname%/` permalinks first). |
 | `npm run test:source` | Run the source export/import round-trip checks (requires wp-env; deletes all content, so run it on a disposable site). |
 | `npm run test:theme` | Install and rebuild from each theme source using local fixture packages (requires wp-env; deletes all content). |
@@ -54,7 +54,7 @@ Common local commands:
 | `npm run test:build-environment` | Build the Docker build environment image, build the fixture at a project path and at the root and the documentation example, serve each over HTTP with WordPress absent, and check refusals and a failing source (requires Docker with Compose v2 and Node.js). |
 | `npm run env:stop` | Stop the WordPress environment. |
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; admin type checks, unit tests, and the package build; the wp-env integration tests, and the Docker build environment test (which also serves the built fixture over HTTP), and a lint of the workflows. Separate workflows publish the [Playground previews](#playground-previews). To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run test:docs && npm run test:dashboard && npm run test:import && npm run env:reset && npm run env:fixture && npm run test:export`.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: PHP lint, PHPCS, and PHPUnit; type checks of the admin screen and search script, admin unit tests, and the package build; the wp-env integration tests, and the Docker build environment test (which also serves the built fixture over HTTP), and a lint of the workflows. Separate workflows publish the [Playground previews](#playground-previews). To reproduce the integration job locally: `npm run env:start && npm run test:source && npm run test:theme && npm run test:ci-build && npm run test:docs && npm run test:dashboard && npm run test:import && npm run env:reset && npm run env:fixture && npm run test:export`.
 
 The plugin bootstrap requires Composer's generated autoloader. Run Composer before using the plugin. The project supports PHP 8.4 or newer. The pinned Composer container avoids requiring PHP, Composer, or development extensions on the host:
 
@@ -66,7 +66,7 @@ Alternatively, on Ubuntu/Debian install the local tools with `sudo apt install p
 
 ## Build the plugin
 
-The admin interface is written in `src/admin/index.tsx` and built with the WordPress `@wordpress/scripts` toolchain. `npm run build:admin` creates JavaScript and dependency metadata in `build/admin/`; `npm run start:admin` watches and rebuilds it during UI development. `npm run check:types` checks TSX types using `tsconfig.json`, including types needed by editors such as Zed. Run `npm run test:admin` for admin UI tests. The metadata file is used by PHP to enqueue the WordPress-provided React and component packages instead of bundling duplicate copies. With the wp-env CLI running, `npm run i18n:make-pot` builds the TSX bundle for string extraction, then extracts PHP and JavaScript translations into `languages/staticberg.pot`.
+The admin interface is written in `src/admin/index.tsx` and built with the WordPress `@wordpress/scripts` toolchain. `npm run build:admin` creates JavaScript and dependency metadata in `build/admin/`; `npm run start:admin` watches and rebuilds it during UI development. `npm run check:types` checks TSX types using `tsconfig.json`, including types needed by editors such as Zed, and `src/search/search.js`, which stays plain JavaScript because builds copy it as written (its types are in comments). Run `npm run test:admin` for admin UI tests. The metadata file is used by PHP to enqueue the WordPress-provided React and component packages instead of bundling duplicate copies. With the wp-env CLI running, `npm run i18n:make-pot` builds the TSX bundle for string extraction, then extracts PHP and JavaScript translations into `languages/staticberg.pot`.
 
 Run `npm run build` to build the admin UI and create an installable plugin directory at `build/staticberg/`. This packages the compiled admin assets, plugin bootstrap, uninstall handler, source classes/traits, translations, README, and Composer's optimized production autoloader; it does not include development dependencies or fixture tooling. The build requires the Node version in `.nvmrc`, Composer on `PATH`, and PHP 8.4+ with the DOM and ZIP extensions. It installs production dependencies in a staging directory and leaves the development vendor tree untouched. The `build/` output is generated and must not be committed.
 

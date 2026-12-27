@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Fills the static search results page from the Pagefind index.
  *
@@ -7,9 +8,14 @@
 const RESULTS_PER_STEP = 10;
 
 /**
+ * @typedef {import('../pagefind/pagefind.js').PagefindResult} PagefindResult
+ * @typedef {{prompt: string, loading: string, none: string, found: string, failed: string}} Strings Translated by the build.
+ */
+
+/**
  * Lists one more batch of results.
  *
- * @param {Object[]}         results Pagefind results, each loading its page on demand.
+ * @param {PagefindResult[]} results Pagefind results, each loading its page on demand.
  * @param {HTMLOListElement} list    Results list.
  * @return {Promise<HTMLAnchorElement|undefined>} The first link added.
  */
@@ -45,18 +51,29 @@ async function addResults( results, list ) {
  * @param {HTMLElement} root Results container written by the build.
  */
 async function search( root ) {
-	const text = JSON.parse( root.dataset.text );
-	const status = root.querySelector( '.staticberg-search__status' );
-	const list = root.querySelector( '.staticberg-search__results' );
-	const more = root.querySelector( '.staticberg-search__more' );
+	// The build writes the container and everything in it, so these are known to be there.
+	const text = /** @type {Strings} */ (
+		JSON.parse( /** @type {string} */ ( root.dataset.text ) )
+	);
+	const status = /** @type {HTMLElement} */ (
+		root.querySelector( '.staticberg-search__status' )
+	);
+	const list = /** @type {HTMLOListElement} */ (
+		root.querySelector( '.staticberg-search__results' )
+	);
+	const more = /** @type {HTMLButtonElement} */ (
+		root.querySelector( '.staticberg-search__more' )
+	);
 	const query = new URLSearchParams( window.location.search );
 	const term = ( query.get( 's' ) ?? '' ).trim();
 
-	document
-		.querySelectorAll( '.wp-block-search input[name="s"]' )
-		.forEach( ( input ) => {
-			input.value = term;
-		} );
+	/** @type {NodeListOf<HTMLInputElement>} */
+	const inputs = document.querySelectorAll(
+		'.wp-block-search input[name="s"]'
+	);
+	inputs.forEach( ( input ) => {
+		input.value = term;
+	} );
 	if ( ! term ) {
 		status.textContent = text.prompt;
 		return;
@@ -75,11 +92,13 @@ async function search( root ) {
 		// A replacer function, so a "$" in the term is not read as a replacement pattern.
 		status.textContent = results.length
 			? text.found
-					.replace( '%2$d', () => results.length )
+					.replace( '%2$d', () => String( results.length ) )
 					.replace( '%1$s', () => term )
 			: text.none.replace( '%s', () => term );
 		// The theme's own message, when its template has one, is what people see in place of ours.
-		const none = root.querySelector( '.staticberg-search__none' );
+		const none = /** @type {HTMLElement | null} */ (
+			root.querySelector( '.staticberg-search__none' )
+		);
 		if ( ! results.length && none ) {
 			none.hidden = false;
 			// Ours stays for screen readers, which would not hear the other appear.
@@ -100,7 +119,9 @@ async function search( root ) {
 	}
 }
 
-const container = document.querySelector( '[data-staticberg-search]' );
+const container = /** @type {HTMLElement | null} */ (
+	document.querySelector( '[data-staticberg-search]' )
+);
 if ( container ) {
 	search( container );
 }
