@@ -132,6 +132,9 @@ export function App() {
 			return (
 				<FirstRun
 					initialUrl={ destinationUrl }
+					search={ state.settings.search }
+					searchAvailable={ state.settings.searchAvailable }
+					onSave={ saveSettings }
 					isStarting={ isStarting }
 					onBuild={ start }
 					onEdit={ clearError }
@@ -187,6 +190,8 @@ export function App() {
 				<Tabs.Panel value="settings" className="staticberg-panel">
 					<Settings
 						destinationUrl={ destinationUrl }
+						search={ state.settings.search }
+						searchAvailable={ state.settings.searchAvailable }
 						onSave={ saveSettings }
 						onEdit={ clearError }
 					/>

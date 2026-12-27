@@ -68,7 +68,8 @@ final class SourceReader {
 			$this->read_theme( $directory, $theme ),
 			$this->read_design( $directory, $configuration ),
 			( new DocsReader() )->read( $directory, SiteSettingsDocument::parse_docs( $site_json ) ),
-			SiteSettingsDocument::parse_destination( $site_json )
+			SiteSettingsDocument::parse_destination( $site_json ),
+			SiteSettingsDocument::parse_search( $site_json )
 		);
 		( new SourceValidator() )->validate( $source );
 

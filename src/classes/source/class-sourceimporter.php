@@ -8,6 +8,7 @@
 namespace Staticberg\Source;
 
 use Staticberg\Build\BuildStore;
+use Staticberg\Build\SiteSearch;
 
 /**
  * Reads and validates a source directory or ZIP, then creates its records in an empty site.
@@ -156,6 +157,8 @@ final class SourceImporter {
 			$this->replaced_destination = $this->replaced_address( $source );
 			BuildStore::get_instance()->save_destination_url( $source->destination );
 		}
+		// The source decides, so importing one without search also turns it off.
+		SiteSearch::set_enabled( $source->search );
 		$media_ids = $media->import( $source->media, $source->settings['icon'] ?? '' );
 		$settings->apply_media( $source->settings, $media_ids );
 		$term_ids   = ( new TermImporter() )->import( $source->categories, $source->tags );

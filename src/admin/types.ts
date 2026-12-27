@@ -51,7 +51,12 @@ export type BuildState = {
 	job: Job | null;
 	lastBuild: LastBuild | null;
 	runsInBackground: boolean;
-	settings: { destinationUrl: string };
+	settings: {
+		destinationUrl: string;
+		search: boolean;
+		// Whether this server can run Pagefind; not something to save.
+		searchAvailable: boolean;
+	};
 	// Only on progress requests: false when another process is running the build.
 	worked?: boolean;
 };

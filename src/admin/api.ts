@@ -24,11 +24,11 @@ export const api = {
 			method: 'POST',
 			data: destinationUrl ? { destinationUrl } : {},
 		} ),
-	saveSettings: ( destinationUrl: string ) =>
+	saveSettings: ( settings: Partial< BuildState[ 'settings' ] > ) =>
 		apiFetch< BuildState >( {
 			path: SETTINGS_PATH,
 			method: 'POST',
-			data: { destinationUrl },
+			data: settings,
 		} ),
 	advance: () =>
 		apiFetch< BuildState >( {

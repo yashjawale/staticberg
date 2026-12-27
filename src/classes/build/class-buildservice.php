@@ -90,9 +90,14 @@ final class BuildService {
 	 * @param string      $output_dir      Directory to create for the generated site; it must not exist.
 	 * @param string|null $request_url     Optional reachable endpoint for the WordPress HTTP renderer.
 	 * @return BuildState State to pass to {@see self::advance()} until it is done.
-	 * @throws RenderException With `invalid_output_path` when the directory cannot be created.
+	 * @throws RenderException With `invalid_output_path` when the directory cannot be created, or `search_indexer_unavailable`.
 	 */
 	public function start( string $destination_url, string $output_dir, ?string $request_url = null ): BuildState {
+		// Checked before anything is rendered: a site with search must not be built without it.
+		$search = SiteSearch::is_enabled();
+		if ( $search ) {
+			( new SearchIndexer() )->binary();
+		}
 		if ( file_exists( $output_dir ) || ! wp_mkdir_p( dirname( $output_dir ) ) ) {
 			throw new RenderException( 'invalid_output_path', 'The build output path must be a new writable directory.' );
 		}
@@ -106,6 +111,7 @@ final class BuildService {
 		$state->destination_url = $destination_url;
 		$state->output_dir      = $output_dir;
 		$state->request_url     = Renderer::get_instance()->get_request_url( $request_url );
+		$state->search          = $search;
 
 		return $state;
 	}
@@ -247,6 +253,11 @@ final class BuildService {
 			return;
 		}
 
+		if ( $state->search && ! $state->indexed ) {
+			$this->write_search_index( $state );
+			return;
+		}
+
 		$manifest = array(
 			'formatVersion' => 1,
 			// Recorded so a later check of the output needs no address from anywhere else.
@@ -257,6 +268,66 @@ final class BuildService {
 		);
 		SourceFilesystem::write_file( trailingslashit( $state->output_dir ) . 'staticberg-manifest.json', (string) wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 		$state->phase = 'done';
+	}
+
+	/**
+	 * Indexes the finished pages and adds the files the results page needs.
+	 *
+	 * @param BuildState $state Build whose routes are all written.
+	 * @throws RenderException When a file cannot be written or Pagefind fails.
+	 */
+	private function write_search_index( BuildState $state ): void {
+		$output  = trailingslashit( $state->output_dir );
+		$indexer = new SearchIndexer();
+		foreach ( SiteSearch::ASSET_FILES as $file ) {
+			$path = SiteSearch::ASSET_DIRECTORY . '/' . $file;
+			SourceFilesystem::write_file( $output . $path, SourceFilesystem::read_file( dirname( __DIR__, 2 ) . '/search/' . $file ) );
+			$state->assets->copied[ $path ] = true;
+		}
+		// Removed first, so repeating a step that was interrupted does not leave parts of two indexes.
+		SourceFilesystem::remove_tree( $output . SiteSearch::INDEX_DIRECTORY );
+		$indexer->index( $state->output_dir, $indexer->binary() );
+		foreach ( array_keys( SourceFilesystem::list_files( $output . SiteSearch::INDEX_DIRECTORY ) ) as $file ) {
+			$state->assets->copied[ SiteSearch::INDEX_DIRECTORY . '/' . $file ] = true;
+		}
+		$state->indexed = true;
+	}
+
+	/**
+	 * Adds search to one rewritten page: the results page gets its files, content gets indexed.
+	 *
+	 * @param BuildState           $state Current build.
+	 * @param array<string, mixed> $route Route the page is written to.
+	 * @param string               $html  Rewritten page, updated.
+	 * @throws RenderException When the results page cannot be parsed.
+	 */
+	private function add_search( BuildState $state, array $route, string &$html ): void {
+		$markup = new SearchMarkup();
+		if ( ! empty( $route['search_page'] ) ) {
+			// Translated for the visitors of the site, not for whoever happens to run the build.
+			$switched  = switch_to_locale( get_locale() );
+			$container = SearchPage::get_instance()->container();
+			if ( $switched ) {
+				restore_previous_locale();
+			}
+			$markup->complete_results_page( $html, $container, rtrim( $state->destination_url, '/' ) . '/' . SiteSearch::ASSET_DIRECTORY, SiteSearch::asset_version() );
+			return;
+		}
+		if ( ! empty( $route['expected_404'] ) ) {
+			$markup->exclude( $html );
+			return;
+		}
+		$source = $state->sources[ $route['path'] ] ?? null;
+		// Only posts, pages, and documentation: listings and archives repeat their text. The posts page is a listing too.
+		if ( 'post' !== ( $source['type'] ?? '' ) || ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $source['id'] ) ) {
+			return;
+		}
+		$markup->mark_content(
+			$html,
+			trim( html_entity_decode( wp_strip_all_tags( get_the_title( $source['id'] ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ),
+			(string) get_post_type( $source['id'] ),
+			'' === trim( (string) get_post_field( 'post_content', $source['id'] ) )
+		);
 	}
 
 	/**
@@ -324,9 +395,16 @@ final class BuildService {
 		$html            = $document['body'];
 		$is_xml          = str_contains( $document['content_type'], 'xml' );
 		if ( str_contains( $document['content_type'], 'html' ) ) {
+			// Before the link checks, which would otherwise report the forms that now work.
+			if ( $state->search ) {
+				( new SearchMarkup() )->point_at_results( $html, home_url( '/' ), SiteSearch::url() );
+			}
 			array_push( $state->warnings, ...$this->inspect_html( $state, $html, $route['path'] ) );
 			AssetCollector::get_instance()->enqueue_html( $state->assets, $html, $route['url'], $route['path'] );
 			$html = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $state->feed_aliases );
+			if ( $state->search ) {
+				$this->add_search( $state, $route, $html );
+			}
 		} else {
 			if ( $is_xml ) {
 				$filtered = $this->filter_xml( $route, $html, $this->get_planned_paths( $state ) );
@@ -389,7 +467,7 @@ final class BuildService {
 			);
 		}
 		$this->link_diagnostics ??= new RouteLinkDiagnostics();
-		array_push( $warnings, ...$this->link_diagnostics->inspect( $html, $route_path, $this->get_planned_paths( $state ), $state->link_details ) );
+		array_push( $warnings, ...$this->link_diagnostics->inspect( $html, $route_path, $this->get_planned_paths( $state ), $state->link_details, $state->search ? SiteSearch::url() : '' ) );
 		if ( preg_match( '/(?:\?|&|&amp;)query-[^=&#\s]+-page=/i', $html ) ) {
 			$warnings[] = array(
 				'code'  => 'unsupported_independent_pagination',
@@ -546,7 +624,22 @@ final class BuildService {
 		}
 		unset( $route );
 		$routes = array_merge( $routes, $this->get_feed_routes() );
-		$paths  = array();
+		if ( $state->search ) {
+			foreach ( $routes as $route ) {
+				if ( SiteSearch::is_reserved( $route['path'] ) ) {
+					// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin never renders exception text.
+					throw new RenderException( 'search_route_collision', sprintf( 'The page written to %s uses an address that search needs. Change its address, or turn search off.', $route['path'] ) );
+				}
+			}
+			// An empty search renders the theme's search template without naming a term.
+			$routes[] = array(
+				'url'         => SiteSearch::url(),
+				'fetch_url'   => home_url( '/?s=' ),
+				'path'        => SiteSearch::ROUTE,
+				'search_page' => true,
+			);
+		}
+		$paths = array();
 		foreach ( $routes as $route ) {
 			if ( isset( $paths[ $route['path'] ] ) ) {
 				throw new RenderException( 'route_collision', 'A feed route collides with another static output path.' );

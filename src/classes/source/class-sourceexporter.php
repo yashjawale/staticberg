@@ -8,6 +8,7 @@
 namespace Staticberg\Source;
 
 use Staticberg\Build\BuildStore;
+use Staticberg\Build\SiteSearch;
 use Staticberg\Build\UrlParser;
 
 /**
@@ -157,7 +158,7 @@ final class SourceExporter {
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
 		}
-		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections, $address ) );
+		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections, $address, SiteSearch::is_enabled() ) );
 		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
 		if ( ThemeDeclaration::LOCAL === $theme->source ) {
 			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );

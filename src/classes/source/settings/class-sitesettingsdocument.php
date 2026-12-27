@@ -23,7 +23,8 @@ use Staticberg\Build\UrlParser;
  * - `homepage`: `show` (`posts` or `page`), and for `page`, optional `page` and `postsPage` page paths.
  * - `logo`, `icon`: portable media paths (`public/media/...`) of the site logo and the site icon.
  *
- * The file also holds the theme declaration (`theme`), the Markdown documentation sections (`docs`), and the
+ * The file also holds the theme declaration (`theme`), the Markdown documentation sections (`docs`), whether the
+ * site has search (`search`, written only when true), and the
  * `destination`: the public address the site is published at, which a build needs and a fork's pull request cannot
  * get from a repository setting. Each has its own parser, because import and build read them at different times.
  */
@@ -44,7 +45,7 @@ final class SiteSettingsDocument {
 	 */
 	public static function parse( string $json ): array {
 		$data = SourceJson::decode( $json, self::PATH );
-		SourceFields::assert_keys( $data, array( 'site', 'theme', 'destination', 'docs' ), self::PATH );
+		SourceFields::assert_keys( $data, array( 'site', 'theme', 'destination', 'docs', 'search' ), self::PATH );
 		$site = SourceFields::mapping( $data, 'site', self::PATH );
 		SourceFields::assert_keys( $site, array( 'title', 'tagline', 'language', 'timezone', 'postsPerPage', 'permalinks', 'homepage', 'logo', 'icon' ), self::PATH );
 
@@ -140,6 +141,23 @@ final class SiteSettingsDocument {
 	}
 
 	/**
+	 * Tells whether the file turns search on.
+	 *
+	 * @param string $json File contents.
+	 * @return bool False when the file does not say.
+	 * @throws SourceException With code `invalid_file` when the file is malformed or the value is not true or false.
+	 */
+	public static function parse_search( string $json ): bool {
+		$data   = SourceJson::decode( $json, self::PATH );
+		$search = array_key_exists( 'search', $data ) ? $data['search'] : false;
+		if ( ! is_bool( $search ) ) {
+			throw SourceException::create( 'invalid_file', __( 'The "search" must be true or false.', 'staticberg' ), self::PATH );
+		}
+
+		return $search;
+	}
+
+	/**
 	 * Parses the file's Markdown documentation sections.
 	 *
 	 * @param string $json File contents.
@@ -157,15 +175,19 @@ final class SiteSettingsDocument {
 	 * @param ThemeDeclaration                              $theme    Theme declaration.
 	 * @param list<array{title: string, directory: string}> $sections Markdown documentation sections.
 	 * @param string                                        $destination Public address the site is published at; empty to leave it out.
+	 * @param bool                                          $search   Whether the site has search; left out when false.
 	 * @return string File contents.
 	 */
-	public static function serialize( array $settings, ThemeDeclaration $theme, array $sections = array(), string $destination = '' ): string {
+	public static function serialize( array $settings, ThemeDeclaration $theme, array $sections = array(), string $destination = '', bool $search = false ): string {
 		$data = array(
 			'site'  => $settings,
 			'theme' => $theme->to_array(),
 		);
 		if ( '' !== $destination ) {
 			$data['destination'] = $destination;
+		}
+		if ( $search ) {
+			$data['search'] = true;
 		}
 		if ( array() !== $sections ) {
 			$data['docs'] = array( 'sections' => $sections );

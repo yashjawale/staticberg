@@ -38,9 +38,10 @@ final class RouteLinkDiagnostics {
 	 * @param string                                                                $route Static output path containing the link.
 	 * @param string[]                                                              $planned_paths Static paths included in the current route plan.
 	 * @param list<array{code: string, route: string, target: string, tag: string}> $details Gets the address and element of each reported link added to it.
+	 * @param string                                                                $search_url Address of the static results page, when the site has one; links to it work.
 	 * @return list<array{code: string, route: string, target?: string}> Unsupported-link diagnostics, one per address for links that will not work.
 	 */
-	public function inspect( string &$html, string $route, array $planned_paths, array &$details = array() ): array {
+	public function inspect( string &$html, string $route, array $planned_paths, array &$details = array(), string $search_url = '' ): array {
 		$document = Markup::load_html( $html );
 		if ( null === $document ) {
 			return array();
@@ -59,9 +60,12 @@ final class RouteLinkDiagnostics {
 		}
 		foreach ( $xpath->query( '//*[@href or @action]' ) as $element ) {
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMElement exposes the native camelCase tagName property.
-			$tag        = strtolower( $element->tagName );
-			$attribute  = $element->hasAttribute( 'href' ) ? 'href' : 'action';
-			$href       = $element->getAttribute( $attribute );
+			$tag       = strtolower( $element->tagName );
+			$attribute = $element->hasAttribute( 'href' ) ? 'href' : 'action';
+			$href      = $element->getAttribute( $attribute );
+			if ( '' !== $search_url && strtok( $href, '?#' ) === $search_url ) {
+				continue;
+			}
 			$lookup_url = str_starts_with( $href, '?' ) ? home_url( '/' . $href ) : $href;
 			$url        = UrlParser::parse( $lookup_url );
 			if ( false === $url || 0 !== strcasecmp( $site_host, (string) ( $url['host'] ?? $site_host ) ) ) {

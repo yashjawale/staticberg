@@ -40,7 +40,7 @@ function buildPlugin() {
 		);
 
 		fs.mkdirSync( path.join( stagingOutput, 'src' ), { recursive: true } );
-		for ( const directory of [ 'classes', 'traits' ] ) {
+		for ( const directory of [ 'classes', 'traits', 'search' ] ) {
 			fs.cpSync(
 				path.join( projectRoot, 'src', directory ),
 				path.join( stagingOutput, 'src', directory ),
