@@ -31,6 +31,10 @@ namespace Staticberg\Source;
  * - `theme_mismatch`: the active theme is not the declared one.
  * - `theme_conflict`: a different theme is already installed where the declared one belongs.
  * - `theme_install_failed`: the declared theme could not be downloaded, installed, or activated.
+ * - `ref_not_found`: the GitHub repository or tag does not exist.
+ * - `ref_moved`: a tag no longer points to the commit that was confirmed.
+ * - `github_unreachable`: GitHub could not be asked about tags.
+ * - `no_theme_update`: the active theme has no newer tag to update to.
  * - `confirmation_required`: installing theme code needs the user's confirmation.
  * - `destination_required`: no address says where the site is published, so a source or a build has nothing to use.
  * - `invalid_destination`: an address given directly, as an override, cannot be a site's public URL.

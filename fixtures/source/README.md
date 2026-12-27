@@ -29,11 +29,11 @@ Every JSON file except `.staticberg/global-styles.json` has `"formatVersion": 1`
 
 ```json
 { "source": "wordpress.org", "slug": "twentytwentyfive", "version": "1.5" }
-{ "source": "git", "slug": "docs", "repository": "https://github.com/owner/name", "commit": "<40-character SHA>", "subdirectory": "theme" }
+{ "source": "git", "slug": "docs", "repository": "https://github.com/owner/name", "ref": "v1.2.0", "commit": "<40-character SHA>", "subdirectory": "theme" }
 { "source": "local", "slug": "my-theme" }
 ```
 
-`subdirectory` is optional. `latest`, version ranges, branches, tags, and short SHAs are rejected. A source without `theme` is rejected.
+`subdirectory` and `ref` are optional. `ref` is the tag the commit came from. It is informational: only `commit` decides which code is installed, and a `ref` that does not match it fails nothing. `latest`, version ranges, branches, short SHAs, and a tag in place of `version` or `commit` are rejected. A source without `theme` is rejected.
 
 ## Content files
 

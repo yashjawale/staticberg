@@ -13,6 +13,9 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 delete_option( 'staticberg_import_status' );
 // The theme declaration remembered between source import and export.
 delete_option( 'staticberg_themes' );
+// Which GitHub themes were replaced, and the last check for a newer one.
+delete_option( 'staticberg_replaced_themes' );
+delete_transient( 'staticberg_theme_update' );
 // The Markdown documentation sections remembered the same way.
 delete_option( 'staticberg_docs' );
 delete_option( 'staticberg_search' );

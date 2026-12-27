@@ -16,6 +16,7 @@ use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceImporter;
 use Staticberg\Source\ThemeInstaller;
+use Staticberg\Source\ThemeReleases;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -196,7 +197,11 @@ final class CLI {
 	 * : Public GitHub repository to install from, such as https://github.com/owner/name.
 	 *
 	 * [--commit=<sha>]
-	 * : Full commit SHA, required with --repository.
+	 * : Full commit SHA. --repository needs this or --ref.
+	 *
+	 * [--ref=<tag>]
+	 * : Tag to install, such as v1.2.0, instead of --commit. Its commit is looked up on GitHub and recorded with
+	 * it, and the dashboard then offers updates to higher version tags.
 	 *
 	 * [--subdirectory=<path>]
 	 * : Theme directory inside the repository.
@@ -214,7 +219,7 @@ final class CLI {
 	 *
 	 *     wp --user=admin staticberg install-theme --source=/tmp/site-source --yes
 	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --commit=<sha> --yes
-	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --commit=<new-sha> --replace --yes
+	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --ref=v1.3.0 --replace --yes
 	 *
 	 * @subcommand install-theme
 	 *
@@ -227,17 +232,27 @@ final class CLI {
 		if ( ( '' === $source ) === ( '' === $repository ) ) {
 			\WP_CLI::error( __( 'Pass either --source or --repository.', 'staticberg' ) );
 		}
-		if ( '' !== $source && array() !== array_intersect_key( $assoc_args, array_flip( array( 'commit', 'subdirectory', 'slug' ) ) ) ) {
-			\WP_CLI::error( __( '--commit, --subdirectory, and --slug apply only with --repository.', 'staticberg' ) );
+		if ( '' !== $source && array() !== array_intersect_key( $assoc_args, array_flip( array( 'commit', 'ref', 'subdirectory', 'slug' ) ) ) ) {
+			\WP_CLI::error( __( '--commit, --ref, --subdirectory, and --slug apply only with --repository.', 'staticberg' ) );
+		}
+		if ( isset( $assoc_args['commit'], $assoc_args['ref'] ) ) {
+			\WP_CLI::error( __( 'Pass either --commit or --ref.', 'staticberg' ) );
 		}
 
 		try {
 			$installer = new ThemeInstaller();
 			$confirmed = isset( $assoc_args['yes'] );
 			$replace   = isset( $assoc_args['replace'] );
-			$result    = '' !== $source
+			$commit    = $assoc_args['commit'] ?? '';
+			$ref       = $assoc_args['ref'] ?? '';
+			if ( isset( $assoc_args['ref'] ) ) {
+				$commit = ( new ThemeReleases() )->resolve( $repository, $ref );
+				/* translators: 1: tag name, 2: commit SHA. */
+				\WP_CLI::log( sprintf( __( 'Tag %1$s is commit %2$s.', 'staticberg' ), $ref, $commit ) );
+			}
+			$result = '' !== $source
 				? $installer->install( $source, $confirmed, $replace )
-				: $installer->install_repository( $repository, $assoc_args['commit'] ?? '', $assoc_args['subdirectory'] ?? '', $assoc_args['slug'] ?? '', $confirmed, $replace );
+				: $installer->install_repository( $repository, $commit, $assoc_args['subdirectory'] ?? '', $assoc_args['slug'] ?? '', $confirmed, $replace, $ref );
 		} catch ( SourceException $exception ) {
 			// Like import, declining exits nonzero instead of prompting; see import_confirming_sample_removal().
 			$hint = 'confirmation_required' === $exception->get_error_code() ? ' ' . __( 'Re-run with --yes to continue.', 'staticberg' ) : '';

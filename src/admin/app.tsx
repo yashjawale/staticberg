@@ -12,6 +12,7 @@ import { ImportSource } from './components/import-source';
 import { Overview } from './components/overview';
 import { Settings } from './components/settings';
 import { Source } from './components/source';
+import { ThemeUpdate } from './components/theme-update';
 import { useBuild } from './use-build';
 import type { BuildState, ImportState } from './types';
 
@@ -41,6 +42,7 @@ export function App() {
 		start,
 		cancel,
 		saveSettings,
+		refresh,
 	} = useBuild();
 	const container = useRef< HTMLDivElement >( null );
 	const view = viewOf( state );
@@ -212,6 +214,12 @@ export function App() {
 				<Notice.Root intent="error">
 					<Notice.Description>{ error }</Notice.Description>
 				</Notice.Root>
+			) }
+			{ state && tab === 'overview' && ! isImporting && (
+				<ThemeUpdate
+					isBuilding={ state.job?.status === 'running' }
+					onUpdated={ refresh }
+				/>
 			) }
 			{ content() }
 		</Stack>

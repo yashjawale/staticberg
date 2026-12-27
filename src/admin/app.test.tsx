@@ -8,6 +8,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from '@testing-library/react';
 import { speak } from '@wordpress/a11y';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,6 +41,8 @@ vi.mock( './api', async ( importOriginal ) => ( {
 		discardUpload: vi.fn(),
 		installTheme: vi.fn(),
 		importSource: vi.fn(),
+		themeUpdate: vi.fn(),
+		updateTheme: vi.fn(),
 	},
 } ) );
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
@@ -125,6 +128,20 @@ const upload: ImportUpload = {
 	sampleContent: true,
 };
 
+const noThemeUpdate = { update: null, error: '', canUpdate: true };
+const themeUpdate = {
+	update: {
+		name: 'Ollie',
+		current: 'v1.2.0',
+		latest: 'v1.3.0',
+		commit: 'b'.repeat( 40 ),
+		currentCommit: 'a'.repeat( 40 ),
+		repository: 'https://github.com/example/theme',
+	},
+	error: '',
+	canUpdate: true,
+};
+
 /**
  * Opens the import screen from the first run and chooses a file.
  *
@@ -161,6 +178,7 @@ beforeEach( () => {
 	);
 	vi.mocked( api.advance ).mockReturnValue( new Promise( () => {} ) );
 	vi.mocked( api.importState ).mockResolvedValue( importState() );
+	vi.mocked( api.themeUpdate ).mockResolvedValue( noThemeUpdate );
 } );
 afterEach( () => {
 	cleanup();
@@ -937,6 +955,77 @@ describe( 'App', () => {
 			screen.queryByRole( 'button', {
 				name: 'Start from existing source',
 			} )
+		).toBeNull();
+	} );
+} );
+
+describe( 'Theme update', () => {
+	beforeEach( () => {
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.themeUpdate ).mockResolvedValue( themeUpdate );
+	} );
+
+	it( 'replaces the theme only after confirmation', async () => {
+		vi.mocked( api.updateTheme ).mockResolvedValue( {} );
+		render( <App /> );
+
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Update theme' } )
+		);
+		expect( api.updateTheme ).not.toHaveBeenCalled();
+		const dialog = await screen.findByRole( 'dialog' );
+		fireEvent.click(
+			within( dialog ).getByRole( 'button', { name: 'Update theme' } )
+		);
+
+		expect( api.updateTheme ).toHaveBeenCalledWith(
+			'v1.3.0',
+			'b'.repeat( 40 )
+		);
+		expect(
+			( await screen.findAllByText( /is now at v1\.3\.0/ ) ).length
+		).toBeGreaterThan( 0 );
+		// The build is asked about again, since it no longer matches the theme.
+		expect( api.status ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'shows why an update was refused and keeps offering it', async () => {
+		vi.mocked( api.updateTheme ).mockRejectedValue( {
+			code: 'staticberg_theme_conflict',
+			message: 'The theme was not updated.',
+		} );
+		render( <App /> );
+
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Update theme' } )
+		);
+		fireEvent.click(
+			within( await screen.findByRole( 'dialog' ) ).getByRole( 'button', {
+				name: 'Update theme',
+			} )
+		);
+
+		expect(
+			( await screen.findAllByText( 'The theme was not updated.' ) )
+				.length
+		).toBeGreaterThan( 0 );
+		expect(
+			screen.getByRole( 'button', { name: 'Update theme' } )
+		).toBeTruthy();
+	} );
+
+	it( 'leaves the button out for someone who may not install themes', async () => {
+		vi.mocked( api.themeUpdate ).mockResolvedValue( {
+			...themeUpdate,
+			canUpdate: false,
+		} );
+		render( <App /> );
+
+		expect(
+			( await screen.findAllByText( /Theme update available/ ) ).length
+		).toBeGreaterThan( 0 );
+		expect(
+			screen.queryByRole( 'button', { name: 'Update theme' } )
 		).toBeNull();
 	} );
 } );

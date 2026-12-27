@@ -13,7 +13,8 @@ namespace Staticberg\Source;
  * Three shapes exist, told apart by `source`:
  *
  * - `wordpress.org`: `slug` and an exact `version`.
- * - `git`: `slug`, a GitHub `repository` URL, a full `commit` SHA, and an optional `subdirectory` holding the theme.
+ * - `git`: `slug`, a GitHub `repository` URL, a full `commit` SHA, an optional `subdirectory` holding the theme, and
+ *   an optional `ref`, the tag the commit was looked up from. Only `commit` decides which code is used.
  * - `local`: `slug` only; the files are committed with the source under `themes/<slug>/`.
  *
  * `slug` is always the directory the theme is installed into, which appears in built asset URLs.
@@ -30,7 +31,7 @@ final readonly class ThemeDeclaration {
 	 */
 	private const FIELDS = array(
 		self::WORDPRESS_ORG => array( 'source', 'slug', 'version' ),
-		self::GIT           => array( 'source', 'slug', 'repository', 'commit', 'subdirectory' ),
+		self::GIT           => array( 'source', 'slug', 'repository', 'ref', 'commit', 'subdirectory' ),
 		self::LOCAL         => array( 'source', 'slug' ),
 	);
 
@@ -43,6 +44,7 @@ final readonly class ThemeDeclaration {
 	 * @param string $repository   GitHub repository URL for Git, otherwise empty.
 	 * @param string $commit       Full commit SHA for Git, otherwise empty.
 	 * @param string $subdirectory Theme directory within the repository, or empty for its root.
+	 * @param string $ref          Tag the commit came from, or empty when it was given directly.
 	 */
 	private function __construct(
 		public string $source,
@@ -50,7 +52,8 @@ final readonly class ThemeDeclaration {
 		public string $version,
 		public string $repository,
 		public string $commit,
-		public string $subdirectory
+		public string $subdirectory,
+		public string $ref
 	) {}
 
 	/**
@@ -78,6 +81,7 @@ final readonly class ThemeDeclaration {
 		$repository   = '';
 		$commit       = '';
 		$subdirectory = '';
+		$ref          = '';
 		if ( self::WORDPRESS_ORG === $source ) {
 			$version = SourceFields::string( $data, 'version', $file_path, true );
 			// A real version starts with a digit, which rules out "latest", "trunk", and ranges such as "^1.0".
@@ -98,9 +102,25 @@ final readonly class ThemeDeclaration {
 			if ( '' !== $subdirectory ) {
 				SourcePath::assert_safe( $subdirectory );
 			}
+			$ref = SourceFields::string( $data, 'ref', $file_path );
+			if ( '' !== $ref && ! self::is_tag_name( $ref ) ) {
+				throw SourceException::create( 'invalid_file', __( 'The theme "ref" must be a tag name made of letters, numbers, dots, hyphens, underscores, plus signs, and slashes, such as "v1.2.0".', 'staticberg' ), $file_path );
+			}
 		}
 
-		return new self( $source, $slug, $version, $repository, $commit, $subdirectory );
+		return new self( $source, $slug, $version, $repository, $commit, $subdirectory, $ref );
+	}
+
+	/**
+	 * Tells whether a tag name is one Staticberg accepts.
+	 *
+	 * Git allows more, including characters a shell would run if the name were pasted into a command.
+	 *
+	 * @param string $name Tag name.
+	 * @return bool True for a plain name.
+	 */
+	public static function is_tag_name( string $name ): bool {
+		return 1 === preg_match( '#^[A-Za-z0-9_][A-Za-z0-9_.+/-]{0,99}$#D', $name ) && ! str_contains( $name, '..' );
 	}
 
 	/**
@@ -117,6 +137,15 @@ final readonly class ThemeDeclaration {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Gets the fields that decide which code is used, which is all of them except the informational tag.
+	 *
+	 * @return array<string, string> Declaration in its source form without `ref`.
+	 */
+	public function identity(): array {
+		return array_diff_key( $this->to_array(), array( 'ref' => '' ) );
 	}
 
 	/**
@@ -144,7 +173,7 @@ final readonly class ThemeDeclaration {
 	 * @param string $repository Repository URL, optionally ending in `.git`.
 	 * @return array{0: string, 1: string}|null Owner and repository name, or null when the URL is not a plain GitHub repository.
 	 */
-	private static function repository_parts( string $repository ): ?array {
+	public static function repository_parts( string $repository ): ?array {
 		// Anchored to github.com over HTTPS with no credentials, port, query, or extra path segments.
 		if ( ! preg_match( '#^https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?$#D', $repository, $match ) || in_array( $match[2], array( '.', '..' ), true ) ) {
 			return null;

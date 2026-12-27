@@ -8,12 +8,14 @@ import type {
 	ImportUpload,
 	SourceState,
 	ThemeRequest,
+	ThemeUpdateState,
 } from './types';
 
 const PATH = '/staticberg/v1/build';
 const SETTINGS_PATH = '/staticberg/v1/settings';
 const SOURCE_PATH = '/staticberg/v1/source';
 const IMPORT_PATH = '/staticberg/v1/import';
+const THEME_UPDATE_PATH = '/staticberg/v1/theme-update';
 
 export const api = {
 	status: () => apiFetch< BuildState >( { path: PATH } ),
@@ -71,6 +73,14 @@ export const api = {
 			path: IMPORT_PATH,
 			method: 'POST',
 			data: { id, removeSampleContent },
+		} ),
+	themeUpdate: () =>
+		apiFetch< ThemeUpdateState >( { path: THEME_UPDATE_PATH } ),
+	updateTheme: ( ref: string, commit: string ) =>
+		apiFetch( {
+			path: THEME_UPDATE_PATH,
+			method: 'POST',
+			data: { ref, commit },
 		} ),
 };
 
