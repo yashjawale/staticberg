@@ -12,6 +12,8 @@ use Staticberg\Build\BuildDiagnostics;
 use Staticberg\Build\BuildScheduler;
 use Staticberg\Build\BuildStore;
 use Staticberg\Build\RenderException;
+use Staticberg\Build\SearchIndexer;
+use Staticberg\Build\SiteSearch;
 use Staticberg\Build\UrlParser;
 use Staticberg\Source\DocsPostType;
 use Staticberg\Traits\Singleton;
@@ -79,10 +81,8 @@ final class RestApi {
 				'callback'            => array( $this, 'save_settings' ),
 				'permission_callback' => $permission,
 				'args'                => array(
-					'destinationUrl' => array(
-						'type'     => 'string',
-						'required' => true,
-					),
+					'destinationUrl' => array( 'type' => 'string' ),
+					'search'         => array( 'type' => 'boolean' ),
 				),
 			)
 		);
@@ -150,17 +150,22 @@ final class RestApi {
 	}
 
 	/**
-	 * Saves the public URL without building.
+	 * Saves settings without building; a setting the request leaves out keeps its value.
 	 *
-	 * @param \WP_REST_Request $request Request with `destinationUrl`.
+	 * @param \WP_REST_Request $request Request with `destinationUrl`, `search`, or both.
 	 * @return \WP_REST_Response|\WP_Error State, or why the URL was refused.
 	 */
 	public function save_settings( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$url = trim( (string) $request['destinationUrl'] );
-		if ( ! UrlParser::is_destination( $url ) ) {
-			return new \WP_Error( 'staticberg_invalid_destination_url', $this->error_message( 'invalid_destination_url' ), array( 'status' => 400 ) );
+		if ( isset( $request['destinationUrl'] ) ) {
+			$url = trim( (string) $request['destinationUrl'] );
+			if ( ! UrlParser::is_destination( $url ) ) {
+				return new \WP_Error( 'staticberg_invalid_destination_url', $this->error_message( 'invalid_destination_url' ), array( 'status' => 400 ) );
+			}
+			BuildStore::get_instance()->save_destination_url( $url );
 		}
-		BuildStore::get_instance()->save_destination_url( $url );
+		if ( isset( $request['search'] ) ) {
+			SiteSearch::set_enabled( (bool) $request['search'] );
+		}
 
 		return $this->respond( BackgroundBuild::get_instance()->status() );
 	}
@@ -265,7 +270,12 @@ final class RestApi {
 			array(
 				'job'              => $job,
 				'lastBuild'        => $build,
-				'settings'         => array( 'destinationUrl' => BuildStore::get_instance()->destination_url() ),
+				'settings'         => array(
+					'destinationUrl'  => BuildStore::get_instance()->destination_url(),
+					'search'          => SiteSearch::is_enabled(),
+					// Shown beside the setting, so a missing program is learned before a build fails.
+					'searchAvailable' => ( new SearchIndexer() )->is_available(),
+				),
 				// Without WP-Cron only the open screen moves a build.
 				'runsInBackground' => ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ),
 			),
@@ -366,18 +376,21 @@ final class RestApi {
 	 */
 	private function error_message( string $code ): string {
 		$messages = array(
-			'invalid_destination_url' => __( 'Enter an HTTP or HTTPS address without spaces, a user name, a password, "?", or "#".', 'staticberg' ),
-			'build_running'           => __( 'A build is already running. Wait for it to finish, or cancel it.', 'staticberg' ),
-			'temporary_directory'     => __( 'A private build location could not be created. Check that the uploads folder is writable.', 'staticberg' ),
-			'invalid_output_path'     => __( 'A private build location could not be created. Check that the uploads folder is writable.', 'staticberg' ),
-			'problems'                => __( 'The build has problems, so it cannot be downloaded.', 'staticberg' ),
-			'abandoned'               => __( 'The build made no progress for a day and was removed. Build again.', 'staticberg' ),
-			'step_failed'             => __( 'The same step of the build failed three times, probably because the server ran out of time or memory. Check the server’s error log.', 'staticberg' ),
-			'state_lost'              => __( 'The files of the build disappeared. Build again.', 'staticberg' ),
-			'output_io_failed'        => __( 'The build could not write its files. Check the free disk space and the uploads folder.', 'staticberg' ),
-			'zip_failed'              => __( 'The ZIP file could not be created. Check the free disk space.', 'staticberg' ),
-			'route_collision'         => __( 'Two pages would be written to the same file. Change one page’s address.', 'staticberg' ),
-			'protected_front_page'    => __( 'The front page is password protected, so the site has no home page to publish. Remove its password, or choose another front page.', 'staticberg' ),
+			'invalid_destination_url'    => __( 'Enter an HTTP or HTTPS address without spaces, a user name, a password, "?", or "#".', 'staticberg' ),
+			'build_running'              => __( 'A build is already running. Wait for it to finish, or cancel it.', 'staticberg' ),
+			'temporary_directory'        => __( 'A private build location could not be created. Check that the uploads folder is writable.', 'staticberg' ),
+			'invalid_output_path'        => __( 'A private build location could not be created. Check that the uploads folder is writable.', 'staticberg' ),
+			'problems'                   => __( 'The build has problems, so it cannot be downloaded.', 'staticberg' ),
+			'abandoned'                  => __( 'The build made no progress for a day and was removed. Build again.', 'staticberg' ),
+			'step_failed'                => __( 'The same step of the build failed three times, probably because the server ran out of time or memory. Check the server’s error log.', 'staticberg' ),
+			'state_lost'                 => __( 'The files of the build disappeared. Build again.', 'staticberg' ),
+			'output_io_failed'           => __( 'The build could not write its files. Check the free disk space and the uploads folder.', 'staticberg' ),
+			'search_indexer_unavailable' => __( 'Search is on, but Pagefind, the program that indexes the site, cannot be run on this server. Install it, turn search off under Settings, or build with GitHub Actions.', 'staticberg' ),
+			'search_index_failed'        => __( 'The search index could not be created. Check the server’s error log, or turn search off under Settings.', 'staticberg' ),
+			'search_route_collision'     => __( 'A page uses an address that search needs (/search/, /pagefind/, or /staticberg-search/). Change that page’s address, or turn search off.', 'staticberg' ),
+			'zip_failed'                 => __( 'The ZIP file could not be created. Check the free disk space.', 'staticberg' ),
+			'route_collision'            => __( 'Two pages would be written to the same file. Change one page’s address.', 'staticberg' ),
+			'protected_front_page'       => __( 'The front page is password protected, so the site has no home page to publish. Remove its password, or choose another front page.', 'staticberg' ),
 		);
 
 		return $messages[ $code ] ?? __( 'The build could not be completed. Check that the site’s pages load, then build again.', 'staticberg' );

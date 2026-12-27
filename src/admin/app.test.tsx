@@ -70,11 +70,22 @@ const lastBuild: LastBuild = {
 	downloadUrl: 'https://example.com/download',
 	changes: { total: 0, items: [] },
 };
+const settings = (
+	destinationUrl: string,
+	overrides: Partial< BuildState[ 'settings' ] > = {}
+): BuildState[ 'settings' ] => ( {
+	destinationUrl,
+	search: false,
+	searchAvailable: true,
+	...overrides,
+} );
 const state = ( overrides: Partial< BuildState > = {} ): BuildState => ( {
 	job: null,
 	lastBuild: null,
 	runsInBackground: true,
-	settings: { destinationUrl: overrides.lastBuild ? lastBuild.destinationUrl : '' },
+	settings: settings(
+		overrides.lastBuild ? lastBuild.destinationUrl : ''
+	),
 	...overrides,
 } );
 
@@ -410,8 +421,41 @@ describe( 'App', () => {
 		await act( async () => {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
 		} );
-		expect( api.saveSettings ).toHaveBeenCalledWith( 'https://example.org' );
+		expect( api.saveSettings ).toHaveBeenCalledWith( {
+			destinationUrl: 'https://example.org',
+		} );
 		expect( screen.getByText( 'Settings saved.' ) ).toBeTruthy();
+	} );
+
+	it( 'turns search on and says when this server cannot index', async () => {
+		const unavailable = { searchAvailable: false };
+		vi.mocked( api.status ).mockResolvedValue(
+			state( { lastBuild, settings: settings( '', unavailable ) } )
+		);
+		vi.mocked( api.saveSettings ).mockResolvedValue(
+			state( {
+				lastBuild,
+				settings: settings( '', { ...unavailable, search: true } ),
+			} )
+		);
+		render( <App /> );
+
+		fireEvent.click(
+			await screen.findByRole( 'tab', { name: 'Settings' } )
+		);
+		const toggle = await screen.findByRole( 'checkbox', {
+			name: 'Search on the static site',
+		} );
+		expect( toggle ).toHaveProperty( 'checked', false );
+		await act( async () => {
+			fireEvent.click( toggle );
+		} );
+
+		expect( api.saveSettings ).toHaveBeenCalledWith( { search: true } );
+		expect( toggle ).toHaveProperty( 'checked', true );
+		expect(
+			screen.getAllByText( /Pagefind was not found on this server/ )
+		).not.toHaveLength( 0 );
 	} );
 
 	it( 'asks where the theme comes from, then offers the source and the guide', async () => {

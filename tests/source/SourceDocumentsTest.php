@@ -133,6 +133,30 @@ final class SourceDocumentsTest extends TestCase {
 	}
 
 	/**
+	 * Records search only when it is on, and accepts nothing but true or false.
+	 */
+	public function test_search_round_trips(): void {
+		$theme = ThemeDeclaration::from_array(
+			array(
+				'source'  => 'wordpress.org',
+				'slug'    => 'twentytwentyfive',
+				'version' => '1.5',
+			)
+		);
+		$json  = SiteSettingsDocument::serialize( array( 'title' => 'T' ), $theme, array(), '', true );
+
+		$this->assertTrue( SiteSettingsDocument::parse_search( $json ) );
+		$this->assertSame( array( 'title' => 'T' ), SiteSettingsDocument::parse( $json ) );
+
+		$without = SiteSettingsDocument::serialize( array( 'title' => 'T' ), $theme );
+		$this->assertStringNotContainsString( 'search', $without );
+		$this->assertFalse( SiteSettingsDocument::parse_search( $without ) );
+
+		$this->expectException( SourceException::class );
+		SiteSettingsDocument::parse_search( '{"formatVersion":1,"search":"yes"}' );
+	}
+
+	/**
 	 * Rejects an address a build or the dashboard would refuse, so a source never holds one.
 	 *
 	 * @param string $value The `destination` value as JSON.

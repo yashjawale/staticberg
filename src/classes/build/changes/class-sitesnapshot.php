@@ -23,6 +23,7 @@ final class SiteSnapshot {
 
 	/** Options whose value appears in, or shapes, the built site. */
 	private const OPTIONS = array(
+		SiteSearch::OPTION,
 		'blogname',
 		'blogdescription',
 		'WPLANG',

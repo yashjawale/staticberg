@@ -339,7 +339,7 @@ final class BackgroundBuild {
 				'destinationUrl' => $job['destinationUrl'],
 				'startedAt'      => $job['startedAt'],
 				'finishedAt'     => time(),
-				'pageCount'      => count( array_filter( array_column( $build->routes, 'path' ), static fn( string $path ): bool => str_ends_with( $path, '.html' ) && '404.html' !== $path && ! str_starts_with( $path, 'feed/' ) ) ),
+				'pageCount'      => count( array_filter( array_column( $build->routes, 'path' ), static fn( string $path ): bool => str_ends_with( $path, '.html' ) && '404.html' !== $path && SiteSearch::ROUTE !== $path && ! str_starts_with( $path, 'feed/' ) ) ),
 				'bytes'          => (int) filesize( $store->archive_path( (string) $job['id'] ) ),
 				'routes'         => array_column( $build->routes, 'path' ),
 				'warnings'       => $build->warnings,

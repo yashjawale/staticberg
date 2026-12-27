@@ -203,7 +203,7 @@ final class BuildDiagnostics {
 			case 'unsupported_search_link':
 				/* translators: %s: page or template part. */
 				$title  = __( '%s has a search box', 'staticberg' );
-				$detail = __( 'Search needs WordPress to be running. Visitors will see it, but it will not find anything. Consider removing it.', 'staticberg' );
+				$detail = __( 'Visitors will see it, but it will not find anything. To make search work, use the Search block and turn on search under Settings.', 'staticberg' );
 				break;
 			case 'comment_form_removed':
 				/* translators: %s: page or template part. */

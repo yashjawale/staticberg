@@ -187,6 +187,8 @@ export function App() {
 				<Tabs.Panel value="settings" className="staticberg-panel">
 					<Settings
 						destinationUrl={ destinationUrl }
+						search={ state.settings.search }
+						searchAvailable={ state.settings.searchAvailable }
 						onSave={ saveSettings }
 						onEdit={ clearError }
 					/>

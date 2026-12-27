@@ -43,6 +43,20 @@ final class BuildState {
 	public string $phase = 'discover';
 
 	/**
+	 * Whether the site gets search; fixed at the start, so a setting changed mid-build cannot mix both.
+	 *
+	 * @var bool
+	 */
+	public bool $search = false;
+
+	/**
+	 * Whether the search index has been written.
+	 *
+	 * @var bool
+	 */
+	public bool $indexed = false;
+
+	/**
 	 * Which part of route discovery runs next, see {@see BuildService}.
 	 *
 	 * @var string

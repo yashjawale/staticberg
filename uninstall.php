@@ -15,6 +15,7 @@ delete_option( 'staticberg_import_status' );
 delete_option( 'staticberg_themes' );
 // The Markdown documentation sections remembered the same way.
 delete_option( 'staticberg_docs' );
+delete_option( 'staticberg_search' );
 // Build output, its records, and a lock or scheduled step left behind by a build.
 require_once __DIR__ . '/vendor/autoload.php';
 \Staticberg\Build\BuildStore::get_instance()->remove_all();

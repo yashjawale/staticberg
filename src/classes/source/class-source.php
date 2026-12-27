@@ -24,6 +24,7 @@ final readonly class Source {
 	 * @param DesignSource                                                                          $design     Customized templates, parts, global styles, patterns, and navigation menus.
 	 * @param DocsSource                                                                            $docs       Markdown documentation sections.
 	 * @param string                                                                                $destination Public address the site is published at; empty when the source does not give one.
+	 * @param bool                                                                                  $search Whether the published site has search.
 	 */
 	public function __construct(
 		public array $settings,
@@ -35,6 +36,7 @@ final readonly class Source {
 		public array $theme_files = array(),
 		public DesignSource $design = new DesignSource(),
 		public DocsSource $docs = new DocsSource(),
-		public string $destination = ''
+		public string $destination = '',
+		public bool $search = false
 	) {}
 }

@@ -128,10 +128,12 @@ export function useBuild() {
 		return () => document.removeEventListener( 'visibilitychange', refresh );
 	}, [ runningId ] );
 
-	async function saveSettings( destinationUrl: string ): Promise< boolean > {
+	async function saveSettings(
+		settings: Partial< BuildState[ 'settings' ] >
+	): Promise< boolean > {
 		setError( '' );
 		try {
-			setState( await api.saveSettings( destinationUrl ) );
+			setState( await api.saveSettings( settings ) );
 			speak( __( 'Settings saved.', 'staticberg' ) );
 			return true;
 		} catch ( caught ) {

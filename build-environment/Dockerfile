@@ -10,6 +10,10 @@ FROM php:8.4-cli-bookworm AS base
 ARG WORDPRESS_VERSION=7.2
 # SHA-1 published at https://wordpress.org/wordpress-7.2.tar.gz.sha1.
 ARG WORDPRESS_SHA1=c637150bf7f49be7027514ba96cc3ff5389caf40
+ARG PAGEFIND_VERSION=1.6.0
+# SHA-256 digests GitHub publishes for the pagefind_extended release archives.
+ARG PAGEFIND_SHA256_AMD64=20a992fd64af2ee4fbf39b99245a1135303b6813f79af7ac72a5e27247919b07
+ARG PAGEFIND_SHA256_ARM64=46bc248d9b9fa361044d90d7adce4e7fb42156da5256c16da3c7ca6fbc15c9eb
 ARG WP_CLI_VERSION=3.0.1
 # SHA-512 published beside the WP-CLI release asset.
 ARG WP_CLI_SHA512=1483f4d6e463633adf961044b8dee3d231e74a5b44351cc37705ae42d48314262bd8f026218347211fab8b515d270f678d9665b97359de90c050403c70b6b66d
@@ -22,6 +26,17 @@ RUN apt-get update \
 	&& rm -rf /var/lib/apt/lists/*
 
 RUN printf 'memory_limit=512M\nupload_max_filesize=64M\npost_max_size=64M\n' > "$PHP_INI_DIR/conf.d/staticberg.ini"
+
+# Indexes sites that turn search on.
+RUN case "$(uname -m)" in \
+		x86_64) sha="${PAGEFIND_SHA256_AMD64}" ;; \
+		aarch64) sha="${PAGEFIND_SHA256_ARM64}" ;; \
+		*) echo "No pinned Pagefind for $(uname -m)." >&2; exit 1 ;; \
+	esac \
+	&& curl -fsSL -o /tmp/pagefind.tar.gz "https://github.com/Pagefind/pagefind/releases/download/v${PAGEFIND_VERSION}/pagefind_extended-v${PAGEFIND_VERSION}-$(uname -m)-unknown-linux-musl.tar.gz" \
+	&& echo "${sha}  /tmp/pagefind.tar.gz" | sha256sum -c - \
+	&& tar -xzf /tmp/pagefind.tar.gz -C /usr/local/bin pagefind_extended \
+	&& rm /tmp/pagefind.tar.gz
 
 RUN curl -fsSL -o /usr/local/bin/wp "https://github.com/wp-cli/wp-cli/releases/download/v${WP_CLI_VERSION}/wp-cli-${WP_CLI_VERSION}.phar" \
 	&& echo "${WP_CLI_SHA512}  /usr/local/bin/wp" | sha512sum -c - \
@@ -44,6 +59,7 @@ WORKDIR /plugin
 COPY composer.json composer.lock staticberg.php uninstall.php README.md ./
 COPY src/classes ./src/classes
 COPY src/traits ./src/traits
+COPY src/search ./src/search
 COPY languages ./languages
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
 	&& rm composer.json composer.lock
@@ -52,7 +68,8 @@ FROM base
 LABEL org.opencontainers.image.title="Staticberg build environment"
 
 # Identifies this image in ci-build diagnostics; keep it in step with the versions above.
-ENV STATICBERG_BUILD_ENVIRONMENT=docker/php8.4-wp7.2-wpcli3.0.1 \
+ENV STATICBERG_BUILD_ENVIRONMENT=docker/php8.4-wp7.2-wpcli3.0.1-pagefind1.6.0 \
+	STATICBERG_PAGEFIND=/usr/local/bin/pagefind_extended \
 	HOME=/workspace \
 	WP_CLI_CACHE_DIR=/workspace/.wp-cli-cache
 

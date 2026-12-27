@@ -35,6 +35,9 @@ final class RenderRequest {
 		add_filter( 'get_next_post_where', array( $this, 'exclude_from_adjacent_post' ) );
 		add_filter( 'getarchives_where', array( $this, 'exclude_from_archives' ) );
 		add_filter( 'the_comments', array( $this, 'exclude_comments' ) );
+		if ( SiteSearch::is_enabled() ) {
+			SearchPage::get_instance()->register_hooks();
+		}
 	}
 
 	/**
