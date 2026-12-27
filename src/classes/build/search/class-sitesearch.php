@@ -23,6 +23,9 @@ final class SiteSearch {
 	/** Output directory of Staticberg's own script and style for the results page. */
 	public const ASSET_DIRECTORY = 'staticberg-search';
 
+	/** Files published there, copied from the plugin's `src/search/`. */
+	public const ASSET_FILES = array( 'search.js', 'search.css' );
+
 	/**
 	 * Tells whether search is turned on.
 	 *
@@ -43,6 +46,22 @@ final class SiteSearch {
 			return;
 		}
 		delete_option( self::OPTION );
+	}
+
+	/**
+	 * Names the current script and style, so that a browser does not keep an older copy after a site is updated.
+	 *
+	 * Taken from the files themselves, so the same files give the same address on every build.
+	 *
+	 * @return string Short hash of the files' contents.
+	 */
+	public static function asset_version(): string {
+		$hashes = '';
+		foreach ( self::ASSET_FILES as $file ) {
+			$hashes .= (string) hash_file( 'sha256', dirname( __DIR__, 3 ) . '/search/' . $file );
+		}
+
+		return substr( hash( 'sha256', $hashes ), 0, 12 );
 	}
 
 	/**

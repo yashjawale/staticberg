@@ -147,9 +147,10 @@ final class SearchMarkup {
 	 * @param string $html      Rendered results page, updated.
 	 * @param string $container Markup of the container, used when the page has none.
 	 * @param string $asset_url Published URL of the directory that holds the script and style, without a trailing slash.
+	 * @param string $version   Version of those files, added to their addresses.
 	 * @throws RenderException With `invalid_html` when the page cannot be parsed.
 	 */
-	public function complete_results_page( string &$html, string $container, string $asset_url ): void {
+	public function complete_results_page( string &$html, string $container, string $asset_url, string $version ): void {
 		$document = Markup::load_html( $html ) ?? throw new RenderException( 'invalid_html', 'The search results page could not be parsed.' );
 		$xpath    = new \DOMXPath( $document );
 		$head     = $xpath->query( '//head' )->item( 0 );
@@ -167,11 +168,11 @@ final class SearchMarkup {
 		}
 		$style = $document->createElement( 'link' );
 		$style->setAttribute( 'rel', 'stylesheet' );
-		$style->setAttribute( 'href', $asset_url . '/search.css' );
+		$style->setAttribute( 'href', $asset_url . '/search.css?ver=' . $version );
 		$head->appendChild( $style );
 		$script = $document->createElement( 'script' );
 		$script->setAttribute( 'type', 'module' );
-		$script->setAttribute( 'src', $asset_url . '/search.js' );
+		$script->setAttribute( 'src', $asset_url . '/search.js?ver=' . $version );
 		$body->appendChild( $script );
 		$body->setAttribute( 'data-pagefind-ignore', 'all' );
 

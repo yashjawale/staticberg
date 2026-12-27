@@ -279,7 +279,7 @@ final class BuildService {
 	private function write_search_index( BuildState $state ): void {
 		$output  = trailingslashit( $state->output_dir );
 		$indexer = new SearchIndexer();
-		foreach ( array( 'search.js', 'search.css' ) as $file ) {
+		foreach ( SiteSearch::ASSET_FILES as $file ) {
 			$path = SiteSearch::ASSET_DIRECTORY . '/' . $file;
 			SourceFilesystem::write_file( $output . $path, SourceFilesystem::read_file( dirname( __DIR__, 2 ) . '/search/' . $file ) );
 			$state->assets->copied[ $path ] = true;
@@ -310,7 +310,7 @@ final class BuildService {
 			if ( $switched ) {
 				restore_previous_locale();
 			}
-			$markup->complete_results_page( $html, $container, rtrim( $state->destination_url, '/' ) . '/' . SiteSearch::ASSET_DIRECTORY );
+			$markup->complete_results_page( $html, $container, rtrim( $state->destination_url, '/' ) . '/' . SiteSearch::ASSET_DIRECTORY, SiteSearch::asset_version() );
 			return;
 		}
 		if ( ! empty( $route['expected_404'] ) ) {

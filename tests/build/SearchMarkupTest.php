@@ -120,11 +120,11 @@ final class SearchMarkupTest extends TestCase {
 	public function test_the_results_page_is_completed_when_the_theme_has_no_results_loop(): void {
 		$html = '<html><head></head><body><main><h1>Search results</h1></main></body></html>';
 
-		( new SearchMarkup() )->complete_results_page( $html, '<div data-staticberg-search></div>', 'https://example.org/project/staticberg-search' );
+		( new SearchMarkup() )->complete_results_page( $html, '<div data-staticberg-search></div>', 'https://example.org/project/staticberg-search', 'abc123' );
 
 		$this->assertMatchesRegularExpression( '#<h1>Search results</h1><div data-staticberg-search(="")?></div></main>#', $html );
-		$this->assertStringContainsString( 'href="https://example.org/project/staticberg-search/search.css"', $html );
-		$this->assertStringContainsString( 'type="module" src="https://example.org/project/staticberg-search/search.js"', $html );
+		$this->assertStringContainsString( 'href="https://example.org/project/staticberg-search/search.css?ver=abc123"', $html );
+		$this->assertStringContainsString( 'type="module" src="https://example.org/project/staticberg-search/search.js?ver=abc123"', $html );
 		$this->assertStringContainsString( '<body data-pagefind-ignore="all">', $html );
 	}
 
@@ -134,7 +134,7 @@ final class SearchMarkupTest extends TestCase {
 	public function test_an_existing_results_container_is_kept_alone(): void {
 		$html = '<html><head></head><body><main><div data-staticberg-search></div></main></body></html>';
 
-		( new SearchMarkup() )->complete_results_page( $html, '<div data-staticberg-search></div>', 'https://example.org/staticberg-search' );
+		( new SearchMarkup() )->complete_results_page( $html, '<div data-staticberg-search></div>', 'https://example.org/staticberg-search', 'abc123' );
 
 		$this->assertSame( 1, substr_count( $html, '<div data-staticberg-search' ) );
 	}
