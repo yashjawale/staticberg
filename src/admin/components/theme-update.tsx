@@ -160,34 +160,37 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 					onRequestClose={ () => setIsConfirming( false ) }
 					size="small"
 				>
-					<p>
-						{ sprintf(
-							/* translators: 1: theme name, 2: newer tag, 3: short commit SHA, 4: GitHub repository URL. */
-							__(
-								'This replaces "%1$s" with %2$s (commit %3$s) from %4$s. Theme code runs on this site, so continue only if you trust it.',
-								'staticberg'
-							),
-							update.name,
-							update.latest,
-							update.commit.slice( 0, 7 ),
-							update.repository
-						) }
-					</p>
-					<Stack direction="row" gap="sm" justify="flex-end">
-						<Button
-							variant="tertiary"
-							onClick={ () => setIsConfirming( false ) }
-							__next40pxDefaultSize
-						>
-							{ __( 'Cancel', 'staticberg' ) }
-						</Button>
-						<Button
-							variant="primary"
-							onClick={ install }
-							__next40pxDefaultSize
-						>
-							{ __( 'Update theme', 'staticberg' ) }
-						</Button>
+					{ /* A div, because the dialog renders outside the screen's styles and a paragraph would keep WordPress's margins. */ }
+					<Stack direction="column" gap="lg">
+						<div>
+							{ sprintf(
+								/* translators: 1: theme name, 2: newer tag, 3: short commit SHA, 4: GitHub repository URL. */
+								__(
+									'This replaces "%1$s" with %2$s (commit %3$s) from %4$s. Theme code runs on this site, so continue only if you trust it.',
+									'staticberg'
+								),
+								update.name,
+								update.latest,
+								update.commit.slice( 0, 7 ),
+								update.repository
+							) }
+						</div>
+						<Stack direction="row" gap="sm" justify="flex-end">
+							<Button
+								variant="tertiary"
+								onClick={ () => setIsConfirming( false ) }
+								__next40pxDefaultSize
+							>
+								{ __( 'Cancel', 'staticberg' ) }
+							</Button>
+							<Button
+								variant="primary"
+								onClick={ install }
+								__next40pxDefaultSize
+							>
+								{ __( 'Update theme', 'staticberg' ) }
+							</Button>
+						</Stack>
 					</Stack>
 				</Modal>
 			) }
