@@ -6,6 +6,7 @@ import { useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
 import { Stack } from '@wordpress/ui';
+import type { ReactNode } from 'react';
 
 type Props = {
 	initialUrl: string;
@@ -14,6 +15,8 @@ type Props = {
 	formLabel: string;
 	onSubmit: ( url: string ) => void;
 	onChange?: () => void;
+	// Further choices to make before submitting, placed above the button.
+	children?: ReactNode;
 };
 
 /**
@@ -99,6 +102,7 @@ export function DestinationForm( {
 	formLabel,
 	onSubmit,
 	onChange,
+	children,
 }: Props ) {
 	const [ url, setUrl ] = useState( initialUrl );
 	// Set on submit, so an address is not called wrong while it is still being typed.
@@ -153,6 +157,7 @@ export function DestinationForm( {
 					} }
 					__next40pxDefaultSize
 				/>
+				{ children }
 				<Button
 					variant="primary"
 					type="submit"

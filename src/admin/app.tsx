@@ -132,6 +132,9 @@ export function App() {
 			return (
 				<FirstRun
 					initialUrl={ destinationUrl }
+					search={ state.settings.search }
+					searchAvailable={ state.settings.searchAvailable }
+					onSave={ saveSettings }
 					isStarting={ isStarting }
 					onBuild={ start }
 					onEdit={ clearError }

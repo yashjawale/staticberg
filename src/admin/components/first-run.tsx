@@ -2,12 +2,20 @@
  * The screen before anything has been built.
  */
 import { Button } from '@wordpress/components';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Card, Notice, Stack } from '@wordpress/ui';
 import { DestinationForm } from './destination-form';
+import { SearchSetting } from './search-setting';
+import type { BuildState } from '../types';
 
 type Props = {
 	initialUrl: string;
+	search: boolean;
+	searchAvailable: boolean;
+	onSave: (
+		settings: Partial< BuildState[ 'settings' ] >
+	) => Promise< boolean >;
 	isStarting: boolean;
 	onBuild: ( url: string ) => void;
 	onEdit: () => void;
@@ -20,6 +28,9 @@ type Props = {
 
 export function FirstRun( {
 	initialUrl,
+	search,
+	searchAvailable,
+	onSave,
 	isStarting,
 	onBuild,
 	onEdit,
@@ -27,6 +38,8 @@ export function FirstRun( {
 	onImport,
 	importNotice,
 }: Props ) {
+	const [ isSavingSearch, setIsSavingSearch ] = useState( false );
+
 	return (
 		<>
 			{ importNotice && (
@@ -51,7 +64,8 @@ export function FirstRun( {
 						</p>
 						<DestinationForm
 							initialUrl={ initialUrl }
-							isBusy={ isStarting }
+							// A build started while the choice is being saved might not see it.
+							isBusy={ isStarting || isSavingSearch }
 							submitLabel={ __( 'Build site', 'staticberg' ) }
 							formLabel={ __(
 								'Build the static site',
@@ -59,7 +73,23 @@ export function FirstRun( {
 							) }
 							onSubmit={ onBuild }
 							onChange={ onEdit }
-						/>
+						>
+							<SearchSetting
+								search={ search }
+								searchAvailable={ searchAvailable }
+								isSaving={ isSavingSearch }
+								help={ __(
+									'Makes your theme’s Search block work, using Pagefind. Adds a results page at /search/.',
+									'staticberg'
+								) }
+								onChange={ async ( checked ) => {
+									setIsSavingSearch( true );
+									onEdit();
+									await onSave( { search: checked } );
+									setIsSavingSearch( false );
+								} }
+							/>
+						</DestinationForm>
 						<div>
 							<Button variant="link" onClick={ onOpenSource }>
 								{ __(

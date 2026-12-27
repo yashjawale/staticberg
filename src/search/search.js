@@ -49,9 +49,8 @@ async function search( root ) {
 	const status = root.querySelector( '.staticberg-search__status' );
 	const list = root.querySelector( '.staticberg-search__results' );
 	const more = root.querySelector( '.staticberg-search__more' );
-	const term = (
-		new URLSearchParams( window.location.search ).get( 's' ) ?? ''
-	).trim();
+	const query = new URLSearchParams( window.location.search );
+	const term = ( query.get( 's' ) ?? '' ).trim();
 
 	document
 		.querySelectorAll( '.wp-block-search input[name="s"]' )
@@ -66,7 +65,12 @@ async function search( root ) {
 	try {
 		// Pagefind takes the site's path prefix from where this file is loaded.
 		const pagefind = await import( '../pagefind/pagefind.js' );
-		const { results } = await pagefind.search( term );
+		// A Search block limited to one kind of content, such as pages, sends it along.
+		const type = query.get( 'post_type' );
+		const { results } = await pagefind.search(
+			term,
+			type && type !== 'any' ? { filters: { type } } : {}
+		);
 		await addResults( results, list );
 		// A replacer function, so a "$" in the term is not read as a replacement pattern.
 		status.textContent = results.length

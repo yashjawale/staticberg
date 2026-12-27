@@ -71,17 +71,47 @@ final class SearchMarkupTest extends TestCase {
 	}
 
 	/**
-	 * Confirms the main content is marked, with its title, and lists of other pages are ignored.
+	 * Confirms only the author's content is indexed, so the template's text and the title do not open results.
 	 */
-	public function test_content_is_marked_without_the_lists_of_other_pages(): void {
-		$html = '<html><head><meta charset="utf-8"></head><body><header>Menu</header><main><p>Text</p><div class="wp-block-query">Other posts</div></main></body></html>';
+	public function test_only_the_post_content_is_indexed_when_the_template_has_it(): void {
+		$html = '<html><head><meta charset="utf-8"></head><body><main><h1 class="wp-block-post-title">Snow</h1><p>Written by someone</p>'
+			. '<div class="entry-content wp-block-post-content"><p>Text</p><nav>Contents</nav></div>'
+			. '<div class="wp-block-query"><div class="wp-block-post-content">Another post</div></div></main></body></html>';
 
-		( new SearchMarkup() )->mark_content( $html, 'Snow: a "guide"' );
+		( new SearchMarkup() )->mark_content( $html, 'Snow: a "guide"', 'page' );
+
+		$this->assertSame( 1, substr_count( $html, 'data-pagefind-body' ) );
+		$this->assertStringContainsString( 'class="entry-content wp-block-post-content" data-pagefind-body', $html );
+		$this->assertStringContainsString( '<nav data-pagefind-ignore="true">', $html );
+		$this->assertStringContainsString( 'data-pagefind-meta="title[content]" content="Snow: a &quot;guide&quot;"', $html );
+		$this->assertStringContainsString( 'data-pagefind-filter="type[content]" content="page"', $html );
+		$this->assertStringNotContainsString( '<span data-pagefind-body', $html );
+	}
+
+	/**
+	 * Confirms a template without the Post Content block has its main area indexed, less the title and lists.
+	 */
+	public function test_the_main_area_is_indexed_when_the_template_has_no_post_content(): void {
+		$html = '<html><head></head><body><header>Menu</header><main><h1 class="wp-block-post-title">Snow</h1><p>Text</p><div class="wp-block-query">Other posts</div></main></body></html>';
+
+		( new SearchMarkup() )->mark_content( $html, 'Snow', 'post' );
 
 		$this->assertStringContainsString( '<main data-pagefind-body', $html );
+		$this->assertStringContainsString( 'class="wp-block-post-title" data-pagefind-ignore="true"', $html );
 		$this->assertStringContainsString( 'class="wp-block-query" data-pagefind-ignore="true"', $html );
-		$this->assertStringContainsString( 'data-pagefind-meta="title[content]" content="Snow: a &quot;guide&quot;"', $html );
 		$this->assertStringNotContainsString( '<header data-pagefind', $html );
+	}
+
+	/**
+	 * Confirms a post with no content is indexed by its title, not by the template's text.
+	 */
+	public function test_a_post_without_content_is_indexed_by_its_title(): void {
+		$html = '<html><head></head><body><main><p>Written by someone</p></main></body></html>';
+
+		( new SearchMarkup() )->mark_content( $html, 'Walrus & friends', 'post', true );
+
+		$this->assertSame( 1, substr_count( $html, 'data-pagefind-body' ) );
+		$this->assertMatchesRegularExpression( '#<span data-pagefind-body(="")? hidden(="")?>Walrus &amp; friends</span>#', $html );
 	}
 
 	/**

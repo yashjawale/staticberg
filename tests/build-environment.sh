@@ -91,6 +91,8 @@ grep -q 'data-staticberg-search' "$search/search/index.html" || fail "the result
 check "the Search block submits to the results page"
 grep -q 'data-pagefind-body' "$search/index.html" && ! grep -q 'data-pagefind-body' "$search/blog/index.html" || fail "content is indexed and listings are not"
 check "content is indexed and listings are not"
+grep -q 'data-pagefind-filter="type\[content\]" content="page"' "$search/index.html" && grep -q 'wp-block-post-content[^"]*" data-pagefind-body' "$search/about/index.html" || fail "pages are indexed by their content and type"
+check "pages are indexed by their content and type"
 [ ! -e "$project/pagefind" ] || fail "a source without search publishes no index"
 check "a source without search publishes no index"
 serve_check "$search" "" "${expected[@]}" --expect search/index.html

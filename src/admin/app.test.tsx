@@ -427,6 +427,30 @@ describe( 'App', () => {
 		expect( screen.getByText( 'Settings saved.' ) ).toBeTruthy();
 	} );
 
+	it( 'offers search before the first build, keeping the typed address', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state() );
+		vi.mocked( api.saveSettings ).mockResolvedValue(
+			state( { settings: settings( '', { search: true } ) } )
+		);
+		render( <App /> );
+
+		const input = await screen.findByLabelText( 'Where will the site live?' );
+		fireEvent.change( input, {
+			target: { value: 'https://example.com/blog/' },
+		} );
+		const toggle = screen.getByRole( 'checkbox', {
+			name: 'Search on the static site',
+		} );
+		await act( async () => {
+			fireEvent.click( toggle );
+		} );
+
+		expect( api.saveSettings ).toHaveBeenCalledWith( { search: true } );
+		expect( api.start ).not.toHaveBeenCalled();
+		expect( toggle ).toHaveProperty( 'checked', true );
+		expect( input ).toHaveProperty( 'value', 'https://example.com/blog/' );
+	} );
+
 	it( 'turns search on and says when this server cannot index', async () => {
 		const unavailable = { searchAvailable: false };
 		vi.mocked( api.status ).mockResolvedValue(

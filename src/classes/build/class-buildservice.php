@@ -322,7 +322,12 @@ final class BuildService {
 		if ( 'post' !== ( $source['type'] ?? '' ) || ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $source['id'] ) ) {
 			return;
 		}
-		$markup->mark_content( $html, trim( html_entity_decode( wp_strip_all_tags( get_the_title( $source['id'] ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
+		$markup->mark_content(
+			$html,
+			trim( html_entity_decode( wp_strip_all_tags( get_the_title( $source['id'] ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ),
+			(string) get_post_type( $source['id'] ),
+			'' === trim( (string) get_post_field( 'post_content', $source['id'] ) )
+		);
 	}
 
 	/**

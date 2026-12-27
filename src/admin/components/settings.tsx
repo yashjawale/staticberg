@@ -1,11 +1,11 @@
 /**
  * The saved publishing address and the search opt-in.
  */
-import { ToggleControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Card, Notice, Stack } from '@wordpress/ui';
 import { DestinationForm } from './destination-form';
+import { SearchSetting } from './search-setting';
 import type { BuildState } from '../types';
 
 type Props = {
@@ -72,17 +72,14 @@ export function Settings( {
 				<Card.Content>
 					<Stack direction="column" gap="md">
 						<h2>{ __( 'Search', 'staticberg' ) }</h2>
-						<ToggleControl
-							label={ __(
-								'Search on the static site',
-								'staticberg'
-							) }
+						<SearchSetting
+							search={ search }
+							searchAvailable={ searchAvailable }
+							isSaving={ isSavingSearch }
 							help={ __(
 								'Makes your theme’s Search block work, using Pagefind. Adds a results page at /search/. Build again after changing it.',
 								'staticberg'
 							) }
-							checked={ search }
-							disabled={ isSavingSearch }
 							onChange={ async ( checked ) => {
 								setIsSavingSearch( true );
 								onEdit();
@@ -90,19 +87,6 @@ export function Settings( {
 								setIsSavingSearch( false );
 							} }
 						/>
-						{ ! searchAvailable && (
-							<Notice.Root
-								intent={ search ? 'warning' : 'info' }
-								className="staticberg-notice"
-							>
-								<Notice.Description>
-									{ __(
-										'Pagefind was not found on this server, so a build here with search on fails. Install Pagefind, and if it is not on the server’s PATH, set STATICBERG_PAGEFIND in wp-config.php. GitHub Actions builds include it.',
-										'staticberg'
-									) }
-								</Notice.Description>
-							</Notice.Root>
-						) }
 					</Stack>
 				</Card.Content>
 			</Card.Root>

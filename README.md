@@ -188,9 +188,9 @@ If the home page is a documentation page, do not save **Settings → Reading** i
 
 ## Search
 
-Search is off by default. Turn on **Search on the static site** on the **Settings** tab, then build again. Your theme's core **Search** block keeps its design and submits to a results page at `/search/`, which is the theme's search template with [Pagefind](https://pagefind.app) results in place of the list of posts. Searching happens in the visitor's browser; no server or third-party service is involved. It needs JavaScript.
+Search is off by default. Turn on **Search on the static site** before your first build, or later on the **Settings** tab and then build again. Your theme's core **Search** block keeps its design and submits to a results page at `/search/`, which is the theme's search template with [Pagefind](https://pagefind.app) results in place of the list of posts. Searching happens in the visitor's browser; no server or third-party service is involved. It needs JavaScript.
 
-Posts, pages, and Markdown documentation are searched: what is in the page's `<main>` element, without menus, comments, post navigation, and Query Loops. Listings and archives are not results, so a post is found once.
+Posts, pages, and Markdown documentation are searched by their title and content, as on WordPress. What the template adds around them, such as the author or categories, is not searched. A template without the Post Content block has its whole `<main>` element searched, without menus, comments, post navigation, and Query Loops. Listings and archives are not results, so a post is found once. A Search block limited to pages or posts finds only those.
 
 Pagefind is a program that indexes the built site, and the plugin neither bundles nor downloads it:
 
@@ -199,7 +199,7 @@ Pagefind is a program that indexes the built site, and the plugin neither bundle
 
 The source records the setting as `"search": true` in `.staticberg/site.json`, and import applies it. The build fails if a page's address is `/search/`, `/pagefind/`, or `/staticberg-search/`, which search writes to.
 
-Not covered: the Search block's extra query parameters (such as limiting to a post type) are ignored, search forms other than the block are left as they are and reported, links to `/search/term/` addresses are not rewritten, and Pagefind matches words from their start rather than any substring as WordPress does.
+Not covered: the Search block's query parameters other than the post type are ignored, search forms other than the block are left as they are and reported, links to `/search/term/` addresses are not rewritten, and Pagefind matches words from their start rather than any substring as WordPress does. A word that matches nothing can also fall back to a shorter word, so it shows unrelated results instead of none.
 
 ## Build from source in a fresh WordPress (CI)
 
