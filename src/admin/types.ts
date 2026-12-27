@@ -66,6 +66,23 @@ export type ThemeRequest = {
 	repository?: string;
 	commit?: string;
 	subdirectory?: string;
+	// The tag the commit came from, when one was recorded.
+	ref?: string;
+};
+
+export type ThemeUpdateState = {
+	// Null when there is nothing newer, or nothing to compare.
+	update: {
+		name: string;
+		current: string;
+		latest: string;
+		commit: string;
+		currentCommit: string;
+		repository: string;
+	} | null;
+	// Why GitHub could not be asked.
+	error: string;
+	canUpdate: boolean;
 };
 
 export type SourceState = {

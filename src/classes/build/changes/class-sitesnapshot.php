@@ -7,6 +7,8 @@
 
 namespace Staticberg\Build;
 
+use Staticberg\Source\SiteTheme;
+
 use Staticberg\Source\DesignRecords;
 use Staticberg\Source\DocsPostType;
 
@@ -58,10 +60,16 @@ final class SiteSnapshot {
 
 		$styles = wp_get_global_stylesheet() . wp_get_custom_css();
 		$theme  = wp_get_theme();
+		// A replaced theme can keep its version number. Left out otherwise, so other builds compare as before.
+		$version  = array( $theme->get_stylesheet(), $theme->get( 'Version' ), $theme->get_template(), wp_get_theme( $theme->get_template() )->get( 'Version' ) );
+		$replaced = ( new SiteTheme() )->replaced_commit( $theme->get_stylesheet() );
+		if ( '' !== $replaced ) {
+			$version[] = $replaced;
+		}
 		$items += array(
 			'styles'   => $this->item( $styles, 'styles', '' ),
 			'theme'    => $this->item(
-				array( $theme->get_stylesheet(), $theme->get( 'Version' ), $theme->get_template(), wp_get_theme( $theme->get_template() )->get( 'Version' ) ),
+				$version,
 				'theme',
 				$theme->get( 'Name' )
 			),

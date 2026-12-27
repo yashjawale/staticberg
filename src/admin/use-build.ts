@@ -183,6 +183,10 @@ export function useBuild() {
 	}
 
 	const clearError = useCallback( () => setError( '' ), [] );
+	// A failed refresh keeps what is on screen.
+	const refresh = useCallback( () => {
+		api.status().then( setState, () => {} );
+	}, [] );
 
 	return {
 		state,
@@ -192,5 +196,6 @@ export function useBuild() {
 		start,
 		cancel,
 		saveSettings,
+		refresh,
 	};
 }

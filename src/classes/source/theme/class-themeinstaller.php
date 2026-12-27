@@ -74,10 +74,11 @@ final class ThemeInstaller {
 	 * @param string $slug         Directory to install into; empty uses the subdirectory or repository name.
 	 * @param bool   $confirmed    Whether the user agreed to install and activate theme code.
 	 * @param bool   $replace      Whether an untouched GitHub theme in that directory may be replaced.
+	 * @param string $ref          Tag the commit was looked up from, recorded beside it.
 	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
 	 * @throws SourceException With code `invalid_file` for an unusable request, or as for {@see self::install()}.
 	 */
-	public function install_repository( string $repository, string $commit, string $subdirectory = '', string $slug = '', bool $confirmed = false, bool $replace = false ): array {
+	public function install_repository( string $repository, string $commit, string $subdirectory = '', string $slug = '', bool $confirmed = false, bool $replace = false, string $ref = '' ): array {
 		if ( '' === $slug ) {
 			$slug = '' === $subdirectory ? (string) preg_replace( '/\.git$/', '', basename( $repository ) ) : basename( $subdirectory );
 		}
@@ -88,6 +89,7 @@ final class ThemeInstaller {
 				'repository'   => $repository,
 				'commit'       => $commit,
 				'subdirectory' => $subdirectory,
+				'ref'          => $ref,
 			),
 			''
 		);
@@ -133,6 +135,9 @@ final class ThemeInstaller {
 			$this->place( $declaration, $local_files, $target );
 		} elseif ( $replace && $this->can_replace( $declaration->slug, $target ) ) {
 			$replaced = $this->replace( $declaration, $target );
+			if ( $replaced ) {
+				( new SiteTheme() )->mark_replaced( $declaration->slug, $declaration->commit );
+			}
 		} else {
 			$this->assert_matches( $declaration, $local_files, $replace );
 		}

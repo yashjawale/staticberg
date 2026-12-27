@@ -23,6 +23,9 @@ final class SiteTheme {
 	 */
 	private const OPTION = 'staticberg_themes';
 
+	/** Option mapping theme directory names to the commit they were last replaced with. */
+	private const REPLACED_OPTION = 'staticberg_replaced_themes';
+
 	/**
 	 * Determines the declaration export should write.
 	 *
@@ -50,7 +53,14 @@ final class SiteTheme {
 				$data['version'] = (string) $theme->get( 'Version' );
 			}
 
-			return ThemeDeclaration::from_array( $data, '' );
+			$declaration = ThemeDeclaration::from_array( $data, '' );
+			$recorded    = $this->record( $declaration->slug )['theme'] ?? array();
+			// Saying again where the theme comes from must not lose the tag recorded for the same code.
+			if ( isset( $recorded['ref'] ) && ! isset( $request['ref'] ) && array_diff_key( $recorded, array( 'ref' => '' ) ) === $declaration->to_array() ) {
+				return ThemeDeclaration::from_array( $recorded, '' );
+			}
+
+			return $declaration;
 		}
 
 		// Git details without a source are ambiguous, so they are refused rather than silently ignored.
@@ -157,6 +167,25 @@ final class SiteTheme {
 	}
 
 	/**
+	 * Tells whether an installed theme still is the GitHub code installed under a tag.
+	 *
+	 * @param string $slug Theme directory name.
+	 * @return bool False also when the files cannot be compared.
+	 */
+	public function is_tagged_git_theme( string $slug ): bool {
+		// Looked up first, because comparing means reading every file of the theme.
+		if ( ! isset( $this->record( $slug )['theme']['ref'] ) ) {
+			return false;
+		}
+		try {
+			return $this->is_untouched_git_theme( $slug );
+		} catch ( SourceException $exception ) {
+			// A symlink or unreadable file means the folder is not what was installed. This runs on admin pages, which must still load.
+			return false;
+		}
+	}
+
+	/**
 	 * Records where an installed theme came from, replacing any earlier record for its directory.
 	 *
 	 * @param ThemeDeclaration $declaration Declaration describing the files now installed.
@@ -174,6 +203,30 @@ final class SiteTheme {
 	}
 
 	/**
+	 * Remembers that an installed theme's files were swapped for another commit.
+	 *
+	 * The theme's version number need not change with its code, so a build would otherwise not look out of date.
+	 *
+	 * @param string $slug   Theme directory name.
+	 * @param string $commit Commit now installed.
+	 */
+	public function mark_replaced( string $slug, string $commit ): void {
+		$replaced          = (array) get_option( self::REPLACED_OPTION, array() );
+		$replaced[ $slug ] = $commit;
+		update_option( self::REPLACED_OPTION, $replaced, false );
+	}
+
+	/**
+	 * Gets the commit an installed theme was last replaced with.
+	 *
+	 * @param string $slug Theme directory name.
+	 * @return string Commit SHA, or an empty string when the theme was never replaced.
+	 */
+	public function replaced_commit( string $slug ): string {
+		return (string) ( ( (array) get_option( self::REPLACED_OPTION, array() ) )[ $slug ] ?? '' );
+	}
+
+	/**
 	 * Tells whether theme install compared this declaration with the files that are installed now.
 	 *
 	 * @param ThemeDeclaration $declaration Declared theme.
@@ -183,7 +236,7 @@ final class SiteTheme {
 		$record = $this->record( $declaration->slug );
 
 		return ! empty( $record['verified'] )
-			&& $record['theme'] === $declaration->to_array()
+			&& array_diff_key( $record['theme'], array( 'ref' => '' ) ) === $declaration->identity()
 			&& ( ThemeDeclaration::GIT !== $declaration->source || $this->fingerprint( wp_get_theme( $declaration->slug ) ) === $record['files'] );
 	}
 

@@ -11,6 +11,7 @@ use Staticberg\Build\BuildScheduler;
 use Staticberg\Build\RenderRequest;
 use Staticberg\Source\DocsPostType;
 use Staticberg\Source\GeneratedPages;
+use Staticberg\Source\ThemeUpdate;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -28,10 +29,12 @@ final class Plugin {
 		RestApi::get_instance()->init();
 		SourceRestApi::get_instance()->init();
 		ImportRestApi::get_instance()->init();
+		ThemeRestApi::get_instance()->init();
 		BuildScheduler::get_instance()->init();
 		GeneratedPages::get_instance()->init();
 		DocsPostType::get_instance()->init();
 		RenderRequest::get_instance()->register_hooks();
+		add_filter( 'site_transient_update_themes', array( new ThemeUpdate(), 'hide_other_offers' ) );
 		add_filter( 'pre_handle_404', array( $this, 'keep_sitemap_status' ), 10, 2 );
 	}
 

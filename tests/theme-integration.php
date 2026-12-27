@@ -13,6 +13,8 @@ use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\ThemeInstaller;
+use Staticberg\Source\ThemeReleases;
+use Staticberg\Source\ThemeUpdate;
 
 require_once __DIR__ . '/integration-helpers.php';
 
@@ -122,7 +124,20 @@ SourceFilesystem::make_directory( $staticberg_tmp );
 
 // Serves fixture packages for the two download hosts; anything else there fails instead of reaching the network.
 $staticberg_packages = array();
-$staticberg_serve    = static function ( $response, array $args, string $url ) use ( &$staticberg_packages ) {
+$staticberg_api      = array();
+$staticberg_serve    = static function ( $response, array $args, string $url ) use ( &$staticberg_packages, &$staticberg_api ) {
+	if ( str_starts_with( $url, 'https://api.github.com/' ) ) {
+		return array(
+			'headers'  => array(),
+			'body'     => $staticberg_api[ $url ] ?? '',
+			'response' => array(
+				'code'    => isset( $staticberg_api[ $url ] ) ? 200 : 422,
+				'message' => '',
+			),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	}
 	if ( ! preg_match( '#^https://(downloads\.wordpress\.org|codeload\.github\.com)/#', $url ) ) { // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- A host name in a pattern, not prose.
 		return $response;
 	}
@@ -393,6 +408,113 @@ try {
 		staticberg_source_test_assert( 'unsupported_feature' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
 	}
 
+	// A tag is looked up once and recorded beside its commit, and a higher tag is offered as an update.
+	staticberg_theme_test_remove_theme();
+	staticberg_source_test_wipe();
+	delete_option( 'staticberg_themes' );
+	delete_option( 'staticberg_replaced_themes' );
+	delete_transient( 'staticberg_theme_update' );
+	// The newer tag keeps the theme's version number, as a release that forgets to raise it does.
+	$package( $old_files + array( 'extra.css' => 'body{}' ) );
+	$api            = 'https://api.github.com/repos/example/themes/';
+	$staticberg_api = array(
+		$api . 'commits/refs/tags/v1.0.0' => STATICBERG_TEST_COMMIT,
+		$api . 'commits/refs/tags/v1.1.0' => $next_commit,
+		$api . 'git/matching-refs/tags/'  => wp_json_encode( array_map( static fn( string $tag ): array => array( 'ref' => 'refs/tags/' . $tag ), array( 'v1.0.0', 'v1.1.0', 'v2.0.0-rc1' ) ) ),
+	);
+	$releases       = new ThemeReleases();
+	staticberg_source_test_assert( STATICBERG_TEST_COMMIT === $releases->resolve( $arguments[0], 'v1.0.0' ), 'The tag did not resolve to its commit.' );
+	try {
+		$releases->resolve( $arguments[0], 'v9.9.9' );
+		staticberg_source_test_assert( false, 'A missing tag resolved.' );
+	} catch ( SourceException $exception ) {
+		staticberg_source_test_assert( 'ref_not_found' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
+	}
+	$tagged = array_merge( $arguments, array( true, false, 'v1.0.0' ) );
+	( new ThemeInstaller() )->install_repository( ...$tagged );
+	( new SourceExporter() )->export( $staticberg_tmp . '/tagged' );
+	$declared = staticberg_theme_test_declared( $staticberg_tmp . '/tagged' );
+	staticberg_source_test_assert( 'v1.0.0' === ( $declared['ref'] ?? '' ) && STATICBERG_TEST_COMMIT === $declared['commit'], 'Export did not declare the tag and its commit.' );
+	// Answering the theme question again for the same commit, as the Source tab does, keeps the tag.
+	( new SourceExporter() )->export( $staticberg_tmp . '/answered', $requests['git'] );
+	staticberg_source_test_assert( 'v1.0.0' === ( staticberg_theme_test_declared( $staticberg_tmp . '/answered' )['ref'] ?? '' ), 'Answering again lost the tag.' );
+	// WordPress offers updates by folder name. A theme installed from a tag does not get them, so nothing
+	// replaces the pinned code; an unrelated theme still does.
+	$offer   = array(
+		'new_version' => '9.0.0',
+		'package'     => 'https://downloads.wordpress.org/theme/x.zip',
+	);
+	$offered = static function () use ( $offer ): array {
+		set_site_transient(
+			'update_themes',
+			(object) array(
+				'response'     => array(
+					STATICBERG_TEST_THEME => $offer,
+					'twentytwentyfour'    => $offer,
+				),
+				'last_checked' => time(),
+			)
+		);
+
+		return array_keys( get_site_transient( 'update_themes' )->response );
+	};
+	staticberg_source_test_assert( array( 'twentytwentyfour' ) === $offered(), 'A tagged GitHub theme was offered another update.' );
+	SourceFilesystem::write_file( $theme_directory . '/notes.txt', 'Local work.' );
+	staticberg_source_test_assert( in_array( STATICBERG_TEST_THEME, $offered(), true ), 'A changed theme lost its WordPress updates.' );
+	SourceFilesystem::remove_tree( $theme_directory . '/notes.txt' );
+	// A symlink cannot be compared, and must not break the admin pages that read the offers.
+	symlink( $theme_directory . '/style.css', $theme_directory . '/linked.css' );
+	staticberg_source_test_assert( in_array( STATICBERG_TEST_THEME, $offered(), true ), 'A theme with a symlink was treated as untouched.' );
+	SourceFilesystem::remove_tree( $theme_directory . '/linked.css' );
+	// A commit without a tag gets no notice from Staticberg, so WordPress's own stays.
+	delete_option( 'staticberg_themes' );
+	( new ThemeInstaller() )->install_repository( ...array_merge( $arguments, array( true ) ) );
+	staticberg_source_test_assert( in_array( STATICBERG_TEST_THEME, $offered(), true ), 'A commit-only theme lost its WordPress updates.' );
+	( new ThemeInstaller() )->install_repository( ...$tagged );
+	delete_site_transient( 'update_themes' );
+
+	// Only the commit is trusted, so a source whose tag differs still imports.
+	$site_json = $staticberg_tmp . '/tagged/.staticberg/site.json';
+	SourceFilesystem::write_file( $site_json, str_replace( '"v1.0.0"', '"v0.9.0"', SourceFilesystem::read_file( $site_json ) ) );
+	staticberg_source_test_wipe();
+	$result = staticberg_source_test_import_code( $staticberg_tmp . '/tagged' );
+	staticberg_source_test_assert( '' === $result, 'A different tag beside the same commit stopped import: ' . $result );
+	( new ThemeInstaller() )->install_repository( ...$tagged );
+
+	$update = ( new ThemeUpdate() )->find();
+	staticberg_source_test_assert( null !== $update && 'v1.1.0' === $update['latest'] && $next_commit === $update['commit'], 'The newer tag was not offered.' );
+	$request = static function ( string $method, array $params = array() ): WP_REST_Response {
+		$request = new WP_REST_Request( $method, '/staticberg/v1/theme-update' );
+		$request->set_body_params( $params );
+
+		return rest_do_request( $request );
+	};
+	$offered = $request( 'GET' )->get_data();
+	staticberg_source_test_assert( 'v1.1.0' === ( $offered['update']['latest'] ?? '' ) && true === $offered['canUpdate'], 'The dashboard was not told about the update.' );
+	$before   = ( new Staticberg\Build\SiteSnapshot() )->take()['theme']['hash'];
+	$response = $request(
+		'POST',
+		array(
+			'ref'    => 'v1.1.0',
+			'commit' => STATICBERG_TEST_COMMIT,
+		)
+	);
+	staticberg_source_test_assert( 'staticberg_ref_moved' === ( $response->get_data()['code'] ?? '' ), 'A commit other than the tag\'s was accepted.' );
+	staticberg_source_test_assert( ! file_exists( $theme_directory . '/extra.css' ), 'A refused update changed the theme.' );
+	$response = $request(
+		'POST',
+		array(
+			'ref'    => 'v1.1.0',
+			'commit' => $next_commit,
+		)
+	);
+	staticberg_source_test_assert( 200 === $response->get_status() && file_exists( $theme_directory . '/extra.css' ), 'The theme was not updated: ' . wp_json_encode( $response->get_data() ) );
+	staticberg_source_test_assert( null === ( new ThemeUpdate() )->find(), 'An update was still offered afterwards.' );
+	staticberg_source_test_assert( ( new Staticberg\Build\SiteSnapshot() )->take()['theme']['hash'] !== $before, 'The update does not make the last build out of date.' );
+	( new SourceExporter() )->export( $staticberg_tmp . '/updated-tag' );
+	$declared = staticberg_theme_test_declared( $staticberg_tmp . '/updated-tag' );
+	staticberg_source_test_assert( 'v1.1.0' === $declared['ref'] && $next_commit === $declared['commit'], 'Export did not declare the new tag.' );
+
 	// Bad packages fail with a reason and leave nothing behind.
 	staticberg_theme_test_remove_theme();
 	$source    = $staticberg_tmp . '/wordpress.org';
@@ -434,5 +556,7 @@ try {
 	remove_filter( 'pre_http_request', $staticberg_serve, 10 );
 	staticberg_theme_test_remove_theme();
 	delete_option( 'staticberg_themes' );
+	delete_option( 'staticberg_replaced_themes' );
+	delete_transient( 'staticberg_theme_update' );
 	SourceFilesystem::remove_tree( $staticberg_tmp );
 }

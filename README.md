@@ -130,15 +130,25 @@ Source records where the active theme comes from, pinned so a rebuild uses the s
 | `--theme-source` | What is recorded | Extra options |
 | --- | --- | --- |
 | `wordpress.org` | Slug and the active theme's exact version. | None. |
-| `git` | A public GitHub repository and a full commit SHA. Branches and tags are rejected. | `--theme-repository`, `--theme-commit`, and optionally `--theme-subdirectory`. |
+| `git` | A public GitHub repository and a full commit SHA, with the tag it came from when installed with `--ref`. A branch or tag in place of the commit is rejected. | `--theme-repository`, `--theme-commit`, and optionally `--theme-subdirectory`. |
 | `local` | The theme files, committed under `themes/<slug>/`. Hidden files and `node_modules` are left out. Check that nothing else in the theme is private. | None. |
 
 - Staticberg remembers, per theme folder, what an import, theme install, or export recorded. Without `--theme-source`, export uses the record for the active theme, so you can switch themes and back. With no record it assumes WordPress.org and warns; pass `--theme-source` if that is wrong.
 - A WordPress.org theme is declared at its currently installed version. A GitHub theme whose files have changed since it was recorded stops the export; pass `--theme-source` with the new commit, or another source.
-- To start from a GitHub theme: `wp --user=<administrator> staticberg install-theme --repository=https://github.com/owner/name --commit=<sha> --yes`, with `--subdirectory` and `--slug` if needed. Later exports declare that commit.
+- To start from a GitHub theme: `wp --user=<administrator> staticberg install-theme --repository=https://github.com/owner/name --ref=v1.2.0 --yes`, with `--subdirectory` and `--slug` if needed. `--ref` takes a tag, looks up its commit on GitHub once, and records both; `--commit=<sha>` installs a commit without a tag. Later exports declare what was installed.
 - `install-theme` is the only command that adds theme code to a site, and needs `--yes`. A matching installed theme is only activated, and a different one is refused.
 - To move a GitHub theme to another commit, add `--replace` (with `--yes`). It replaces only a theme that `install-theme` put in place or checked and that has not changed since; edited files, a Git checkout, hidden files, `node_modules`, or a symlinked folder stop it. If the new commit cannot run, the old one stays. Site Editor changes live in the database and are part of source, so they are kept and may hide changes the new commit makes to the same templates.
 - A source must declare a theme, and `import` refuses to run unless that theme is already active. A GitHub theme must also have been checked by `install-theme` and be unchanged since; run it with the same `--source` even if you put the theme there yourself.
+
+#### Theme updates
+
+For a theme installed with `--ref`, or imported from a source that records one, the Staticberg dashboard says when the repository has a tag with a higher version, and **Update theme** replaces the theme after you confirm.
+
+- Only plain version tags such as `v1.3.0` or `1.3.0` count. Pre-releases, branches, and names such as `theme/v1.2.0` are ignored.
+- The update follows the rules of `--replace`: a theme you edited is not overwritten, and a new version that cannot run is rolled back.
+- WordPress matches themes by folder name, so it can offer WordPress.org's theme of the same name, which would replace your code. Staticberg hides that offer, automatic updates included, for a GitHub theme installed with a tag whose files are unchanged. A security fix published only on WordPress.org is therefore not offered; it reaches you once tagged on GitHub. The offer returns if you change the theme's files. A theme installed with `--commit` alone keeps WordPress's offers, so do not apply one to it.
+- Afterwards, build again. If the source is in Git, export it and commit, so `.staticberg/site.json` names the new tag and commit; a pull request then builds with them.
+- The check asks GitHub's API without signing in (60 requests an hour from one address) and keeps the answer for 12 hours, so a new tag can take that long to show. Builds and imports never ask.
 
 See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).
 

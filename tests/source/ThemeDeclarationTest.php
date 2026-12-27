@@ -64,6 +64,25 @@ final class ThemeDeclarationTest extends TestCase {
 	}
 
 	/**
+	 * Keeps the tag beside the commit without letting it decide which code is used.
+	 */
+	public function test_ref_is_recorded_but_not_part_of_the_identity(): void {
+		$data        = array(
+			'source'     => 'git',
+			'slug'       => 'a',
+			'repository' => 'https://github.com/o/r',
+			'ref'        => 'v1.2.0',
+			'commit'     => self::SHA,
+		);
+		$declaration = ThemeDeclaration::from_array( $data );
+
+		$this->assertSame( $data, $declaration->to_array() );
+		unset( $data['ref'] );
+		$this->assertSame( $data, $declaration->identity() );
+		$this->assertSame( 'https://codeload.github.com/o/r/zip/' . self::SHA, $declaration->package_url() );
+	}
+
+	/**
 	 * Writes the declaration next to the site settings and reads it back; the key is optional.
 	 */
 	public function test_round_trips_through_site_json(): void {
@@ -126,6 +145,10 @@ final class ThemeDeclarationTest extends TestCase {
 			'credentials'        => array( $git( array( 'repository' => 'https://token@github.com/o/r' ) ), 'GitHub URL' ),
 			'plain HTTP'         => array( $git( array( 'repository' => 'http://github.com/o/r' ) ), 'GitHub URL' ),
 			'dot repository'     => array( $git( array( 'repository' => 'https://github.com/o/..' ) ), 'GitHub URL' ),
+			'shell characters'   => array( $git( array( 'ref' => 'v1$(id)' ) ), 'tag name' ),
+			'option as a ref'    => array( $git( array( 'ref' => '--yes' ) ), 'tag name' ),
+			'ref with dots'      => array( $git( array( 'ref' => 'v1/../..' ) ), 'tag name' ),
+			'ref of a release'   => array( $org( '1.0' ) + array( 'ref' => 'v1.0' ), 'ref' ),
 			'traversal'          => array( $git( array( 'subdirectory' => '../x' ) ), 'relative segment' ),
 			'path as slug'       => array(
 				array(

@@ -259,6 +259,19 @@ export function Source( {
  * @return Sentence to show.
  */
 function describeTheme( name: string, recorded: ThemeRequest ): string {
+	if ( recorded.source === 'git' && recorded.ref ) {
+		return sprintf(
+			/* translators: 1: theme name, 2: GitHub repository URL, 3: tag such as v1.2.0, 4: short commit SHA. */
+			__(
+				'The theme "%1$s" is recorded as coming from %2$s, tag %3$s (commit %4$s).',
+				'staticberg'
+			),
+			name,
+			recorded.repository ?? '',
+			recorded.ref,
+			( recorded.commit ?? '' ).slice( 0, 7 )
+		);
+	}
 	if ( recorded.source === 'git' ) {
 		return sprintf(
 			/* translators: 1: theme name, 2: GitHub repository URL, 3: short commit SHA. */
