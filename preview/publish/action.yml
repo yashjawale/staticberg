@@ -1,0 +1,26 @@
+# Step 2 of a pull request preview: publishes what preview/action.yml packed to the repository's
+# "staticberg-previews" prerelease and comments the Playground links on the pull request.
+#
+# The job needs "contents: write" and "pull-requests: write", and nothing from the pull request: keep it separate from
+# the job that builds. See examples/github-pages/staticberg.yml.
+name: Publish a Staticberg preview
+description: Publishes a packed Staticberg preview and links it from the pull request.
+author: Staticberg
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: staticberg-preview
+        path: ${{ runner.temp }}/staticberg-preview-upload
+
+    - name: Publish and comment
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        FILES: ${{ runner.temp }}/staticberg-preview-upload
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: node "$ACTION_PATH/../publish.mjs" "$FILES"

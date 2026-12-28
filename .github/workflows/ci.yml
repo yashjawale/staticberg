@@ -120,6 +120,11 @@ jobs:
         env:
           SITE_PATH: ${{ steps.refused.outputs.path }}
         run: test -z "$SITE_PATH"
+      # The pull request preview's packing step, which builds the site again and the plugin with its dashboard. The
+      # publishing step needs a write token, so only its pure parts are tested (preview/preview.test.mjs).
+      - uses: ./preview
+        with:
+          source: fixtures/docs-source
 
   wordpress:
     name: WordPress integration (wp-env)

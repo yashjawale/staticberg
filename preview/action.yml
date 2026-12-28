@@ -1,0 +1,46 @@
+# Step 1 of a pull request preview: builds what WordPress Playground needs from the checked-out source and keeps it
+# as the "staticberg-preview" artifact, which preview/publish then publishes and links from the pull request.
+#
+# This half runs the source's theme code, so give it a read-only token. See examples/github-pages/staticberg.yml.
+#
+#   - uses: actions/checkout@v7
+#   - uses: yashjawale/staticberg/preview@v0
+name: Build a Staticberg preview
+description: Packs a pull request's static site and source so they can be previewed in WordPress Playground.
+author: Staticberg
+
+inputs:
+  source:
+    description: Directory that holds the checked-out Staticberg source (the one with .staticberg/).
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Build the preview files
+      id: build
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        SOURCE: ${{ inputs.source }}
+      run: |
+        work="$(mktemp -d "$RUNNER_TEMP/staticberg-preview.XXXXXX")"
+        mkdir "$work/site" "$work/upload"
+        # A preview's address is not known until a browser opens it, so the site is built for a placeholder that
+        # pack.mjs turns into a path. The workflow's own build already annotated the pull request with any findings,
+        # so annotations are turned off here.
+        GITHUB_ACTIONS= "$ACTION_PATH/../build-environment/build.sh" "$SOURCE" "$work/site" \
+          https://staticberg-preview.invalid/staticberg-preview/
+        # The plugin, with its dashboard, to install in Playground.
+        DOCKER_BUILDKIT=1 docker build --quiet --file "$ACTION_PATH/../build-environment/Dockerfile" \
+          --target playground-plugin --output "type=local,dest=$work/plugin" "$ACTION_PATH/.."
+        node "$ACTION_PATH/pack.mjs" "$work/site" "$SOURCE" "$work/plugin" "$work/upload"
+        echo "path=$work/upload" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: staticberg-preview
+        path: ${{ steps.build.outputs.path }}
+        if-no-files-found: error
+        retention-days: 1
+        compression-level: 0

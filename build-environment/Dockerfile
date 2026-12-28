@@ -64,6 +64,25 @@ COPY languages ./languages
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
 	&& rm composer.json composer.lock
 
+# The two stages below are used only by the pull request preview (preview/action.yml), which builds the
+# "playground-plugin" target: the plugin with its dashboard, as scripts/build.mjs assembles it, to install in
+# WordPress Playground. A plain build of this file does not reach them, so it never downloads Node.
+# Keep the version in step with .nvmrc.
+FROM node:24.18.0-bookworm-slim AS admin
+WORKDIR /admin
+# No browser is needed to compile the dashboard, and some development dependencies would download one.
+ENV PUPPETEER_SKIP_DOWNLOAD=true PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=true
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json ./
+COPY src/admin ./src/admin
+RUN npm run build:admin
+
+FROM scratch AS playground-plugin
+COPY --from=plugin /plugin /staticberg
+COPY --from=admin /admin/build/admin /staticberg/assets/admin
+COPY examples/github-pages /staticberg/examples/github-pages
+
 FROM base
 LABEL org.opencontainers.image.title="Staticberg build environment"
 

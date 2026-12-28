@@ -10,3 +10,9 @@
 !src/search
 !languages
 !build-environment
+# Only for the preview's "playground-plugin" target, which compiles the dashboard.
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/admin
+!examples/github-pages
