@@ -18,6 +18,11 @@ export const ZIPS = [ 'site', 'source', 'plugin', 'helpers' ];
 // Finds the comment to update on the next push.
 export const MARKER = '<!-- staticberg-preview -->';
 
+// The comment's buttons. GitHub fetches them through its own image proxy, so readers never contact shields.io.
+const BADGES = 'https://img.shields.io/badge/';
+const STATIC_BADGE = `${ BADGES }Preview-Static_site-2ea44f?style=for-the-badge`;
+const WORDPRESS_BADGE = `${ BADGES }Open_in-WordPress-3858e9?style=for-the-badge&logo=wordpress&logoColor=white`;
+
 /**
  * Turns every address of the placeholder site into a path on the same host.
  *
@@ -207,8 +212,10 @@ export function commentBody( { sha, staticLink, wordpressLink } ) {
 
 Built for commit \`${ sha.slice( 0, 7 ) }\`.
 
-- **[Preview the static site](${ staticLink })**: the pages as they would be published.
-- **[Open it in WordPress](${ wordpressLink })**: this source imported into a new WordPress site, signed in as an administrator, to try the dashboard, the editor, and an export.
+[![Preview the static site](${ STATIC_BADGE })](${ staticLink }) [![Open it in WordPress](${ WORDPRESS_BADGE })](${ wordpressLink })
+
+- **Static site:** the pages as they would be published.
+- **WordPress:** this source imported into a new WordPress site, signed in as an administrator, to try the dashboard, the editor, and an export.
 
 Both run in [WordPress Playground](https://wordpress.org/playground/), inside your browser, and take a moment to start. Nothing you change there is saved to the repository. A Staticberg source does not list plugins, so install any you want to try by hand.
 `;

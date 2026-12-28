@@ -145,7 +145,12 @@ it( 'marks the comment so the next push can update it', () => {
 		wordpressLink: 'https://example.org/#b',
 	} );
 	expect( body.startsWith( MARKER ) ).toBe( true );
-	expect( body ).toContain( 'https://example.org/#a' );
-	expect( body ).toContain( 'https://example.org/#b' );
+	// Each badge is an image with text for those who cannot see it, linked to its preview.
+	expect( body ).toMatch(
+		/\[!\[Preview the static site\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#a\)/
+	);
+	expect( body ).toMatch(
+		/\[!\[Open it in WordPress\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#b\)/
+	);
 	expect( body ).toContain( 'aaaaaaa' );
 } );
