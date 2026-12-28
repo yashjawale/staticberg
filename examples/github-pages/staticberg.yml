@@ -3,8 +3,12 @@
 # Copy this file to .github/workflows/staticberg.yml in the repository that holds your Staticberg source, then in
 # Settings > Pages set Source to "GitHub Actions". See "Publish to GitHub Pages" in the Staticberg README.
 #
-# - Pull requests build and check the site and keep it as a downloadable artifact. They never publish, and the
-#   job has a read-only token and no secrets.
+# - Pull requests build and check the site and keep it as a downloadable artifact. They never publish to Pages, and
+#   the job has a read-only token and no secrets.
+# - A pull request from a branch of this repository also gets a comment with two previews in WordPress Playground:
+#   the static site, and WordPress with the source imported. Delete the "preview" and "preview-link" jobs to turn
+#   that off. Forks and private repositories get none: the preview files are public release assets, and a fork's
+#   token cannot publish them.
 # - A push to the branch below builds the same way, then deploys. Only the deploy job can write to Pages.
 name: Staticberg site
 
@@ -42,6 +46,34 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ steps.site.outputs.path }}
+
+  preview:
+    name: Pack a preview
+    if: >-
+      github.event_name == 'pull_request' && !github.event.repository.private &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Give "source:" here too if the build step above is given one.
+      - uses: yashjawale/staticberg/preview@v0
+
+  preview-link:
+    name: Comment the preview links
+    needs: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Publishing the preview needs these, so it is a separate job that runs nothing from the pull request.
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: yashjawale/staticberg/preview/publish@v0
 
   deploy:
     name: Deploy to GitHub Pages

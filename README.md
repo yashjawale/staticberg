@@ -8,7 +8,7 @@ Staticberg is a WordPress plugin that builds downloadable static sites. The curr
 
 ## Playground previews
 
-The button above opens the latest build of `main` in [WordPress Playground](https://wordpress.org/playground/), on the Staticberg export screen. `.github/workflows/playground-main.yml` publishes that build to the `playground-main` branch after each push to `main`. Each pull request gets a comment with its own preview link, made by the [Playground PR preview action](https://github.com/WordPress/action-wp-playground-pr-preview).
+The button above opens the latest build of `main` in [WordPress Playground](https://wordpress.org/playground/), on the Staticberg export screen. `.github/workflows/playground-main.yml` publishes that build to the `playground-main` branch after each push to `main`. Each pull request gets a comment with its own preview link, made by the [Playground PR preview action](https://github.com/WordPress/action-wp-playground-pr-preview). Those preview the plugin; a site's source repository can preview its own pull requests too (see [Pull request previews](#pull-request-previews)).
 
 Playground cannot serve a site's HTTP requests to itself, which the exporter uses to render pages. The preview blueprint therefore installs a must-use plugin (`.github/playground/loopback.php`) that renders each page in a separate PHP process. It is not part of the plugin. A preview tries the admin screen and the export, but not the real HTTP rendering, which CI covers with wp-env. WP-CLI commands such as `ci-build` are not available there.
 
@@ -257,7 +257,7 @@ Staticberg publishes from a repository that holds your source (`.staticberg/`, `
 
 What each trigger does:
 
-- **Pull request:** builds, validates, and serves the output, then keeps it as a downloadable `github-pages` artifact. The job has a read-only token and no secrets, and nothing is published. Pages permissions exist only on the `deploy` job, which runs only for a push to the configured branch.
+- **Pull request:** builds, validates, and serves the output, then keeps it as a downloadable `github-pages` artifact. The job has a read-only token and no secrets, and nothing is published to Pages. Pages permissions exist only on the `deploy` job, which runs only for a push to the configured branch. A pull request from a branch of the repository also gets [previews](#pull-request-previews).
 - **Push to the configured branch:** the same build, then `actions/deploy-pages`.
 
 The build step is `ci-build`, so a broken link, missing asset, or wrong project path fails the run with annotations on the run page and nothing is deployed. The serve step (`scripts/check-static-site.mjs`) then requests every route and every same-site link and asset the way GitHub Pages serves them, checks that feeds and sitemaps use the production URL, and checks that a missing path returns your `404.html` with status 404. Run it yourself against any output: `node scripts/check-static-site.mjs --output ./site`. It takes the address from the output's `staticberg-manifest.json`, which records the address the site was built for; `--destination <url>` overrides it.
@@ -287,6 +287,24 @@ updates:
 A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
 
 **Releasing (maintainers):** push a `vMAJOR.MINOR.PATCH` tag on the release commit (`git tag v0.1.1 <commit> && git push origin v0.1.1`). [`release-tags.yml`](.github/workflows/release-tags.yml) then moves the `vMAJOR` tag (`v0`) to it, unless a newer release of that major already exists, so a fix to an older release cannot pull the alias back. Moving it by hand is the same two commands with `-f`: `git tag -f v0 <commit> && git push -f origin v0`. Once the major version is 1, a change that stops an existing source from building needs a new major tag; until then it needs at least a new minor version and a note in the release. The workflow template and the action are released together, so a published template always matches a published action.
+
+### Pull request previews
+
+The workflow also previews a pull request in [WordPress Playground](https://wordpress.org/playground/) and comments two links on it, updated on each push:
+
+- **The static site**, as it would be published, with no WordPress behind it.
+- **WordPress with the pull request's source imported**, signed in as an administrator, to try the dashboard, the editor, an export, or a plugin on it.
+
+There is nothing to set up: no secrets, settings, or Pages changes. To turn previews off, delete the `preview` and `preview-link` jobs. For a source in a subdirectory, give the [`preview` action](preview/action.yml) the same `source:` as the build step.
+
+The `preview` job builds the site again for a placeholder address, compiles the plugin and its dashboard, and keeps both, with the committed source, as an artifact. The `preview-link` job [uploads them](preview/publish/action.yml) to a prerelease named `staticberg-previews` in your repository and writes the comment. It is the only job with write access, and it runs nothing from the pull request.
+
+- Only pull requests from branches of the same repository get previews, because a fork's workflow token is read-only. Private repositories are skipped, because Playground cannot download their files.
+- The preview files are public release assets. Those of closed pull requests are removed by the next preview of any pull request.
+- Changes made in a preview stay in your browser; nothing is written to the repository.
+- A source lists no plugins, so install the ones you want to try by hand.
+- In the WordPress preview, pages are rendered without real HTTP requests, so a build there is not the check CI makes. A build with search on fails there, because Playground cannot run Pagefind; the static preview includes search.
+- In the static preview, canonical links, feeds, and sitemaps hold paths rather than your site's address.
 
 ## Build from the admin screen
 
