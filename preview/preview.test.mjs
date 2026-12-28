@@ -147,10 +147,10 @@ it( 'marks the comment so the next push can update it', () => {
 	expect( body.startsWith( MARKER ) ).toBe( true );
 	// Each badge is an image with text for those who cannot see it, linked to its preview.
 	expect( body ).toMatch(
-		/\[!\[Preview the static site\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#a\)/
+		/\[!\[Preview built site\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#a\)/
 	);
 	expect( body ).toMatch(
-		/\[!\[Open it in WordPress\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#b\)/
+		/\[!\[Open in WordPress\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#b\)/
 	);
 	expect( body ).toContain( 'aaaaaaa' );
 } );
