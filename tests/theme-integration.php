@@ -13,7 +13,7 @@ use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\ThemeInstaller;
-use Staticberg\Source\ThemeReleases;
+use Staticberg\Source\GitHubTags;
 use Staticberg\Source\ThemeUpdate;
 
 require_once __DIR__ . '/integration-helpers.php';
@@ -422,7 +422,7 @@ try {
 		$api . 'commits/refs/tags/v1.1.0' => $next_commit,
 		$api . 'git/matching-refs/tags/'  => wp_json_encode( array_map( static fn( string $tag ): array => array( 'ref' => 'refs/tags/' . $tag ), array( 'v1.0.0', 'v1.1.0', 'v2.0.0-rc1' ) ) ),
 	);
-	$releases       = new ThemeReleases();
+	$releases       = new GitHubTags();
 	staticberg_source_test_assert( STATICBERG_TEST_COMMIT === $releases->resolve( $arguments[0], 'v1.0.0' ), 'The tag did not resolve to its commit.' );
 	try {
 		$releases->resolve( $arguments[0], 'v9.9.9' );

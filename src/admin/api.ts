@@ -6,6 +6,7 @@ import type {
 	BuildState,
 	ImportState,
 	ImportUpload,
+	PluginRequest,
 	SourceState,
 	ThemeRequest,
 	ThemeUpdateState,
@@ -16,6 +17,7 @@ const SETTINGS_PATH = '/staticberg/v1/settings';
 const SOURCE_PATH = '/staticberg/v1/source';
 const IMPORT_PATH = '/staticberg/v1/import';
 const THEME_UPDATE_PATH = '/staticberg/v1/theme-update';
+const PLUGINS_PATH = '/staticberg/v1/plugins';
 
 export const api = {
 	status: () => apiFetch< BuildState >( { path: PATH } ),
@@ -44,6 +46,12 @@ export const api = {
 			method: 'POST',
 			data: theme ? { theme } : {},
 		} ),
+	installPlugin: ( data: PluginRequest ) =>
+		apiFetch< { slug: string } >( {
+			path: PLUGINS_PATH,
+			method: 'POST',
+			data,
+		} ),
 	cancel: () => apiFetch< BuildState >( { path: PATH, method: 'DELETE' } ),
 	importState: () => apiFetch< ImportState >( { path: IMPORT_PATH } ),
 	uploadSource: ( file: File ) => {
@@ -61,12 +69,13 @@ export const api = {
 	installTheme: (
 		id: string,
 		confirmTheme: boolean,
+		confirmPlugins: boolean,
 		removeSampleContent: boolean
 	) =>
 		apiFetch( {
 			path: `${ IMPORT_PATH }/theme`,
 			method: 'POST',
-			data: { id, confirmTheme, removeSampleContent },
+			data: { id, confirmTheme, confirmPlugins, removeSampleContent },
 		} ),
 	importSource: ( id: string, removeSampleContent: boolean ) =>
 		apiFetch( {

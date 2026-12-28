@@ -309,7 +309,7 @@ Outside this milestone: connecting to GitHub, pull requests, scheduled builds, h
 
 ### Later milestones
 
-- Direct GitHub connection and pull requests, additional publishing providers, search, forms, comments, plugin support, author profiles, and Studio.
+- Direct GitHub connection and pull requests, additional publishing providers, search, forms, comments, author profiles, and Studio.
 
 ## 4. Source format and portable data
 
@@ -386,7 +386,8 @@ Rules:
 | Theme | One of the three declared sources. No lock file; the exact version or commit is the pin. |
 | Design | Customized templates, parts, global styles, navigation, patterns, logo/icon, and used design assets. |
 | Authors | Not exported initially; imported content belongs to the importing user and export warns that attribution is not preserved. |
-| Plugins, custom post types and taxonomies, arbitrary metadata, block bindings | Unsupported; detect relevant use and report it. |
+| Plugins | Declared by WordPress.org version or GitHub commit; their code is not copied into the source. Settings and stored data are not exported. |
+| Custom post types and taxonomies, arbitrary metadata, block bindings | Unsupported; detect relevant use and report it. |
 | Comments, accounts, credentials, sessions, analytics, caches, logs, revision history | Excluded. |
 
 ### Markdown documentation site
@@ -543,7 +544,7 @@ Keep an example source repository/fixture alongside the implementation early. It
 
 ## 9. Explicit initial exclusions
 
-- Classic themes, arbitrary plugin compatibility, and runtime PHP on the published site.
+- Classic themes, guaranteed plugin compatibility, and runtime PHP on the published site.
 - Git sync, import into a non-empty site, merging, conflict detection, adoption, and deletion synchronization.
 - Markdown/Gutenberg round-trip editing.
 - Authentication, commerce, native WordPress comments, and backend-dependent forms/search.
@@ -754,3 +755,9 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Validation: vitest covers address rewriting, both blueprints, link encoding, and asset cleanup; CI runs the packing action on the documentation fixture. By hand in real Playground with locally packed zips: pages, images, fonts, navigation, search, and the themed 404 in the static preview; theme download, import, the dashboard, and a build in the WordPress preview; and the notice for a source that cannot be imported. On GitHub with a test repository: build, pack, publish, and the comment. In Chrome, with those zips served from a test branch: the static preview, and in the WordPress preview a build, source export, the Documentation list, the block and site editors, installing and activating a plugin, rebuilding, and a reload. That pass led to rewording the search notice.
 - Known gaps: release assets reach Playground only through its CORS proxy, which failed for every request in the Chrome used for that pass while a clean Chrome on the same machine loaded both comment links; the cause was not found. In a docs site whose homepage is a Markdown document, the Site Editor opens with a "doesn't exist" notice (the documentation feature saves it as the front page, not specific to previews). Also: public repositories only, no forks; no plugins come with a source; search builds fail in the WordPress preview; feeds, sitemaps, and canonical links in the static preview hold paths, and Pagefind's unused result images keep the placeholder address; large sites have not been tried through Playground's download proxy; a repository with immutable releases turned on would refuse the upload. `@v0` needs a release with these actions before the template works.
 
+### Plugins in source (on `feat/source-plugins`, issue 94)
+
+- Shipped: an optional `plugins` list in `.staticberg/site.json` (WordPress.org slug and version, or GitHub repository, commit, optional tag and folder). Export records the active plugins and reports those it cannot pin. Import requires them to be active; `ci-build` and the Docker environment install and activate them; dashboard import installs them after confirmation; `wp staticberg install-plugin` and a "Plugins" card on the Source tab add one from GitHub; the WordPress preview installs them too.
+- Decisions: only what a plugin adds to rendered output is supported, so no settings or plugin data travel, a plugin that needs a server is the owner's choice, and installing one trusts its code. No local plugin source. A GitHub pin is recorded only by Staticberg's installer, with a file fingerprint, so an edited copy is left out instead of pinned to a commit it no longer matches. WordPress's update offers are hidden for those copies.
+- Validation: PHPUnit covers the declaration and tag lookup; admin tests cover the Source tab and import consent; `test:plugin` covers consent, export, output, import, `ci-build`, the dashboard and REST paths, conflicts, and deletion with fixture packages. A Docker build installed SimpleTOC 7.4.4 from WordPress.org and `WordPress/hello-dolly` v1.7.2 from GitHub, and SimpleTOC's block appeared in the output.
+- Known gaps: there is no plugin update or replace; delete the plugin and install it again. A different installed copy stops an install. Single-file plugins, private repositories, and plugins that need a build step are not supported. Where WordPress has never checked for updates, a plugin is assumed to be on WordPress.org and export says so. `languages/staticberg.pot` was not regenerated (already out of date). `@v0` needs a release with this change before a source with `plugins` builds there.

@@ -52,8 +52,8 @@ final class ThemeUpdate {
 		$key    = $record['repository'] . ' ' . $record['ref'];
 		$cached = get_transient( self::CACHE );
 		if ( ! is_array( $cached ) || $cached['key'] !== $key ) {
-			$releases = new ThemeReleases();
-			$latest   = ThemeReleases::newest_after( $record['ref'], $releases->tags( $record['repository'] ) );
+			$releases = new GitHubTags();
+			$latest   = GitHubTags::newest_after( $record['ref'], $releases->tags( $record['repository'] ) );
 			$cached   = array(
 				'key'    => $key,
 				'latest' => $latest,
@@ -80,11 +80,11 @@ final class ThemeUpdate {
 	 */
 	public function apply( string $ref, string $commit ): void {
 		$record = ( new SiteTheme() )->recorded();
-		if ( null === $record || ! isset( $record['ref'] ) || ThemeReleases::newest_after( $record['ref'], array( $ref ) ) !== $ref ) {
+		if ( null === $record || ! isset( $record['ref'] ) || GitHubTags::newest_after( $record['ref'], array( $ref ) ) !== $ref ) {
 			throw SourceException::create( 'no_theme_update', __( 'The active theme has no such update. Reload the page.', 'staticberg' ) );
 		}
 		// GitHub also serves a fork's commits under the parent repository, so a commit is only taken from the tag itself.
-		if ( ( new ThemeReleases() )->resolve( $record['repository'], $ref ) !== $commit ) {
+		if ( ( new GitHubTags() )->resolve( $record['repository'], $ref ) !== $commit ) {
 			delete_transient( self::CACHE );
 			throw SourceException::create( 'ref_moved', __( 'The tag now points to different code than what was shown. Reload the page and check it again.', 'staticberg' ) );
 		}

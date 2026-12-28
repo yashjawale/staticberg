@@ -9,12 +9,12 @@ namespace Staticberg\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Staticberg\Source\ThemeReleases;
+use Staticberg\Source\GitHubTags;
 
 /**
  * Verifies that only higher plain version tags count.
  */
-final class ThemeReleasesTest extends TestCase {
+final class GitHubTagsTest extends TestCase {
 	/**
 	 * Picks the highest version above the current one.
 	 *
@@ -24,7 +24,7 @@ final class ThemeReleasesTest extends TestCase {
 	 */
 	#[DataProvider( 'tag_lists' )]
 	public function test_newest_after( string $current, array $tags, string $expected ): void {
-		$this->assertSame( $expected, ThemeReleases::newest_after( $current, $tags ) );
+		$this->assertSame( $expected, GitHubTags::newest_after( $current, $tags ) );
 	}
 
 	/**

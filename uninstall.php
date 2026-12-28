@@ -15,6 +15,8 @@ delete_option( 'staticberg_import_status' );
 delete_option( 'staticberg_themes' );
 // Which GitHub themes were replaced, and the last check for a newer one.
 delete_option( 'staticberg_replaced_themes' );
+// Where installed plugins came from.
+delete_option( 'staticberg_plugins' );
 delete_transient( 'staticberg_theme_update' );
 // The Markdown documentation sections remembered the same way.
 delete_option( 'staticberg_docs' );

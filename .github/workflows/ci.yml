@@ -150,6 +150,8 @@ jobs:
         run: npm run test:source
       - name: Theme install and rebuild from each theme source
         run: npm run test:theme
+      - name: Plugin declarations, install, and rebuild
+        run: npm run test:plugin
       - name: Repository build (ci-build)
         run: npm run test:ci-build
       - name: Markdown documentation build and round trip

@@ -1,6 +1,6 @@
 <?php
 /**
- * Provides the WP-CLI static build, source export, theme install, and source import commands.
+ * Provides the WP-CLI static build, source export, theme and plugin install, and source import commands.
  *
  * @package Staticberg
  */
@@ -12,11 +12,12 @@ use Staticberg\Build\BuildService;
 use Staticberg\Build\BuildStore;
 use Staticberg\Build\RepositoryBuilder;
 use Staticberg\Build\RenderException;
+use Staticberg\Source\GitHubTags;
+use Staticberg\Source\PluginInstaller;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceImporter;
 use Staticberg\Source\ThemeInstaller;
-use Staticberg\Source\ThemeReleases;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -34,6 +35,7 @@ final class CLI {
 			\WP_CLI::add_command( 'staticberg export', array( $this, 'export' ) );
 			\WP_CLI::add_command( 'staticberg import', array( $this, 'import' ) );
 			\WP_CLI::add_command( 'staticberg install-theme', array( $this, 'install_theme' ) );
+			\WP_CLI::add_command( 'staticberg install-plugin', array( $this, 'install_plugin' ) );
 			\WP_CLI::add_command( 'staticberg ci-build', array( $this, 'ci_build' ) );
 		}
 	}
@@ -99,9 +101,9 @@ final class CLI {
 	}
 
 	/**
-	 * Exports the site as portable source: published posts and pages, categories, tags, referenced media, core settings, design customizations, and the theme declaration.
+	 * Exports the site as portable source: published posts and pages, categories, tags, referenced media, core settings, design customizations, and the theme and plugin declarations.
 	 *
-	 * Drafts, private, scheduled, and password-protected content are never exported. Export fails
+	 * Active plugins that cannot be pinned are left out with a warning. Drafts, private, scheduled, and password-protected content are never exported. Export fails
 	 * for site features source cannot preserve yet instead of silently dropping them.
 	 *
 	 * ## OPTIONS
@@ -184,7 +186,7 @@ final class CLI {
 	/**
 	 * Installs and activates the theme a source declares, or one from a GitHub repository.
 	 *
-	 * This is the only command that adds theme code to the site. An installed theme is replaced
+	 * This is the only command, besides ci-build, that adds theme code to the site. An installed theme is replaced
 	 * only with --replace. Run it as an administrator. Pass either --source or --repository; later exports
 	 * declare the installed theme.
 	 *
@@ -246,7 +248,7 @@ final class CLI {
 			$commit    = $assoc_args['commit'] ?? '';
 			$ref       = $assoc_args['ref'] ?? '';
 			if ( isset( $assoc_args['ref'] ) ) {
-				$commit = ( new ThemeReleases() )->resolve( $repository, $ref );
+				$commit = ( new GitHubTags() )->resolve( $repository, $ref );
 				/* translators: 1: tag name, 2: commit SHA. */
 				\WP_CLI::log( sprintf( __( 'Tag %1$s is commit %2$s.', 'staticberg' ), $ref, $commit ) );
 			}
@@ -277,9 +279,101 @@ final class CLI {
 	}
 
 	/**
+	 * Installs and activates the plugins a source declares, or one from a GitHub repository.
+	 *
+	 * An installed plugin that differs is never replaced. Run it as an administrator. Pass either --source or
+	 * --repository; later exports declare the installed plugins.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--source=<path>]
+	 * : Source directory or ZIP file whose declared plugins to install.
+	 *
+	 * [--repository=<url>]
+	 * : Public GitHub repository to install from, such as https://github.com/owner/name. It must hold the plugin
+	 * as it runs, because nothing is built after downloading it.
+	 *
+	 * [--commit=<sha>]
+	 * : Full commit SHA. --repository needs this or --ref.
+	 *
+	 * [--ref=<tag>]
+	 * : Tag to install, such as v1.2.0, instead of --commit. Its commit is looked up on GitHub and recorded with it.
+	 *
+	 * [--subdirectory=<path>]
+	 * : Plugin directory inside the repository.
+	 *
+	 * [--slug=<name>]
+	 * : Plugin directory to install into. Defaults to the subdirectory or repository name.
+	 *
+	 * [--yes]
+	 * : Confirm installing and activating plugin code.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp --user=admin staticberg install-plugin --source=/tmp/site-source --yes
+	 *     wp --user=admin staticberg install-plugin --repository=https://github.com/owner/name --ref=v1.3.0 --yes
+	 *
+	 * @subcommand install-plugin
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function install_plugin( array $args, array $assoc_args ): void {
+		$source     = $assoc_args['source'] ?? '';
+		$repository = $assoc_args['repository'] ?? '';
+		if ( ( '' === $source ) === ( '' === $repository ) ) {
+			\WP_CLI::error( __( 'Pass either --source or --repository.', 'staticberg' ) );
+		}
+		if ( '' !== $source && array() !== array_intersect_key( $assoc_args, array_flip( array( 'commit', 'ref', 'subdirectory', 'slug' ) ) ) ) {
+			\WP_CLI::error( __( '--commit, --ref, --subdirectory, and --slug apply only with --repository.', 'staticberg' ) );
+		}
+		if ( isset( $assoc_args['commit'], $assoc_args['ref'] ) ) {
+			\WP_CLI::error( __( 'Pass either --commit or --ref.', 'staticberg' ) );
+		}
+
+		try {
+			$installer = new PluginInstaller();
+			$confirmed = isset( $assoc_args['yes'] );
+			$commit    = $assoc_args['commit'] ?? '';
+			$ref       = $assoc_args['ref'] ?? '';
+			if ( isset( $assoc_args['ref'] ) ) {
+				$commit = ( new GitHubTags() )->resolve( $repository, $ref );
+				/* translators: 1: tag name, 2: commit SHA. */
+				\WP_CLI::log( sprintf( __( 'Tag %1$s is commit %2$s.', 'staticberg' ), $ref, $commit ) );
+			}
+			$results = '' !== $source
+				? $installer->install_source( $source, $confirmed )
+				: array( $installer->install_repository( $repository, $commit, $assoc_args['subdirectory'] ?? '', $assoc_args['slug'] ?? '', $confirmed, $ref ) );
+		} catch ( SourceException $exception ) {
+			// Like import, declining exits nonzero instead of prompting; see import_confirming_sample_removal().
+			$hint = 'confirmation_required' === $exception->get_error_code() ? ' ' . __( 'Re-run with --yes to continue.', 'staticberg' ) : '';
+			\WP_CLI::error( $exception->getMessage() . $hint );
+			return;
+		}
+
+		if ( array() === $results ) {
+			\WP_CLI::success( __( 'The source declares no plugins.', 'staticberg' ) );
+			return;
+		}
+		foreach ( $results as $result ) {
+			if ( $result['installed'] ) {
+				/* translators: %s: plugin slug. */
+				$message = __( 'Installed and activated the plugin "%s".', 'staticberg' );
+			} elseif ( $result['activated'] ) {
+				/* translators: %s: plugin slug. */
+				$message = __( 'Activated the already installed plugin "%s".', 'staticberg' );
+			} else {
+				/* translators: %s: plugin slug. */
+				$message = __( 'The plugin "%s" is already installed and active.', 'staticberg' );
+			}
+			\WP_CLI::success( sprintf( $message, $result['slug'] ) );
+		}
+	}
+
+	/**
 	 * Builds and validates a static site from source in a fresh WordPress, for CI.
 	 *
-	 * Installs and activates the theme the source declares, imports the source, builds the site,
+	 * Installs and activates the theme and plugins the source declares, imports the source, builds the site,
 	 * and checks the output for broken links and assets, a missing 404 page, and leftover authoring URLs.
 	 * It needs a new WordPress site, because import refuses one that already has content.
 	 * Run it as an administrator. It exits nonzero when anything fails, and then the output must not
@@ -300,7 +394,7 @@ final class CLI {
 	 * : Optional reachable WordPress endpoint for HTTP rendering.
 	 *
 	 * [--yes]
-	 * : Required. Confirms that theme code from the source's declaration is installed and activated, and that WordPress's sample content is deleted.
+	 * : Required. Confirms that theme and plugin code from the source's declarations is installed and activated, and that WordPress's sample content is deleted.
 	 *
 	 * ## EXAMPLES
 	 *
@@ -320,7 +414,7 @@ final class CLI {
 		}
 		if ( ! isset( $assoc_args['yes'] ) ) {
 			// Like import, declining exits nonzero instead of prompting, so an unattended job cannot proceed unconfirmed.
-			\WP_CLI::error( __( 'This installs the theme the source declares, deletes WordPress\'s sample content, and builds the site. Theme code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue.', 'staticberg' ) );
+			\WP_CLI::error( __( 'This installs the theme and plugins the source declares, deletes WordPress\'s sample content, and builds the site. Their code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue.', 'staticberg' ) );
 		}
 
 		$builder = new RepositoryBuilder();
@@ -490,7 +584,8 @@ final class CLI {
 	/**
 	 * Imports portable source into an empty site.
 	 *
-	 * The theme declared by the source must already be active; see `wp staticberg install-theme`.
+	 * The theme and plugins declared by the source must already be active; see `wp staticberg install-theme` and
+	 * `wp staticberg install-plugin`.
 	 * The site must contain nothing beyond WordPress's untouched sample content, which is deleted
 	 * after confirmation. Run it as an administrator, for example with --user=admin. If an import
 	 * fails midway there is no rollback: reset the site and import again.

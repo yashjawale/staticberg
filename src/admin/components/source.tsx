@@ -14,6 +14,7 @@ import { Card, Notice, Stack } from '@wordpress/ui';
 import { api, errorMessage } from '../api';
 import type { ImportState, SourceState, ThemeRequest } from '../types';
 import { GitHubPages } from './github-pages';
+import { Plugins } from './plugins';
 import { SourceSummary } from './source-summary';
 
 // An answer to where the theme comes from, before one is chosen.
@@ -107,14 +108,14 @@ export function Source( {
 							<dt>{ __( 'Included', 'staticberg' ) }</dt>
 							<dd>
 								{ __(
-									'Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme to use.',
+									'Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme and plugins to use.',
 									'staticberg'
 								) }
 							</dd>
 							<dt>{ __( 'Left out', 'staticberg' ) }</dt>
 							<dd>
 								{ __(
-									'Drafts, private and password-protected content, comments, users, plugins and their data, custom post types, unused media, and Markdown documentation files.',
+									'Drafts, private and password-protected content, comments, users, plugin settings and data, custom post types, unused media, and Markdown documentation files.',
 									'staticberg'
 								) }
 							</dd>
@@ -204,6 +205,15 @@ export function Source( {
 					</Stack>
 				</Card.Content>
 			</Card.Root>
+			{ state && (
+				<Plugins
+					plugins={ state.plugins }
+					canInstall={ state.canInstallPlugins }
+					onInstalled={ () =>
+						api.source().then( setState, () => {} )
+					}
+				/>
+			) }
 			{ state && (
 				<GitHubPages
 					destinationUrl={ destinationUrl }

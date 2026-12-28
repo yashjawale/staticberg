@@ -21,52 +21,6 @@ require_once __DIR__ . '/integration-helpers.php';
 const STATICBERG_IMPORT_TEST_THEME = 'staticberg-import-test';
 
 /**
- * Sends a real HTTP request to an import endpoint, since PHP only accepts uploaded files that way.
- *
- * @param string                                         $method  HTTP method.
- * @param string                                         $route   Route under `/import`.
- * @param array<string, string>                          $login   `cookie` and `nonce`; either may be missing.
- * @param array<string, bool|string>|array{file: string} $params Parameters, or `file` with a path to upload.
- * @return array{int, array<string, mixed>} Status and decoded response.
- * @throws RuntimeException When the request fails.
- */
-function staticberg_import_test_http( string $method, string $route, array $login, array $params = array() ): array {
-	$home     = UrlParser::parse( home_url( '/' ) );
-	$endpoint = UrlParser::parse( Renderer::get_instance()->get_request_url() );
-	$headers  = array( 'Host' => UrlParser::authority( $home ) );
-	$body     = null;
-	if ( isset( $login['nonce'] ) ) {
-		$headers['X-WP-Nonce'] = $login['nonce'];
-	}
-	if ( isset( $params['file'] ) ) {
-		$boundary                = 'staticberg' . bin2hex( random_bytes( 8 ) );
-		$headers['Content-Type'] = 'multipart/form-data; boundary=' . $boundary;
-		$body                    = "--{$boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"source.zip\"\r\nContent-Type: application/zip\r\n\r\n"
-			. SourceFilesystem::read_file( $params['file'] ) . "\r\n--{$boundary}--\r\n";
-	} elseif ( array() !== $params ) {
-		$headers['Content-Type'] = 'application/json';
-		$body                    = wp_json_encode( $params );
-	}
-	$response = wp_remote_request(
-		add_query_arg( 'rest_route', '/staticberg/v1/import' . $route, UrlParser::origin( $endpoint, 'http' ) . '/' ),
-		array(
-			'method'  => $method,
-			'headers' => $headers,
-			'cookies' => isset( $login['cookie'] ) ? array( LOGGED_IN_COOKIE => $login['cookie'] ) : array(),
-			'body'    => $body,
-			'timeout' => 120,
-		)
-	);
-	if ( is_wp_error( $response ) ) {
-		throw new RuntimeException( esc_html( $response->get_error_message() ) );
-	}
-	// Another process handled it, so this one's cached options and posts are out of date.
-	wp_cache_flush();
-
-	return array( (int) wp_remote_retrieve_response_code( $response ), (array) json_decode( wp_remote_retrieve_body( $response ), true ) );
-}
-
-/**
  * Asserts that a request was refused for one reason.
  *
  * @param array{int, array<string, mixed>} $response Result of {@see staticberg_import_test_http()}.

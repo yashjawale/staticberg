@@ -43,6 +43,7 @@ vi.mock( './api', async ( importOriginal ) => ( {
 		importSource: vi.fn(),
 		themeUpdate: vi.fn(),
 		updateTheme: vi.fn(),
+		installPlugin: vi.fn(),
 	},
 } ) );
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
@@ -125,6 +126,7 @@ const upload: ImportUpload = {
 		origin: 'https://example.com/mytheme.zip',
 		change: 'install',
 	},
+	plugins: [],
 	sampleContent: true,
 };
 
@@ -508,6 +510,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: null,
 			summary: null,
@@ -580,6 +584,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: { source: 'wordpress.org' as const },
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: {
 				createdAt: 1700000000,
@@ -637,6 +643,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: null,
 			summary: null,
@@ -692,6 +700,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: null,
 			summary: null,
@@ -727,6 +737,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: null,
 			summary: null,
@@ -791,7 +803,12 @@ describe( 'App', () => {
 				name: 'Your site was imported',
 			} )
 		).toBeTruthy();
-		expect( api.installTheme ).toHaveBeenCalledWith( 'abc', true, true );
+		expect( api.installTheme ).toHaveBeenCalledWith(
+			'abc',
+			true,
+			false,
+			true
+		);
 		expect( api.importSource ).toHaveBeenCalledWith( 'abc', true );
 	} );
 
@@ -917,6 +934,120 @@ describe( 'App', () => {
 		expect( api.uploadSource ).not.toHaveBeenCalled();
 	} );
 
+	it( 'asks for consent before installing the plugins of an upload', async () => {
+		vi.mocked( api.uploadSource ).mockResolvedValue( {
+			...upload,
+			theme: { ...upload.theme, change: 'none' },
+			plugins: [
+				{
+					slug: 'fancy-blocks',
+					origin: 'https://downloads.wordpress.org/plugin/fancy-blocks.1.0.zip',
+					change: 'install',
+				},
+			],
+			sampleContent: false,
+		} );
+		vi.mocked( api.installTheme ).mockResolvedValue( {} );
+		vi.mocked( api.importSource ).mockResolvedValue( {} );
+		await chooseSource();
+
+		const button = await screen.findByRole( 'button', { name: 'Import' } );
+		expect( button.getAttribute( 'aria-disabled' ) ).toBe( 'true' );
+		expect(
+			screen.getByText(
+				'https://downloads.wordpress.org/plugin/fancy-blocks.1.0.zip'
+			)
+		).toBeTruthy();
+		fireEvent.click(
+			screen.getByLabelText( 'Install and activate 1 plugin' )
+		);
+		await act( async () => {
+			fireEvent.click( button );
+		} );
+		expect( api.installTheme ).toHaveBeenCalledWith(
+			'abc',
+			false,
+			true,
+			false
+		);
+	} );
+
+	it( 'lists what a rebuild installs and adds a plugin from GitHub', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.source ).mockResolvedValue( {
+			theme: {
+				name: 'Field Theme',
+				needed: false,
+				message: '',
+				recorded: null,
+			},
+			plugins: [
+				{
+					name: 'Fancy Blocks',
+					declaration: {
+						source: 'git',
+						slug: 'fancy-blocks',
+						repository: 'https://github.com/owner/fancy-blocks',
+						ref: 'v1.0.0',
+						commit: 'a'.repeat( 40 ),
+					},
+					warning: '',
+				},
+				{
+					name: 'Hello',
+					declaration: null,
+					warning: 'It is left out.',
+				},
+			],
+			canInstallPlugins: true,
+			workflow: 'name: Staticberg site',
+			download: null,
+			summary: null,
+		} );
+		vi.mocked( api.installPlugin ).mockResolvedValue( { slug: 'more' } );
+		render( <App /> );
+
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
+		expect(
+			await screen.findByText(
+				'https://github.com/owner/fancy-blocks at v1.0.0 (aaaaaaa)'
+			)
+		).toBeTruthy();
+		expect( screen.getByText( 'Not included' ) ).toBeTruthy();
+		expect( screen.getByText( 'It is left out.' ) ).toBeTruthy();
+
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Add a plugin from GitHub' } )
+		);
+		fireEvent.change( screen.getByLabelText( 'Repository URL' ), {
+			target: { value: 'https://github.com/owner/more' },
+		} );
+		fireEvent.change( screen.getByLabelText( 'Tag or commit' ), {
+			target: { value: 'v2.0.0' },
+		} );
+		const install = screen.getByRole( 'button', {
+			name: 'Install and activate',
+		} );
+		// Code is not installed until the user says they trust it.
+		fireEvent.click( install );
+		expect( api.installPlugin ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByLabelText( /I trust this code/ ) );
+		await act( async () => {
+			fireEvent.click( install );
+		} );
+		expect( api.installPlugin ).toHaveBeenCalledWith( {
+			repository: 'https://github.com/owner/more',
+			ref: 'v2.0.0',
+			subdirectory: '',
+			confirm: true,
+		} );
+		expect(
+			screen.getByText( 'The plugin "more" is installed and active.' )
+		).toBeTruthy();
+		// The list is read again.
+		expect( api.source ).toHaveBeenCalledTimes( 2 );
+	} );
+
 	it( 'discards the upload when cancelled', async () => {
 		vi.mocked( api.uploadSource ).mockResolvedValue( upload );
 		vi.mocked( api.discardUpload ).mockResolvedValue( {} );
@@ -942,6 +1073,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: false,
 			workflow: '',
 			download: null,
 			summary: null,

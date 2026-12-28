@@ -9,6 +9,7 @@ namespace Staticberg;
 
 use Staticberg\Build\BuildStore;
 use Staticberg\Build\RenderException;
+use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SiteTheme;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
@@ -130,12 +131,14 @@ final class SourceRestApi {
 
 		return new \WP_REST_Response(
 			array(
-				'theme'    => $this->theme_state(),
+				'theme'             => $this->theme_state(),
+				'plugins'           => $this->plugin_state(),
+				'canInstallPlugins' => PluginRestApi::get_instance()->can_install(),
 				// Kept with the download, so its warnings are still shown when the tab is opened again.
-				'summary'  => $store->source_summary(),
+				'summary'           => $store->source_summary(),
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a file shipped with the plugin.
-				'workflow' => is_file( $workflow ) ? (string) file_get_contents( $workflow ) : '',
-				'download' => null === $path ? null : array(
+				'workflow'          => is_file( $workflow ) ? (string) file_get_contents( $workflow ) : '',
+				'download'          => null === $path ? null : array(
 					'createdAt' => (int) filemtime( $path ),
 					// Plain links cannot send the nonce header, so it travels in the address.
 					'url'       => add_query_arg( '_wpnonce', wp_create_nonce( 'wp_rest' ), rest_url( RestApi::NAMESPACE . '/source/download' ) ),
@@ -176,6 +179,22 @@ final class SourceRestApi {
 		}
 
 		return $state;
+	}
+
+	/**
+	 * Lists the active plugins as export will record them.
+	 *
+	 * @return list<array{name: string, declaration: array<string, string>|null, warning: string}> One per plugin; a null declaration is left out, and `warning` says why or what was assumed.
+	 */
+	private function plugin_state(): array {
+		return array_map(
+			static fn( array $plugin ): array => array(
+				'name'        => $plugin['name'],
+				'declaration' => $plugin['declaration']?->to_array(),
+				'warning'     => $plugin['warning'],
+			),
+			( new SitePlugins() )->describe()
+		);
 	}
 
 	/**

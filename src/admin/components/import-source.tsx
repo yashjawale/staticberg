@@ -9,7 +9,7 @@ import {
 } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { Card, Notice, Stack } from '@wordpress/ui';
 import { api, errorMessage } from '../api';
 import { describeCounts } from '../describe-counts';
@@ -51,6 +51,7 @@ export function ImportSource( { state, onClose }: Props ) {
 	const [ isDone, setIsDone ] = useState( false );
 	const [ removeSample, setRemoveSample ] = useState( false );
 	const [ confirmTheme, setConfirmTheme ] = useState( false );
+	const [ confirmPlugins, setConfirmPlugins ] = useState( false );
 	const heading = useRef< HTMLHeadingElement >( null );
 	const step = stepOf( upload, isDone );
 
@@ -96,6 +97,7 @@ export function ImportSource( { state, onClose }: Props ) {
 			setUpload( await api.uploadSource( file ) );
 			setRemoveSample( false );
 			setConfirmTheme( false );
+			setConfirmPlugins( false );
 			speak(
 				__(
 					'The source was checked. Nothing has changed yet.',
@@ -122,10 +124,15 @@ export function ImportSource( { state, onClose }: Props ) {
 		};
 		setError( '' );
 		setBusy( current );
-		speak( __( 'Preparing the theme.', 'staticberg' ) );
+		speak( __( 'Preparing the theme and plugins.', 'staticberg' ) );
 		try {
-			// Also needed when the theme is already active: this checks that it is the declared one.
-			await api.installTheme( source.id, confirmTheme, removeSample );
+			// Also needed when the theme and plugins are already active: this checks that they are the declared ones.
+			await api.installTheme(
+				source.id,
+				confirmTheme,
+				confirmPlugins,
+				removeSample
+			);
 			current = 'content';
 			setBusy( current );
 			speak( __( 'Importing your content.', 'staticberg' ) );
@@ -167,7 +174,7 @@ export function ImportSource( { state, onClose }: Props ) {
 								'staticberg'
 							)
 						: __(
-								'The theme step did not finish. Reload the page and try again.',
+								'Preparing the theme and plugins did not finish. Reload the page and try again.',
 								'staticberg'
 							)
 				)
@@ -267,8 +274,10 @@ export function ImportSource( { state, onClose }: Props ) {
 							isBroken={ isBroken }
 							removeSample={ removeSample }
 							confirmTheme={ confirmTheme }
+							confirmPlugins={ confirmPlugins }
 							onRemoveSample={ setRemoveSample }
 							onConfirmTheme={ setConfirmTheme }
+							onConfirmPlugins={ setConfirmPlugins }
 							onImport={ () => run( upload ) }
 						/>
 					) }
@@ -317,23 +326,27 @@ type ReviewProps = {
 	isBroken: boolean;
 	removeSample: boolean;
 	confirmTheme: boolean;
+	confirmPlugins: boolean;
 	onRemoveSample: ( value: boolean ) => void;
 	onConfirmTheme: ( value: boolean ) => void;
+	onConfirmPlugins: ( value: boolean ) => void;
 	onImport: () => void;
 };
 
 /**
  * Shows what an upload holds and asks for each change it needs consent for.
  *
- * @param props                Component properties.
- * @param props.upload         Checked upload.
- * @param props.busy           Step in progress, or an empty string.
- * @param props.isBroken       Whether an import already stopped partway.
- * @param props.removeSample   Whether deleting sample content is confirmed.
- * @param props.confirmTheme   Whether installing or activating the theme is confirmed.
- * @param props.onRemoveSample Receives a changed confirmation.
- * @param props.onConfirmTheme Receives a changed confirmation.
- * @param props.onImport       Starts the import.
+ * @param props                  Component properties.
+ * @param props.upload           Checked upload.
+ * @param props.busy             Step in progress, or an empty string.
+ * @param props.isBroken         Whether an import already stopped partway.
+ * @param props.removeSample     Whether deleting sample content is confirmed.
+ * @param props.confirmTheme     Whether installing or activating the theme is confirmed.
+ * @param props.confirmPlugins   Whether installing or activating plugins is confirmed.
+ * @param props.onRemoveSample   Receives a changed confirmation.
+ * @param props.onConfirmTheme   Receives a changed confirmation.
+ * @param props.onConfirmPlugins Receives a changed confirmation.
+ * @param props.onImport         Starts the import.
  */
 function Review( {
 	upload,
@@ -341,15 +354,21 @@ function Review( {
 	isBroken,
 	removeSample,
 	confirmTheme,
+	confirmPlugins,
 	onRemoveSample,
 	onConfirmTheme,
+	onConfirmPlugins,
 	onImport,
 }: ReviewProps ) {
-	const { theme, sampleContent } = upload;
+	const { theme, plugins, sampleContent } = upload;
 	const isBusy = busy !== '';
+	const pluginChanges = plugins.filter(
+		( plugin ) => plugin.change !== 'none'
+	);
 	const isConfirmed =
 		( ! sampleContent || removeSample ) &&
-		( theme.change === 'none' || confirmTheme );
+		( theme.change === 'none' || confirmTheme ) &&
+		( pluginChanges.length === 0 || confirmPlugins );
 
 	return (
 		<>
@@ -360,6 +379,16 @@ function Review( {
 				<dd>{ describeCounts( upload.counts ).join( ', ' ) }</dd>
 				<dt>{ __( 'Theme', 'staticberg' ) }</dt>
 				<dd>{ theme.slug }</dd>
+				{ plugins.length > 0 && (
+					<>
+						<dt>{ __( 'Plugins', 'staticberg' ) }</dt>
+						<dd>
+							{ plugins
+								.map( ( plugin ) => plugin.slug )
+								.join( ', ' ) }
+						</dd>
+					</>
+				) }
 				{ upload.destination && (
 					<>
 						<dt>{ __( 'Website address', 'staticberg' ) }</dt>
@@ -414,6 +443,34 @@ function Review( {
 					disabled={ isBusy }
 				/>
 			) }
+			{ pluginChanges.length > 0 && (
+				<>
+					<CheckboxControl
+						label={ sprintf(
+							/* translators: %d: number of plugins. */
+							_n(
+								'Install and activate %d plugin',
+								'Install and activate %d plugins',
+								pluginChanges.length,
+								'staticberg'
+							),
+							pluginChanges.length
+						) }
+						help={ __(
+							'Plugin code runs on this site, so tick this only if you trust where it comes from.',
+							'staticberg'
+						) }
+						checked={ confirmPlugins }
+						onChange={ onConfirmPlugins }
+						disabled={ isBusy }
+					/>
+					<ul className="staticberg-plugins">
+						{ pluginChanges.map( ( plugin ) => (
+							<li key={ plugin.slug }>{ plugin.origin }</li>
+						) ) }
+					</ul>
+				</>
+			) }
 			{ ( busy === 'theme' ||
 				busy === 'content' ||
 				busy === 'checking' ) && (
@@ -446,7 +503,10 @@ function Review( {
  */
 function progressText( busy: 'theme' | 'content' | 'checking' ): string {
 	if ( busy === 'theme' ) {
-		return __( 'Preparing the theme. Keep this page open.', 'staticberg' );
+		return __(
+			'Preparing the theme and plugins. Keep this page open.',
+			'staticberg'
+		);
 	}
 	if ( busy === 'content' ) {
 		return __(

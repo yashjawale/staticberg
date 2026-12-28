@@ -85,7 +85,34 @@ export type ThemeUpdateState = {
 	canUpdate: boolean;
 };
 
+// One active plugin as export will record it.
+export type PluginState = {
+	name: string;
+	// Null when export leaves it out.
+	declaration: {
+		source: 'wordpress.org' | 'git';
+		slug: string;
+		version?: string;
+		repository?: string;
+		commit?: string;
+		subdirectory?: string;
+		ref?: string;
+	} | null;
+	// Why it is left out, or what was assumed.
+	warning: string;
+};
+
+export type PluginRequest = {
+	repository: string;
+	// A tag, or a full commit SHA.
+	ref: string;
+	subdirectory: string;
+	confirm: boolean;
+};
+
 export type SourceState = {
+	plugins: PluginState[];
+	canInstallPlugins: boolean;
 	theme: {
 		name: string;
 		needed: boolean;
@@ -147,5 +174,10 @@ export type ImportUpload = {
 		origin: string;
 		change: 'install' | 'activate' | 'none';
 	};
+	plugins: {
+		slug: string;
+		origin: string;
+		change: 'install' | 'activate' | 'none';
+	}[];
 	sampleContent: boolean;
 };

@@ -12,7 +12,7 @@ use Staticberg\Build\SiteSearch;
 use Staticberg\Build\UrlParser;
 
 /**
- * Writes published posts and pages, taxonomies, referenced media, core settings, design customizations, and the theme declaration to a new directory or ZIP.
+ * Writes published posts and pages, taxonomies, referenced media, core settings, design customizations, and the theme and plugin declarations to a new directory or ZIP.
  *
  * The snapshot is built in a private staging directory next to the destination and moved into place
  * only when complete, so a failed export never leaves a partial result.
@@ -158,7 +158,8 @@ final class SourceExporter {
 		if ( '' !== $media_metadata ) {
 			$writer->write( MediaDocument::PATH, $media_metadata );
 		}
-		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections, $address, SiteSearch::is_enabled() ) );
+		$plugins = ( new SitePlugins() )->describe();
+		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections, $address, SiteSearch::is_enabled(), array_values( array_filter( array_column( $plugins, 'declaration' ) ) ) ) );
 		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
 		if ( ThemeDeclaration::LOCAL === $theme->source ) {
 			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );
@@ -179,7 +180,7 @@ final class SourceExporter {
 			'patterns'   => $design['patterns'],
 			'menus'      => $design['menus'],
 			'fonts'      => $design['fonts'],
-			'warnings'   => array_merge( $this->warnings(), $design['warnings'], $this->docs_warnings( $owned ) ),
+			'warnings'   => array_merge( $this->warnings(), $design['warnings'], array_values( array_filter( array_column( $plugins, 'warning' ) ) ), $this->docs_warnings( $owned ) ),
 		);
 	}
 
@@ -393,15 +394,6 @@ final class SourceExporter {
 		}
 
 		$warnings = array_merge( $warnings, DesignExporter::inactive_theme_records() );
-
-		$other_plugins = array_diff( (array) get_option( 'active_plugins', array() ), array( plugin_basename( dirname( __DIR__, 3 ) . '/staticberg.php' ) ) );
-		if ( array() !== $other_plugins ) {
-			$warnings[] = sprintf(
-				/* translators: %d: number of plugins. */
-				_n( '%d other plugin is active. Plugins are not part of source, so content that depends on it may not rebuild the same way.', '%d other plugins are active. Plugins are not part of source, so content that depends on them may not rebuild the same way.', count( $other_plugins ), 'staticberg' ),
-				count( $other_plugins )
-			);
-		}
 
 		return $warnings;
 	}

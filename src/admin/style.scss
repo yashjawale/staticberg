@@ -179,3 +179,17 @@
 	font-family: Menlo, Consolas, monospace;
 	white-space: pre;
 }
+
+.staticberg-warning.staticberg-warning {
+	margin-block-start: 0.25rem;
+	color: #757575;
+}
+
+.staticberg-plugins {
+	margin: 0;
+	overflow-wrap: anywhere;
+
+	li {
+		margin: 0;
+	}
+}

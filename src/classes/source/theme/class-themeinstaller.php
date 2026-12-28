@@ -305,7 +305,7 @@ final class ThemeInstaller {
 				SourceFilesystem::copy_file( $absolute, $staging . '/' . $relative );
 			}
 		} else {
-			$this->download( $declaration, $staging );
+			SourcePackage::extract( $declaration->package_url(), $declaration->subdirectory, $staging, 'theme_install_failed' );
 		}
 
 		ThemeFiles::assert_block_theme( ThemeFiles::list( $staging ), $this->origin( $declaration ) );
@@ -323,52 +323,6 @@ final class ThemeInstaller {
 					$this->origin( $declaration )
 				);
 			}
-		}
-	}
-
-	/**
-	 * Downloads a package and extracts the theme from it.
-	 *
-	 * @param ThemeDeclaration $declaration WordPress.org or Git declaration.
-	 * @param string           $staging     New directory for the theme files.
-	 * @throws SourceException With code `theme_install_failed` when the download fails, or an archive code.
-	 */
-	private function download( ThemeDeclaration $declaration, string $staging ): void {
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-
-		$url     = $declaration->package_url();
-		$package = download_url( $url );
-		if ( is_wp_error( $package ) ) {
-			throw SourceException::create(
-				'theme_install_failed',
-				sprintf(
-					/* translators: %s: error message. */
-					__( 'The theme package could not be downloaded: %s', 'staticberg' ),
-					$package->get_error_message()
-				),
-				$url
-			);
-		}
-
-		// Both package kinds wrap everything in one directory; a Git theme may sit deeper inside it.
-		$prefix = '' === $declaration->subdirectory ? '' : $declaration->subdirectory . '/';
-		try {
-			SourceArchive::extract(
-				$package,
-				$staging,
-				static function ( string $name ) use ( $prefix ): ?string {
-					$relative = (string) substr( $name, (int) strpos( $name, '/' ) + 1 );
-					if ( ! str_contains( $name, '/' ) || ! str_starts_with( $relative, $prefix ) ) {
-						return null;
-					}
-					$relative = substr( $relative, strlen( $prefix ) );
-
-					// Skipped entries are never validated, so unrelated repository files cannot block an install.
-					return ThemeFiles::is_included( $relative ) ? $relative : null;
-				}
-			);
-		} finally {
-			wp_delete_file( $package );
 		}
 	}
 

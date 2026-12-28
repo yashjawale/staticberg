@@ -12,16 +12,17 @@ use Staticberg\Build\BuildStore;
 use Staticberg\Build\RenderException;
 use Staticberg\Source\ImportGuard;
 use Staticberg\Source\ImportRecord;
+use Staticberg\Source\PluginInstaller;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceImporter;
 use Staticberg\Source\ThemeInstaller;
 use Staticberg\Traits\Singleton;
 
 /**
- * Adapts {@see ThemeInstaller} and {@see SourceImporter} to the admin screen.
+ * Adapts {@see ThemeInstaller}, {@see PluginInstaller}, and {@see SourceImporter} to the admin screen.
  *
- * An import takes three requests: uploading checks the source and changes nothing; installing its theme is
- * separate because the new theme's code only runs from the next request on; then the content is imported.
+ * An import takes three requests: uploading checks the source and changes nothing; installing its theme and
+ * plugins is separate because their code only runs from the next request on; then the content is imported.
  * How the last step went is also stored, for a screen whose request was dropped or which was reloaded.
  */
 final class ImportRestApi {
@@ -107,6 +108,7 @@ final class ImportRestApi {
 				'args'                => array(
 					'id'                  => $id,
 					'confirmTheme'        => $consent,
+					'confirmPlugins'      => $consent,
 					'removeSampleContent' => $consent,
 				),
 			)
@@ -187,9 +189,10 @@ final class ImportRestApi {
 					if ( ! wp_mkdir_p( dirname( $path ) ) || ! move_uploaded_file( $file['tmp_name'], $path ) ) {
 						throw SourceException::create( 'io_error', __( 'The uploaded file could not be saved. Check that the uploads folder is writable.', 'staticberg' ) );
 					}
-					$source = ( new SourceImporter() )->check( $path );
-					$theme  = ( new ThemeInstaller() )->plan( $source['theme'] );
-					$kept   = true;
+					$source  = ( new SourceImporter() )->check( $path );
+					$theme   = ( new ThemeInstaller() )->plan( $source['theme'] );
+					$plugins = ( new PluginInstaller() )->plan( $source['plugins'] );
+					$kept    = true;
 				} finally {
 					// A source that cannot be imported is not worth keeping.
 					if ( ! $kept ) {
@@ -204,6 +207,7 @@ final class ImportRestApi {
 					'replaces'      => $source['replaces'],
 					'counts'        => $source['counts'],
 					'theme'         => $theme,
+					'plugins'       => $plugins,
 					'sampleContent' => $sample_content,
 				);
 			}
@@ -226,11 +230,11 @@ final class ImportRestApi {
 	}
 
 	/**
-	 * Installs and activates the uploaded source's theme, or verifies the active one.
+	 * Installs and activates the uploaded source's theme and plugins, or verifies the active ones.
 	 *
 	 * Nothing changes unless the import that follows is allowed too, including deleting sample content.
 	 *
-	 * @param \WP_REST_Request $request Request with `id`, `confirmTheme`, and `removeSampleContent`.
+	 * @param \WP_REST_Request $request Request with `id`, `confirmTheme`, `confirmPlugins`, and `removeSampleContent`.
 	 * @return \WP_REST_Response|\WP_Error What changed, or why nothing did.
 	 */
 	public function install_theme( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
@@ -238,14 +242,27 @@ final class ImportRestApi {
 			function () use ( $request ): array {
 				ImportRecord::assert_no_partial();
 				( new ImportGuard() )->assert_allowed( $request['removeSampleContent'] );
+				$path      = $this->uploaded( $request['id'] );
+				$installer = new PluginInstaller();
+				$plugins   = ( new SourceImporter() )->check( $path )['plugins'];
+				// Asked before the theme is installed, so that nothing changes without every consent.
+				$changes = array_filter( $installer->plan( $plugins ), static fn( array $step ): bool => 'none' !== $step['change'] );
+				if ( array() !== $changes && ! $request['confirmPlugins'] ) {
+					throw SourceException::create( 'confirmation_required', __( 'Confirm installing the theme and plugins to continue.', 'staticberg' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Becomes a JSON error message, which the app renders as text.
+				}
+				// Downloads can outlast PHP's default time limit.
+				ignore_user_abort( true );
+				set_time_limit( 0 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- A stopped install would leave the site half prepared.
 
-				return ( new ThemeInstaller() )->install( $this->uploaded( $request['id'] ), $request['confirmTheme'] );
+				$theme = ( new ThemeInstaller() )->install( $path, $request['confirmTheme'] );
+
+				return $theme + array( 'plugins' => $installer->install( $plugins, $request['confirmPlugins'] ) );
 			}
 		);
 	}
 
 	/**
-	 * Imports the uploaded source, after its theme is active.
+	 * Imports the uploaded source, after its theme and plugins are active.
 	 *
 	 * @param \WP_REST_Request $request Request with `id` and `removeSampleContent`.
 	 * @return \WP_REST_Response|\WP_Error Imported counts, or why the import failed.
@@ -411,9 +428,9 @@ final class ImportRestApi {
 	 */
 	private function message( SourceException $exception ): string {
 		$messages = array(
-			'forbidden'             => __( 'Your account may not import this site. Importing needs an administrator who may post unfiltered HTML and, for a new theme, install themes.', 'staticberg' ),
+			'forbidden'             => __( 'Your account may not import this site. Importing needs an administrator who may post unfiltered HTML and, for new themes or plugins, install them.', 'staticberg' ),
 			'theme_conflict'        => __( 'A different version of the source’s theme is already installed. Update or delete it under Appearance → Themes, then try again.', 'staticberg' ),
-			'confirmation_required' => __( 'Confirm installing the theme to continue.', 'staticberg' ),
+			'confirmation_required' => __( 'Confirm installing the theme and plugins to continue.', 'staticberg' ),
 		);
 		if ( isset( $messages[ $exception->get_error_code() ] ) ) {
 			return $messages[ $exception->get_error_code() ];

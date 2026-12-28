@@ -8,12 +8,12 @@
 namespace Staticberg\Source;
 
 /**
- * Asks GitHub which tags a theme repository has and which commit a tag points to.
+ * Asks GitHub which tags a theme's or plugin's repository has and which commit a tag points to.
  *
  * Only authoring uses this. Import and build work from the commit and never ask. Requests are anonymous,
  * so GitHub allows 60 an hour from one address.
  */
-final class ThemeReleases {
+final class GitHubTags {
 	/**
 	 * Finds the commit a tag points to.
 	 *
@@ -111,7 +111,7 @@ final class ThemeReleases {
 	private function get( string $repository, string $path, string $accept ): string {
 		$parts = ThemeDeclaration::repository_parts( $repository );
 		if ( null === $parts ) {
-			throw SourceException::create( 'invalid_file', __( 'The theme "repository" must be a GitHub URL such as "https://github.com/owner/name".', 'staticberg' ) );
+			throw SourceException::create( 'invalid_file', __( 'The repository must be a GitHub URL such as "https://github.com/owner/name".', 'staticberg' ) );
 		}
 		$response = wp_remote_get(
 			sprintf( 'https://api.github.com/repos/%s/%s/%s', $parts[0], $parts[1], $path ),
