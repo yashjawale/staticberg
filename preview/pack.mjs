@@ -31,7 +31,8 @@ if ( ! output ) {
  * @param {string} name      Zip to write in the output directory, without its extension.
  */
 function zip( directory, entry, name ) {
-	execFileSync( 'zip', [ '-qr', path.join( output, `${ name }.zip` ), entry ], {
+	// -y keeps a symlink as a link: theme code writes the built site, and following one would publish the runner's file.
+	execFileSync( 'zip', [ '-qry', path.join( output, `${ name }.zip` ), entry ], {
 		cwd: directory,
 		stdio: 'inherit',
 	} );
