@@ -90,7 +90,8 @@ function staticberg_preview_notice(): void {
 
 	$message = __( 'This is a preview of a pull request. Nothing you change here is saved to the repository.', 'staticberg' );
 	if ( SiteSearch::is_enabled() ) {
-		$message .= ' ' . __( 'This site has search on, which needs a program that Playground cannot run: turn search off to try a build here. The static preview includes search.', 'staticberg' );
+		// Worded so it stays true if the reviewer turns search off without reloading the screen.
+		$message .= ' ' . __( 'A build with search on fails here, because Playground cannot run the search indexer. The static preview includes search.', 'staticberg' );
 	}
 	wp_admin_notice( esc_html( $message ), array( 'type' => 'info' ) );
 }
