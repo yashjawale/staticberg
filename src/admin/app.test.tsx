@@ -1041,11 +1041,22 @@ describe( 'App', () => {
 			subdirectory: '',
 			confirm: true,
 		} );
-		expect(
-			screen.getByText( 'The plugin "more" is installed and active.' )
-		).toBeTruthy();
+		const success = screen.getByText(
+			'The plugin "more" is installed and active.'
+		);
+		expect( success.ownerDocument.activeElement?.contains( success ) ).toBe(
+			true
+		);
 		// The list is read again.
 		expect( api.source ).toHaveBeenCalledTimes( 2 );
+
+		// Starting on another plugin takes the message about the last one away.
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Add a plugin from GitHub' } )
+		);
+		expect(
+			screen.queryByText( 'The plugin "more" is installed and active.' )
+		).toBeNull();
 	} );
 
 	it( 'discards the upload when cancelled', async () => {

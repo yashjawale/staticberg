@@ -88,7 +88,8 @@ final class PluginRestApi {
 			}
 			// A closed page must not stop an install halfway.
 			ignore_user_abort( true );
-			$repository = trim( $request['repository'] );
+			// Addresses copied from a browser can end in a slash.
+			$repository = rtrim( trim( $request['repository'] ), '/' );
 			$ref        = trim( $request['ref'] );
 			$is_commit  = 1 === preg_match( '/^[0-9a-f]{40}$/D', $ref );
 			$commit     = $is_commit ? $ref : ( new GitHubTags() )->resolve( $repository, $ref );

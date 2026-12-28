@@ -2,7 +2,7 @@
  * Lists the plugins a rebuild will install, and installs one from a GitHub repository.
  */
 import { Button, CheckboxControl, TextControl } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
 import { Card, Notice, Stack } from '@wordpress/ui';
@@ -25,6 +25,14 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 	const [ isInstalling, setIsInstalling ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ installed, setInstalled ] = useState( '' );
+	const success = useRef< HTMLDivElement >( null );
+
+	// The pressed button is gone after an install; put focus on what took its place.
+	useEffect( () => {
+		if ( installed ) {
+			success.current?.focus();
+		}
+	}, [ installed ] );
 
 	async function install(): Promise< void > {
 		setIsInstalling( true );
@@ -94,26 +102,32 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 						</dl>
 					) }
 					{ installed && (
-						<Notice.Root
-							intent="success"
+						<div
+							ref={ success }
+							tabIndex={ -1 }
 							className="staticberg-notice"
 						>
-							<Notice.Description>
-								{ installed }
-							</Notice.Description>
-						</Notice.Root>
+							<Notice.Root intent="success">
+								<Notice.Description>
+									{ installed }
+								</Notice.Description>
+							</Notice.Root>
+						</div>
 					) }
 					{ canInstall && ! isAdding && (
 						<Button
 							variant="secondary"
-							onClick={ () => setIsAdding( true ) }
+							onClick={ () => {
+								setIsAdding( true );
+								setInstalled( '' );
+							} }
 							__next40pxDefaultSize
 						>
 							{ __( 'Add a plugin from GitHub', 'staticberg' ) }
 						</Button>
 					) }
 					{ isAdding && (
-						<div className="staticberg-theme">
+						<div className="staticberg-theme staticberg-plugin-form">
 							<Stack
 								direction="column"
 								gap="md"
@@ -248,7 +262,8 @@ function PluginRow( { plugin }: { plugin: PluginState } ) {
  * @param plugin Active plugin.
  * @return Short description.
  */
-function describePlugin( { declaration }: PluginState ): string {
+function describePlugin( plugin: PluginState ): string {
+	const { declaration } = plugin;
 	if ( ! declaration ) {
 		return __( 'Not included', 'staticberg' );
 	}

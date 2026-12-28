@@ -332,7 +332,8 @@ try {
 	$request = new WP_REST_Request( 'POST', '/staticberg/v1/plugins' );
 	$request->set_body_params(
 		array(
-			'repository'   => $repo_url,
+			// Addresses copied from a browser can end in a slash.
+			'repository'   => $repo_url . '/',
 			'ref'          => 'v2.0',
 			'subdirectory' => '/plugin/',
 		)
@@ -343,6 +344,7 @@ try {
 	$response = rest_do_request( $request );
 	staticberg_source_test_assert( 200 === $response->get_status() && 'plugin' === $response->get_data()['slug'], 'The endpoint did not install: ' . wp_json_encode( $response->get_data() ) );
 	staticberg_source_test_assert( 'v2.0' === get_option( SitePlugins::OPTION )['plugin']['plugin']['ref'], 'The tag was not recorded.' );
+	staticberg_source_test_assert( get_option( SitePlugins::OPTION )['plugin']['plugin']['repository'] === $repo_url, 'The trailing slash was recorded.' );
 	// Deleting a plugin in WordPress forgets where it came from.
 	deactivate_plugins( 'plugin/addon.php', true );
 	delete_plugins( array( 'plugin/addon.php' ) );

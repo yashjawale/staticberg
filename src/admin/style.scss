@@ -161,6 +161,11 @@
 	max-width: 32rem;
 }
 
+// The column aligns its items to the start, which would leave each field a different width.
+.staticberg-plugin-form .components-base-control {
+	align-self: stretch;
+}
+
 .staticberg-guide {
 	margin-block: 0;
 

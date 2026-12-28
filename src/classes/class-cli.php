@@ -319,8 +319,9 @@ final class CLI {
 	 * @param array<string, string> $assoc_args Named command arguments.
 	 */
 	public function install_plugin( array $args, array $assoc_args ): void {
-		$source     = $assoc_args['source'] ?? '';
-		$repository = $assoc_args['repository'] ?? '';
+		$source = $assoc_args['source'] ?? '';
+		// Addresses copied from a browser can end in a slash.
+		$repository = rtrim( $assoc_args['repository'] ?? '', '/' );
 		if ( ( '' === $source ) === ( '' === $repository ) ) {
 			\WP_CLI::error( __( 'Pass either --source or --repository.', 'staticberg' ) );
 		}
