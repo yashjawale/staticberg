@@ -215,7 +215,7 @@ Built for commit \`${ sha.slice( 0, 7 ) }\`.
 [![Preview built site](${ STATIC_BADGE })](${ staticLink }) [![Open in WordPress](${ WORDPRESS_BADGE })](${ wordpressLink })
 
 - **Built site:** the pages as they would be published.
-- **WordPress:** this source imported into a new WordPress site, signed in as an administrator, to try the dashboard, the editor, and an export.
+- **WordPress:** this source imported into a new WordPress site to test dashboard & editor features.
 
 Both run in [WordPress Playground](https://wordpress.org/playground/), inside your browser, and take a moment to start. Nothing you change there is saved to the repository. A Staticberg source does not list plugins, so install any you want to try by hand.
 `;
