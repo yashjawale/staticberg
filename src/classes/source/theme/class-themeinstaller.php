@@ -109,10 +109,8 @@ final class ThemeInstaller {
 		// Changing the site needs consent, given after seeing where the code comes from. Verifying an active theme changes nothing.
 		if ( ! $confirmed && ( $replace || ! ( $installed && $active ) ) ) {
 			$message = $replace && $installed
-				/* translators: 1: theme slug, 2: where the theme comes from. */
-				? __( 'This replaces the theme "%1$s" with the code from %2$s and activates it. Theme code runs on this site, so confirm only if you trust it.', 'staticberg' )
-				/* translators: 1: theme slug, 2: where the theme comes from. */
-				: __( 'This installs and activates the theme "%1$s" from %2$s. Theme code runs on this site, so confirm only if you trust it.', 'staticberg' );
+				? /* translators: 1: theme slug, 2: where the theme comes from. */ __( 'This replaces the theme "%1$s" with the code from %2$s and activates it. Theme code runs on this site, so confirm only if you trust it.', 'staticberg' )
+				: /* translators: 1: theme slug, 2: where the theme comes from. */ __( 'This installs and activates the theme "%1$s" from %2$s. Theme code runs on this site, so confirm only if you trust it.', 'staticberg' );
 			throw SourceException::create( 'confirmation_required', sprintf( $message, $declaration->slug, $this->origin( $declaration ) ) );
 		}
 
@@ -177,10 +175,8 @@ final class ThemeInstaller {
 
 		if ( ! $matches ) {
 			$message = $replace
-				/* translators: %s: theme slug. */
-				? __( 'The theme "%s" was not replaced: only a theme that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again.', 'staticberg' )
-				/* translators: %s: theme slug. */
-				: __( 'A different theme is already installed as "%s". Remove it yourself and try again, or pass --replace to update a GitHub theme.', 'staticberg' );
+				? /* translators: %s: theme slug. */ __( 'The theme "%s" was not replaced: only a theme that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again.', 'staticberg' )
+				: /* translators: %s: theme slug. */ __( 'A different theme is already installed as "%s". Remove it yourself and try again, or pass --replace to update a GitHub theme.', 'staticberg' );
 			throw SourceException::create( 'theme_conflict', sprintf( $message, $declaration->slug ) );
 		}
 	}

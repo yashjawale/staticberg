@@ -72,7 +72,7 @@ export function PluginUpdates( { isBuilding, onUpdated }: Props ) {
 						),
 						confirmTitle: __( 'Update the plugin?', 'staticberg' ),
 						confirm: sprintf(
-							/* translators: 1: plugin name, 2: newer tag. */
+							/* translators: 1: theme or plugin name, 2: newer tag. */
 							__(
 								'This replaces "%1$s" with %2$s',
 								'staticberg'

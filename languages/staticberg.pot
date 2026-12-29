@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-29T14:38:41+00:00\n"
+"POT-Creation-Date: 2026-12-29T14:42:17+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -1870,34 +1870,36 @@ msgstr ""
 msgid "Installing a plugin requires an administrator. With WP-CLI, pass --user=<administrator>."
 msgstr ""
 
-#: src/classes/source/plugins/class-plugininstaller.php:113
+#. translators: %s: list of plugins and where each comes from.
+#: src/classes/source/plugins/class-plugininstaller.php:112
 #, php-format
 msgid "This installs, activates, or replaces these plugins: %s. Plugin code runs on this site, so confirm only if you trust it."
 msgstr ""
 
-#: src/classes/source/plugins/class-plugininstaller.php:115
+#. translators: %s: list of plugins and where each comes from.
+#: src/classes/source/plugins/class-plugininstaller.php:113
 #, php-format
 msgid "This installs and activates these plugins: %s. Plugin code runs on this site, so confirm only if you trust it."
 msgstr ""
 
-#: src/classes/source/plugins/class-plugininstaller.php:214
+#: src/classes/source/plugins/class-plugininstaller.php:212
 msgid "The new version has another main file. Delete the plugin and install it again."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/source/plugins/class-plugininstaller.php:231
+#: src/classes/source/plugins/class-plugininstaller.php:229
 #, php-format
 msgid "The plugin \"%s\" was not replaced: only a plugin that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Delete it under Plugins and try again."
 msgstr ""
 
 #. translators: 1: declared version, 2: version found.
-#: src/classes/source/plugins/class-plugininstaller.php:264
+#: src/classes/source/plugins/class-plugininstaller.php:262
 #, php-format
 msgid "The downloaded plugin is version \"%2$s\", not the declared \"%1$s\"."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/source/plugins/class-plugininstaller.php:340
+#: src/classes/source/plugins/class-plugininstaller.php:338
 #, php-format
 msgid "A different plugin, or another version of it, is already installed as \"%s\". Delete it under Plugins and try again."
 msgstr ""
@@ -2031,33 +2033,37 @@ msgstr ""
 msgid "Only a GitHub theme can be replaced."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:113
+#. translators: 1: theme slug, 2: where the theme comes from.
+#: src/classes/source/theme/class-themeinstaller.php:112
 #, php-format
 msgid "This replaces the theme \"%1$s\" with the code from %2$s and activates it. Theme code runs on this site, so confirm only if you trust it."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:115
+#. translators: 1: theme slug, 2: where the theme comes from.
+#: src/classes/source/theme/class-themeinstaller.php:113
 #, php-format
 msgid "This installs and activates the theme \"%1$s\" from %2$s. Theme code runs on this site, so confirm only if you trust it."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:181
+#. translators: %s: theme slug.
+#: src/classes/source/theme/class-themeinstaller.php:178
 #, php-format
 msgid "The theme \"%s\" was not replaced: only a theme that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:183
+#. translators: %s: theme slug.
+#: src/classes/source/theme/class-themeinstaller.php:179
 #, php-format
 msgid "A different theme is already installed as \"%s\". Remove it yourself and try again, or pass --replace to update a GitHub theme."
 msgstr ""
 
 #. translators: 1: declared version, 2: version found.
-#: src/classes/source/theme/class-themeinstaller.php:246
+#: src/classes/source/theme/class-themeinstaller.php:242
 #, php-format
 msgid "The downloaded theme is version \"%2$s\", not the declared \"%1$s\"."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:276
+#: src/classes/source/theme/class-themeinstaller.php:272
 msgid "WordPress did not activate the theme."
 msgstr ""
 
@@ -2938,8 +2944,7 @@ msgstr ""
 msgid "Update the plugin?"
 msgstr ""
 
-#. translators: 1: plugin name, 2: newer tag.
-#. translators: 1: theme name, 2: newer tag.
+#. translators: 1: theme or plugin name, 2: newer tag.
 #: build/admin/index.js:51
 #: build/admin/index.js:55
 #, js-format

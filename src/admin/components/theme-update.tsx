@@ -65,7 +65,7 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 				),
 				confirmTitle: __( 'Update the theme?', 'staticberg' ),
 				confirm: sprintf(
-					/* translators: 1: theme name, 2: newer tag. */
+					/* translators: 1: theme or plugin name, 2: newer tag. */
 					__( 'This replaces "%1$s" with %2$s', 'staticberg' ),
 					update.name,
 					update.latest

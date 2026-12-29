@@ -109,10 +109,8 @@ final class PluginInstaller {
 		// Changing the site needs consent, given after seeing where the code comes from. Verifying active plugins changes nothing.
 		if ( ! $confirmed && array() !== $changes ) {
 			$message = $replace
-				/* translators: %s: list of plugins and where each comes from. */
-				? __( 'This installs, activates, or replaces these plugins: %s. Plugin code runs on this site, so confirm only if you trust it.', 'staticberg' )
-				/* translators: %s: list of plugins and where each comes from. */
-				: __( 'This installs and activates these plugins: %s. Plugin code runs on this site, so confirm only if you trust it.', 'staticberg' );
+				? /* translators: %s: list of plugins and where each comes from. */ __( 'This installs, activates, or replaces these plugins: %s. Plugin code runs on this site, so confirm only if you trust it.', 'staticberg' )
+				: /* translators: %s: list of plugins and where each comes from. */ __( 'This installs and activates these plugins: %s. Plugin code runs on this site, so confirm only if you trust it.', 'staticberg' );
 			throw SourceException::create( 'confirmation_required', sprintf( $message, implode( ', ', $changes ) ) );
 		}
 
