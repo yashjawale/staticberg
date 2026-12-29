@@ -419,13 +419,13 @@ try {
 		'/source',
 		array(
 			'theme' => array(
-				'source'     => 'git',
+				'source'     => 'github',
 				'repository' => 'https://github.com/owner/name',
-				'commit'     => 'main',
+				'release'    => 'v1$(id)',
 			),
 		)
 	);
-	staticberg_source_test_assert( 422 === $response->get_status() && null === $store->source_path(), 'An unpinned theme commit must be refused.' );
+	staticberg_source_test_assert( 422 === $response->get_status() && null === $store->source_path(), 'An unsafe release name must be refused.' );
 	$response = staticberg_dashboard_test_rest( 'POST', '/source', array( 'theme' => array( 'source' => 'wordpress.org' ) ) );
 	staticberg_source_test_assert( 200 === $response->get_status() && $response->get_data()['summary']['pages'] >= 1, 'The export must succeed: ' . wp_json_encode( $response->get_data() ) );
 	staticberg_source_test_assert( ! $response->get_data()['theme']['needed'] && 'wordpress.org' === $response->get_data()['theme']['recorded']['source'], 'A recorded theme must be shown rather than asked about again.' );

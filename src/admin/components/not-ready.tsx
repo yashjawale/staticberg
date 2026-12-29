@@ -41,12 +41,7 @@ export function NotReady( { job, lastBuild, isStarting, onBuild }: Props ) {
 							: __( 'The build did not finish', 'staticberg' ) }
 					</h2>
 					<p>{ job.message }</p>
-					<Stack
-						direction="row"
-						gap="md"
-						align="center"
-						wrap="wrap"
-					>
+					<Stack direction="row" gap="md" align="center" wrap="wrap">
 						<Button
 							variant="primary"
 							onClick={ onBuild }

@@ -25,6 +25,7 @@ final readonly class Source {
 	 * @param DocsSource                                                                            $docs       Markdown documentation sections.
 	 * @param string                                                                                $destination Public address the site is published at; empty when the source does not give one.
 	 * @param bool                                                                                  $search Whether the published site has search.
+	 * @param PluginDeclaration[]                                                                   $plugins Declared plugins in slug order.
 	 */
 	public function __construct(
 		public array $settings,
@@ -37,6 +38,7 @@ final readonly class Source {
 		public DesignSource $design = new DesignSource(),
 		public DocsSource $docs = new DocsSource(),
 		public string $destination = '',
-		public bool $search = false
+		public bool $search = false,
+		public array $plugins = array()
 	) {}
 }

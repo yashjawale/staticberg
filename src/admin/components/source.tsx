@@ -14,6 +14,7 @@ import { Card, Notice, Stack } from '@wordpress/ui';
 import { api, errorMessage } from '../api';
 import type { ImportState, SourceState, ThemeRequest } from '../types';
 import { GitHubPages } from './github-pages';
+import { Plugins } from './plugins';
 import { SourceSummary } from './source-summary';
 
 // An answer to where the theme comes from, before one is chosen.
@@ -107,21 +108,24 @@ export function Source( {
 							<dt>{ __( 'Included', 'staticberg' ) }</dt>
 							<dd>
 								{ __(
-									'Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme to use.',
+									'Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme and plugins to use.',
 									'staticberg'
 								) }
 							</dd>
 							<dt>{ __( 'Left out', 'staticberg' ) }</dt>
 							<dd>
 								{ __(
-									'Drafts, private and password-protected content, comments, users, plugins and their data, custom post types, unused media, and Markdown documentation files.',
+									'Drafts, private and password-protected content, comments, users, plugin settings and data, custom post types, unused media, and Markdown documentation files.',
 									'staticberg'
 								) }
 							</dd>
 						</dl>
 						{ ! state && ! error && <Spinner /> }
 						{ state?.theme.message && (
-							<Notice.Root intent="warning" className="staticberg-notice">
+							<Notice.Root
+								intent="warning"
+								className="staticberg-notice"
+							>
 								<Notice.Description>
 									{ state.theme.message }
 								</Notice.Description>
@@ -173,7 +177,10 @@ export function Source( {
 							</Notice.Root>
 						) }
 						{ error && (
-							<Notice.Root intent="error" className="staticberg-notice">
+							<Notice.Root
+								intent="error"
+								className="staticberg-notice"
+							>
 								<Notice.Description>
 									{ error }
 								</Notice.Description>
@@ -204,6 +211,15 @@ export function Source( {
 					</Stack>
 				</Card.Content>
 			</Card.Root>
+			{ state && (
+				<Plugins
+					plugins={ state.plugins }
+					canInstall={ state.canInstallPlugins }
+					onInstalled={ () =>
+						api.source().then( setState, () => {} )
+					}
+				/>
+			) }
 			{ state && (
 				<GitHubPages
 					destinationUrl={ destinationUrl }
@@ -259,29 +275,16 @@ export function Source( {
  * @return Sentence to show.
  */
 function describeTheme( name: string, recorded: ThemeRequest ): string {
-	if ( recorded.source === 'git' && recorded.ref ) {
+	if ( recorded.source === 'github' ) {
 		return sprintf(
-			/* translators: 1: theme name, 2: GitHub repository URL, 3: tag such as v1.2.0, 4: short commit SHA. */
+			/* translators: 1: theme name, 2: GitHub repository URL, 3: release tag such as v1.2.0. */
 			__(
-				'The theme "%1$s" is recorded as coming from %2$s, tag %3$s (commit %4$s).',
+				'The theme "%1$s" is recorded as coming from %2$s, release %3$s.',
 				'staticberg'
 			),
 			name,
 			recorded.repository ?? '',
-			recorded.ref,
-			( recorded.commit ?? '' ).slice( 0, 7 )
-		);
-	}
-	if ( recorded.source === 'git' ) {
-		return sprintf(
-			/* translators: 1: theme name, 2: GitHub repository URL, 3: short commit SHA. */
-			__(
-				'The theme "%1$s" is recorded as coming from %2$s, commit %3$s.',
-				'staticberg'
-			),
-			name,
-			recorded.repository ?? '',
-			( recorded.commit ?? '' ).slice( 0, 7 )
+			recorded.release ?? ''
 		);
 	}
 	if ( recorded.source === 'local' ) {
@@ -344,8 +347,8 @@ function ThemeFields( {
 						value: 'wordpress.org',
 					},
 					{
-						label: __( 'A GitHub repository', 'staticberg' ),
-						value: 'git',
+						label: __( 'A GitHub release', 'staticberg' ),
+						value: 'github',
 					},
 					{
 						label: __(
@@ -362,7 +365,7 @@ function ThemeFields( {
 					} )
 				}
 			/>
-			{ theme.source === 'git' && (
+			{ theme.source === 'github' && (
 				<Stack direction="column" gap="md">
 					<TextControl
 						label={ __( 'Repository URL', 'staticberg' ) }
@@ -374,25 +377,26 @@ function ThemeFields( {
 						__next40pxDefaultSize
 					/>
 					<TextControl
-						label={ __( 'Commit SHA', 'staticberg' ) }
+						label={ __( 'Release', 'staticberg' ) }
 						help={ __(
-							'The full 40 characters of the installed version.',
+							'The tag of the installed release, such as v1.2.0.',
 							'staticberg'
 						) }
-						value={ theme.commit ?? '' }
-						onChange={ ( commit ) =>
-							onChange( { ...theme, commit } )
+						value={ theme.release ?? '' }
+						onChange={ ( release ) =>
+							onChange( { ...theme, release } )
 						}
 						__next40pxDefaultSize
 					/>
 					<TextControl
-						label={ __(
-							'Folder in the repository (optional)',
+						label={ __( 'ZIP file name (optional)', 'staticberg' ) }
+						help={ __(
+							'Needed only when the release has several.',
 							'staticberg'
 						) }
-						value={ theme.subdirectory ?? '' }
-						onChange={ ( subdirectory ) =>
-							onChange( { ...theme, subdirectory } )
+						value={ theme.asset ?? '' }
+						onChange={ ( asset ) =>
+							onChange( { ...theme, asset } )
 						}
 						__next40pxDefaultSize
 					/>

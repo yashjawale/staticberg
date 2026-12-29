@@ -27,7 +27,7 @@ import type {
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
 
 vi.mock( './api', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('./api') >() ),
+	...( await importOriginal< typeof import( './api' ) >() ),
 	api: {
 		status: vi.fn(),
 		start: vi.fn(),
@@ -42,7 +42,10 @@ vi.mock( './api', async ( importOriginal ) => ( {
 		installTheme: vi.fn(),
 		importSource: vi.fn(),
 		themeUpdate: vi.fn(),
+		pluginUpdates: vi.fn(),
+		updatePlugin: vi.fn(),
 		updateTheme: vi.fn(),
+		installPlugin: vi.fn(),
 	},
 } ) );
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
@@ -86,9 +89,7 @@ const state = ( overrides: Partial< BuildState > = {} ): BuildState => ( {
 	job: null,
 	lastBuild: null,
 	runsInBackground: true,
-	settings: settings(
-		overrides.lastBuild ? lastBuild.destinationUrl : ''
-	),
+	settings: settings( overrides.lastBuild ? lastBuild.destinationUrl : '' ),
 	...overrides,
 } );
 
@@ -125,6 +126,7 @@ const upload: ImportUpload = {
 		origin: 'https://example.com/mytheme.zip',
 		change: 'install',
 	},
+	plugins: [],
 	sampleContent: true,
 };
 
@@ -134,8 +136,8 @@ const themeUpdate = {
 		name: 'Ollie',
 		current: 'v1.2.0',
 		latest: 'v1.3.0',
-		commit: 'b'.repeat( 40 ),
-		currentCommit: 'a'.repeat( 40 ),
+		asset: 'theme.zip',
+		assetId: 7,
 		repository: 'https://github.com/example/theme',
 	},
 	error: '',
@@ -179,6 +181,11 @@ beforeEach( () => {
 	vi.mocked( api.advance ).mockReturnValue( new Promise( () => {} ) );
 	vi.mocked( api.importState ).mockResolvedValue( importState() );
 	vi.mocked( api.themeUpdate ).mockResolvedValue( noThemeUpdate );
+	vi.mocked( api.pluginUpdates ).mockResolvedValue( {
+		updates: [],
+		error: '',
+		canUpdate: true,
+	} );
 } );
 afterEach( () => {
 	cleanup();
@@ -192,7 +199,9 @@ describe( 'App', () => {
 		vi.mocked( api.start ).mockResolvedValue( state( { job } ) );
 		render( <App /> );
 
-		const input = await screen.findByLabelText( 'Where will the site live?' );
+		const input = await screen.findByLabelText(
+			'Where will the site live?'
+		);
 		fireEvent.change( input, { target: { value: 'ftp://example.com' } } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 		expect( api.start ).not.toHaveBeenCalled();
@@ -212,7 +221,9 @@ describe( 'App', () => {
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 		expect( api.start ).toHaveBeenCalledWith( 'https://example.com/blog/' );
-		expect( await screen.findByText( 'Rendering page 2 of 4' ) ).toBeTruthy();
+		expect(
+			await screen.findByText( 'Rendering page 2 of 4' )
+		).toBeTruthy();
 	} );
 
 	it.each( [
@@ -235,9 +246,7 @@ describe( 'App', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 
 		expect( api.start ).not.toHaveBeenCalled();
-		expect(
-			screen.getByRole( 'form' ).textContent
-		).toContain( problem );
+		expect( screen.getByRole( 'form' ).textContent ).toContain( problem );
 		expect( screen.queryByText( /Links will start with/ ) ).toBeNull();
 	} );
 
@@ -404,8 +413,16 @@ describe( 'App', () => {
 					changes: {
 						total: 3,
 						items: [
-							{ title: 'Winter birds', detail: 'Post updated', time: 1700000200 },
-							{ title: 'Site styles', detail: 'Affects every page', time: 0 },
+							{
+								title: 'Winter birds',
+								detail: 'Post updated',
+								time: 1700000200,
+							},
+							{
+								title: 'Site styles',
+								detail: 'Affects every page',
+								time: 0,
+							},
 						],
 					},
 				},
@@ -415,23 +432,35 @@ describe( 'App', () => {
 		render( <App /> );
 
 		expect(
-			await screen.findByText( 'Your site has changed since the last build' )
+			await screen.findByText(
+				'Your site has changed since the last build'
+			)
 		).toBeTruthy();
 		expect( screen.getByText( 'Winter birds' ) ).toBeTruthy();
 		expect( screen.getByText( 'And 1 more change.' ) ).toBeTruthy();
-		expect( screen.queryByText( 'Your site is built and checked' ) ).toBeNull();
+		expect(
+			screen.queryByText( 'Your site is built and checked' )
+		).toBeNull();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 		expect( api.start ).toHaveBeenCalledWith( undefined );
 	} );
 
 	it( 'saves the address from the settings tab and explains its path', async () => {
 		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
-		vi.mocked( api.saveSettings ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.saveSettings ).mockResolvedValue(
+			state( { lastBuild } )
+		);
 		render( <App /> );
 
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'Settings' } ) );
-		const input = await screen.findByLabelText( 'Where will the site live?' );
-		expect( screen.getByText( 'Links will start with /blog/.' ) ).toBeTruthy();
+		fireEvent.click(
+			await screen.findByRole( 'tab', { name: 'Settings' } )
+		);
+		const input = await screen.findByLabelText(
+			'Where will the site live?'
+		);
+		expect(
+			screen.getByText( 'Links will start with /blog/.' )
+		).toBeTruthy();
 		fireEvent.change( input, { target: { value: 'https://example.org' } } );
 		expect(
 			screen.getByText( 'The site will sit at the top of its domain.' )
@@ -452,7 +481,9 @@ describe( 'App', () => {
 		);
 		render( <App /> );
 
-		const input = await screen.findByLabelText( 'Where will the site live?' );
+		const input = await screen.findByLabelText(
+			'Where will the site live?'
+		);
 		fireEvent.change( input, {
 			target: { value: 'https://example.com/blog/' },
 		} );
@@ -508,6 +539,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: null,
 			summary: null,
@@ -517,7 +550,10 @@ describe( 'App', () => {
 		vi.mocked( api.createSource ).mockResolvedValue( {
 			...source,
 			theme: { ...source.theme, needed: false },
-			download: { createdAt: 1700000000, url: 'https://example.com/source' },
+			download: {
+				createdAt: 1700000000,
+				url: 'https://example.com/source',
+			},
 			summary: {
 				posts: 2,
 				pages: 1,
@@ -536,7 +572,9 @@ describe( 'App', () => {
 
 		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
 		expect(
-			await screen.findByText( 'Where does the theme "Field Theme" come from?' )
+			await screen.findByText(
+				'Where does the theme "Field Theme" come from?'
+			)
 		).toBeTruthy();
 		expect( screen.getByText( 'https://example.com/blog/' ) ).toBeTruthy();
 		// Nothing is assumed about the theme until an origin is chosen.
@@ -549,9 +587,12 @@ describe( 'App', () => {
 			screen.getByRole( 'button', { name: 'Create source download' } )
 		);
 		expect( api.createSource ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByLabelText( 'A GitHub repository' ) );
+		fireEvent.click( screen.getByLabelText( 'A GitHub release' ) );
 		fireEvent.change( screen.getByLabelText( 'Repository URL' ), {
 			target: { value: 'https://github.com/owner/name' },
+		} );
+		fireEvent.change( screen.getByLabelText( 'Release' ), {
+			target: { value: 'v1.2.0' },
 		} );
 		await act( async () => {
 			fireEvent.click(
@@ -559,11 +600,16 @@ describe( 'App', () => {
 			);
 		} );
 		expect( api.createSource ).toHaveBeenCalledWith( {
-			source: 'git',
+			source: 'github',
 			repository: 'https://github.com/owner/name',
+			release: 'v1.2.0',
 		} );
-		expect( screen.getByText( '2 posts, 1 page, 1 category or tag' ) ).toBeTruthy();
-		expect( screen.getByText( 'One plugin is not part of source.' ) ).toBeTruthy();
+		expect(
+			screen.getByText( '2 posts, 1 page, 1 category or tag' )
+		).toBeTruthy();
+		expect(
+			screen.getByText( 'One plugin is not part of source.' )
+		).toBeTruthy();
 		expect(
 			screen
 				.getByRole( 'link', { name: /Download site source/ } )
@@ -580,6 +626,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: { source: 'wordpress.org' as const },
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: {
 				createdAt: 1700000000,
@@ -637,6 +685,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: null,
 			summary: null,
@@ -692,6 +742,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: null,
 			summary: null,
@@ -727,6 +779,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: true,
 			workflow: 'name: Staticberg site',
 			download: null,
 			summary: null,
@@ -791,7 +845,12 @@ describe( 'App', () => {
 				name: 'Your site was imported',
 			} )
 		).toBeTruthy();
-		expect( api.installTheme ).toHaveBeenCalledWith( 'abc', true, true );
+		expect( api.installTheme ).toHaveBeenCalledWith(
+			'abc',
+			true,
+			false,
+			true
+		);
 		expect( api.importSource ).toHaveBeenCalledWith( 'abc', true );
 	} );
 
@@ -893,9 +952,8 @@ describe( 'App', () => {
 		render( <App /> );
 
 		expect(
-			(
-				await screen.findAllByText( 'An import stopped partway.' )
-			).length
+			( await screen.findAllByText( 'An import stopped partway.' ) )
+				.length
 		).toBeGreaterThan( 0 );
 		expect(
 			screen.queryByRole( 'button', {
@@ -915,6 +973,135 @@ describe( 'App', () => {
 			).length
 		).toBeGreaterThan( 0 );
 		expect( api.uploadSource ).not.toHaveBeenCalled();
+	} );
+
+	it( 'asks for consent before installing the plugins of an upload', async () => {
+		vi.mocked( api.uploadSource ).mockResolvedValue( {
+			...upload,
+			theme: { ...upload.theme, change: 'none' },
+			plugins: [
+				{
+					slug: 'fancy-blocks',
+					origin: 'https://downloads.wordpress.org/plugin/fancy-blocks.1.0.zip',
+					change: 'install',
+				},
+			],
+			sampleContent: false,
+		} );
+		vi.mocked( api.installTheme ).mockResolvedValue( {} );
+		vi.mocked( api.importSource ).mockResolvedValue( {} );
+		await chooseSource();
+
+		const button = await screen.findByRole( 'button', { name: 'Import' } );
+		expect( button.getAttribute( 'aria-disabled' ) ).toBe( 'true' );
+		expect(
+			screen.getByText(
+				'https://downloads.wordpress.org/plugin/fancy-blocks.1.0.zip'
+			)
+		).toBeTruthy();
+		fireEvent.click(
+			screen.getByLabelText( 'Install and activate 1 plugin' )
+		);
+		await act( async () => {
+			fireEvent.click( button );
+		} );
+		expect( api.installTheme ).toHaveBeenCalledWith(
+			'abc',
+			false,
+			true,
+			false
+		);
+	} );
+
+	it( 'lists what a rebuild installs and adds a plugin from GitHub', async () => {
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.source ).mockResolvedValue( {
+			theme: {
+				name: 'Field Theme',
+				needed: false,
+				message: '',
+				recorded: null,
+			},
+			plugins: [
+				{
+					name: 'Fancy Blocks',
+					declaration: {
+						source: 'github',
+						slug: 'fancy-blocks',
+						repository: 'https://github.com/owner/fancy-blocks',
+						release: 'v1.0.0',
+						asset: 'fancy-blocks.zip',
+						sha256: 'a'.repeat( 64 ),
+					},
+					warning: '',
+				},
+				{
+					name: 'Hello',
+					declaration: null,
+					warning: 'It is left out.',
+				},
+			],
+			canInstallPlugins: true,
+			workflow: 'name: Staticberg site',
+			download: null,
+			summary: null,
+		} );
+		vi.mocked( api.installPlugin ).mockResolvedValue( { slug: 'more' } );
+		render( <App /> );
+
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
+		expect(
+			await screen.findByText(
+				'https://github.com/owner/fancy-blocks, release v1.0.0'
+			)
+		).toBeTruthy();
+		expect( screen.getByText( 'Not included' ) ).toBeTruthy();
+		expect( screen.getByText( 'It is left out.' ) ).toBeTruthy();
+		expect(
+			screen.getAllByText( /Plugins that need a server/ ).length
+		).toBeGreaterThan( 0 );
+
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Add a plugin from GitHub' } )
+		);
+		fireEvent.change( screen.getByLabelText( 'Repository URL' ), {
+			target: { value: 'https://github.com/owner/more' },
+		} );
+		fireEvent.change( screen.getByLabelText( 'Release' ), {
+			target: { value: 'v2.0.0' },
+		} );
+		const install = screen.getByRole( 'button', {
+			name: 'Install and activate',
+		} );
+		// Code is not installed until the user says they trust it.
+		fireEvent.click( install );
+		expect( api.installPlugin ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByLabelText( /I trust this code/ ) );
+		await act( async () => {
+			fireEvent.click( install );
+		} );
+		expect( api.installPlugin ).toHaveBeenCalledWith( {
+			repository: 'https://github.com/owner/more',
+			release: 'v2.0.0',
+			asset: '',
+			confirm: true,
+		} );
+		const success = screen.getByText(
+			'The plugin "more" is installed and active.'
+		);
+		expect( success.ownerDocument.activeElement?.contains( success ) ).toBe(
+			true
+		);
+		// The list is read again.
+		expect( api.source ).toHaveBeenCalledTimes( 2 );
+
+		// Starting on another plugin takes the message about the last one away.
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Add a plugin from GitHub' } )
+		);
+		expect(
+			screen.queryByText( 'The plugin "more" is installed and active.' )
+		).toBeNull();
 	} );
 
 	it( 'discards the upload when cancelled', async () => {
@@ -942,6 +1129,8 @@ describe( 'App', () => {
 				message: '',
 				recorded: null,
 			},
+			plugins: [],
+			canInstallPlugins: false,
 			workflow: '',
 			download: null,
 			summary: null,
@@ -978,10 +1167,7 @@ describe( 'Theme update', () => {
 			within( dialog ).getByRole( 'button', { name: 'Update theme' } )
 		);
 
-		expect( api.updateTheme ).toHaveBeenCalledWith(
-			'v1.3.0',
-			'b'.repeat( 40 )
-		);
+		expect( api.updateTheme ).toHaveBeenCalledWith( 'v1.3.0', 7 );
 		expect(
 			( await screen.findAllByText( /is now at v1\.3\.0/ ) ).length
 		).toBeGreaterThan( 0 );
@@ -1034,5 +1220,90 @@ describe( 'Theme update', () => {
 		expect(
 			screen.queryByRole( 'button', { name: 'Update theme' } )
 		).toBeNull();
+	} );
+} );
+
+describe( 'Plugin updates', () => {
+	const release = ( slug: string, name: string ) => ( {
+		slug,
+		name,
+		current: 'v1.0.0',
+		latest: 'v1.1.0',
+		asset: `${ slug }.zip`,
+		assetId: 7,
+		repository: `https://github.com/example/${ slug }`,
+	} );
+
+	beforeEach( () => {
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.pluginUpdates ).mockResolvedValue( {
+			updates: [
+				release( 'blocks', 'Blocks' ),
+				release( 'icons', 'Icons' ),
+			],
+			error: '',
+			canUpdate: true,
+		} );
+	} );
+
+	it( 'updates the chosen plugin after confirmation, one at a time', async () => {
+		let finish: ( value: object ) => void = () => {};
+		vi.mocked( api.updatePlugin ).mockReturnValue(
+			new Promise( ( resolve ) => {
+				finish = resolve;
+			} )
+		);
+		render( <App /> );
+
+		fireEvent.click(
+			await screen.findByRole( 'button', {
+				name: 'Update plugin "Blocks"',
+			} )
+		);
+		expect( api.updatePlugin ).not.toHaveBeenCalled();
+		fireEvent.click(
+			within( await screen.findByRole( 'dialog' ) ).getByRole( 'button', {
+				name: 'Update plugin',
+			} )
+		);
+
+		expect( api.updatePlugin ).toHaveBeenCalledWith(
+			'blocks',
+			'v1.1.0',
+			7
+		);
+		await waitFor( () =>
+			expect(
+				screen
+					.getByRole( 'button', { name: 'Update plugin "Icons"' } )
+					.getAttribute( 'aria-disabled' )
+			).toBe( 'true' )
+		);
+		finish( {} );
+		expect(
+			(
+				await screen.findAllByText(
+					/The plugin "Blocks" is now at v1\.1\.0/
+				)
+			).length
+		).toBeGreaterThan( 0 );
+		await waitFor( () => expect( api.status ).toHaveBeenCalledTimes( 2 ) );
+	} );
+
+	it( 'says when GitHub could not be asked', async () => {
+		vi.mocked( api.pluginUpdates ).mockResolvedValue( {
+			updates: [],
+			error: 'GitHub could not be reached.',
+			canUpdate: true,
+		} );
+		render( <App /> );
+
+		expect(
+			(
+				await screen.findAllByText(
+					/Could not check for plugin updates\. GitHub could not be reached/
+				)
+			).length
+		).toBeGreaterThan( 0 );
 	} );
 } );

@@ -7,10 +7,9 @@
 
 namespace Staticberg;
 
-use Staticberg\Build\BackgroundBuild;
-use Staticberg\Build\BuildLock;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\ThemeUpdate;
+use Staticberg\Traits\RunsWhileIdle;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -18,6 +17,7 @@ use Staticberg\Traits\Singleton;
  */
 final class ThemeRestApi {
 	use Singleton;
+	use RunsWhileIdle;
 
 	/**
 	 * Registers the endpoints.
@@ -48,8 +48,11 @@ final class ThemeRestApi {
 					'callback'            => array( $this, 'update' ),
 					'permission_callback' => array( $this, 'can_update' ),
 					'args'                => array(
-						'ref'    => $argument,
-						'commit' => $argument,
+						'release' => $argument,
+						'assetId' => array(
+							'type'     => 'integer',
+							'required' => true,
+						),
 					),
 				),
 			)
@@ -92,42 +95,32 @@ final class ThemeRestApi {
 	/**
 	 * Updates the active theme.
 	 *
-	 * @param \WP_REST_Request $request Request with the `ref` and `commit` the user confirmed.
+	 * @param \WP_REST_Request $request Request with the `release` and `assetId` the user confirmed.
 	 * @return \WP_REST_Response|\WP_Error Empty result, or why the theme was left as it was.
 	 */
 	public function update( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		// A build renders with the theme's files, so they are not swapped while one runs or takes a step.
-		$lock = BuildLock::get_instance();
-		if ( ! $lock->acquire() ) {
-			return $this->busy();
-		}
-		try {
-			if ( 'running' === ( BackgroundBuild::get_instance()->status()['status'] ?? '' ) ) {
-				return $this->busy();
+		$result = $this->while_idle(
+			static function () use ( $request ): array {
+				( new ThemeUpdate() )->apply( $request['release'], $request['assetId'] );
+
+				return array();
 			}
-			// A closed page must not stop the swap of the old files for the new ones halfway.
-			ignore_user_abort( true );
-			( new ThemeUpdate() )->apply( $request['ref'], $request['commit'] );
-		} catch ( SourceException $exception ) {
-			// The installer's own message is about the command line.
-			$message = 'theme_conflict' === $exception->get_error_code()
-				? __( 'The theme was not updated, because its files were changed on this site or it holds extra files, such as a Git checkout. Updating would delete them.', 'staticberg' )
-				: $exception->get_explanation();
-
-			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $message, array( 'status' => 422 ) );
-		} finally {
-			$lock->release();
+		);
+		// The installer's own message is about the command line.
+		if ( is_wp_error( $result ) && 'staticberg_theme_conflict' === $result->get_error_code() ) {
+			return new \WP_Error( 'staticberg_theme_conflict', __( 'The theme was not updated, because its folder holds files that updating would delete, such as a Git checkout.', 'staticberg' ), array( 'status' => 422 ) );
 		}
 
-		return new \WP_REST_Response( array(), 200, array( 'Cache-Control' => 'no-store' ) );
+		return $result;
 	}
 
 	/**
-	 * Words the refusal while a build uses the theme.
+	 * Words a failure for the dashboard.
 	 *
-	 * @return \WP_Error Conflict.
+	 * @param SourceException $exception Why the update failed.
+	 * @return string Message, without the download address, which it does not need.
 	 */
-	private function busy(): \WP_Error {
-		return new \WP_Error( 'staticberg_build_running', __( 'A build is running. Try again once it has finished.', 'staticberg' ), array( 'status' => 409 ) );
+	private function describe_failure( SourceException $exception ): string {
+		return $exception->get_explanation();
 	}
 }

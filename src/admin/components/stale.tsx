@@ -62,12 +62,7 @@ export function Stale( { build, isStarting, onBuild }: Props ) {
 							) }
 						</p>
 					) }
-					<Stack
-						direction="row"
-						gap="md"
-						align="center"
-						wrap="wrap"
-					>
+					<Stack direction="row" gap="md" align="center" wrap="wrap">
 						<Button
 							variant="primary"
 							onClick={ onBuild }
@@ -81,10 +76,7 @@ export function Stale( { build, isStarting, onBuild }: Props ) {
 						<Link href={ build.downloadUrl }>
 							{ sprintf(
 								/* translators: %s: date and time. */
-								__(
-									'Download last build (%s)',
-									'staticberg'
-								),
+								__( 'Download last build (%s)', 'staticberg' ),
 								formatTime( build.finishedAt )
 							) }
 						</Link>

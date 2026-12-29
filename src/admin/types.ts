@@ -62,30 +62,67 @@ export type BuildState = {
 };
 
 export type ThemeRequest = {
-	source: 'wordpress.org' | 'git' | 'local';
+	source: 'wordpress.org' | 'github' | 'local';
 	repository?: string;
-	commit?: string;
-	subdirectory?: string;
-	// The tag the commit came from, when one was recorded.
-	ref?: string;
+	release?: string;
+	// Only needed when the release has several ZIP files.
+	asset?: string;
+};
+
+// A newer release of an installed GitHub theme or plugin.
+export type Release = {
+	name: string;
+	current: string;
+	latest: string;
+	// The ZIP file the update installs, and GitHub's ID of it.
+	asset: string;
+	assetId: number;
+	repository: string;
 };
 
 export type ThemeUpdateState = {
 	// Null when there is nothing newer, or nothing to compare.
-	update: {
-		name: string;
-		current: string;
-		latest: string;
-		commit: string;
-		currentCommit: string;
-		repository: string;
-	} | null;
+	update: Release | null;
 	// Why GitHub could not be asked.
 	error: string;
 	canUpdate: boolean;
 };
 
+export type PluginUpdatesState = {
+	updates: ( Release & { slug: string } )[];
+	// Why GitHub could not be asked.
+	error: string;
+	canUpdate: boolean;
+};
+
+// One active plugin as export will record it.
+export type PluginState = {
+	name: string;
+	// Null when export leaves it out.
+	declaration: {
+		source: 'wordpress.org' | 'github';
+		slug: string;
+		version?: string;
+		repository?: string;
+		release?: string;
+		asset?: string;
+		sha256?: string;
+	} | null;
+	// Why it is left out, or what was assumed.
+	warning: string;
+};
+
+export type PluginRequest = {
+	repository: string;
+	release: string;
+	// Empty lets the server choose.
+	asset: string;
+	confirm: boolean;
+};
+
 export type SourceState = {
+	plugins: PluginState[];
+	canInstallPlugins: boolean;
 	theme: {
 		name: string;
 		needed: boolean;
@@ -147,5 +184,10 @@ export type ImportUpload = {
 		origin: string;
 		change: 'install' | 'activate' | 'none';
 	};
+	plugins: {
+		slug: string;
+		origin: string;
+		change: 'install' | 'activate' | 'none';
+	}[];
 	sampleContent: boolean;
 };

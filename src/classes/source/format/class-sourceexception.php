@@ -31,11 +31,16 @@ namespace Staticberg\Source;
  * - `theme_mismatch`: the active theme is not the declared one.
  * - `theme_conflict`: a different theme is already installed where the declared one belongs.
  * - `theme_install_failed`: the declared theme could not be downloaded, installed, or activated.
- * - `ref_not_found`: the GitHub repository or tag does not exist.
- * - `ref_moved`: a tag no longer points to the commit that was confirmed.
- * - `github_unreachable`: GitHub could not be asked about tags.
+ * - `plugin_mismatch`: a declared plugin is not installed and active as declared.
+ * - `plugin_conflict`: a different plugin is already installed where a declared one belongs.
+ * - `plugin_install_failed`: a declared plugin could not be downloaded, installed, or activated.
+ * - `release_not_found`: the GitHub repository or release does not exist.
+ * - `release_asset`: the release has no ZIP file, or several and none was named.
+ * - `release_changed`: a release's ZIP file is no longer the one that was confirmed.
+ * - `github_unreachable`: GitHub could not be asked about releases.
  * - `no_theme_update`: the active theme has no newer tag to update to.
- * - `confirmation_required`: installing theme code needs the user's confirmation.
+ * - `no_plugin_update`: the plugin has no newer tag to update to.
+ * - `confirmation_required`: installing theme or plugin code needs the user's confirmation.
  * - `destination_required`: no address says where the site is published, so a source or a build has nothing to use.
  * - `invalid_destination`: an address given directly, as an override, cannot be a site's public URL.
  */

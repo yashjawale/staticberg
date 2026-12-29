@@ -9,6 +9,9 @@
  */
 
 use Staticberg\Build\SiteSearch;
+use Staticberg\Source\PluginDeclaration;
+use Staticberg\Source\PluginInstaller;
+use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\SourceImporter;
@@ -27,7 +30,7 @@ add_action( 'admin_notices', 'staticberg_preview_notice' );
  * A source that cannot be imported is reported on the admin screens rather than failing the blueprint, so the
  * reviewer sees what is wrong with it.
  *
- * @param string $step   "theme" to install and activate the declared theme, or "import".
+ * @param string $step   "theme" to install and activate the declared theme and plugins, or "import".
  * @param string $source Directory holding the source.
  */
 function staticberg_preview_run( string $step, string $source ): void {
@@ -43,8 +46,11 @@ function staticberg_preview_run( string $step, string $source ): void {
 	try {
 		if ( 'theme' === $step ) {
 			delete_option( 'staticberg_preview_error' );
-			staticberg_preview_remove_bundled_theme( ( new SourceImporter() )->check( $source )['theme'] );
+			$declared = ( new SourceImporter() )->check( $source );
+			staticberg_preview_remove_bundled_theme( $declared['theme'] );
 			( new ThemeInstaller() )->install( $source, true );
+			staticberg_preview_remove_bundled_plugins( $declared['plugins'] );
+			( new PluginInstaller() )->install( $declared['plugins'], true );
 		} elseif ( ! get_option( 'staticberg_preview_error' ) ) {
 			// The site is new, so its sample content is nobody's work.
 			( new SourceImporter() )->import( $source, true );
@@ -68,6 +74,25 @@ function staticberg_preview_remove_bundled_theme( ThemeDeclaration $theme ): voi
 	if ( $installed->exists() && ! $matches ) {
 		SourceFilesystem::remove_tree( get_theme_root() . '/' . $theme->slug );
 		wp_clean_themes_cache();
+	}
+}
+
+/**
+ * Removes Playground's own copy of a declared plugin when it is not the declared one.
+ *
+ * @param PluginDeclaration[] $plugins Plugins the source declares.
+ */
+function staticberg_preview_remove_bundled_plugins( array $plugins ): void {
+	require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+	$site = new SitePlugins();
+	foreach ( $plugins as $plugin ) {
+		$file = $site->main_file( $plugin->slug );
+		if ( '' !== $file && ( PluginDeclaration::WORDPRESS_ORG !== $plugin->source || $site->version( $file ) !== $plugin->version ) ) {
+			deactivate_plugins( $file, true );
+			SourceFilesystem::remove_tree( WP_PLUGIN_DIR . '/' . $plugin->slug );
+			wp_clean_plugins_cache( false );
+		}
 	}
 }
 

@@ -6,7 +6,7 @@ This directory is the golden fixture for the portable source format. Importing i
 
 | Path | Contents |
 | --- | --- |
-| `.staticberg/site.json` | Core settings under `site`: `title`, `tagline`, `language` (`en-US`), `timezone` (name or `+05:30` offset), `postsPerPage`, `permalinks` (`structure`, `categoryBase`, `tagBase`), `homepage` (`show` of `posts` or `page`, plus `page` and `postsPage` page paths), and the media paths of the site `logo` and site `icon`. The required `theme` key declares the theme; see below. The optional `destination` key is the public address the site is published at, an `http` or `https` URL with any project path (`"https://owner.github.io/project/"`) and no credentials, query, or fragment; export always writes the address saved in Staticberg's settings (or the one given to `wp staticberg export --destination`), import saves it again, and `ci-build` and the GitHub Pages action build for it unless a `--destination` or `destination` input overrides it. A hand-written source may leave it out, but then every build must be given one. The optional `docs` key lists Markdown documentation sections, shown in [`../docs-source/`](../docs-source/) and described in the main [README](../../README.md#markdown-documentation). |
+| `.staticberg/site.json` | Core settings under `site`: `title`, `tagline`, `language` (`en-US`), `timezone` (name or `+05:30` offset), `postsPerPage`, `permalinks` (`structure`, `categoryBase`, `tagBase`), `homepage` (`show` of `posts` or `page`, plus `page` and `postsPage` page paths), and the media paths of the site `logo` and site `icon`. The required `theme` key declares the theme and the optional `plugins` key the plugins; see below. The optional `destination` key is the public address the site is published at, an `http` or `https` URL with any project path (`"https://owner.github.io/project/"`) and no credentials, query, or fragment; export always writes the address saved in Staticberg's settings (or the one given to `wp staticberg export --destination`), import saves it again, and `ci-build` and the GitHub Pages action build for it unless a `--destination` or `destination` input overrides it. A hand-written source may leave it out, but then every build must be given one. The optional `docs` key lists Markdown documentation sections, shown in [`../docs-source/`](../docs-source/) and described in the main [README](../../README.md#markdown-documentation). |
 | `.staticberg/taxonomies.json` | `categories` and `tags`, each term `{slug, name, description, parent}`. Only categories have parents. Terms are sorted by slug. |
 | `.staticberg/media.json` | Optional `alt`, `caption`, and `description` per media path. Omitted when no upload has metadata. |
 | `content/posts/<slug>.html` | A published post. |
@@ -29,11 +29,22 @@ Every JSON file except `.staticberg/global-styles.json` has `"formatVersion": 1`
 
 ```json
 { "source": "wordpress.org", "slug": "twentytwentyfive", "version": "1.5" }
-{ "source": "git", "slug": "docs", "repository": "https://github.com/owner/name", "ref": "v1.2.0", "commit": "<40-character SHA>", "subdirectory": "theme" }
+{ "source": "github", "slug": "docs", "repository": "https://github.com/owner/name", "release": "v1.2.0", "asset": "name.zip", "sha256": "<64-character SHA-256>" }
 { "source": "local", "slug": "my-theme" }
 ```
 
-`subdirectory` and `ref` are optional. `ref` is the tag the commit came from. It is informational: only `commit` decides which code is installed, and a `ref` that does not match it fails nothing. `latest`, version ranges, branches, short SHAs, and a tag in place of `version` or `commit` are rejected. A source without `theme` is rejected.
+A `github` theme is a ZIP file attached to a release: `release` is the tag, `asset` the file's name, and `sha256` the hash of the file, all required. A file that no longer matches the hash is refused. `latest`, version ranges, and a tag in place of a WordPress.org `version` are rejected. A source without `theme` is rejected.
+
+## Plugin declarations
+
+`plugins` in `site.json` is an optional list, in slug order, of two shapes. `slug` is the plugin's directory under `wp-content/plugins`.
+
+```json
+{ "source": "wordpress.org", "slug": "simpletoc", "version": "7.4.4" }
+{ "source": "github", "slug": "my-blocks", "repository": "https://github.com/owner/name", "release": "v1.2.0", "asset": "name.zip", "sha256": "<64-character SHA-256>" }
+```
+
+The rules are the theme's, without a `local` shape. See [Plugins](../../README.md#plugins) for what is left out. This fixture declares none; `npm run test:plugin` covers them.
 
 ## Content files
 

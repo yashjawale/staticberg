@@ -6,6 +6,8 @@ import type {
 	BuildState,
 	ImportState,
 	ImportUpload,
+	PluginRequest,
+	PluginUpdatesState,
 	SourceState,
 	ThemeRequest,
 	ThemeUpdateState,
@@ -16,6 +18,8 @@ const SETTINGS_PATH = '/staticberg/v1/settings';
 const SOURCE_PATH = '/staticberg/v1/source';
 const IMPORT_PATH = '/staticberg/v1/import';
 const THEME_UPDATE_PATH = '/staticberg/v1/theme-update';
+const PLUGINS_PATH = '/staticberg/v1/plugins';
+const PLUGIN_UPDATES_PATH = '/staticberg/v1/plugin-updates';
 
 export const api = {
 	status: () => apiFetch< BuildState >( { path: PATH } ),
@@ -44,6 +48,12 @@ export const api = {
 			method: 'POST',
 			data: theme ? { theme } : {},
 		} ),
+	installPlugin: ( data: PluginRequest ) =>
+		apiFetch< { slug: string } >( {
+			path: PLUGINS_PATH,
+			method: 'POST',
+			data,
+		} ),
 	cancel: () => apiFetch< BuildState >( { path: PATH, method: 'DELETE' } ),
 	importState: () => apiFetch< ImportState >( { path: IMPORT_PATH } ),
 	uploadSource: ( file: File ) => {
@@ -61,12 +71,13 @@ export const api = {
 	installTheme: (
 		id: string,
 		confirmTheme: boolean,
+		confirmPlugins: boolean,
 		removeSampleContent: boolean
 	) =>
 		apiFetch( {
 			path: `${ IMPORT_PATH }/theme`,
 			method: 'POST',
-			data: { id, confirmTheme, removeSampleContent },
+			data: { id, confirmTheme, confirmPlugins, removeSampleContent },
 		} ),
 	importSource: ( id: string, removeSampleContent: boolean ) =>
 		apiFetch( {
@@ -76,11 +87,19 @@ export const api = {
 		} ),
 	themeUpdate: () =>
 		apiFetch< ThemeUpdateState >( { path: THEME_UPDATE_PATH } ),
-	updateTheme: ( ref: string, commit: string ) =>
+	updateTheme: ( release: string, assetId: number ) =>
 		apiFetch( {
 			path: THEME_UPDATE_PATH,
 			method: 'POST',
-			data: { ref, commit },
+			data: { release, assetId },
+		} ),
+	pluginUpdates: () =>
+		apiFetch< PluginUpdatesState >( { path: PLUGIN_UPDATES_PATH } ),
+	updatePlugin: ( slug: string, release: string, assetId: number ) =>
+		apiFetch( {
+			path: PLUGIN_UPDATES_PATH,
+			method: 'POST',
+			data: { slug, release, assetId },
 		} ),
 };
 

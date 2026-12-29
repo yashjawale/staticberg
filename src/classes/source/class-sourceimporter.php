@@ -41,10 +41,10 @@ final class SourceImporter {
 	/**
 	 * Validates a source as import would, without changing the site.
 	 *
-	 * The theme need not be installed yet, and whether the site is empty is {@see ImportGuard}'s question.
+	 * The theme and plugins need not be installed yet, and whether the site is empty is {@see ImportGuard}'s question.
 	 *
 	 * @param string $source_path Source directory, or a ZIP archive of one.
-	 * @return array{title: string, theme: ThemeDeclaration, destination: string, replaces: string, counts: array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int}} What import would create; `destination` is the address the source records, and `replaces` the saved address it would replace.
+	 * @return array{title: string, theme: ThemeDeclaration, plugins: PluginDeclaration[], destination: string, replaces: string, counts: array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int}} What import would create; `destination` is the address the source records, and `replaces` the saved address it would replace.
 	 * @throws SourceException With a code describing the first problem.
 	 */
 	public function check( string $source_path ): array {
@@ -57,6 +57,7 @@ final class SourceImporter {
 				return array(
 					'title'       => (string) ( $source->settings['title'] ?? '' ),
 					'theme'       => $source->theme,
+					'plugins'     => $source->plugins,
 					'destination' => $source->destination,
 					'replaces'    => $this->replaced_address( $source ),
 					'counts'      => array(
@@ -112,7 +113,7 @@ final class SourceImporter {
 	/**
 	 * Imports a source.
 	 *
-	 * The declared theme must already be active; import never installs code.
+	 * The declared theme and plugins must already be active; import never installs code.
 	 *
 	 * @param string $source_path           Source directory, or a ZIP archive of one.
 	 * @param bool   $remove_sample_content Whether to delete WordPress's default sample content, which the caller has confirmed.
@@ -141,6 +142,7 @@ final class SourceImporter {
 		$docs   = new DocsImporter();
 		$theme  = new SiteTheme();
 		$theme->assert_active( $source->theme, $source->theme_files );
+		( new SitePlugins() )->assert_active( $source->plugins );
 		$guard = new ImportGuard();
 		$guard->assert_allowed( $remove_sample_content );
 		// Set before the first deletion, so that a request stopped during it still counts as having changed the site.
@@ -213,7 +215,7 @@ final class SourceImporter {
 	}
 
 	/**
-	 * Reads a source and checks everything that does not depend on the active theme.
+	 * Reads a source and checks everything that does not depend on the active theme and plugins.
 	 *
 	 * @param string $directory Source directory.
 	 * @return Source Validated source.

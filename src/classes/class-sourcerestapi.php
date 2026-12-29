@@ -9,6 +9,7 @@ namespace Staticberg;
 
 use Staticberg\Build\BuildStore;
 use Staticberg\Build\RenderException;
+use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SiteTheme;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
@@ -53,10 +54,10 @@ final class SourceRestApi {
 						'theme' => array(
 							'type'       => 'object',
 							'properties' => array(
-								'source'       => array( 'type' => 'string' ),
-								'repository'   => array( 'type' => 'string' ),
-								'commit'       => array( 'type' => 'string' ),
-								'subdirectory' => array( 'type' => 'string' ),
+								'source'     => array( 'type' => 'string' ),
+								'repository' => array( 'type' => 'string' ),
+								'release'    => array( 'type' => 'string' ),
+								'asset'      => array( 'type' => 'string' ),
 							),
 						),
 					),
@@ -130,12 +131,14 @@ final class SourceRestApi {
 
 		return new \WP_REST_Response(
 			array(
-				'theme'    => $this->theme_state(),
+				'theme'             => $this->theme_state(),
+				'plugins'           => $this->plugin_state(),
+				'canInstallPlugins' => PluginRestApi::get_instance()->can_install(),
 				// Kept with the download, so its warnings are still shown when the tab is opened again.
-				'summary'  => $store->source_summary(),
+				'summary'           => $store->source_summary(),
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a file shipped with the plugin.
-				'workflow' => is_file( $workflow ) ? (string) file_get_contents( $workflow ) : '',
-				'download' => null === $path ? null : array(
+				'workflow'          => is_file( $workflow ) ? (string) file_get_contents( $workflow ) : '',
+				'download'          => null === $path ? null : array(
 					'createdAt' => (int) filemtime( $path ),
 					// Plain links cannot send the nonce header, so it travels in the address.
 					'url'       => add_query_arg( '_wpnonce', wp_create_nonce( 'wp_rest' ), rest_url( RestApi::NAMESPACE . '/source/download' ) ),
@@ -164,11 +167,7 @@ final class SourceRestApi {
 				$site->declare( null );
 			}
 		} catch ( SourceException $exception ) {
-			// The exporter's own message points to CLI options, which this screen replaces with fields.
-			$state['needed']  = 'theme_mismatch' === $exception->get_error_code();
-			$state['message'] = $state['needed']
-				? __( 'The theme’s files have changed since it was recorded as coming from GitHub. Say where it comes from now.', 'staticberg' )
-				: $exception->get_screen_message();
+			$state['message'] = $exception->get_screen_message();
 		}
 		// An answer that no longer applies is asked for again instead of being shown.
 		if ( ! $state['needed'] ) {
@@ -176,6 +175,22 @@ final class SourceRestApi {
 		}
 
 		return $state;
+	}
+
+	/**
+	 * Lists the active plugins as export will record them.
+	 *
+	 * @return list<array{name: string, declaration: array<string, string>|null, warning: string}> One per plugin; a null declaration is left out, and `warning` says why or what was assumed.
+	 */
+	private function plugin_state(): array {
+		return array_map(
+			static fn( array $plugin ): array => array(
+				'name'        => $plugin['name'],
+				'declaration' => $plugin['declaration']?->to_array(),
+				'warning'     => $plugin['warning'],
+			),
+			( new SitePlugins() )->describe()
+		);
 	}
 
 	/**
@@ -189,9 +204,10 @@ final class SourceRestApi {
 			return null;
 		}
 		$request = array( 'source' => (string) $theme['source'] );
-		if ( ThemeDeclaration::GIT === $request['source'] ) {
-			foreach ( array( 'repository', 'commit', 'subdirectory' ) as $field ) {
-				$value = trim( (string) ( $theme[ $field ] ?? '' ) );
+		if ( ThemeDeclaration::GITHUB === $request['source'] ) {
+			foreach ( array( 'repository', 'release', 'asset' ) as $field ) {
+				// Addresses copied from a browser can end in a slash.
+				$value = rtrim( trim( (string) ( $theme[ $field ] ?? '' ) ), '/' );
 				if ( '' !== $value ) {
 					$request[ $field ] = $value;
 				}

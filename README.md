@@ -113,15 +113,16 @@ Local stylesheets are scanned recursively for CSS `url()` and `@import` dependen
 wp staticberg export --output=./snapshot   # a new directory, or a path ending in .zip
 wp staticberg export --output=./snapshot --destination=https://owner.github.io/project/   # records this address instead of the saved one
 wp --user=<administrator> staticberg install-theme --source=./snapshot --yes
+wp --user=<administrator> staticberg install-plugin --source=./snapshot --yes   # when the source declares plugins
 wp --user=<administrator> staticberg import --source=./snapshot [--yes]  # a directory or a ZIP
 ```
 
-- **Included:** published posts and pages (frontmatter plus native block markup, including whether a post is sticky and its post format), categories and tags with hierarchy, the media they reference, core settings (title, tagline, language, timezone, permalinks, front page and posts page, posts per page), the site logo and site icon, the active theme's design customizations (templates, template parts, global styles, patterns with their categories, navigation menus, and installed Font Library fonts with their files), the theme declaration, and the website address saved in Staticberg's settings (`destination` in `.staticberg/site.json`, which import saves again). Every export records it, so the source always says where the site is published, and export fails with a message when no address is saved; `wp staticberg export --destination=<url>` records another one for that export. The dashboard's download asks for the address under **Settings** first. Drafts, private, scheduled, and password-protected content are never exported. Design records of themes that are not active are not exported; export warns. A font file on another server (for example a CDN fallback in a font's sources) stays a URL; export warns for each active font that loads one, because the published site depends on that server.
+- **Included:** published posts and pages (frontmatter plus native block markup, including whether a post is sticky and its post format), categories and tags with hierarchy, the media they reference, core settings (title, tagline, language, timezone, permalinks, front page and posts page, posts per page), the site logo and site icon, the active theme's design customizations (templates, template parts, global styles, patterns with their categories, navigation menus, and installed Font Library fonts with their files), the theme and [plugin](#plugins) declarations, and the website address saved in Staticberg's settings (`destination` in `.staticberg/site.json`, which import saves again). Every export records it, so the source always says where the site is published, and export fails with a message when no address is saved; `wp staticberg export --destination=<url>` records another one for that export. The dashboard's download asks for the address under **Settings** first. Drafts, private, scheduled, and password-protected content are never exported. Design records of themes that are not active are not exported; export warns. A font file on another server (for example a CDN fallback in a font's sources) stays a URL; export warns for each active font that loads one, because the published site depends on that server.
 - **Import** requires an empty site. When the source records a website address, import saves it as the site's address; the dashboard's review step shows it and names the saved address it would replace, and the CLI prints a warning after replacing one. WordPress's untouched sample content is removed only when you pass `--yes`; without it, import stops and changes nothing. It also stops before changing anything when a media, image, or font file already exists in uploads, for example after resetting only the database, or when its folder cannot be written to. Run it as an administrator (`--user=`), because other users' markup is rewritten by WordPress's KSES filters. If an import fails, reset the site and retry; there is no rollback.
 - **Export fails** instead of losing data when a reference is broken: a template, pattern, or menu that points at an unpublished page or menu, media that is not in the media library, a menu link or Query Loop filter that points at something other than a page, post, category, or tag (such as a custom post type or taxonomy), or an author filter, since users are not part of source; and a font face whose file is missing. Messages name the affected file. The menu WordPress creates by itself when a block theme first renders, a plain list of all pages, is left out unless a template or part uses it.
 - **Git workflow:** the plugin never runs Git. To update a repository, delete its Staticberg-owned paths (`.staticberg/`, `content/`, `public/media/`, `public/design/`, and `themes/<slug>/` for a local theme), extract or copy the new snapshot over the checkout, and review `git diff`; only real changes appear.
 - **Media:** only each upload's main file is exported; WordPress regenerates image sizes on import. For a photo over 2560px or one stored sideways, the main file is WordPress's `-scaled` or `-rotated` copy; the original upload is not exported, and content references are renamed to match.
-- **Limits:** the format is version 1 (`formatVersion` in each JSON file, except `.staticberg/global-styles.json`, which is WordPress's own `theme.json` shape). Comments, users, and custom post types are not part of it yet. Published custom post type items are skipped with a warning.
+- **Limits:** the format is version 1 (`formatVersion` in each JSON file, except `.staticberg/global-styles.json`, which is WordPress's own `theme.json` shape). Comments, users, plugin settings and data, and custom post types are not part of it yet. Published custom post type items are skipped with a warning.
 
 ### Themes
 
@@ -130,25 +131,61 @@ Source records where the active theme comes from, pinned so a rebuild uses the s
 | `--theme-source` | What is recorded | Extra options |
 | --- | --- | --- |
 | `wordpress.org` | Slug and the active theme's exact version. | None. |
-| `git` | A public GitHub repository and a full commit SHA, with the tag it came from when installed with `--ref`. A branch or tag in place of the commit is rejected. | `--theme-repository`, `--theme-commit`, and optionally `--theme-subdirectory`. |
+| `github` | A public GitHub repository, a release tag, the name of a ZIP file attached to that release, and the file's SHA-256. | `--theme-repository`, `--theme-release`, and `--theme-asset` when the release has several ZIP files. |
 | `local` | The theme files, committed under `themes/<slug>/`. Hidden files and `node_modules` are left out. Check that nothing else in the theme is private. | None. |
 
 - Staticberg remembers, per theme folder, what an import, theme install, or export recorded. Without `--theme-source`, export uses the record for the active theme, so you can switch themes and back. With no record it assumes WordPress.org and warns; pass `--theme-source` if that is wrong.
-- A WordPress.org theme is declared at its currently installed version. A GitHub theme whose files have changed since it was recorded stops the export; pass `--theme-source` with the new commit, or another source.
-- To start from a GitHub theme: `wp --user=<administrator> staticberg install-theme --repository=https://github.com/owner/name --ref=v1.2.0 --yes`, with `--subdirectory` and `--slug` if needed. `--ref` takes a tag, looks up its commit on GitHub once, and records both; `--commit=<sha>` installs a commit without a tag. Later exports declare what was installed.
+- A WordPress.org theme is declared at its currently installed version. A GitHub theme is declared as the release that was recorded for its folder.
+- To start from a GitHub theme: `wp --user=<administrator> staticberg install-theme --repository=https://github.com/owner/name --release=v1.2.0 --yes`. Later exports declare what was installed. See [GitHub releases](#github-releases) for `--asset` and `--slug`.
 - `install-theme` is the only command that adds theme code to a site, and needs `--yes`. A matching installed theme is only activated, and a different one is refused.
-- To move a GitHub theme to another commit, add `--replace` (with `--yes`). It replaces only a theme that `install-theme` put in place or checked and that has not changed since; edited files, a Git checkout, hidden files, `node_modules`, or a symlinked folder stop it. If the new commit cannot run, the old one stays. Site Editor changes live in the database and are part of source, so they are kept and may hide changes the new commit makes to the same templates.
-- A source must declare a theme, and `import` refuses to run unless that theme is already active. A GitHub theme must also have been checked by `install-theme` and be unchanged since; run it with the same `--source` even if you put the theme there yourself.
+- To move a GitHub theme to another release, add `--replace` (with `--yes`). It replaces only a theme that Staticberg installed from GitHub; a Git checkout, hidden files, `node_modules`, or a symlinked folder stop it. A release that is not a block theme, or that WordPress refuses (such as one needing a newer PHP), leaves the old one in place. Site Editor changes live in the database and are part of source, so they are kept and may hide changes the new release makes to the same templates.
+- A source must declare a theme, and `import` refuses to run unless that theme is already active. A GitHub theme must also have been installed by Staticberg from the declared ZIP. A copy you put there yourself is not recognized; delete it and run `install-theme`.
+- Staticberg trusts its record of what it installed and does not look for later edits. If you edit a GitHub theme's files, export still names the release, so rebuilds do not have your edits, and an update overwrites them.
+
+#### GitHub releases
+
+GitHub themes and plugins are installed from a ZIP file attached to a release, the file its author builds for people to install. GitHub's own "Source code" downloads are not used, so a repository whose releases have no attached file cannot be installed this way. Composer and npm are never run.
+
+- The file is used if the release has only one ZIP file, or one named `<slug>.zip` or `<repository>.zip`. Otherwise name it with `--asset`, or **ZIP file name** in the dashboard.
+- The folder to install into is the one inside the ZIP, unless it has none or its name carries the version; then it is the repository's name. `--slug` sets it.
+- Source records the file's SHA-256, and a build or import refuses a file that no longer matches it. Builds download the file directly and do not call GitHub's API.
+- WordPress's installer unpacks and places the files, as when you upload a ZIP yourself. Hidden files and `node_modules` are left out.
 
 #### Theme updates
 
-For a theme installed with `--ref`, or imported from a source that records one, the Staticberg dashboard says when the repository has a tag with a higher version, and **Update theme** replaces the theme after you confirm.
+For a GitHub theme, the Staticberg dashboard says when a later release has a higher version and a ZIP file to install, and **Update theme** replaces the theme after you confirm.
 
-- Only plain version tags such as `v1.3.0` or `1.3.0` count. Pre-releases, branches, and names such as `theme/v1.2.0` are ignored.
-- The update follows the rules of `--replace`: a theme you edited is not overwritten, and a new version that cannot run is rolled back.
-- WordPress matches themes by folder name, so it can offer WordPress.org's theme of the same name, which would replace your code. Staticberg hides that offer, automatic updates included, for a GitHub theme installed with a tag whose files are unchanged. A security fix published only on WordPress.org is therefore not offered; it reaches you once tagged on GitHub. The offer returns if you change the theme's files. A theme installed with `--commit` alone keeps WordPress's offers, so do not apply one to it.
-- Afterwards, build again. If the source is in Git, export it and commit, so `.staticberg/site.json` names the new tag and commit; a pull request then builds with them.
-- The check asks GitHub's API without signing in (60 requests an hour from one address) and keeps the answer for 12 hours, so a new tag can take that long to show. Builds and imports never ask.
+- Only releases tagged with a plain version such as `v1.3.0` or `1.3.0` count. Drafts and pre-releases are ignored.
+- The update follows the rules of `--replace`.
+- WordPress matches themes by folder name, so it can offer WordPress.org's theme of the same name, which would replace your code. Staticberg hides that offer, automatic updates included, for a theme installed from GitHub. A security fix published only on WordPress.org is therefore not offered; it reaches you once released on GitHub. The offer returns once you delete the theme.
+- Afterwards, build again. If the source is in Git, export it and commit, so `.staticberg/site.json` names the new release; a pull request then builds with it.
+- The check asks GitHub's API without signing in (60 requests an hour from one address) and keeps the answer for 12 hours, so a new release can take that long to show. Builds and imports never ask.
+
+### Plugins
+
+Source lists the active plugins under `plugins` in `.staticberg/site.json`, pinned as the theme is, so a rebuild (CI, a pull request preview, or an import) installs the same code. It is meant for plugins that add blocks or change how pages look.
+
+```json
+"plugins": [
+    { "source": "github", "slug": "my-blocks", "repository": "https://github.com/owner/my-blocks", "release": "v1.2.0", "asset": "my-blocks.zip", "sha256": "<64-character SHA-256>" },
+    { "source": "wordpress.org", "slug": "simpletoc", "version": "7.4.4" }
+]
+```
+
+- **WordPress.org plugins:** install and activate them under **Plugins** as usual. Export records the installed version, so updating the plugin and exporting again moves the pin. When WordPress has not yet checked where a plugin comes from, export assumes WordPress.org and warns.
+- **GitHub plugins:** install them with Staticberg, from **Add a plugin from GitHub** on the **Source** tab or with `wp --user=<administrator> staticberg install-plugin --repository=https://github.com/owner/name --release=v1.2.0 --yes`. Only then does Staticberg know the release. It does not look for later edits to the files, so export names the release even if you changed them. The repository must be public and the release must have a ZIP file of the plugin, ready to run; see [GitHub releases](#github-releases). Updating them is covered under [Plugin updates](#plugin-updates).
+- **Left out, with a warning:** a plugin that is neither (uploaded as a ZIP, or a paid plugin), and a single-file plugin without a folder such as Hello Dolly.
+- **Not carried:** plugin settings, custom post types, custom fields, and database tables. A plugin that creates pages or posts when activated makes the new site count as not empty, so importing into it fails. Features that need a server, such as forms, carts, and logins, do not work on the published site, and the build does not detect them.
+- Declared plugins run on every build, including a pull request's in CI. Review a change to `plugins` as you would any code that gets executed. `import` refuses to run until they are installed and active as declared, and `install-plugin` replaces a different installed plugin only with `--replace`. A plugin that calls an outside service while rendering can change the output from one build to the next.
+
+#### Plugin updates
+
+WordPress.org plugins update under **Plugins** as usual; export again to move the pin. For a GitHub plugin, the Staticberg dashboard says when a later release has a higher version and a ZIP file to install, and **Update plugin** replaces the plugin after you confirm. From the command line, run `install-plugin` again with the new `--release` and `--replace --yes`; with `--source`, `--replace` moves installed GitHub plugins to the releases the source declares.
+
+- An update follows the rules of `--replace` for themes: a folder holding a Git checkout, hidden files, `node_modules`, or a symlink is not overwritten, but your edits to other files are. The old version stays when the new one needs a newer WordPress or PHP, or renames its main file. A plugin the new release newly requires is not checked for.
+- The new code is first run by the next request, so a release that fails there is not rolled back. WordPress's recovery mode, or deleting the plugin's folder, gets the site back.
+- Only active plugins that Staticberg installed from GitHub are offered an update. Drafts, pre-releases, and tags that are not plain version numbers are ignored.
+- WordPress's own update offers for GitHub plugins are hidden, because it could offer a WordPress.org plugin with the same folder name.
 
 See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).
 
@@ -222,7 +259,7 @@ wp --user=<administrator> staticberg ci-build \
   --yes
 ```
 
-It installs and activates the theme the source declares, imports the source and builds the site, each in a new process (a process that has just installed the theme or imported would hold stale theme and permalink state), and validates the output. `--yes` is required, because the command installs theme code and deletes WordPress's sample content; it refuses a site that already has content. The site is built for the `destination` recorded in the source's `.staticberg/site.json`: the public URL, with the project path for a GitHub project site. `--destination=<url>` overrides it, for a build that goes somewhere else, such as a preview; it must pass the same rule as the recorded address, so an address with a space, `?`, `#`, or credentials is refused before anything is installed. With neither, the command stops before it installs or imports anything, because a wrong address would still pass every check. `--output` must not exist.
+It installs and activates the theme and plugins the source declares, imports the source and builds the site, each in a new process (a process that has just installed the theme or imported would hold stale theme and permalink state), and validates the output. `--yes` is required, because the command installs theme and plugin code and deletes WordPress's sample content; it refuses a site that already has content. The site is built for the `destination` recorded in the source's `.staticberg/site.json`: the public URL, with the project path for a GitHub project site. `--destination=<url>` overrides it, for a build that goes somewhere else, such as a preview; it must pass the same rule as the recorded address, so an address with a space, `?`, `#`, or credentials is refused before anything is installed. With neither, the command stops before it installs or imports anything, because a wrong address would still pass every check. `--output` must not exist.
 
 Validation re-reads the finished files the way a static host would. It fails the command (nonzero exit, output kept at `--output` for inspection and not to be published) for:
 
@@ -242,7 +279,7 @@ build-environment/build.sh /absolute/path/to/site-source /absolute/path/to/new-e
 build-environment/build.sh /absolute/path/to/site-source /absolute/path/to/new-empty-directory https://preview.example.com/   # override
 ```
 
-The site is built in scratch space and copied to the output directory only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1-pagefind1.6.0`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme the source declares (unless the source bundles it), so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
+The site is built in scratch space and copied to the output directory only after validation passes, so a failed build leaves the output empty and exits nonzero. A non-empty output directory is refused before anything is installed. The build log's first line names the image (`docker/php8.4-wp7.2-wpcli3.0.1-pagefind1.6.0`). The image tracks the PHP and Docker base tags, not their digests, and downloads the theme (unless the source bundles it) and plugins the source declares, so the container needs network access in that case. It ships without the admin screen's JavaScript, which a build does not use.
 
 ## Publish to GitHub Pages
 
@@ -284,7 +321,7 @@ updates:
       interval: weekly
 ```
 
-A pull request's theme code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
+A pull request's theme and plugin code runs inside the build container, which has no repository token or secrets, but review a source change as you would any code that gets executed.
 
 **Releasing (maintainers):** push a `vMAJOR.MINOR.PATCH` tag on the release commit (`git tag v0.1.1 <commit> && git push origin v0.1.1`). [`release-tags.yml`](.github/workflows/release-tags.yml) then moves the `vMAJOR` tag (`v0`) to it, unless a newer release of that major already exists, so a fix to an older release cannot pull the alias back. Moving it by hand is the same two commands with `-f`: `git tag -f v0 <commit> && git push -f origin v0`. Once the major version is 1, a change that stops an existing source from building needs a new major tag; until then it needs at least a new minor version and a note in the release. The workflow template and the action are released together, so a published template always matches a published action.
 
@@ -302,7 +339,7 @@ The `preview` job builds the site again for a placeholder address, compiles the 
 - Only pull requests from branches of the same repository get previews, because a fork's workflow token is read-only. Private repositories are skipped, because Playground cannot download their files.
 - The preview files are public release assets. Those of closed pull requests are removed by the next preview of any pull request.
 - Changes made in a preview stay in your browser; nothing is written to the repository.
-- A source lists no plugins, so install the ones you want to try by hand.
+- Both previews include the [plugins](#plugins) the source declares.
 - In the WordPress preview, pages are rendered without real HTTP requests, so a build there is not the check CI makes. A build with search on fails there, because Playground cannot run Pagefind; the static preview includes search.
 - In the static preview, canonical links, feeds, and sitemaps hold paths rather than your site's address.
 
@@ -316,7 +353,7 @@ The **Settings** tab saves the address the site is published at, which the next 
 
 The **Source** tab downloads the same [portable source](#export-and-import-portable-source) as `wp staticberg export`, and lists what is left out. If nothing has recorded where the theme comes from, it asks, with no answer preselected; otherwise it shows the recorded answer, which can be changed. Counts and warnings stay with the download until the next export. The export runs in one request, so a very large site may need the command instead. Only the latest source ZIP is kept, in the same private folder as builds.
 
-On an empty site, **Start from existing source** (on the first screen and the Source tab) loads a source ZIP, as `install-theme` and `import` would. The ZIP needs `.staticberg/` at its top level, so a ZIP downloaded from GitHub has to be unpacked and zipped again without its wrapping folder. Uploading only checks it. The screen then shows what it holds and asks separately to delete WordPress's sample content and to install or activate the source's theme, which is code that runs on the site. A failed import has no rollback: reset the site. The screen remembers an import that stopped partway and offers no other until then. A site with content says why import is unavailable. The upload is limited by the server's upload size, and the import runs in one request. If a server or proxy drops that request while PHP carries on, the screen waits and reports how it ended; use the commands for a large site, or a host that stops long PHP processes.
+On an empty site, **Start from existing source** (on the first screen and the Source tab) loads a source ZIP, as `install-theme` and `import` would. The ZIP needs `.staticberg/` at its top level, so a ZIP downloaded from GitHub has to be unpacked and zipped again without its wrapping folder. Uploading only checks it. The screen then shows what it holds and asks separately to delete WordPress's sample content and to install or activate the source's theme and plugins, which is code that runs on the site. A failed import has no rollback: reset the site. The screen remembers an import that stopped partway and offers no other until then. A site with content says why import is unavailable. The upload is limited by the server's upload size, and the import runs in one request. If a server or proxy drops that request while PHP carries on, the screen waits and reports how it ended; use the commands for a large site, or a host that stops long PHP processes.
 
 ## Manually test the renderer
 

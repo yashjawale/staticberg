@@ -7,15 +7,16 @@
 
 namespace Staticberg\Build;
 
+use Staticberg\Source\PluginInstaller;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceReader;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\ThemeInstaller;
 
 /**
- * Installs the declared theme, imports the source, runs the shared build, and validates what it wrote.
+ * Installs the declared theme and plugins, imports the source, runs the shared build, and validates what it wrote.
  *
- * This only sequences existing services, running the import and the build in new processes (see {@see self::build()}). It confirms the theme installation and the removal of WordPress's sample
+ * This only sequences existing services, running the import and the build in new processes (see {@see self::build()}). It confirms the theme and plugin installation and the removal of WordPress's sample
  * content on the caller's behalf, so a caller must obtain that consent first; the CLI does so with `--yes`. It does
  * not touch a site that already has content, because import refuses one.
  */
@@ -42,7 +43,7 @@ final class RepositoryBuilder {
 	 * @param \Closure    $build_runner    Runs the build, `fn( string $destination_url, string $output_dir, ?string $request_url ): array`, and returns what {@see BuildService::build()} does. It must build in a new process; see the comment in the method.
 	 * @param string|null $request_url     Optional reachable WordPress endpoint for HTTP rendering.
 	 * @return array{environment: array<string, string>, theme: string, build: array<string, mixed>, findings: list<array{code: string, path: string, target: string}>} Everything the run did and found. A non-empty `findings` means the output must not be published.
-	 * @throws RenderException When the destination or output path is unusable, or the build or validation cannot run; installing the theme or importing the source throws {@see SourceException}, which this does not catch.
+	 * @throws RenderException When the destination or output path is unusable, or the build or validation cannot run; installing the theme or plugins, or importing the source, throws {@see SourceException}, which this does not catch.
 	 */
 	public function build( string $source_path, string $destination_url, string $output_dir, \Closure $import_runner, \Closure $build_runner, ?string $request_url = null ): array {
 		$destination = UrlParser::parse( $destination_url );
@@ -55,6 +56,7 @@ final class RepositoryBuilder {
 		}
 
 		$theme = ( new ThemeInstaller() )->install( $source_path, true );
+		( new PluginInstaller() )->install_source( $source_path, true );
 		// Installing the theme leaves this process holding the state from before it existed, for example WordPress's cached
 		// "theme not found" for its slug, so an import here rejects the theme's page templates. The caller imports in a new
 		// process, which starts from the stored state like any later request.

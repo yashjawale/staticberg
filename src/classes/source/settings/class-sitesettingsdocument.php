@@ -23,7 +23,7 @@ use Staticberg\Build\UrlParser;
  * - `homepage`: `show` (`posts` or `page`), and for `page`, optional `page` and `postsPage` page paths.
  * - `logo`, `icon`: portable media paths (`public/media/...`) of the site logo and the site icon.
  *
- * The file also holds the theme declaration (`theme`), the Markdown documentation sections (`docs`), whether the
+ * The file also holds the theme declaration (`theme`), the plugin declarations (`plugins`, left out when there are none), the Markdown documentation sections (`docs`), whether the
  * site has search (`search`, written only when true), and the
  * `destination`: the public address the site is published at, which a build needs and a fork's pull request cannot
  * get from a repository setting. Each has its own parser, because import and build read them at different times.
@@ -45,7 +45,7 @@ final class SiteSettingsDocument {
 	 */
 	public static function parse( string $json ): array {
 		$data = SourceJson::decode( $json, self::PATH );
-		SourceFields::assert_keys( $data, array( 'site', 'theme', 'destination', 'docs', 'search' ), self::PATH );
+		SourceFields::assert_keys( $data, array( 'site', 'theme', 'plugins', 'destination', 'docs', 'search' ), self::PATH );
 		$site = SourceFields::mapping( $data, 'site', self::PATH );
 		SourceFields::assert_keys( $site, array( 'title', 'tagline', 'language', 'timezone', 'postsPerPage', 'permalinks', 'homepage', 'logo', 'icon' ), self::PATH );
 
@@ -120,6 +120,17 @@ final class SiteSettingsDocument {
 	}
 
 	/**
+	 * Parses the file's plugin declarations.
+	 *
+	 * @param string $json File contents.
+	 * @return list<PluginDeclaration> Declared plugins in slug order; empty when the file has none.
+	 * @throws SourceException With code `invalid_file` when the file or a declaration is invalid.
+	 */
+	public static function parse_plugins( string $json ): array {
+		return PluginDeclaration::list_from_array( SourceFields::entries( SourceJson::decode( $json, self::PATH ), 'plugins', self::PATH ) );
+	}
+
+	/**
 	 * Parses the file's publishing address.
 	 *
 	 * @param string $json File contents.
@@ -176,13 +187,17 @@ final class SiteSettingsDocument {
 	 * @param list<array{title: string, directory: string}> $sections Markdown documentation sections.
 	 * @param string                                        $destination Public address the site is published at; empty to leave it out.
 	 * @param bool                                          $search   Whether the site has search; left out when false.
+	 * @param PluginDeclaration[]                           $plugins  Plugin declarations; left out when empty.
 	 * @return string File contents.
 	 */
-	public static function serialize( array $settings, ThemeDeclaration $theme, array $sections = array(), string $destination = '', bool $search = false ): string {
+	public static function serialize( array $settings, ThemeDeclaration $theme, array $sections = array(), string $destination = '', bool $search = false, array $plugins = array() ): string {
 		$data = array(
 			'site'  => $settings,
 			'theme' => $theme->to_array(),
 		);
+		if ( array() !== $plugins ) {
+			$data['plugins'] = array_map( static fn( PluginDeclaration $plugin ): array => $plugin->to_array(), $plugins );
+		}
 		if ( '' !== $destination ) {
 			$data['destination'] = $destination;
 		}

@@ -34,6 +34,7 @@
 		"env:fixture": "wp-env run cli wp theme activate twentytwentyfive && wp-env run cli wp --user=admin staticberg import --source=/var/www/html/wp-content/plugins/staticberg/fixtures/source --yes",
 		"test:source": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/source-integration.php",
 		"test:theme": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/theme-integration.php",
+		"test:plugin": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/plugin-integration.php",
 		"test:ci-build": "wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/ci-build-integration.php",
 		"test:docs": "wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/docs-integration.php",
 		"test:dashboard": "wp-env run cli wp rewrite structure '/%postname%/' && wp-env run cli wp --user=admin eval-file /var/www/html/wp-content/plugins/staticberg/tests/dashboard-integration.php",

@@ -125,7 +125,8 @@ export function useBuild() {
 		};
 		document.addEventListener( 'visibilitychange', refresh );
 
-		return () => document.removeEventListener( 'visibilitychange', refresh );
+		return () =>
+			document.removeEventListener( 'visibilitychange', refresh );
 	}, [ runningId ] );
 
 	async function saveSettings(
@@ -176,9 +177,7 @@ export function useBuild() {
 		try {
 			setState( await api.cancel() );
 		} catch {
-			setError(
-				__( 'The build could not be cancelled.', 'staticberg' )
-			);
+			setError( __( 'The build could not be cancelled.', 'staticberg' ) );
 		}
 	}
 

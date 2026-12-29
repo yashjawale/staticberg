@@ -4,6 +4,8 @@
 .staticberg {
 	margin-block-start: 1rem;
 	max-width: 48rem;
+	// A message can start with a package address longer than a line.
+	overflow-wrap: break-word;
 
 	h1,
 	h2,
@@ -161,6 +163,11 @@
 	max-width: 32rem;
 }
 
+// The column aligns its items to the start, leaving fields uneven in width.
+.staticberg-plugin-form .components-base-control {
+	align-self: stretch;
+}
+
 .staticberg-guide {
 	margin-block: 0;
 
@@ -178,4 +185,18 @@
 .staticberg-workflow textarea {
 	font-family: Menlo, Consolas, monospace;
 	white-space: pre;
+}
+
+.staticberg-warning.staticberg-warning {
+	margin-block-start: 0.25rem;
+	color: #757575;
+}
+
+.staticberg-plugins {
+	margin: 0;
+	overflow-wrap: anywhere;
+
+	li {
+		margin: 0;
+	}
 }
