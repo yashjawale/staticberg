@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-29T14:42:17+00:00\n"
+"POT-Creation-Date: 2026-12-29T18:00:16+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -38,6 +38,602 @@ msgstr ""
 
 #: preview/wordpress/staticberg-preview.php:119
 msgid "A build with search on fails here, because Playground cannot run the search indexer. The static preview includes search."
+msgstr ""
+
+#. translators: %1$s: output file.
+#: src/classes/build/results/class-builddiagnostics.php:23
+#, php-format
+msgid "The build did not produce the required file %1$s."
+msgstr ""
+
+#. translators: %1$s: output file.
+#: src/classes/build/results/class-builddiagnostics.php:25
+#, php-format
+msgid "%1$s could not be read as HTML."
+msgstr ""
+
+#. translators: %1$s: output file.
+#: src/classes/build/results/class-builddiagnostics.php:27
+#, php-format
+msgid "%1$s is not well-formed XML."
+msgstr ""
+
+#. translators: 1: output file, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:29
+#, php-format
+msgid "%1$s links to %2$s, which is not in the exported site."
+msgstr ""
+
+#. translators: 1: output file, 2: asset URL.
+#: src/classes/build/results/class-builddiagnostics.php:31
+#, php-format
+msgid "%1$s refers to %2$s, which is not in the exported site."
+msgstr ""
+
+#. translators: 1: output file, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:33
+#, php-format
+msgid "%1$s links to %2$s, which points outside the project path the site is published under."
+msgstr ""
+
+#. translators: 1: output file, 2: authoring site URL.
+#: src/classes/build/results/class-builddiagnostics.php:35
+#, php-format
+msgid "%1$s still contains the authoring site URL %2$s."
+msgstr ""
+
+#. translators: 1: output file, 2: offending value, 3: finding code.
+#: src/classes/build/results/class-builddiagnostics.php:39
+#, php-format
+msgid "%1$s failed validation (%3$s)."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:54
+#, php-format
+msgid "The optional route %s does not exist on this site and was skipped."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:56
+#, php-format
+msgid "Feed entries that are not exported were removed from %s."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:58
+#, php-format
+msgid "Sitemap URLs that are not exported were removed from %s."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:60
+#, php-format
+msgid "%s has a Query Loop with its own pagination, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:62
+#, php-format
+msgid "%s has multipage content, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:64
+#, php-format
+msgid "%s links to content that is not exported."
+msgstr ""
+
+#. translators: 1: output path, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:66
+#, php-format
+msgid "%1$s links to %2$s, a route type that is not supported."
+msgstr ""
+
+#. translators: 1: output path, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:68
+#, php-format
+msgid "%1$s links to %2$s, a REST API or oEmbed endpoint, which the static site does not have."
+msgstr ""
+
+#. translators: 1: output path, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:70
+#, php-format
+msgid "%1$s links to %2$s in the WordPress admin, which the static site does not have."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:72
+#, php-format
+msgid "%s links to search, which is not supported."
+msgstr ""
+
+#. translators: 1: output path, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:74
+#, php-format
+msgid "%1$s links to %2$s, a preview, which is not supported."
+msgstr ""
+
+#. translators: 1: output path, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:76
+#, php-format
+msgid "%1$s links to %2$s, an author archive, which is not supported."
+msgstr ""
+
+#. translators: 1: output path, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:78
+#, php-format
+msgid "%1$s links to %2$s, a date archive, which is not supported."
+msgstr ""
+
+#. translators: 1: output path, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:80
+#, php-format
+msgid "%1$s links to %2$s, a custom taxonomy archive, which is not supported."
+msgstr ""
+
+#. translators: 1: output path, 2: link.
+#: src/classes/build/results/class-builddiagnostics.php:82
+#, php-format
+msgid "%1$s links to %2$s, a custom post type, which is not supported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:84
+#, php-format
+msgid "Author links in %s were replaced by the author names, because author pages are not exported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:86
+#, php-format
+msgid "The comment form in %s was removed, because a static site cannot receive comments."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:88
+#, php-format
+msgid "The login form in %s was removed, because visitors cannot sign in to a static site."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:90
+#, php-format
+msgid "The archives dropdown in %s was removed, because date archives are not exported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:92
+#, php-format
+msgid "The categories dropdown in %s was removed, because it needs WordPress to open the chosen page."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:94
+#, php-format
+msgid "Date archive links in %s were replaced by their text, because date archives are not exported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:96
+#, php-format
+msgid "Links to the WordPress admin in %s were replaced by their text."
+msgstr ""
+
+#. translators: 1: output path, 2: path of the missing file.
+#: src/classes/build/results/class-builddiagnostics.php:98
+#, php-format
+msgid "A script or style in %1$s names %2$s, which could not be copied."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/results/class-builddiagnostics.php:103
+#, php-format
+msgid "%s has an unsupported feature (see the code in the manifest)."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:139
+#, php-format
+msgid "%s links to a missing page"
+msgstr ""
+
+#. translators: %s: address of the link.
+#: src/classes/build/results/class-builddiagnostics.php:141
+#, php-format
+msgid "%s is not part of the static site. Publish that page, or change the link."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:145
+#, php-format
+msgid "%s links outside the published site"
+msgstr ""
+
+#. translators: %s: address of the link.
+#: src/classes/build/results/class-builddiagnostics.php:147
+#, php-format
+msgid "%s does not start with the address the site is published under."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:152
+#, php-format
+msgid "%s uses a file that could not be found"
+msgstr ""
+
+#. translators: %s: file name.
+#: src/classes/build/results/class-builddiagnostics.php:154
+#, php-format
+msgid "%s could not be downloaded. Choose another file, or remove the block that uses it."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:158
+#, php-format
+msgid "%s uses a file that is too large"
+msgstr ""
+
+#. translators: %s: file name.
+#: src/classes/build/results/class-builddiagnostics.php:160
+#, php-format
+msgid "%s is larger than 100 MB. Use a smaller file."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:164
+#, php-format
+msgid "%s uses a file at an unsafe address"
+msgstr ""
+
+#. translators: %s: address of the file.
+#: src/classes/build/results/class-builddiagnostics.php:166
+#, php-format
+msgid "Correct the address %s."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:170
+#, php-format
+msgid "%s still contains this WordPress site’s address"
+msgstr ""
+
+#. translators: %s: address.
+#: src/classes/build/results/class-builddiagnostics.php:172
+#, php-format
+msgid "%s would not work on the published site. Remove it or write it as a link."
+msgstr ""
+
+#. translators: %s: page address.
+#: src/classes/build/results/class-builddiagnostics.php:176
+#: src/classes/build/results/class-builddiagnostics.php:182
+#: src/classes/build/results/class-builddiagnostics.php:195
+#, php-format
+msgid "%s could not be built"
+msgstr ""
+
+#. translators: %d: HTTP status code.
+#: src/classes/build/results/class-builddiagnostics.php:178
+#, php-format
+msgid "It returned HTTP status %d. Check that it loads without signing in or redirecting."
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:183
+msgid "The site did not answer the request for it. Check that the page loads."
+msgstr ""
+
+#. translators: %s: page address.
+#: src/classes/build/results/class-builddiagnostics.php:187
+#, php-format
+msgid "%s is too large"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:188
+msgid "A page may be at most 10 MB."
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:196
+msgid "It did not return a readable page. Check that it loads."
+msgstr ""
+
+#. translators: %s: file name.
+#: src/classes/build/results/class-builddiagnostics.php:200
+#, php-format
+msgid "%s is missing"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:201
+msgid "A static site needs this page."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:205
+#, php-format
+msgid "%s has a search box"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:206
+msgid "Visitors will see it, but it will not find anything. To make search work, use the Search block and turn on search under Settings."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:210
+#, php-format
+msgid "%s had a comment form, which was removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:211
+msgid "Visitors cannot comment on a static site. Existing comments are still shown."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:215
+#, php-format
+msgid "%s had a login form, which was removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:216
+#: src/classes/build/results/class-builddiagnostics.php:257
+msgid "Visitors cannot sign in to a static site."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:220
+#, php-format
+msgid "%s had an archives dropdown, which was removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:221
+#: src/classes/build/results/class-builddiagnostics.php:252
+msgid "Archives by day, month, or year are not part of a static site."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:225
+#, php-format
+msgid "%s had a categories dropdown, which was removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:226
+msgid "The dropdown needs WordPress. A list of categories with links works on a static site."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:230
+#, php-format
+msgid "%s has a list of posts with its own page numbers"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:231
+msgid "Only the first page of that list is exported."
+msgstr ""
+
+#. translators: %s: page or post.
+#: src/classes/build/results/class-builddiagnostics.php:235
+#, php-format
+msgid "%s is split into several pages"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:236
+msgid "Only its first page is exported. Remove the page breaks to publish all of it."
+msgstr ""
+
+#. translators: %s: page address.
+#: src/classes/build/results/class-builddiagnostics.php:240
+#, php-format
+msgid "A script or style on %s names a missing file"
+msgstr ""
+
+#. translators: %s: address of the file.
+#: src/classes/build/results/class-builddiagnostics.php:242
+#, php-format
+msgid "%s could not be copied. Something on the page may not work."
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:246
+msgid "Author names are shown as plain text"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:247
+msgid "Author pages are not part of a static site."
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:251
+msgid "Links to date archives are shown as plain text"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:256
+msgid "Links to the WordPress dashboard are shown as plain text"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:261
+msgid "Links to unpublished content were removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:262
+msgid "Their text stays on the page."
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:266
+msgid "Some entries were left out of feeds"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:267
+#: src/classes/build/results/class-builddiagnostics.php:272
+msgid "They point at content that is not exported."
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:271
+msgid "Some addresses were left out of the sitemap"
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/results/class-builddiagnostics.php:276
+#, php-format
+msgid "%s has a link that will not work"
+msgstr ""
+
+#. translators: %s: address of the link.
+#: src/classes/build/results/class-builddiagnostics.php:278
+#, php-format
+msgid "%s points to a part of WordPress that a static site does not have."
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:279
+msgid "It points to a part of WordPress that a static site does not have."
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:299
+msgid "Site styles"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:300
+msgid "Affects every page"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:305
+msgid "Theme changed or updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:309
+msgid "Site settings"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:310
+#: src/classes/build/results/class-builddiagnostics.php:343
+msgid "Changed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:314
+#: build/admin/index.js:15
+#: build/admin/index.js:38
+msgid "Plugins"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:315
+msgid "Activated, deactivated, or updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:319
+#: build/admin/index.js:15
+#: build/admin/index.js:38
+msgid "Website address"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:320
+msgid "Changed in settings"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:325
+msgid "New post"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:325
+msgid "Post updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:325
+msgid "Post removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:326
+msgid "New page"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:326
+msgid "Page updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:326
+msgid "Page removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:327
+msgid "New document"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:327
+msgid "Document updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:327
+msgid "Document removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:328
+msgid "New menu"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:328
+msgid "Menu updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:328
+msgid "Menu removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:329
+msgid "New pattern"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:329
+msgid "Pattern updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:329
+msgid "Pattern removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:330
+msgid "New template"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:330
+msgid "Template updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:330
+msgid "Template removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:331
+msgid "New template part"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:331
+msgid "Template part updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:331
+msgid "Template part removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:332
+msgid "New category"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:332
+msgid "Category updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:332
+msgid "Category removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:333
+msgid "New tag"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:333
+msgid "Tag updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:333
+msgid "Tag removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:342
+msgid "(no title)"
 msgstr ""
 
 #: src/classes/build/search/class-searchpage.php:80
@@ -77,722 +673,141 @@ msgstr ""
 msgid "Search needs JavaScript. Turn it on to see results."
 msgstr ""
 
-#. translators: %1$s: output file.
-#: src/classes/build/validation/class-builddiagnostics.php:23
-#, php-format
-msgid "The build did not produce the required file %1$s."
-msgstr ""
-
-#. translators: %1$s: output file.
-#: src/classes/build/validation/class-builddiagnostics.php:25
-#, php-format
-msgid "%1$s could not be read as HTML."
-msgstr ""
-
-#. translators: %1$s: output file.
-#: src/classes/build/validation/class-builddiagnostics.php:27
-#, php-format
-msgid "%1$s is not well-formed XML."
-msgstr ""
-
-#. translators: 1: output file, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:29
-#, php-format
-msgid "%1$s links to %2$s, which is not in the exported site."
-msgstr ""
-
-#. translators: 1: output file, 2: asset URL.
-#: src/classes/build/validation/class-builddiagnostics.php:31
-#, php-format
-msgid "%1$s refers to %2$s, which is not in the exported site."
-msgstr ""
-
-#. translators: 1: output file, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:33
-#, php-format
-msgid "%1$s links to %2$s, which points outside the project path the site is published under."
-msgstr ""
-
-#. translators: 1: output file, 2: authoring site URL.
-#: src/classes/build/validation/class-builddiagnostics.php:35
-#, php-format
-msgid "%1$s still contains the authoring site URL %2$s."
-msgstr ""
-
-#. translators: 1: output file, 2: offending value, 3: finding code.
-#: src/classes/build/validation/class-builddiagnostics.php:39
-#, php-format
-msgid "%1$s failed validation (%3$s)."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:54
-#, php-format
-msgid "The optional route %s does not exist on this site and was skipped."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:56
-#, php-format
-msgid "Feed entries that are not exported were removed from %s."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:58
-#, php-format
-msgid "Sitemap URLs that are not exported were removed from %s."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:60
-#, php-format
-msgid "%s has a Query Loop with its own pagination, which is not supported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:62
-#, php-format
-msgid "%s has multipage content, which is not supported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:64
-#, php-format
-msgid "%s links to content that is not exported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:66
-#, php-format
-msgid "%1$s links to %2$s, a route type that is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:68
-#, php-format
-msgid "%1$s links to %2$s, a REST API or oEmbed endpoint, which the static site does not have."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:70
-#, php-format
-msgid "%1$s links to %2$s in the WordPress admin, which the static site does not have."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:72
-#, php-format
-msgid "%s links to search, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:74
-#, php-format
-msgid "%1$s links to %2$s, a preview, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:76
-#, php-format
-msgid "%1$s links to %2$s, an author archive, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:78
-#, php-format
-msgid "%1$s links to %2$s, a date archive, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:80
-#, php-format
-msgid "%1$s links to %2$s, a custom taxonomy archive, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/validation/class-builddiagnostics.php:82
-#, php-format
-msgid "%1$s links to %2$s, a custom post type, which is not supported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:84
-#, php-format
-msgid "Author links in %s were replaced by the author names, because author pages are not exported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:86
-#, php-format
-msgid "The comment form in %s was removed, because a static site cannot receive comments."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:88
-#, php-format
-msgid "The login form in %s was removed, because visitors cannot sign in to a static site."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:90
-#, php-format
-msgid "The archives dropdown in %s was removed, because date archives are not exported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:92
-#, php-format
-msgid "The categories dropdown in %s was removed, because it needs WordPress to open the chosen page."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:94
-#, php-format
-msgid "Date archive links in %s were replaced by their text, because date archives are not exported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:96
-#, php-format
-msgid "Links to the WordPress admin in %s were replaced by their text."
-msgstr ""
-
-#. translators: 1: output path, 2: path of the missing file.
-#: src/classes/build/validation/class-builddiagnostics.php:98
-#, php-format
-msgid "A script or style in %1$s names %2$s, which could not be copied."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:103
-#, php-format
-msgid "%s has an unsupported feature (see the code in the manifest)."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:139
-#, php-format
-msgid "%s links to a missing page"
-msgstr ""
-
-#. translators: %s: address of the link.
-#: src/classes/build/validation/class-builddiagnostics.php:141
-#, php-format
-msgid "%s is not part of the static site. Publish that page, or change the link."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:145
-#, php-format
-msgid "%s links outside the published site"
-msgstr ""
-
-#. translators: %s: address of the link.
-#: src/classes/build/validation/class-builddiagnostics.php:147
-#, php-format
-msgid "%s does not start with the address the site is published under."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:152
-#, php-format
-msgid "%s uses a file that could not be found"
-msgstr ""
-
-#. translators: %s: file name.
-#: src/classes/build/validation/class-builddiagnostics.php:154
-#, php-format
-msgid "%s could not be downloaded. Choose another file, or remove the block that uses it."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:158
-#, php-format
-msgid "%s uses a file that is too large"
-msgstr ""
-
-#. translators: %s: file name.
-#: src/classes/build/validation/class-builddiagnostics.php:160
-#, php-format
-msgid "%s is larger than 100 MB. Use a smaller file."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:164
-#, php-format
-msgid "%s uses a file at an unsafe address"
-msgstr ""
-
-#. translators: %s: address of the file.
-#: src/classes/build/validation/class-builddiagnostics.php:166
-#, php-format
-msgid "Correct the address %s."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:170
-#, php-format
-msgid "%s still contains this WordPress site’s address"
-msgstr ""
-
-#. translators: %s: address.
-#: src/classes/build/validation/class-builddiagnostics.php:172
-#, php-format
-msgid "%s would not work on the published site. Remove it or write it as a link."
-msgstr ""
-
-#. translators: %s: page address.
-#: src/classes/build/validation/class-builddiagnostics.php:176
-#: src/classes/build/validation/class-builddiagnostics.php:182
-#: src/classes/build/validation/class-builddiagnostics.php:195
-#, php-format
-msgid "%s could not be built"
-msgstr ""
-
-#. translators: %d: HTTP status code.
-#: src/classes/build/validation/class-builddiagnostics.php:178
-#, php-format
-msgid "It returned HTTP status %d. Check that it loads without signing in or redirecting."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:183
-msgid "The site did not answer the request for it. Check that the page loads."
-msgstr ""
-
-#. translators: %s: page address.
-#: src/classes/build/validation/class-builddiagnostics.php:187
-#, php-format
-msgid "%s is too large"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:188
-msgid "A page may be at most 10 MB."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:196
-msgid "It did not return a readable page. Check that it loads."
-msgstr ""
-
-#. translators: %s: file name.
-#: src/classes/build/validation/class-builddiagnostics.php:200
-#, php-format
-msgid "%s is missing"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:201
-msgid "A static site needs this page."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:205
-#, php-format
-msgid "%s has a search box"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:206
-msgid "Visitors will see it, but it will not find anything. To make search work, use the Search block and turn on search under Settings."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:210
-#, php-format
-msgid "%s had a comment form, which was removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:211
-msgid "Visitors cannot comment on a static site. Existing comments are still shown."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:215
-#, php-format
-msgid "%s had a login form, which was removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:216
-#: src/classes/build/validation/class-builddiagnostics.php:257
-msgid "Visitors cannot sign in to a static site."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:220
-#, php-format
-msgid "%s had an archives dropdown, which was removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:221
-#: src/classes/build/validation/class-builddiagnostics.php:252
-msgid "Archives by day, month, or year are not part of a static site."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:225
-#, php-format
-msgid "%s had a categories dropdown, which was removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:226
-msgid "The dropdown needs WordPress. A list of categories with links works on a static site."
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:230
-#, php-format
-msgid "%s has a list of posts with its own page numbers"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:231
-msgid "Only the first page of that list is exported."
-msgstr ""
-
-#. translators: %s: page or post.
-#: src/classes/build/validation/class-builddiagnostics.php:235
-#, php-format
-msgid "%s is split into several pages"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:236
-msgid "Only its first page is exported. Remove the page breaks to publish all of it."
-msgstr ""
-
-#. translators: %s: page address.
-#: src/classes/build/validation/class-builddiagnostics.php:240
-#, php-format
-msgid "A script or style on %s names a missing file"
-msgstr ""
-
-#. translators: %s: address of the file.
-#: src/classes/build/validation/class-builddiagnostics.php:242
-#, php-format
-msgid "%s could not be copied. Something on the page may not work."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:246
-msgid "Author names are shown as plain text"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:247
-msgid "Author pages are not part of a static site."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:251
-msgid "Links to date archives are shown as plain text"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:256
-msgid "Links to the WordPress dashboard are shown as plain text"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:261
-msgid "Links to unpublished content were removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:262
-msgid "Their text stays on the page."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:266
-msgid "Some entries were left out of feeds"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:267
-#: src/classes/build/validation/class-builddiagnostics.php:272
-msgid "They point at content that is not exported."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:271
-msgid "Some addresses were left out of the sitemap"
-msgstr ""
-
-#. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:276
-#, php-format
-msgid "%s has a link that will not work"
-msgstr ""
-
-#. translators: %s: address of the link.
-#: src/classes/build/validation/class-builddiagnostics.php:278
-#, php-format
-msgid "%s points to a part of WordPress that a static site does not have."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:279
-msgid "It points to a part of WordPress that a static site does not have."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:299
-msgid "Site styles"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:300
-msgid "Affects every page"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:305
-msgid "Theme changed or updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:309
-msgid "Site settings"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:310
-#: src/classes/build/validation/class-builddiagnostics.php:343
-msgid "Changed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:314
-#: build/admin/index.js:15
-#: build/admin/index.js:38
-msgid "Plugins"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:315
-msgid "Activated, deactivated, or updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:319
-#: build/admin/index.js:15
-#: build/admin/index.js:38
-msgid "Website address"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:320
-msgid "Changed in settings"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:325
-msgid "New post"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:325
-msgid "Post updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:325
-msgid "Post removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:326
-msgid "New page"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:326
-msgid "Page updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:326
-msgid "Page removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:327
-msgid "New document"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:327
-msgid "Document updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:327
-msgid "Document removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:328
-msgid "New menu"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:328
-msgid "Menu updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:328
-msgid "Menu removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:329
-msgid "New pattern"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:329
-msgid "Pattern updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:329
-msgid "Pattern removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:330
-msgid "New template"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:330
-msgid "Template updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:330
-msgid "Template removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:331
-msgid "New template part"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:331
-msgid "Template part updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:331
-msgid "Template part removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:332
-msgid "New category"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:332
-msgid "Category updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:332
-msgid "Category removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:333
-msgid "New tag"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:333
-msgid "Tag updated"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:333
-msgid "Tag removed"
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:342
-msgid "(no title)"
-msgstr ""
-
 #: src/classes/class-admin.php:85
 msgid "You are not allowed to export this site."
 msgstr ""
 
-#: src/classes/class-cli.php:74
-#: src/classes/class-cli.php:146
+#: src/classes/class-cli.php:76
+#: src/classes/class-cli.php:148
 msgid "--output is required."
 msgstr ""
 
-#: src/classes/class-cli.php:77
+#: src/classes/class-cli.php:79
 msgid "No address is saved for this site. Pass --destination, or save the website address in Staticberg's settings."
 msgstr ""
 
 #. translators: 1: number of routes, 2: output directory.
-#: src/classes/class-cli.php:95
+#: src/classes/class-cli.php:97
 #, php-format
 msgid "Exported %1$d routes to %2$s."
 msgstr ""
 
 #. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: output path.
-#: src/classes/class-cli.php:169
+#: src/classes/class-cli.php:171
 #, php-format
 msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts to %11$s."
 msgstr ""
 
-#: src/classes/class-cli.php:240
-#: src/classes/class-cli.php:315
-msgid "Re-run with --yes to continue."
+#: src/classes/class-cli.php:204
+msgid "--source is required."
+msgstr ""
+
+#. translators: 1: the website address saved before the import, 2: the address the source records, which is saved now.
+#: src/classes/class-cli.php:220
+#, php-format
+msgid "The saved website address %1$s was replaced by the one the source records, %2$s."
+msgstr ""
+
+#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: Markdown documents.
+#: src/classes/class-cli.php:229
+#, php-format
+msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, %10$d fonts, and %11$d Markdown documents."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:247
+#: src/classes/class-cli.php:285
 #, php-format
 msgid "Installed and activated the theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:250
+#: src/classes/class-cli.php:287
 #, php-format
 msgid "Replaced the theme \"%s\" with the new release; it is active."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:253
+#: src/classes/class-cli.php:289
 #, php-format
 msgid "Activated the already installed theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:256
+#: src/classes/class-cli.php:291
 #, php-format
 msgid "The theme \"%s\" is already installed and active."
 msgstr ""
 
-#: src/classes/class-cli.php:317
-msgid "Pass --replace to update a GitHub plugin."
-msgstr ""
-
-#: src/classes/class-cli.php:324
+#: src/classes/class-cli.php:341
 msgid "The source declares no plugins."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/class-cli.php:330
+#: src/classes/class-cli.php:347
 #, php-format
 msgid "Installed and activated the plugin \"%s\"."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/class-cli.php:333
+#: src/classes/class-cli.php:349
 #, php-format
 msgid "Replaced the plugin \"%s\" with the new release; it is active."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/class-cli.php:336
+#: src/classes/class-cli.php:351
 #, php-format
 msgid "Activated the already installed plugin \"%s\"."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/class-cli.php:339
+#: src/classes/class-cli.php:353
 #, php-format
 msgid "The plugin \"%s\" is already installed and active."
 msgstr ""
 
-#: src/classes/class-cli.php:385
+#: src/classes/class-cli.php:401
 msgid "--source and --output are required."
 msgstr ""
 
-#: src/classes/class-cli.php:389
+#: src/classes/class-cli.php:405
 msgid "This installs the theme and plugins the source declares, deletes WordPress's sample content, and builds the site. Their code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue."
 msgstr ""
 
 #. translators: %s: software versions.
-#: src/classes/class-cli.php:406
+#: src/classes/class-cli.php:423
 #, php-format
 msgid "Build environment: %s."
 msgstr ""
 
 #. translators: 1: number of routes, 2: number of assets, 3: output directory.
-#: src/classes/class-cli.php:430
+#: src/classes/class-cli.php:447
 #, php-format
 msgid "Built and validated %1$d routes and %2$d assets in %3$s."
 msgstr ""
 
-#: src/classes/class-cli.php:449
+#: src/classes/class-cli.php:466
 msgid "Pass either --source or --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:452
+#: src/classes/class-cli.php:469
 msgid "--release, --asset, and --slug apply only with --repository."
 msgstr ""
 
-#: src/classes/class-cli.php:455
+#: src/classes/class-cli.php:472
 msgid "--repository needs --release."
 msgstr ""
 
+#: src/classes/class-cli.php:498
+msgid "Re-run with --yes to continue."
+msgstr ""
+
+#: src/classes/class-cli.php:500
+msgid "Pass --replace to update a GitHub plugin."
+msgstr ""
+
 #. translators: 1: number of problems, 2: output directory.
-#: src/classes/class-cli.php:549
+#: src/classes/class-cli.php:554
 #, php-format
 msgid "The build has %1$d problem and must not be published. The output was kept at %2$s for inspection."
 msgid_plural "The build has %1$d problems and must not be published. The output was kept at %2$s for inspection."
@@ -800,213 +815,192 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/classes/class-cli.php:606
-msgid "--source is required."
-msgstr ""
-
-#. translators: 1: the website address saved before the import, 2: the address the source records, which is saved now.
-#: src/classes/class-cli.php:622
-#, php-format
-msgid "The saved website address %1$s was replaced by the one the source records, %2$s."
-msgstr ""
-
-#. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: Markdown documents.
-#: src/classes/class-cli.php:631
-#, php-format
-msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, %10$d fonts, and %11$d Markdown documents."
-msgstr ""
-
-#: src/classes/class-cli.php:669
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:143
-msgid "An import is running. Wait for it to finish."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:147
-msgid "A build is running. Import is possible once it has finished."
-msgstr ""
-
-#. translators: %s: size such as "64 MB".
-#: src/classes/class-importrestapi.php:172
-#, php-format
-msgid "The file did not arrive. This server accepts uploads of up to %s."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:190
-msgid "The uploaded file could not be saved. Check that the uploads folder is writable."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:251
-#: src/classes/class-importrestapi.php:433
-msgid "Confirm installing the theme and plugins to continue."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:307
-#: src/traits/trait-runswhileidle.php:60
-msgid "A build is running. Try again once it has finished."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:310
-msgid "Another import step is running. Wait for it to finish."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:337
-msgid "A private location for the upload could not be created. Check that the uploads folder is writable."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:353
-msgid "The site now holds part of the source. Reset it before importing again."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:408
-msgid "The uploaded file is gone. Choose it again."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:431
-msgid "Your account may not import this site. Importing needs an administrator who may post unfiltered HTML and, for new themes or plugins, install them."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:432
-msgid "A different version of the source’s theme is already installed. Update or delete it under Appearance → Themes, then try again."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:440
-msgid "This site already has content, so a source cannot be imported into it. Import needs a new or reset WordPress site."
-msgstr ""
-
-#: src/classes/class-pluginrestapi.php:142
-msgid "The plugin was not updated, because its folder holds files that updating would delete, such as a Git checkout."
-msgstr ""
-
-#: src/classes/class-restapi.php:207
-msgid "There is no finished build to download."
-msgstr ""
-
-#: src/classes/class-restapi.php:309
+#: src/classes/rest/class-buildpresenter.php:40
 msgid "This page comes from a Markdown file. Fix it in your repository and import again."
 msgstr ""
 
 #. translators: %s: template name.
-#: src/classes/class-restapi.php:325
+#: src/classes/rest/class-buildpresenter.php:56
 #, php-format
 msgid "The “%s” template"
 msgstr ""
 
 #. translators: %s: template part name.
-#: src/classes/class-restapi.php:327
+#: src/classes/rest/class-buildpresenter.php:58
 #, php-format
 msgid "The “%s” template part"
 msgstr ""
 
 #. translators: %s: menu name.
-#: src/classes/class-restapi.php:329
+#: src/classes/rest/class-buildpresenter.php:60
 #, php-format
 msgid "The “%s” menu"
 msgstr ""
 
 #. translators: %s: pattern name.
-#: src/classes/class-restapi.php:331
+#: src/classes/rest/class-buildpresenter.php:62
 #, php-format
 msgid "The “%s” pattern"
 msgstr ""
 
 #. translators: %s: title of a post or page.
-#: src/classes/class-restapi.php:335
+#: src/classes/rest/class-buildpresenter.php:66
 #, php-format
 msgid "“%s”"
 msgstr ""
 
-#: src/classes/class-restapi.php:363
+#: src/classes/rest/class-buildpresenter.php:94
 msgid "Edit template"
 msgstr ""
 
-#: src/classes/class-restapi.php:364
+#: src/classes/rest/class-buildpresenter.php:95
 msgid "Edit template part"
 msgstr ""
 
-#: src/classes/class-restapi.php:365
+#: src/classes/rest/class-buildpresenter.php:96
 msgid "Edit menu"
 msgstr ""
 
-#: src/classes/class-restapi.php:366
+#: src/classes/rest/class-buildpresenter.php:97
 msgid "Edit pattern"
 msgstr ""
 
-#: src/classes/class-restapi.php:367
+#: src/classes/rest/class-buildpresenter.php:98
 msgid "Edit content"
 msgstr ""
 
-#: src/classes/class-restapi.php:379
+#: src/classes/rest/class-buildpresenter.php:110
 msgid "Enter an HTTP or HTTPS address without spaces, a user name, a password, \"?\", or \"#\"."
 msgstr ""
 
-#: src/classes/class-restapi.php:380
+#: src/classes/rest/class-buildpresenter.php:111
 msgid "A build is already running. Wait for it to finish, or cancel it."
 msgstr ""
 
-#: src/classes/class-restapi.php:381
-#: src/classes/class-restapi.php:382
+#: src/classes/rest/class-buildpresenter.php:112
+#: src/classes/rest/class-buildpresenter.php:113
 msgid "A private build location could not be created. Check that the uploads folder is writable."
 msgstr ""
 
-#: src/classes/class-restapi.php:383
+#: src/classes/rest/class-buildpresenter.php:114
 msgid "The build has problems, so it cannot be downloaded."
 msgstr ""
 
-#: src/classes/class-restapi.php:384
+#: src/classes/rest/class-buildpresenter.php:115
 msgid "The build made no progress for a day and was removed. Build again."
 msgstr ""
 
-#: src/classes/class-restapi.php:385
+#: src/classes/rest/class-buildpresenter.php:116
 msgid "The same step of the build failed three times, probably because the server ran out of time or memory. Check the server’s error log."
 msgstr ""
 
-#: src/classes/class-restapi.php:386
+#: src/classes/rest/class-buildpresenter.php:117
 msgid "The files of the build disappeared. Build again."
 msgstr ""
 
-#: src/classes/class-restapi.php:387
+#: src/classes/rest/class-buildpresenter.php:118
 msgid "The build could not write its files. Check the free disk space and the uploads folder."
 msgstr ""
 
-#: src/classes/class-restapi.php:388
+#: src/classes/rest/class-buildpresenter.php:119
 msgid "Search is on, but Pagefind, the program that indexes the site, cannot be run on this server. Install it, turn search off under Settings, or build with GitHub Actions."
 msgstr ""
 
-#: src/classes/class-restapi.php:389
+#: src/classes/rest/class-buildpresenter.php:120
 msgid "The search index could not be created. Check the server’s error log, or turn search off under Settings."
 msgstr ""
 
-#: src/classes/class-restapi.php:390
+#: src/classes/rest/class-buildpresenter.php:121
 msgid "A page uses an address that search needs (/search/, /pagefind/, or /staticberg-search/). Change that page’s address, or turn search off."
 msgstr ""
 
-#: src/classes/class-restapi.php:391
+#: src/classes/rest/class-buildpresenter.php:122
 msgid "The ZIP file could not be created. Check the free disk space."
 msgstr ""
 
-#: src/classes/class-restapi.php:392
+#: src/classes/rest/class-buildpresenter.php:123
 msgid "Two pages would be written to the same file. Change one page’s address."
 msgstr ""
 
-#: src/classes/class-restapi.php:393
+#: src/classes/rest/class-buildpresenter.php:124
 msgid "The front page is password protected, so the site has no home page to publish. Remove its password, or choose another front page."
 msgstr ""
 
-#: src/classes/class-restapi.php:396
+#: src/classes/rest/class-buildpresenter.php:127
 msgid "The build could not be completed. Check that the site’s pages load, then build again."
 msgstr ""
 
-#: src/classes/class-sourcerestapi.php:102
+#: src/classes/rest/class-buildrestapi.php:190
+msgid "There is no finished build to download."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:118
+msgid "An import is running. Wait for it to finish."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:122
+msgid "A build is running. Import is possible once it has finished."
+msgstr ""
+
+#. translators: %s: size such as "64 MB".
+#: src/classes/rest/class-importrestapi.php:147
+#, php-format
+msgid "The file did not arrive. This server accepts uploads of up to %s."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:165
+msgid "The uploaded file could not be saved. Check that the uploads folder is writable."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:226
+#: src/classes/rest/class-importrestapi.php:380
+msgid "Confirm installing the theme and plugins to continue."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:284
+msgid "Another import step is running. Wait for it to finish."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:306
+msgid "A private location for the upload could not be created. Check that the uploads folder is writable."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:322
+msgid "The site now holds part of the source. Reset it before importing again."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:364
+msgid "The uploaded file is gone. Choose it again."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:378
+msgid "Your account may not import this site. Importing needs an administrator who may post unfiltered HTML and, for new themes or plugins, install them."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:379
+msgid "A different version of the source’s theme is already installed. Update or delete it under Appearance → Themes, then try again."
+msgstr ""
+
+#: src/classes/rest/class-importrestapi.php:387
+msgid "This site already has content, so a source cannot be imported into it. Import needs a new or reset WordPress site."
+msgstr ""
+
+#: src/classes/rest/class-pluginrestapi.php:124
+msgid "The plugin was not updated, because its folder holds files that updating would delete, such as a Git checkout."
+msgstr ""
+
+#: src/classes/rest/class-sourcerestapi.php:97
 msgid "A private location for the download could not be created. Check that the uploads folder is writable."
 msgstr ""
 
-#: src/classes/class-sourcerestapi.php:116
+#: src/classes/rest/class-sourcerestapi.php:111
 msgid "There is no source to download yet."
 msgstr ""
 
-#: src/classes/class-themerestapi.php:111
+#: src/classes/rest/class-themerestapi.php:100
 msgid "The theme was not updated, because its folder holds files that updating would delete, such as a Git checkout."
 msgstr ""
 
@@ -1020,80 +1014,6 @@ msgstr ""
 #: src/classes/source/blocks/class-unsupportedblocks.php:52
 #, php-format
 msgid "The %1$s block uses \"%2$s\" to point at an item that is not a page, post, category, or tag, which source cannot represent yet."
-msgstr ""
-
-#: src/classes/source/class-githubpin.php:28
-msgid "A theme or plugin \"repository\" must be a GitHub URL such as \"https://github.com/owner/name\"."
-msgstr ""
-
-#: src/classes/source/class-githubpin.php:32
-msgid "A theme or plugin \"release\" must be a tag name made of letters, numbers, dots, hyphens, underscores, plus signs, and slashes, such as \"v1.2.0\"."
-msgstr ""
-
-#: src/classes/source/class-githubpin.php:36
-msgid "A theme or plugin \"asset\" must be the name of a ZIP file attached to the release, such as \"name.zip\"."
-msgstr ""
-
-#: src/classes/source/class-githubpin.php:40
-msgid "A theme or plugin \"sha256\" must be the 64-character lowercase SHA-256 of the ZIP file."
-msgstr ""
-
-#: src/classes/source/class-githubreleases.php:38
-msgid "This release has no ZIP file attached to it. GitHub’s own \"Source code\" downloads are not used."
-msgstr ""
-
-#. translators: %s: comma-separated file names.
-#: src/classes/source/class-githubreleases.php:41
-#, php-format
-msgid "Name which of the release’s ZIP files to use: %s."
-msgstr ""
-
-#: src/classes/source/class-githubreleases.php:79
-msgid "The release must be a plain tag name such as \"v1.2.0\"."
-msgstr ""
-
-#: src/classes/source/class-githubreleases.php:165
-msgid "The release’s file is no longer the one that was shown. Reload the page and check it again."
-msgstr ""
-
-#: src/classes/source/class-githubreleases.php:259
-msgid "The repository must be a GitHub URL such as \"https://github.com/owner/name\"."
-msgstr ""
-
-#: src/classes/source/class-githubreleases.php:274
-msgid "GitHub has no such release in a public repository."
-msgstr ""
-
-#: src/classes/source/class-githubreleases.php:291
-msgid "GitHub could not be reached, or allows no more requests for now. Try again later."
-msgstr ""
-
-#: src/classes/source/class-importguard.php:45
-msgid "The site still has WordPress's default sample content (Hello world!, Sample Page, Privacy Policy), which import deletes."
-msgstr ""
-
-#: src/classes/source/class-importguard.php:85
-msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
-msgstr ""
-
-#. translators: %s: folder such as "uploads/2026/10".
-#: src/classes/source/class-importguard.php:98
-#, php-format
-msgid "WordPress cannot write to the folder \"%s\". Fix its permissions and try again."
-msgstr ""
-
-#: src/classes/source/class-importguard.php:128
-msgid "Importing requires an administrator who may post unfiltered HTML. With WP-CLI, pass --user=<administrator>."
-msgstr ""
-
-#. translators: %s: list of existing content.
-#: src/classes/source/class-importguard.php:163
-#, php-format
-msgid "Import needs an empty site, but this site already has content: %s. Reset the site and try again."
-msgstr ""
-
-#: src/classes/source/class-importrecord.php:100
-msgid "An import stopped partway, so this site holds part of the source. Reset the site, including its uploads folder, before importing again."
 msgstr ""
 
 #: src/classes/source/class-sourceexporter.php:40
@@ -1119,19 +1039,19 @@ msgid "This page is inside a Markdown documentation section. Move it elsewhere, 
 msgstr ""
 
 #. translators: %s: page title.
-#: src/classes/source/class-sourceexporter.php:234
+#: src/classes/source/class-sourceexporter.php:225
 #, php-format
 msgid "The page \"%s\" has a parent that is not published (or is password protected), so its place in the hierarchy cannot be exported. Publish the parent or remove the page."
 msgstr ""
 
 #. translators: %s: list of folder names.
-#: src/classes/source/class-sourceexporter.php:361
+#: src/classes/source/class-sourceexporter.php:352
 #, php-format
 msgid "Markdown documents and their images are not exported. Keep these folders from your repository with this snapshot: %s, and public/images if documents use it."
 msgstr ""
 
 #. translators: 1: number of items, 2: post type name.
-#: src/classes/source/class-sourceexporter.php:389
+#: src/classes/source/class-sourceexporter.php:380
 #, php-format
 msgid "%1$d published \"%2$s\" item is not exported because custom post types are not supported."
 msgid_plural "%1$d published \"%2$s\" items are not exported because custom post types are not supported."
@@ -1327,7 +1247,7 @@ msgstr ""
 msgid "Customized %1$s of inactive themes (%2$s) are not exported. Activate that theme to export them."
 msgstr ""
 
-#: src/classes/source/design/class-designexporter.php:210
+#: src/classes/source/design/class-designexporter.php:188
 msgid "The slug must use only lowercase letters, numbers, hyphens, and underscores to be a file name. Rename the template in the Site Editor."
 msgstr ""
 
@@ -1410,13 +1330,13 @@ msgid "The slug \"%s\" must use only lowercase letters, numbers, hyphens, and un
 msgstr ""
 
 #. translators: %s: font file path.
-#: src/classes/source/fonts/class-exportedfonts.php:105
+#: src/classes/source/fonts/class-exportedfonts.php:96
 #, php-format
 msgid "The font file \"%s\" is not a font type the Font Library supports (woff2, woff, ttf, or otf)."
 msgstr ""
 
 #. translators: %s: font file path.
-#: src/classes/source/fonts/class-exportedfonts.php:116
+#: src/classes/source/fonts/class-exportedfonts.php:107
 #, php-format
 msgid "It references the font file \"%s\", which does not exist."
 msgstr ""
@@ -1449,6 +1369,18 @@ msgstr ""
 #: src/classes/source/fonts/class-fontsdocument.php:194
 #, php-format
 msgid "The font path \"%s\" is not a safe, portable path."
+msgstr ""
+
+#: src/classes/source/format/class-packagefiles.php:97
+msgid "This is not a theme: it needs a style.css with a \"Theme Name\" header."
+msgstr ""
+
+#: src/classes/source/format/class-packagefiles.php:100
+msgid "Only block themes are supported, and this theme has no templates/index.html."
+msgstr ""
+
+#: src/classes/source/format/class-packagefiles.php:104
+msgid "Child themes are not supported yet."
 msgstr ""
 
 #: src/classes/source/format/class-sourcearchive.php:45
@@ -1602,8 +1534,7 @@ msgstr ""
 msgid "The \"formatVersion\" must be %d, the only version this plugin understands."
 msgstr ""
 
-#: src/classes/source/format/class-sourcejson.php:66
-#: src/classes/source/format/class-sourcejson.php:81
+#: src/classes/source/format/class-sourcejson.php:77
 msgid "The data could not be encoded as JSON."
 msgstr ""
 
@@ -1690,6 +1621,80 @@ msgstr ""
 #: src/classes/source/format/class-sourcewriter.php:67
 #, php-format
 msgid "Two entities map to this path (also %s), including differences only in letter case. Rename one of them."
+msgstr ""
+
+#: src/classes/source/github/class-githubpin.php:28
+msgid "A theme or plugin \"repository\" must be a GitHub URL such as \"https://github.com/owner/name\"."
+msgstr ""
+
+#: src/classes/source/github/class-githubpin.php:32
+msgid "A theme or plugin \"release\" must be a tag name made of letters, numbers, dots, hyphens, underscores, plus signs, and slashes, such as \"v1.2.0\"."
+msgstr ""
+
+#: src/classes/source/github/class-githubpin.php:36
+msgid "A theme or plugin \"asset\" must be the name of a ZIP file attached to the release, such as \"name.zip\"."
+msgstr ""
+
+#: src/classes/source/github/class-githubpin.php:40
+msgid "A theme or plugin \"sha256\" must be the 64-character lowercase SHA-256 of the ZIP file."
+msgstr ""
+
+#: src/classes/source/github/class-githubreleases.php:38
+msgid "This release has no ZIP file attached to it. GitHub’s own \"Source code\" downloads are not used."
+msgstr ""
+
+#. translators: %s: comma-separated file names.
+#: src/classes/source/github/class-githubreleases.php:41
+#, php-format
+msgid "Name which of the release’s ZIP files to use: %s."
+msgstr ""
+
+#: src/classes/source/github/class-githubreleases.php:79
+msgid "The release must be a plain tag name such as \"v1.2.0\"."
+msgstr ""
+
+#: src/classes/source/github/class-githubreleases.php:165
+msgid "The release’s file is no longer the one that was shown. Reload the page and check it again."
+msgstr ""
+
+#: src/classes/source/github/class-githubreleases.php:259
+msgid "The repository must be a GitHub URL such as \"https://github.com/owner/name\"."
+msgstr ""
+
+#: src/classes/source/github/class-githubreleases.php:274
+msgid "GitHub has no such release in a public repository."
+msgstr ""
+
+#: src/classes/source/github/class-githubreleases.php:291
+msgid "GitHub could not be reached, or allows no more requests for now. Try again later."
+msgstr ""
+
+#: src/classes/source/import/class-importguard.php:45
+msgid "The site still has WordPress's default sample content (Hello world!, Sample Page, Privacy Policy), which import deletes."
+msgstr ""
+
+#: src/classes/source/import/class-importguard.php:85
+msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
+msgstr ""
+
+#. translators: %s: folder such as "uploads/2026/10".
+#: src/classes/source/import/class-importguard.php:98
+#, php-format
+msgid "WordPress cannot write to the folder \"%s\". Fix its permissions and try again."
+msgstr ""
+
+#: src/classes/source/import/class-importguard.php:128
+msgid "Importing requires an administrator who may post unfiltered HTML. With WP-CLI, pass --user=<administrator>."
+msgstr ""
+
+#. translators: %s: list of existing content.
+#: src/classes/source/import/class-importguard.php:163
+#, php-format
+msgid "Import needs an empty site, but this site already has content: %s. Reset the site and try again."
+msgstr ""
+
+#: src/classes/source/import/class-importrecord.php:100
+msgid "An import stopped partway, so this site holds part of the source. Reset the site, including its uploads folder, before importing again."
 msgstr ""
 
 #: src/classes/source/markdown/class-docsimporter.php:161
@@ -1848,20 +1853,20 @@ msgstr ""
 msgid "WordPress does not allow uploading files of this type."
 msgstr ""
 
-#: src/classes/source/plugins/class-plugindeclaration.php:67
+#: src/classes/source/plugins/class-plugindeclaration.php:52
 msgid "A plugin \"source\" must be \"wordpress.org\" or \"github\"."
 msgstr ""
 
-#: src/classes/source/plugins/class-plugindeclaration.php:74
+#: src/classes/source/plugins/class-plugindeclaration.php:53
 msgid "A plugin \"slug\" must be a plugin directory name made of letters, numbers, hyphens, underscores, and dots, and not Staticberg itself."
 msgstr ""
 
-#: src/classes/source/plugins/class-plugindeclaration.php:82
+#: src/classes/source/plugins/class-plugindeclaration.php:54
 msgid "A plugin \"version\" must be one exact release, not \"latest\" or a range, such as \"1.5\"."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/source/plugins/class-plugindeclaration.php:106
+#: src/classes/source/plugins/class-plugindeclaration.php:74
 #, php-format
 msgid "The plugin \"%s\" is declared twice."
 msgstr ""
@@ -2000,28 +2005,16 @@ msgstr ""
 msgid "The declared theme \"%s\" must be installed and active before import. Run \"wp staticberg install-theme\" with the same --source first."
 msgstr ""
 
-#: src/classes/source/theme/class-themedeclaration.php:70
+#: src/classes/source/theme/class-themedeclaration.php:56
 msgid "The theme \"source\" must be \"wordpress.org\", \"github\", or \"local\"."
 msgstr ""
 
-#: src/classes/source/theme/class-themedeclaration.php:77
+#: src/classes/source/theme/class-themedeclaration.php:57
 msgid "The theme \"slug\" must be a theme directory name made of letters, numbers, hyphens, underscores, and dots."
 msgstr ""
 
-#: src/classes/source/theme/class-themedeclaration.php:86
+#: src/classes/source/theme/class-themedeclaration.php:58
 msgid "The theme \"version\" must be one exact release, not \"latest\" or a range. Copy the Version from the theme's style.css, such as \"1.5\"."
-msgstr ""
-
-#: src/classes/source/theme/class-themefiles.php:97
-msgid "This is not a theme: it needs a style.css with a \"Theme Name\" header."
-msgstr ""
-
-#: src/classes/source/theme/class-themefiles.php:100
-msgid "Only block themes are supported, and this theme has no templates/index.html."
-msgstr ""
-
-#: src/classes/source/theme/class-themefiles.php:104
-msgid "Child themes are not supported yet."
 msgstr ""
 
 #: src/classes/source/theme/class-themeinstaller.php:54
@@ -2071,12 +2064,8 @@ msgstr ""
 msgid "The active theme has no such update. Reload the page."
 msgstr ""
 
-#: build/admin/index.js:1
-msgid "The import stopped partway. Reset the site before trying again."
-msgstr ""
-
-#: build/admin/index.js:1
-msgid "The import stopped before changing anything. Try again."
+#: src/traits/trait-restendpoints.php:96
+msgid "A build is running. Try again once it has finished."
 msgstr ""
 
 #: build/admin/index.js:1
@@ -2122,6 +2111,10 @@ msgid "Where will the site live?"
 msgstr ""
 
 #: build/admin/index.js:2
+msgid "Start from existing source"
+msgstr ""
+
+#: build/admin/index.js:2
 msgid "Search on the static site"
 msgstr ""
 
@@ -2161,11 +2154,6 @@ msgstr ""
 
 #: build/admin/index.js:2
 msgid "This WordPress site is empty, so you can load one from its source files."
-msgstr ""
-
-#: build/admin/index.js:2
-#: build/admin/index.js:45
-msgid "Start from existing source"
 msgstr ""
 
 #. translators: %d: number of posts.
@@ -2250,6 +2238,14 @@ msgstr ""
 #: build/admin/index.js:13
 #, js-format
 msgid "%s MB"
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "The import stopped partway. Reset the site before trying again."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "The import stopped before changing anything. Try again."
 msgstr ""
 
 #: build/admin/index.js:13
@@ -2717,7 +2713,27 @@ msgid "Download workflow file"
 msgstr ""
 
 #: build/admin/index.js:38
+msgid "Repository URL"
+msgstr ""
+
+#: build/admin/index.js:38
+msgid "Release"
+msgstr ""
+
+#: build/admin/index.js:38
+msgid "ZIP file name (optional)"
+msgstr ""
+
+#: build/admin/index.js:38
+msgid "Needed only when the release has several."
+msgstr ""
+
+#: build/admin/index.js:38
 msgid "A rebuild installs these plugins."
+msgstr ""
+
+#: build/admin/index.js:38
+msgid "Plugins that need a server, such as forms, carts, and logins, will not work on the published site."
 msgstr ""
 
 #: build/admin/index.js:38
@@ -2733,27 +2749,7 @@ msgid "For WordPress.org plugins, use the Plugins screen. From GitHub, the repos
 msgstr ""
 
 #: build/admin/index.js:38
-#: build/admin/index.js:46
-msgid "Repository URL"
-msgstr ""
-
-#: build/admin/index.js:38
-#: build/admin/index.js:46
-msgid "Release"
-msgstr ""
-
-#: build/admin/index.js:38
 msgid "The tag of the release, such as v1.2.0."
-msgstr ""
-
-#: build/admin/index.js:38
-#: build/admin/index.js:46
-msgid "ZIP file name (optional)"
-msgstr ""
-
-#: build/admin/index.js:38
-#: build/admin/index.js:46
-msgid "Needed only when the release has several."
 msgstr ""
 
 #: build/admin/index.js:38
@@ -2772,10 +2768,6 @@ msgstr ""
 
 #: build/admin/index.js:39
 msgid "Install and activate"
-msgstr ""
-
-#: build/admin/index.js:39
-msgid "Plugins that need a server, such as forms, carts, and logins, will not work on the published site."
 msgstr ""
 
 #. translators: %s: version number.
