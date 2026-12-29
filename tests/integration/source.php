@@ -15,7 +15,7 @@ use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\SourceImporter;
 
-require_once __DIR__ . '/integration-helpers.php';
+require_once __DIR__ . '/helpers.php';
 
 /**
  * Uploads a generated JPEG the way the media library does, so WordPress scales or rotates it as it would a photo.
@@ -66,7 +66,7 @@ function staticberg_source_test_seed(): void {
 
 	$uploads = wp_upload_dir();
 	$file    = $uploads['path'] . '/source-test.png';
-	SourceFilesystem::copy_file( dirname( __DIR__ ) . '/fixtures/source/public/media/2026/10/photo.png', $file );
+	SourceFilesystem::copy_file( dirname( __DIR__, 2 ) . '/fixtures/source/public/media/2026/10/photo.png', $file );
 	$attachment_id = wp_insert_attachment(
 		array(
 			'post_mime_type' => 'image/png',
@@ -895,7 +895,7 @@ try {
 	staticberg_source_test_assert( str_starts_with( $result, 'forbidden|' ), 'A non-administrator import was not refused: ' . $result );
 
 	// The committed golden fixture imports into an empty site and exports again without any difference.
-	$fixture = dirname( __DIR__ ) . '/fixtures/source';
+	$fixture = dirname( __DIR__, 2 ) . '/fixtures/source';
 	$result  = staticberg_source_test_import_code( $fixture );
 	staticberg_source_test_assert( '' === $result, 'Importing the golden fixture failed: ' . $result );
 	( new SourceExporter() )->export( $staticberg_tmp . '/fixture' );

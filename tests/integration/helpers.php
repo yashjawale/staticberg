@@ -1,6 +1,6 @@
 <?php
 /**
- * Helpers shared by the wp-env source and theme integration scripts.
+ * Helpers shared by the wp-env integration scripts.
  *
  * @package Staticberg\Tests
  */
@@ -41,6 +41,64 @@ function staticberg_source_test_assert( bool $condition, string $message ): void
 	if ( ! $condition ) {
 		throw new RuntimeException( esc_html( $message ) );
 	}
+}
+
+/**
+ * Builds the array a `pre_http_request` filter answers a request with.
+ *
+ * @param int                   $status   HTTP status.
+ * @param string                $body     Response body.
+ * @param array<string, string> $headers  Response headers.
+ * @param string|null           $filename File the response was streamed to, for a download.
+ * @return array<string, mixed> WordPress HTTP response.
+ */
+function staticberg_test_http_response( int $status, string $body = '', array $headers = array(), ?string $filename = null ): array {
+	return array(
+		'headers'  => $headers,
+		'body'     => $body,
+		'response' => array(
+			'code'    => $status,
+			'message' => get_status_header_desc( $status ),
+		),
+		'cookies'  => array(),
+		'filename' => $filename,
+	);
+}
+
+/**
+ * Builds a ZIP package whose entries all sit under one wrapper directory.
+ *
+ * @param string                $zip_path New ZIP.
+ * @param string                $wrapper  Wrapper directory name, or empty for none.
+ * @param array<string, string> $files    Path inside the wrapper => contents.
+ */
+function staticberg_test_package( string $zip_path, string $wrapper, array $files ): void {
+	$zip = new ZipArchive();
+	staticberg_source_test_assert( true === $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ), 'Could not create a fixture package.' );
+	foreach ( $files as $relative => $contents ) {
+		$zip->addFromString( ltrim( $wrapper . '/' . $relative, '/' ), $contents );
+	}
+	$zip->close();
+}
+
+/**
+ * Sends a real HTTP request to one of the plugin's REST endpoints.
+ *
+ * @param string                $route     Route under the plugin's namespace.
+ * @param array<string, mixed>  $arguments Arguments for wp_remote_request().
+ * @param array<string, string> $query     Extra query arguments.
+ * @return array<string, mixed> WordPress HTTP response.
+ * @throws RuntimeException When the request fails.
+ */
+function staticberg_test_request( string $route, array $arguments, array $query = array() ): array {
+	$endpoint             = UrlParser::parse( Renderer::get_instance()->get_request_url() );
+	$arguments['headers'] = array( 'Host' => UrlParser::authority( UrlParser::parse( home_url( '/' ) ) ) ) + ( $arguments['headers'] ?? array() );
+	$response             = wp_remote_request( add_query_arg( array( 'rest_route' => '/staticberg/v1' . $route ) + $query, UrlParser::origin( $endpoint, 'http' ) . '/' ), $arguments );
+	if ( is_wp_error( $response ) ) {
+		throw new RuntimeException( esc_html( $response->get_error_message() ) );
+	}
+
+	return $response;
 }
 
 /**
@@ -195,10 +253,8 @@ function staticberg_source_test_first_difference( string $left, string $right ):
  * @throws RuntimeException When the request fails.
  */
 function staticberg_import_test_http( string $method, string $route, array $login, array $params = array() ): array {
-	$home     = UrlParser::parse( home_url( '/' ) );
-	$endpoint = UrlParser::parse( Renderer::get_instance()->get_request_url() );
-	$headers  = array( 'Host' => UrlParser::authority( $home ) );
-	$body     = null;
+	$headers = array();
+	$body    = null;
 	if ( isset( $login['nonce'] ) ) {
 		$headers['X-WP-Nonce'] = $login['nonce'];
 	}
@@ -211,8 +267,8 @@ function staticberg_import_test_http( string $method, string $route, array $logi
 		$headers['Content-Type'] = 'application/json';
 		$body                    = wp_json_encode( $params );
 	}
-	$response = wp_remote_request(
-		add_query_arg( 'rest_route', '/staticberg/v1/import' . $route, UrlParser::origin( $endpoint, 'http' ) . '/' ),
+	$response = staticberg_test_request(
+		'/import' . $route,
 		array(
 			'method'  => $method,
 			'headers' => $headers,
@@ -221,9 +277,6 @@ function staticberg_import_test_http( string $method, string $route, array $logi
 			'timeout' => 120,
 		)
 	);
-	if ( is_wp_error( $response ) ) {
-		throw new RuntimeException( esc_html( $response->get_error_message() ) );
-	}
 	// Another process handled it, so this one's cached options and posts are out of date.
 	wp_cache_flush();
 

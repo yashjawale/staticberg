@@ -11,12 +11,12 @@ use Staticberg\Build\BackgroundBuild;
 use Staticberg\Build\BuildLock;
 use Staticberg\Build\BuildScheduler;
 use Staticberg\Build\BuildStore;
+use Staticberg\Build\PrivateDirectory;
 use Staticberg\Build\RenderException;
-use Staticberg\Build\Renderer;
-use Staticberg\Build\UrlParser;
+use Staticberg\Build\SourceStore;
 use Staticberg\Source\SourceFilesystem;
 
-require_once __DIR__ . '/integration-helpers.php';
+require_once __DIR__ . '/helpers.php';
 
 /** Public URL the test builds publish to. */
 const STATICBERG_DASHBOARD_TEST_DESTINATION = 'https://example.org/project/';
@@ -80,21 +80,14 @@ function staticberg_dashboard_test_rest( string $method, string $route, array $p
  * @throws RuntimeException When the request fails.
  */
 function staticberg_dashboard_test_http( string $route, array $query = array(), array $cookies = array() ): array {
-	$home     = UrlParser::parse( home_url( '/' ) );
-	$endpoint = UrlParser::parse( Renderer::get_instance()->get_request_url() );
-	$response = wp_remote_get(
-		add_query_arg( array( 'rest_route' => '/staticberg/v1' . $route ) + $query, UrlParser::origin( $endpoint, 'http' ) . '/' ),
+	return staticberg_test_request(
+		$route,
 		array(
-			'headers' => array( 'Host' => UrlParser::authority( $home ) ),
 			'cookies' => $cookies,
 			'timeout' => 30,
-		)
+		),
+		$query
 	);
-	if ( is_wp_error( $response ) ) {
-		throw new RuntimeException( esc_html( $response->get_error_message() ) );
-	}
-
-	return $response;
 }
 
 /**
@@ -144,16 +137,7 @@ $block_spawn = static function ( $response, array $args, string $url ) use ( &$s
 	}
 	++$spawned;
 
-	return array(
-		'headers'  => array(),
-		'body'     => '',
-		'response' => array(
-			'code'    => 200,
-			'message' => 'OK',
-		),
-		'cookies'  => array(),
-		'filename' => null,
-	);
+	return staticberg_test_http_response( 200 );
 };
 add_filter( 'pre_http_request', $block_spawn, 10, 3 );
 
@@ -345,16 +329,7 @@ try {
 	);
 	$failing           = static function ( $response, array $args, string $url ) {
 		return str_contains( $url, '/about/' )
-			? array(
-				'headers'  => array(),
-				'body'     => '',
-				'response' => array(
-					'code'    => 500,
-					'message' => 'Error',
-				),
-				'cookies'  => array(),
-				'filename' => null,
-			)
+			? staticberg_test_http_response( 500 )
 			: $response;
 	};
 	add_filter( 'pre_http_request', $failing, 10, 3 );
@@ -408,7 +383,7 @@ try {
 		do_action( BuildScheduler::HOOK, $build_id );
 	}
 	staticberg_source_test_assert( 'succeeded' === $store->job()['status'] && false === wp_next_scheduled( BuildScheduler::HOOK, array( $build_id ) ), 'WP-Cron must finish the build and stop.' );
-	staticberg_source_test_assert( array( $store->archive_path( $build_id ) ) === glob( $store->directory() . '/builds/*.zip' ), 'Only the latest successful build may be kept.' );
+	staticberg_source_test_assert( array( $store->archive_path( $build_id ) ) === glob( PrivateDirectory::path() . '/builds/*.zip' ), 'Only the latest successful build may be kept.' );
 
 	// The source tab asks about the theme only until it is recorded.
 	delete_option( 'staticberg_themes' );
@@ -425,7 +400,7 @@ try {
 			),
 		)
 	);
-	staticberg_source_test_assert( 422 === $response->get_status() && null === $store->source_path(), 'An unsafe release name must be refused.' );
+	staticberg_source_test_assert( 422 === $response->get_status() && null === SourceStore::get_instance()->source_path(), 'An unsafe release name must be refused.' );
 	$response = staticberg_dashboard_test_rest( 'POST', '/source', array( 'theme' => array( 'source' => 'wordpress.org' ) ) );
 	staticberg_source_test_assert( 200 === $response->get_status() && $response->get_data()['summary']['pages'] >= 1, 'The export must succeed: ' . wp_json_encode( $response->get_data() ) );
 	staticberg_source_test_assert( ! $response->get_data()['theme']['needed'] && 'wordpress.org' === $response->get_data()['theme']['recorded']['source'], 'A recorded theme must be shown rather than asked about again.' );
@@ -434,7 +409,7 @@ try {
 
 	// The download holds what a CLI export of the same site writes.
 	$zip = new ZipArchive();
-	staticberg_source_test_assert( true === $zip->open( $store->source_path() ) && $zip->extractTo( $scratch . '/source-admin' ), 'The source ZIP must open.' );
+	staticberg_source_test_assert( true === $zip->open( SourceStore::get_instance()->source_path() ) && $zip->extractTo( $scratch . '/source-admin' ), 'The source ZIP must open.' );
 	$zip->close();
 	$result = WP_CLI::runcommand(
 		'--user=admin staticberg export --output=' . escapeshellarg( $scratch . '/source-cli' ),
@@ -447,12 +422,12 @@ try {
 	staticberg_source_test_assert( staticberg_source_test_hashes( $scratch . '/source-cli' ) === staticberg_source_test_hashes( $scratch . '/source-admin' ), 'The downloaded source must equal a CLI export.' );
 	staticberg_source_test_assert( 401 === wp_remote_retrieve_response_code( staticberg_dashboard_test_http( '/source/download', array(), $cookies ) ), 'A login cookie without a nonce must not download the source.' );
 	$response = staticberg_dashboard_test_http( '/source/download', array( '_wpnonce' => $nonce ), $cookies );
-	staticberg_source_test_assert( SourceFilesystem::read_file( $store->source_path() ) === wp_remote_retrieve_body( $response ), 'An administrator must download the source.' );
+	staticberg_source_test_assert( SourceFilesystem::read_file( SourceStore::get_instance()->source_path() ) === wp_remote_retrieve_body( $response ), 'An administrator must download the source.' );
 	// A second export needs no theme and replaces the first.
-	staticberg_source_test_assert( 200 === staticberg_dashboard_test_rest( 'POST', '/source' )->get_status() && 1 === count( glob( $store->directory() . '/source/*.zip' ) ) && 1 === count( glob( $store->directory() . '/source/*.json' ) ), 'Only the latest source and its summary may be kept.' );
+	staticberg_source_test_assert( 200 === staticberg_dashboard_test_rest( 'POST', '/source' )->get_status() && 1 === count( glob( PrivateDirectory::path() . '/source/*.zip' ) ) && 1 === count( glob( PrivateDirectory::path() . '/source/*.json' ) ), 'Only the latest source and its summary may be kept.' );
 
 	// Uninstalling removes the private directory and records.
-	$directory = $store->directory();
+	$directory = PrivateDirectory::path();
 	$store->remove_all();
 	staticberg_source_test_assert( ! is_dir( $directory ) && false === get_option( BuildStore::LAST_OPTION ) && false === get_option( BuildStore::JOB_OPTION ), 'Uninstall must remove the stored builds.' );
 } finally {

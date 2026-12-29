@@ -9,13 +9,15 @@
 
 use Staticberg\Build\BackgroundBuild;
 use Staticberg\Build\BuildStore;
+use Staticberg\Build\PrivateDirectory;
 use Staticberg\Build\Renderer;
+use Staticberg\Build\SourceStore;
 use Staticberg\Build\UrlParser;
 use Staticberg\Source\ImportRecord;
 use Staticberg\Source\SourceArchive;
 use Staticberg\Source\SourceFilesystem;
 
-require_once __DIR__ . '/integration-helpers.php';
+require_once __DIR__ . '/helpers.php';
 
 /** Theme that only the test's own source provides. */
 const STATICBERG_IMPORT_TEST_THEME = 'staticberg-import-test';
@@ -77,7 +79,7 @@ function staticberg_import_test_site(): array {
 
 $store   = BuildStore::get_instance();
 $scratch = trailingslashit( get_temp_dir() ) . 'staticberg-import-' . bin2hex( random_bytes( 4 ) );
-$fixture = dirname( __DIR__ ) . '/fixtures/source';
+$fixture = dirname( __DIR__, 2 ) . '/fixtures/source';
 $theme   = get_stylesheet();
 $admin   = get_current_user_id();
 $user    = 0;
@@ -141,7 +143,7 @@ try {
 	staticberg_source_test_assert( 200 === $answered, 'The active theme must verify without confirmation: ' . wp_json_encode( $result ) );
 	list( $answered, $result ) = staticberg_import_test_http( 'POST', '', $login, array( 'id' => $upload['id'] ) );
 	staticberg_source_test_assert( 200 === $answered && 4 === $result['counts']['posts'], 'The import must succeed: ' . wp_json_encode( $result ) );
-	staticberg_source_test_assert( ! is_file( $store->import_path( $upload['id'] ) ), 'An imported upload must be deleted.' );
+	staticberg_source_test_assert( ! is_file( SourceStore::get_instance()->import_path( $upload['id'] ) ), 'An imported upload must be deleted.' );
 	$last = staticberg_import_test_http( 'GET', '', $login )[1]['import'];
 	staticberg_source_test_assert( 'succeeded' === $last['status'] && $upload['id'] === $last['id'], 'A finished import must be remembered: ' . wp_json_encode( $last ) );
 	staticberg_import_test_cli( 'export --output=' . escapeshellarg( $scratch . '/dashboard' ) );
@@ -183,7 +185,7 @@ try {
 	list( $answered, $state ) = staticberg_import_test_http( 'GET', '', $login );
 	staticberg_source_test_assert( 200 === $answered && ! $state['available'] && str_contains( $state['reason'], 'already has content' ), 'A site with content must say why import is unavailable: ' . wp_json_encode( $state ) );
 	staticberg_import_test_refused( staticberg_import_test_http( 'POST', '/upload', $login, array( 'file' => $zip ) ), 409, 'staticberg_site_not_empty', 'A site with content must refuse an upload.' );
-	staticberg_source_test_assert( staticberg_import_test_site() === $before && array() === (array) glob( $store->directory() . '/import/*' ), 'A refused upload must change and keep nothing.' );
+	staticberg_source_test_assert( staticberg_import_test_site() === $before && array() === (array) glob( PrivateDirectory::path() . '/import/*' ), 'A refused upload must change and keep nothing.' );
 
 	// An unsafe archive changes nothing and is not kept.
 	staticberg_source_test_wipe();
@@ -198,7 +200,7 @@ try {
 	SourceFilesystem::write_file( $broken, 'not a ZIP' );
 	list( $answered, $result ) = staticberg_import_test_http( 'POST', '/upload', $login, array( 'file' => $broken ) );
 	staticberg_source_test_assert( 422 === $answered && 'The file is not a readable ZIP archive.' === $result['message'], 'A broken ZIP must be refused without its server path: ' . wp_json_encode( $result ) );
-	staticberg_source_test_assert( staticberg_import_test_site() === $before && array() === (array) glob( $store->directory() . '/import/*' ), 'An unsafe ZIP must change and keep nothing.' );
+	staticberg_source_test_assert( staticberg_import_test_site() === $before && array() === (array) glob( PrivateDirectory::path() . '/import/*' ), 'An unsafe ZIP must change and keep nothing.' );
 
 	// Sample content and a new theme each need their own consent, and either one missing changes nothing.
 	$local = $scratch . '/local';
@@ -339,7 +341,7 @@ try {
 	staticberg_source_test_assert( 'running' === $state['import']['status'] && ! $state['available'], 'A running import must be reported: ' . wp_json_encode( $state ) );
 
 	list( $answered ) = staticberg_import_test_http( 'DELETE', '/upload', $login );
-	staticberg_source_test_assert( 200 === $answered && array() === (array) glob( $store->directory() . '/import/*' ), 'Discarding must delete the upload.' );
+	staticberg_source_test_assert( 200 === $answered && array() === (array) glob( PrivateDirectory::path() . '/import/*' ), 'Discarding must delete the upload.' );
 
 	WP_CLI::success( 'Dashboard import matches a CLI import, and refused imports change nothing.' );
 } finally {

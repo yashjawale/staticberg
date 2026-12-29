@@ -10,7 +10,7 @@ use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\SourceImporter;
 
-require_once __DIR__ . '/integration-helpers.php';
+require_once __DIR__ . '/helpers.php';
 
 /**
  * Copies every file of one directory into another.
@@ -64,7 +64,7 @@ function staticberg_docs_test_page( string $file ): int {
 	return $ids[0] ?? 0;
 }
 
-$fixture  = dirname( __DIR__ ) . '/fixtures/docs-source';
+$fixture  = dirname( __DIR__, 2 ) . '/fixtures/docs-source';
 $scratch  = trailingslashit( get_temp_dir() ) . 'staticberg-docs-' . bin2hex( random_bytes( 4 ) );
 $failures = array();
 
@@ -298,7 +298,7 @@ try {
 	// A theme that follows the contract gives documentation its own template with a sidebar.
 	staticberg_source_test_wipe();
 	staticberg_docs_test_copy( $fixture, $scratch . '/themed' );
-	staticberg_docs_test_copy( __DIR__ . '/fixtures/docs-theme', $scratch . '/themed/themes/staticberg-docs-test' );
+	staticberg_docs_test_copy( dirname( __DIR__ ) . '/fixtures/docs-theme', $scratch . '/themed/themes/staticberg-docs-test' );
 	$settings          = json_decode( SourceFilesystem::read_file( $fixture . '/.staticberg/site.json' ), true );
 	$settings['theme'] = array(
 		'source' => 'local',

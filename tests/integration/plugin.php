@@ -19,7 +19,7 @@ use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceFilesystem;
 
-require_once __DIR__ . '/integration-helpers.php';
+require_once __DIR__ . '/helpers.php';
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
 
 const STATICBERG_TEST_BLOCKS = 'staticberg-test-blocks';
@@ -50,22 +50,6 @@ function staticberg_plugin_test_addon(): array {
 		'addon.php' => "<?php\n/**\n * Plugin Name: Staticberg Test Addon\n * Version: 2.0\n * Requires Plugins: " . STATICBERG_TEST_BLOCKS . "\n */\n"
 			. "add_filter( 'render_block_staticberg-test/stamp', static fn( \$html ) => \$html . '<p>Added by the test addon</p>' );\n",
 	);
-}
-
-/**
- * Builds a ZIP package whose entries all sit under one wrapper directory.
- *
- * @param string                $zip_path New ZIP.
- * @param string                $wrapper  Wrapper directory name.
- * @param array<string, string> $files    Path inside the wrapper => contents.
- */
-function staticberg_plugin_test_package( string $zip_path, string $wrapper, array $files ): void {
-	$zip = new ZipArchive();
-	staticberg_source_test_assert( true === $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ), 'Could not create a fixture package.' );
-	foreach ( $files as $relative => $contents ) {
-		$zip->addFromString( $wrapper . '/' . $relative, $contents );
-	}
-	$zip->close();
 }
 
 /**
@@ -142,7 +126,7 @@ try {
 	SourceFilesystem::make_directory( $staticberg_tmp );
 
 	$org_url = 'https://downloads.wordpress.org/plugin/' . STATICBERG_TEST_BLOCKS . '.1.0.0.zip';
-	staticberg_plugin_test_package( $staticberg_tmp . '/org.zip', STATICBERG_TEST_BLOCKS, staticberg_plugin_test_blocks() );
+	staticberg_test_package( $staticberg_tmp . '/org.zip', STATICBERG_TEST_BLOCKS, staticberg_plugin_test_blocks() );
 	$addon = staticberg_plugin_test_addon();
 	// The next release keeps its version header, so only the file tells it apart.
 	$next                = array( 'extra.php' => "<?php\n// New in v2.1.\n" ) + $addon;
@@ -158,7 +142,7 @@ try {
 		'v3.0' => $broken,
 		'v0.1' => array( 'README.md' => 'Not a plugin.' ),
 	) as $release_tag => $files_of_release ) {
-		staticberg_plugin_test_package( $staticberg_tmp . '/' . $release_tag . '.zip', STATICBERG_TEST_ADDON, $files_of_release );
+		staticberg_test_package( $staticberg_tmp . '/' . $release_tag . '.zip', STATICBERG_TEST_ADDON, $files_of_release );
 		$packages[ 'https://github.com/example/addon/releases/download/' . $release_tag . '/addon.zip' ] = $staticberg_tmp . '/' . $release_tag . '.zip';
 
 		$releases[ $release_tag ]                   = array(

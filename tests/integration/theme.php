@@ -16,7 +16,7 @@ use Staticberg\Source\ThemeInstaller;
 use Staticberg\Source\GitHubReleases;
 use Staticberg\Source\ThemeUpdate;
 
-require_once __DIR__ . '/integration-helpers.php';
+require_once __DIR__ . '/helpers.php';
 
 const STATICBERG_TEST_THEME = 'staticberg-test-theme';
 const STATICBERG_TEST_REPO  = 'https://github.com/example/themes';
@@ -47,22 +47,6 @@ function staticberg_theme_test_write( string $directory, array $files ): void {
 	foreach ( $files as $relative => $contents ) {
 		SourceFilesystem::write_file( $directory . '/' . $relative, $contents );
 	}
-}
-
-/**
- * Builds a ZIP package whose entries all sit under one wrapper directory.
- *
- * @param string                $zip_path New ZIP.
- * @param string                $wrapper  Wrapper directory name, or empty for none.
- * @param array<string, string> $files    Path inside the wrapper => contents.
- */
-function staticberg_theme_test_package( string $zip_path, string $wrapper, array $files ): void {
-	$zip = new ZipArchive();
-	staticberg_source_test_assert( true === $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ), 'Could not create a fixture package.' );
-	foreach ( $files as $relative => $contents ) {
-		$zip->addFromString( ltrim( $wrapper . '/' . $relative, '/' ), $contents );
-	}
-	$zip->close();
 }
 
 /**
@@ -156,16 +140,7 @@ $staticberg_serve    = static function ( $response, array $args, string $url ) u
 		return new WP_Error( 'http_request_failed', 'No requests to WordPress.org in tests.' );
 	}
 	if ( str_starts_with( $url, 'https://api.github.com/' ) ) {
-		return array(
-			'headers'  => array(),
-			'body'     => $staticberg_api[ $url ] ?? '',
-			'response' => array(
-				'code'    => isset( $staticberg_api[ $url ] ) ? 200 : 404,
-				'message' => '',
-			),
-			'cookies'  => array(),
-			'filename' => null,
-		);
+		return staticberg_test_http_response( isset( $staticberg_api[ $url ] ) ? 200 : 404, $staticberg_api[ $url ] ?? '' );
 	}
 	if ( ! preg_match( '#^https://(downloads\.wordpress\.org|github\.com)/#', $url ) ) { // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- A host name in a pattern, not prose.
 		return $response;
@@ -176,16 +151,7 @@ $staticberg_serve    = static function ( $response, array $args, string $url ) u
 	SourceFilesystem::remove_tree( $args['filename'] );
 	SourceFilesystem::copy_file( $staticberg_packages[ $url ], $args['filename'] );
 
-	return array(
-		'headers'  => array(),
-		'body'     => '',
-		'response' => array(
-			'code'    => 200,
-			'message' => 'OK',
-		),
-		'cookies'  => array(),
-		'filename' => $args['filename'],
-	);
+	return staticberg_test_http_response( 200, '', array(), $args['filename'] );
 };
 add_filter( 'pre_http_request', $staticberg_serve, 10, 3 );
 
@@ -195,9 +161,9 @@ try {
 
 	$org_url     = 'https://downloads.wordpress.org/theme/' . STATICBERG_TEST_THEME . '.1.2.3.zip';
 	$release_url = static fn( string $tag, string $asset = 'theme.zip' ): string => STATICBERG_TEST_REPO . '/releases/download/' . $tag . '/' . $asset;
-	staticberg_theme_test_package( $staticberg_tmp . '/org.zip', STATICBERG_TEST_THEME, staticberg_theme_test_files() );
+	staticberg_test_package( $staticberg_tmp . '/org.zip', STATICBERG_TEST_THEME, staticberg_theme_test_files() );
 	// A release ZIP can carry files that must never be installed.
-	staticberg_theme_test_package(
+	staticberg_test_package(
 		$staticberg_tmp . '/release.zip',
 		STATICBERG_TEST_THEME,
 		staticberg_theme_test_files() + array(
@@ -269,7 +235,7 @@ try {
 
 		$result = staticberg_theme_test_install_code( $export_a );
 		staticberg_source_test_assert( '' === $result && STATICBERG_TEST_THEME === get_stylesheet(), "{$kind}: install failed: {$result}" );
-		staticberg_source_test_assert( array_keys( Staticberg\Source\ThemeFiles::list( $theme_directory ) ) === array_keys( Staticberg\Source\ThemeFiles::list( $staticberg_tmp . '/expected' ) ), "{$kind}: the installed theme files are not the declared ones." );
+		staticberg_source_test_assert( array_keys( Staticberg\Source\PackageFiles::list( $theme_directory ) ) === array_keys( Staticberg\Source\PackageFiles::list( $staticberg_tmp . '/expected' ) ), "{$kind}: the installed theme files are not the declared ones." );
 		staticberg_source_test_assert( ! file_exists( $theme_directory . '/.env' ) && ! file_exists( $theme_directory . '/.github' ), "{$kind}: hidden files were installed." );
 		$result = staticberg_source_test_import_code( $export_a );
 		staticberg_source_test_assert( '' === $result, "{$kind}: import after installing failed: {$result}" );
@@ -374,7 +340,7 @@ try {
 	$old_files = staticberg_theme_test_files();
 	$new_files = staticberg_theme_test_files( '1.3.0' );
 	$package   = static function ( array $files ) use ( $staticberg_tmp ): void {
-		staticberg_theme_test_package( $staticberg_tmp . '/next.zip', STATICBERG_TEST_THEME, $files );
+		staticberg_test_package( $staticberg_tmp . '/next.zip', STATICBERG_TEST_THEME, $files );
 	};
 	$package( $new_files );
 	$staticberg_packages[ $release_url( 'v1.1.0' ) ] = $staticberg_tmp . '/next.zip';
@@ -440,12 +406,12 @@ try {
 	) as $release_tag => $folder ) {
 		staticberg_theme_test_remove_theme();
 		delete_option( 'staticberg_themes' );
-		staticberg_theme_test_package( $staticberg_tmp . '/' . $release_tag . '.zip', $folder, staticberg_theme_test_files() + array( '.env' => 'SECRET=1' ) );
+		staticberg_test_package( $staticberg_tmp . '/' . $release_tag . '.zip', $folder, staticberg_theme_test_files() + array( '.env' => 'SECRET=1' ) );
 		$staticberg_packages[ $release_url( $release_tag ) ]      = $staticberg_tmp . '/' . $release_tag . '.zip';
 		$staticberg_api[ $api . 'releases/tags/' . $release_tag ] = wp_json_encode( staticberg_theme_test_release( $release_tag, array( 'theme.zip' => 6 ) ) );
 		( new ThemeInstaller() )->install_repository( STATICBERG_TEST_REPO, $release_tag, '', STATICBERG_TEST_THEME, true );
-		$installed = array_keys( Staticberg\Source\ThemeFiles::list( get_theme_root() . '/' . STATICBERG_TEST_THEME ) );
-		staticberg_source_test_assert( STATICBERG_TEST_THEME === get_stylesheet() && array_keys( Staticberg\Source\ThemeFiles::list( $staticberg_tmp . '/expected' ) ) === $installed, "A release ZIP with folder '{$folder}' was not installed as the theme." );
+		$installed = array_keys( Staticberg\Source\PackageFiles::list( get_theme_root() . '/' . STATICBERG_TEST_THEME ) );
+		staticberg_source_test_assert( STATICBERG_TEST_THEME === get_stylesheet() && array_keys( Staticberg\Source\PackageFiles::list( $staticberg_tmp . '/expected' ) ) === $installed, "A release ZIP with folder '{$folder}' was not installed as the theme." );
 		staticberg_source_test_assert( ! file_exists( get_theme_root() . '/' . STATICBERG_TEST_THEME . '/.env' ), 'A hidden file was installed.' );
 	}
 	staticberg_theme_test_remove_theme();
@@ -558,7 +524,7 @@ try {
 		'incompatible PHP' => array( array( 'style.css' => "/*\nTheme Name: Staticberg Test Theme\nVersion: 1.2.3\nRequires PHP: 99.0\n*/" ) + staticberg_theme_test_files(), 'theme_install_failed' ),
 	);
 	foreach ( $bad_cases as $name => list( $files, $code ) ) {
-		staticberg_theme_test_package( $staticberg_tmp . '/bad.zip', STATICBERG_TEST_THEME, $files );
+		staticberg_test_package( $staticberg_tmp . '/bad.zip', STATICBERG_TEST_THEME, $files );
 		$staticberg_packages[ $org_url ] = $staticberg_tmp . '/bad.zip';
 		$result                          = staticberg_theme_test_install_code( $source );
 		staticberg_source_test_assert( str_starts_with( $result, $code . '|' ), "A {$name} package was not refused: {$result}" );

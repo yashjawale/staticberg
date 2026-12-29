@@ -7,7 +7,7 @@
 
 use Staticberg\Source\SourceFilesystem;
 
-require_once __DIR__ . '/integration-helpers.php';
+require_once __DIR__ . '/helpers.php';
 
 /**
  * Runs `wp staticberg ci-build` in its own process, as CI would, and returns what it printed.
@@ -39,13 +39,13 @@ function staticberg_ci_build_run( string $source, string $output, bool $confirme
  * @param string $target Directory to create.
  */
 function staticberg_ci_build_copy_fixture( string $target ): void {
-	$fixture = dirname( __DIR__ ) . '/fixtures/source';
+	$fixture = dirname( __DIR__, 2 ) . '/fixtures/source';
 	foreach ( SourceFilesystem::list_files( $fixture ) as $relative => $absolute ) {
 		SourceFilesystem::copy_file( $absolute, $target . '/' . $relative );
 	}
 }
 
-$fixture  = dirname( __DIR__ ) . '/fixtures/source';
+$fixture  = dirname( __DIR__, 2 ) . '/fixtures/source';
 $scratch  = trailingslashit( get_temp_dir() ) . 'staticberg-ci-build-' . bin2hex( random_bytes( 4 ) );
 $failures = array();
 
