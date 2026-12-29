@@ -19,19 +19,17 @@ import {
 	commentBody,
 	playgroundLink,
 	readVersions,
-	staleAssets,
 	staticBlueprint,
 	wordpressBlueprint,
 } from './blueprints.mjs';
 import {
 	RELEASE,
-	deleteAsset,
 	findComment,
 	gh,
 	lines,
-	listAssets,
 	writeComment,
 } from './release.mjs';
+import { removeStalePreviews } from './remove.mjs';
 
 const here = path.dirname( fileURLToPath( import.meta.url ) );
 const [ input ] = process.argv.slice( 2 );
@@ -151,28 +149,5 @@ writeComment(
 	body
 );
 
-// Only after the comment points at the new files. Leftovers cost space, not correctness, so this only warns.
-try {
-	// Assets are listed before pull requests, so one published meanwhile cannot look closed.
-	const assets = listAssets( repository );
-	const openPullRequests = lines(
-		gh( [
-			'api',
-			'--paginate',
-			`repos/${ repository }/pulls?state=open&per_page=100`,
-			'--jq',
-			'.[].number',
-		] )
-	).map( Number );
-	for ( const asset of staleAssets( assets, {
-		openPullRequests,
-		pullRequest,
-		sha,
-	} ) ) {
-		deleteAsset( repository, asset.id );
-	}
-} catch ( error ) {
-	console.log(
-		`::warning::Old preview files were not removed: ${ error.message.split( '\n' )[ 0 ] }`
-	);
-}
+// Only after the comment points at the new files.
+removeStalePreviews( repository, pullRequest, sha );

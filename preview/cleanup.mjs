@@ -10,13 +10,8 @@
  * @package
  */
 
-import { pullRequestAssets, removedCommentBody } from './blueprints.mjs';
-import {
-	deleteAsset,
-	findComment,
-	listAssets,
-	writeComment,
-} from './release.mjs';
+import { removePreview } from './remove.mjs';
+import { listAssets } from './release.mjs';
 
 const { GITHUB_REPOSITORY: repository, PR_NUMBER: number } = process.env;
 if ( ! repository || ! /^\d+$/.test( number ?? '' ) ) {
@@ -24,34 +19,6 @@ if ( ! repository || ! /^\d+$/.test( number ?? '' ) ) {
 		'This step removes a pull request preview, so it runs in a workflow for the "pull_request" event.'
 	);
 }
-const pullRequest = Number( number );
 
-const errors = [];
-for ( const { id } of pullRequestAssets(
-	listAssets( repository ),
-	pullRequest
-) ) {
-	try {
-		deleteAsset( repository, id );
-	} catch ( error ) {
-		// Keep going, so one failure does not leave the other files public.
-		errors.push( error );
-	}
-}
-// Another pull request's publishing run removes these files too, so only what is still there is a failure.
-if ( errors.length ) {
-	const left = pullRequestAssets( listAssets( repository ), pullRequest );
-	if ( left.length ) {
-		const names = left.map( ( { name } ) => name ).join( ', ' );
-		throw new Error(
-			`These preview files are still public. Run this job again or delete them by hand: ${ names }`,
-			{ cause: errors[ 0 ] }
-		);
-	}
-}
-
-// Only after the files are gone. A pull request that never had a preview gets no comment.
-const comment = findComment( repository, pullRequest );
-if ( comment ) {
-	writeComment( repository, pullRequest, comment, removedCommentBody() );
-}
+// A failure here fails the run.
+removePreview( repository, Number( number ), listAssets( repository ) );

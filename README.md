@@ -340,7 +340,7 @@ The `preview` job builds the site again for a placeholder address, compiles the 
 A workflow copied before cleanup was added does not get it from the actions; copy [the workflow](examples/github-pages/staticberg.yml) again.
 
 - Only pull requests from branches of the same repository get previews, because a fork's workflow token is read-only. Private repositories are skipped, because Playground cannot download their files.
-- The preview files are public release assets. GitHub runs no cleanup for a pull request with a merge conflict, or for one closed with the CLI or API after its base branch moved and before GitHub rechecked that it can merge. A cleanup run can also fail or be cancelled. The next preview of any pull request removes the files then, but leaves that comment as it was.
+- The preview files are public release assets. GitHub runs no cleanup for a pull request with a merge conflict, or for one closed with the CLI or API after its base branch moved and before GitHub rechecked that it can merge. A cleanup run can also fail or be cancelled. The next preview of any pull request then removes the files and updates that comment.
 - Removing a file does not recall copies already downloaded, and the commit stays in Git. A secret committed by mistake still has to be revoked.
 - Changes made in a preview stay in your browser; nothing is written to the repository.
 - Both previews include the [plugins](#plugins) the source declares.

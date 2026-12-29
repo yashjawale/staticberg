@@ -1,5 +1,5 @@
 /**
- * The GitHub calls on the previews release and the pull request comment, shared by publish.mjs and cleanup.mjs.
+ * The GitHub calls on the previews release and pull requests, shared by the publishing and cleanup scripts.
  *
  * Environment: GH_TOKEN, which the GitHub CLI reads.
  *
@@ -69,6 +69,25 @@ export function listAssets( repository ) {
 		const [ id, name ] = line.split( '\t' );
 		return { id, name };
 	} );
+}
+
+/**
+ * Lists the pull requests that are still open.
+ *
+ * @param {string} repository "owner/name".
+ * @return {number[]} Their numbers.
+ * @throws {Error} When GitHub cannot be asked.
+ */
+export function listOpenPullRequests( repository ) {
+	return lines(
+		gh( [
+			'api',
+			'--paginate',
+			`repos/${ repository }/pulls?state=open&per_page=100`,
+			'--jq',
+			'.[].number',
+		] )
+	).map( Number );
 }
 
 /**

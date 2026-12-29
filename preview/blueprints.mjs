@@ -1,6 +1,5 @@
 /**
- * The parts of the pull request preview that need no network or filesystem, shared by pack.mjs, publish.mjs, and
- * cleanup.mjs.
+ * The parts of the pull request preview that need no network or filesystem, shared by its scripts.
  *
  * @package
  */
