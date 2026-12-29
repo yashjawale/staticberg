@@ -29,11 +29,11 @@ Every JSON file except `.staticberg/global-styles.json` has `"formatVersion": 1`
 
 ```json
 { "source": "wordpress.org", "slug": "twentytwentyfive", "version": "1.5" }
-{ "source": "git", "slug": "docs", "repository": "https://github.com/owner/name", "ref": "v1.2.0", "commit": "<40-character SHA>", "subdirectory": "theme" }
+{ "source": "github", "slug": "docs", "repository": "https://github.com/owner/name", "release": "v1.2.0", "asset": "name.zip", "sha256": "<64-character SHA-256>" }
 { "source": "local", "slug": "my-theme" }
 ```
 
-`subdirectory` and `ref` are optional. `ref` is the tag the commit came from. It is informational: only `commit` decides which code is installed, and a `ref` that does not match it fails nothing. `latest`, version ranges, branches, short SHAs, and a tag in place of `version` or `commit` are rejected. A source without `theme` is rejected.
+A `github` theme is a ZIP file attached to a release: `release` is the tag, `asset` the file's name, and `sha256` the hash of the file, all required. A file that no longer matches the hash is refused. `latest`, version ranges, and a tag in place of a WordPress.org `version` are rejected. A source without `theme` is rejected.
 
 ## Plugin declarations
 
@@ -41,7 +41,7 @@ Every JSON file except `.staticberg/global-styles.json` has `"formatVersion": 1`
 
 ```json
 { "source": "wordpress.org", "slug": "simpletoc", "version": "7.4.4" }
-{ "source": "git", "slug": "my-blocks", "repository": "https://github.com/owner/name", "ref": "v1.2.0", "commit": "<40-character SHA>", "subdirectory": "plugin" }
+{ "source": "github", "slug": "my-blocks", "repository": "https://github.com/owner/name", "release": "v1.2.0", "asset": "name.zip", "sha256": "<64-character SHA-256>" }
 ```
 
 The rules are the theme's, without a `local` shape. See [Plugins](../../README.md#plugins) for what is left out. This fixture declares none; `npm run test:plugin` covers them.

@@ -33,7 +33,7 @@ Initial deployment target: GitHub Pages. Cloudflare Pages and other providers co
 - Store configuration and optional theme overrides in `.staticberg/`.
 - Store Gutenberg content and Markdown documents outside `.staticberg/`.
 - Store committed media in `public/media/` and design assets in `public/design/`. Other files under `public/` are left untouched and are not yet supported as source content.
-- Support three theme sources: WordPress.org (slug and exact version), Git (GitHub repositories initially; full commit SHA and optional subdirectory), and a local theme directory committed with the source.
+- Support three theme sources: WordPress.org (slug and exact version), GitHub (a ZIP file attached to a release, pinned by its SHA-256), and a local theme directory committed with the source.
 - Markdown documentation sections are configured explicitly and determine top-level navigation.
 - Markdown filenames determine slugs; other document metadata belongs in frontmatter.
 - Allow Markdown documents and Gutenberg content in the same site; reject route collisions. Markdown remains file-owned and read-only in the WordPress editor initially.
@@ -179,9 +179,9 @@ Acceptance (the declared theme is already installed and active):
 - The three theme sources declared in `site.json`.
 - One explicit, confirmed CLI command that installs and activates the declared theme, including a local theme. It replaces an installed theme only when asked to update an untouched GitHub theme (`--replace`), and import never installs code implicitly.
 - Export uses what import or theme install recorded for the active theme, so switching themes and back keeps each theme's source. With no record and none supplied, it assumes WordPress.org and warns.
-- The same command can install a theme from a GitHub commit, without a source.
+- The same command can install a theme from a GitHub release, without a source.
 - Only the local theme source copies theme files into the repository.
-- Declarations must be pinned: an exact WordPress.org version or a full Git commit SHA. Reject `latest`, branch names, and tags with a message saying how to pin.
+- Declarations must be pinned: an exact WordPress.org version, or a release's ZIP file with its SHA-256. Reject `latest` and version ranges with a message saying how to pin.
 
 Acceptance:
 
@@ -305,7 +305,7 @@ Acceptance: source downloaded from the dashboard equals a CLI export of the same
 
 Acceptance: importing the golden fixture through the dashboard matches a CLI import; a non-empty site, unsafe archive, or declined confirmation changes nothing.
 
-Outside this milestone: connecting to GitHub, pull requests, scheduled builds, hosted previews, analytics, and choosing theme commits (which stays in the CLI).
+Outside this milestone: connecting to GitHub, pull requests, scheduled builds, hosted previews, analytics, and choosing theme releases (which stays in the CLI).
 
 ### Later milestones
 
@@ -383,10 +383,10 @@ Rules:
 | Categories and tags | Names, slugs, descriptions, category hierarchy, assignments. |
 | Core site settings | Allowlist title, tagline, language, timezone (named zone or UTC offset), permalinks, homepage/posts page, posts per page. No general options dump. Destination URL is a build input. |
 | Media | Only public files referenced by exported content or design. Embedded file metadata may need privacy review. |
-| Theme | One of the three declared sources. No lock file; the exact version or commit is the pin. |
+| Theme | One of the three declared sources. No lock file; the exact version or the ZIP's hash is the pin. |
 | Design | Customized templates, parts, global styles, navigation, patterns, logo/icon, and used design assets. |
 | Authors | Not exported initially; imported content belongs to the importing user and export warns that attribution is not preserved. |
-| Plugins | Declared by WordPress.org version or GitHub commit; their code is not copied into the source. Settings and stored data are not exported. |
+| Plugins | Declared by WordPress.org version or GitHub release ZIP; their code is not copied into the source. Settings and stored data are not exported. |
 | Custom post types and taxonomies, arbitrary metadata, block bindings | Unsupported; detect relevant use and report it. |
 | Comments, accounts, credentials, sessions, analytics, caches, logs, revision history | Excluded. |
 
@@ -416,10 +416,12 @@ Illustrative configuration, not yet a frozen schema:
     "timezone": "UTC"
   },
   "theme": {
-    "source": "git",
+    "source": "github",
     "slug": "docs-theme",
     "repository": "https://github.com/example/docs-theme",
-    "commit": "<full-commit-sha>"
+    "release": "v1.0.0",
+    "asset": "docs-theme.zip",
+    "sha256": "<sha256>"
   },
   "docs": {
     "sections": [
@@ -742,7 +744,7 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 
 ### Theme tags and dashboard updates (on `feat/theme-updates`, issue 89)
 
-- Shipped: `install-theme --repository=<url> --ref=<tag>`, which looks up the tag's commit through GitHub's REST API and records both; an optional `ref` beside `commit` in the `git` theme declaration; and a notice on the Staticberg screen when the repository has a higher version tag, with an **Update theme** button that confirms, then replaces the theme through the same checks as `--replace` (`staticberg/v1/theme-update`, which needs `install_themes` and `switch_themes`). A replaced theme marks the last build out of date even when its version number is unchanged.
+- Shipped: `install-theme --repository=<url> --ref=<tag>`, which looks up the tag's commit through GitHub's REST API and records both; an optional `ref` beside `commit` in the `git` theme declaration; and a notice on the Staticberg screen when the repository has a higher version tag, with an **Update theme** button that confirms, then replaces the theme through the same checks as `--replace` (`staticberg/v1/theme-update`, which needs `install_themes` and `switch_themes`). A replaced theme marks the last build out of date even when its version number is unchanged. Superseded on `feat/source-plugins` by release ZIPs; see that record below.
 - Decisions: this replaces the earlier rule that choosing theme commits stays in the CLI, for moving an already tagged theme to a higher tag only; the first install is still CLI or import. Only `commit` is trusted: `ref` takes no part in import's verification. The update takes a commit only if the tag still points to it, because GitHub serves a fork's commits under the parent repository. Tags only, so "newer" has one meaning. No `export --theme-ref` or Source tab field, since those would record a tag for code that was never compared with it.
 - Validation: PHPUnit covers the declaration and which tag counts as newer; admin tests cover confirmation, refusal, and the missing permission; `test:theme` covers tag lookup, export, import with a different `ref`, the update endpoints, a moved tag, and the out-of-date build, with GitHub faked. By hand in Chrome on WordPress 7.1, with `OllieWP/ollie` from GitHub: install by tag, the notice, confirm and cancel, refusal of an edited theme, a real update from v1.6.5 to v1.6.6, the out-of-date build, the exported `ref`, GitHub's rate limit, an account that may not install themes, and a 375px width. That pass led to focus moving to the success message, failures being announced, and shorter error messages. Buttons were driven from page script because the browser extension's clicks did not arrive.
 - Known gaps: WordPress matches updates by folder name, so a GitHub theme installed with `--commit` alone can still be offered wordpress.org's copy (see below for tagged ones). The notice appears only on the Staticberg screen; a new tag can take 12 hours to show; the check is anonymous, so a shared host can hit GitHub's limit; the new version is checked for requirements but not run first, so a fatal error in its PHP is left to WordPress's recovery mode; answering the Source tab's theme question with another commit drops the tag; pull request previews are issue 91. `languages/staticberg.pot` was not regenerated (already out of date). The `v0` action tag needs a release with this change before a source with `ref` builds there.
@@ -757,11 +759,10 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 
 ### Plugins in source (on `feat/source-plugins`, issue 94)
 
-- Shipped: an optional `plugins` list in `.staticberg/site.json` (WordPress.org slug and version, or GitHub repository, commit, optional tag and folder). Export records the active plugins and reports those it cannot pin. Import requires them to be active; `ci-build` and the Docker environment install and activate them; dashboard import installs them after confirmation; `wp staticberg install-plugin` and a "Plugins" card on the Source tab add one from GitHub; the WordPress preview installs them too.
-- Decisions: only what a plugin adds to rendered output is supported, so no settings or plugin data travel, a plugin that needs a server is the owner's choice, and installing one trusts its code. No local plugin source. A GitHub pin is recorded only by Staticberg's installer, with a file fingerprint, so an edited copy is left out instead of pinned to a commit it no longer matches. WordPress's update offers are hidden for those copies.
-- Validation: PHPUnit covers the declaration and tag lookup; admin tests cover the Source tab and import consent; `test:plugin` covers consent, export, output, import, `ci-build`, the dashboard and REST paths, conflicts, and deletion with fixture packages. A Docker build installed SimpleTOC 7.4.4 from WordPress.org and `WordPress/hello-dolly` 1.7.2 from GitHub, and SimpleTOC's block appeared in the output. By hand in Chrome on WordPress 7.1 with those two plugins: the GitHub form (missing tag, install, both left-out warnings), the export warnings, the Plugins screen, a dashboard import into an empty site, and the WordPress preview in the Playground CLI. That pass led to accepting a repository URL with a trailing slash, even-width fields, and moving focus to the success message.
-- Updates, as for themes: `install-plugin --replace` moves an untouched GitHub plugin to another commit, and the Staticberg screen offers a higher version tag with **Update plugin** (`staticberg/v1/plugin-updates`). The old files are restored when the new version has unmet WordPress or PHP requirements or another main file. A replaced plugin marks the last build out of date even at the same version. WordPress.org plugins keep updating under **Plugins**.
-- The Plugins card opens with a notice on what works: plugins that add blocks or change pages, no server features (not detected), no settings or data in rebuilds, and WordPress.org or public GitHub sources only.
-- Update validation: `test:plugin` covers the offer, a moved tag, a Git checkout, the update, the out-of-date mark, rollback, and `--replace`'s service path; admin tests cover confirmation and one update at a time. By hand in Chrome on WordPress 7.1 with `johnbillion/user-switching`: 1.9.0 installed from GitHub, 1.13.1 offered, confirmed, installed and left active, and the front page still loading.
-- Second pass with `mtoensing/simpletoc` 7.4.2 → 7.4.4. On the local site: GitHub form, built table of contents before and after the update, the hidden WordPress.org offer, the out-of-date mark, the new pin in the source download, an edited copy left out, and import into an emptied site. In the Playground CLI: the source-import preview installed the pinned plugin, updated it and kept rendering it. On playground.wordpress.net: the Plugins card with a WordPress.org plugin, and a failed GitHub download. That pass led to wrapping long addresses in notices.
-- Known gaps: the new code of an updated plugin is not executed before it is accepted, so a fatal error in it shows on the next request. A different installed copy stops an install without `--replace`. In that pass no build finished in Playground: the CLI (3.1.59) hit a file-lock timeout at page discovery with `main` and this branch alike, and on playground.wordpress.net, in the automated browser, a bare PHP subprocess did not return. GitHub plugin downloads there failed on Playground's proxy in that browser. Single-file plugins, private repositories, and plugins that need a build step are not supported. Where WordPress has never checked for updates, a plugin is assumed to be on WordPress.org and export says so. `languages/staticberg.pot` was not regenerated (already out of date). `@v0` needs a release with this change before a source with `plugins` builds there.
+- Shipped: an optional `plugins` list in `.staticberg/site.json` (WordPress.org slug and version, or a ZIP file of a GitHub release with its SHA-256). Export records the active plugins and reports those it cannot pin. Import requires them to be active; `ci-build` and the Docker environment install and activate them; dashboard import installs them after confirmation; `wp staticberg install-plugin` and a "Plugins" card on the Source tab add one from GitHub; the WordPress preview installs them too.
+- Decisions: only what a plugin adds to rendered output is supported, so no settings or plugin data travel, a plugin that needs a server is the owner's choice, and installing one trusts its code. No local plugin source. A GitHub pin is recorded only by Staticberg's installer, with a file fingerprint, so an edited copy is left out instead of pinned to a release it no longer matches. WordPress's update offers are hidden for those copies.
+- The Plugins card opens with a notice on what works: plugins that add blocks or change pages, no server features (not detected), no settings or data in rebuilds, and WordPress.org or a public GitHub release only.
+- GitHub releases only, for themes and plugins (replaces installing a commit, tag, or subdirectory; the `git` source is now `github`, with no reading of the old form because there are no users yet): `--release` and `--asset` replace `--ref`, `--commit`, and `--subdirectory`; updates offer a later release that has a ZIP file. Builds download the attached file, check its hash, and ask GitHub's API nothing. Plugins that need a build step work when their release ZIP is built.
+- WordPress's own `Plugin_Upgrader` and `Theme_Upgrader` unpack and install downloaded ZIPs, with Staticberg's checks run on the unpacked files before anything installed is touched. This replaces Staticberg's own staging, swap, and rollback; local themes are still copied.
+- Validation: `composer lint`, `composer cs`, `composer test`, type checks, admin tests, the admin build, and the theme, plugin, dashboard, export, import, source, CI-build, and docs integration suites pass on the WordPress 7.1 wp-env. `test:plugin` covers consent, export, output, import, `ci-build`, the dashboard and REST paths, conflicts, updates, and deletion with fixture packages; `test:theme` also covers ZIPs without a folder and with a differently named one. By hand against GitHub on the local site: Two Factor 0.15.0 and Ollie v1.6.5 installed, exported with their hashes, and updated from the dashboard to 0.17.0 and v1.6.6; a SimpleTOC release without an attached ZIP was refused with a message.
+- Known gaps: releases without an attached ZIP cannot be installed (SimpleTOC and Query Monitor are examples; both are on WordPress.org). Replacing deletes the old folder before moving the new one, so a failed move leaves neither; a plugin the new release newly requires is not checked, and new code is first run by the next request. Downloaded packages no longer have Staticberg's size and entry limits. In earlier by-hand passes on the commit-based version, no build finished in Playground and GitHub downloads failed on its proxy in the automated browser; release downloads were not tried there. Single-file plugins and private repositories are not supported. Where WordPress has never checked for updates, a plugin is assumed to be on WordPress.org and export says so. `languages/staticberg.pot` was not regenerated (already out of date). `@v0` needs a release with this change before a source with `plugins` builds there.

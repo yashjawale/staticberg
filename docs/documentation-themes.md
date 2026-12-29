@@ -65,9 +65,11 @@ A source declares a theme like any other, for example a theme kept in its own Gi
 
 ```json
 "theme": {
-    "source": "git",
+    "source": "github",
     "slug": "my-docs-theme",
     "repository": "https://github.com/owner/my-docs-theme",
-    "commit": "<full commit SHA>"
+    "release": "v1.0.0",
+    "asset": "my-docs-theme.zip",
+    "sha256": "<64-character SHA-256>"
 }
 ```
