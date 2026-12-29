@@ -31,6 +31,28 @@ final class ThemeFiles {
 	}
 
 	/**
+	 * Tells whether a directory holds nothing that listing and comparing it would skip, such as a Git checkout.
+	 *
+	 * @param string $directory Theme or plugin directory.
+	 * @return bool True when every file counts, so replacing the directory from a package loses nothing else.
+	 * @throws SourceException With code `invalid_path` when an included entry is a symlink or special file.
+	 */
+	public static function holds_only_included( string $directory ): bool {
+		$skipped = false;
+		SourceFilesystem::list_files(
+			$directory,
+			static function ( string $relative ) use ( &$skipped ): bool {
+				$included = self::is_included( $relative );
+				$skipped  = $skipped || ! $included;
+
+				return $included;
+			}
+		);
+
+		return ! $skipped;
+	}
+
+	/**
 	 * Lists a theme directory's files.
 	 *
 	 * @param string $directory Theme directory.

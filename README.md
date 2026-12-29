@@ -163,10 +163,19 @@ Source lists the active plugins under `plugins` in `.staticberg/site.json`, pinn
 ```
 
 - **WordPress.org plugins:** install and activate them under **Plugins** as usual. Export records the installed version, so updating the plugin and exporting again moves the pin. When WordPress has not yet checked where a plugin comes from, export assumes WordPress.org and warns.
-- **GitHub plugins:** install them with Staticberg, from **Add a plugin from GitHub** on the **Source** tab or with `wp --user=<administrator> staticberg install-plugin --repository=https://github.com/owner/name --ref=v1.2.0 --yes` (`--commit`, `--subdirectory`, and `--slug` work as for themes). Only then does Staticberg know the commit. The repository must be public and hold the plugin ready to run: nothing is built after downloading it, and Composer or npm is not run. To move to another tag, delete the plugin and install it again. WordPress's update offers for these plugins are hidden.
+- **GitHub plugins:** install them with Staticberg, from **Add a plugin from GitHub** on the **Source** tab or with `wp --user=<administrator> staticberg install-plugin --repository=https://github.com/owner/name --ref=v1.2.0 --yes` (`--commit`, `--subdirectory`, and `--slug` work as for themes). Only then does Staticberg know the commit. The repository must be public and hold the plugin ready to run: nothing is built after downloading it, and Composer or npm is not run. Updating them is covered under [Plugin updates](#plugin-updates).
 - **Left out, with a warning:** a plugin that is neither (uploaded as a ZIP, or a paid plugin), a single-file plugin without a folder such as Hello Dolly, and a GitHub plugin whose files changed since it was installed.
 - **Not carried:** plugin settings, custom post types, custom fields, and database tables. A plugin that creates pages or posts when activated makes the new site count as not empty, so importing into it fails. Features that need a server, such as forms, carts, and logins, do not work on the published site, and the build does not detect them.
-- Declared plugins run on every build, including a pull request's in CI. Review a change to `plugins` as you would any code that gets executed. `import` refuses to run until they are installed and active as declared, and `install-plugin` never replaces a different installed plugin. A plugin that calls an outside service while rendering can change the output from one build to the next.
+- Declared plugins run on every build, including a pull request's in CI. Review a change to `plugins` as you would any code that gets executed. `import` refuses to run until they are installed and active as declared, and `install-plugin` replaces a different installed plugin only with `--replace`. A plugin that calls an outside service while rendering can change the output from one build to the next.
+
+#### Plugin updates
+
+WordPress.org plugins update under **Plugins** as usual; export again to move the pin. For a GitHub plugin installed with `--ref` (or a tag in the dashboard), the Staticberg dashboard says when the repository has a tag with a higher version, and **Update plugin** replaces the plugin after you confirm. From the command line, run `install-plugin` again with the new `--ref` or `--commit` and `--replace --yes`; with `--source`, `--replace` moves installed GitHub plugins to the commits the source declares.
+
+- An update follows the rules of `--replace` for themes: a plugin you edited, or one holding a Git checkout, hidden files, `node_modules`, or a symlinked folder, is not overwritten. The old version stays when the new one needs a newer WordPress or PHP, or renames its main file.
+- The new code is first run by the next request, so a release that fails there is not rolled back. WordPress's recovery mode, or deleting the plugin's folder, gets the site back.
+- Only active plugins whose files are unchanged are offered an update. Tags that are not plain version numbers, such as pre-releases, are ignored.
+- WordPress's own update offers for GitHub plugins are hidden, because it could offer a WordPress.org plugin with the same folder name.
 
 See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).
 

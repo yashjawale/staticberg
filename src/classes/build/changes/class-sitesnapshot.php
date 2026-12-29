@@ -7,6 +7,7 @@
 
 namespace Staticberg\Build;
 
+use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SiteTheme;
 
 use Staticberg\Source\DesignRecords;
@@ -200,9 +201,12 @@ final class SiteSnapshot {
 	private function plugin_versions(): array {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$versions = array();
+		$site     = new SitePlugins();
 		foreach ( get_plugins() as $file => $plugin ) {
 			if ( is_plugin_active( $file ) ) {
-				$versions[ $file ] = (string) $plugin['Version'];
+				// A GitHub plugin can be updated to another commit without a new version number.
+				$commit            = $site->commit( dirname( $file ) );
+				$versions[ $file ] = $plugin['Version'] . ( '' === $commit ? '' : ' ' . $commit );
 			}
 		}
 

@@ -89,6 +89,37 @@ final class SitePlugins {
 	}
 
 	/**
+	 * Tells whether an installed plugin still is the GitHub code Staticberg put there.
+	 *
+	 * @param string $slug Plugin directory name.
+	 * @return bool False also when the files cannot be compared.
+	 */
+	public function is_untouched_git_plugin( string $slug ): bool {
+		$record = $this->record( $slug );
+		if ( PluginDeclaration::GIT !== ( $record['plugin']['source'] ?? '' ) ) {
+			return false;
+		}
+		try {
+			return $this->fingerprint( $slug ) === $record['files'];
+		} catch ( SourceException $exception ) {
+			// A symlink or unreadable file means the folder is not what was installed.
+			return false;
+		}
+	}
+
+	/**
+	 * Gets the GitHub commit a plugin directory was installed from.
+	 *
+	 * A new commit need not change the version header, so a build would otherwise not look out of date.
+	 *
+	 * @param string $slug Plugin directory name.
+	 * @return string Commit SHA, or an empty string for any other plugin.
+	 */
+	public function commit( string $slug ): string {
+		return (string) ( $this->record( $slug )['plugin']['commit'] ?? '' );
+	}
+
+	/**
 	 * Records where an installed plugin came from.
 	 *
 	 * @param PluginDeclaration $declaration Declaration describing the files now installed.
@@ -188,13 +219,7 @@ final class SitePlugins {
 
 		$record = $this->record( $slug );
 		if ( PluginDeclaration::GIT === ( $record['plugin']['source'] ?? '' ) ) {
-			try {
-				$unchanged = $this->fingerprint( $slug ) === $record['files'];
-			} catch ( SourceException $exception ) {
-				// A symlink or unreadable file means the folder is not what was installed.
-				$unchanged = false;
-			}
-			if ( ! $unchanged ) {
+			if ( ! $this->is_untouched_git_plugin( $slug ) ) {
 				/* translators: %s: plugin name. */
 				return $this->left_out( __( 'The files of the plugin "%s" have changed since it was installed from GitHub. It is left out; delete and install it again to include it.', 'staticberg' ), $name );
 			}

@@ -27,7 +27,7 @@ import type {
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
 
 vi.mock( './api', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('./api') >() ),
+	...( await importOriginal< typeof import( './api' ) >() ),
 	api: {
 		status: vi.fn(),
 		start: vi.fn(),
@@ -42,6 +42,8 @@ vi.mock( './api', async ( importOriginal ) => ( {
 		installTheme: vi.fn(),
 		importSource: vi.fn(),
 		themeUpdate: vi.fn(),
+		pluginUpdates: vi.fn(),
+		updatePlugin: vi.fn(),
 		updateTheme: vi.fn(),
 		installPlugin: vi.fn(),
 	},
@@ -87,9 +89,7 @@ const state = ( overrides: Partial< BuildState > = {} ): BuildState => ( {
 	job: null,
 	lastBuild: null,
 	runsInBackground: true,
-	settings: settings(
-		overrides.lastBuild ? lastBuild.destinationUrl : ''
-	),
+	settings: settings( overrides.lastBuild ? lastBuild.destinationUrl : '' ),
 	...overrides,
 } );
 
@@ -181,6 +181,11 @@ beforeEach( () => {
 	vi.mocked( api.advance ).mockReturnValue( new Promise( () => {} ) );
 	vi.mocked( api.importState ).mockResolvedValue( importState() );
 	vi.mocked( api.themeUpdate ).mockResolvedValue( noThemeUpdate );
+	vi.mocked( api.pluginUpdates ).mockResolvedValue( {
+		updates: [],
+		error: '',
+		canUpdate: true,
+	} );
 } );
 afterEach( () => {
 	cleanup();
@@ -194,7 +199,9 @@ describe( 'App', () => {
 		vi.mocked( api.start ).mockResolvedValue( state( { job } ) );
 		render( <App /> );
 
-		const input = await screen.findByLabelText( 'Where will the site live?' );
+		const input = await screen.findByLabelText(
+			'Where will the site live?'
+		);
 		fireEvent.change( input, { target: { value: 'ftp://example.com' } } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 		expect( api.start ).not.toHaveBeenCalled();
@@ -214,7 +221,9 @@ describe( 'App', () => {
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 		expect( api.start ).toHaveBeenCalledWith( 'https://example.com/blog/' );
-		expect( await screen.findByText( 'Rendering page 2 of 4' ) ).toBeTruthy();
+		expect(
+			await screen.findByText( 'Rendering page 2 of 4' )
+		).toBeTruthy();
 	} );
 
 	it.each( [
@@ -237,9 +246,7 @@ describe( 'App', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 
 		expect( api.start ).not.toHaveBeenCalled();
-		expect(
-			screen.getByRole( 'form' ).textContent
-		).toContain( problem );
+		expect( screen.getByRole( 'form' ).textContent ).toContain( problem );
 		expect( screen.queryByText( /Links will start with/ ) ).toBeNull();
 	} );
 
@@ -406,8 +413,16 @@ describe( 'App', () => {
 					changes: {
 						total: 3,
 						items: [
-							{ title: 'Winter birds', detail: 'Post updated', time: 1700000200 },
-							{ title: 'Site styles', detail: 'Affects every page', time: 0 },
+							{
+								title: 'Winter birds',
+								detail: 'Post updated',
+								time: 1700000200,
+							},
+							{
+								title: 'Site styles',
+								detail: 'Affects every page',
+								time: 0,
+							},
 						],
 					},
 				},
@@ -417,23 +432,35 @@ describe( 'App', () => {
 		render( <App /> );
 
 		expect(
-			await screen.findByText( 'Your site has changed since the last build' )
+			await screen.findByText(
+				'Your site has changed since the last build'
+			)
 		).toBeTruthy();
 		expect( screen.getByText( 'Winter birds' ) ).toBeTruthy();
 		expect( screen.getByText( 'And 1 more change.' ) ).toBeTruthy();
-		expect( screen.queryByText( 'Your site is built and checked' ) ).toBeNull();
+		expect(
+			screen.queryByText( 'Your site is built and checked' )
+		).toBeNull();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Build site' } ) );
 		expect( api.start ).toHaveBeenCalledWith( undefined );
 	} );
 
 	it( 'saves the address from the settings tab and explains its path', async () => {
 		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
-		vi.mocked( api.saveSettings ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.saveSettings ).mockResolvedValue(
+			state( { lastBuild } )
+		);
 		render( <App /> );
 
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'Settings' } ) );
-		const input = await screen.findByLabelText( 'Where will the site live?' );
-		expect( screen.getByText( 'Links will start with /blog/.' ) ).toBeTruthy();
+		fireEvent.click(
+			await screen.findByRole( 'tab', { name: 'Settings' } )
+		);
+		const input = await screen.findByLabelText(
+			'Where will the site live?'
+		);
+		expect(
+			screen.getByText( 'Links will start with /blog/.' )
+		).toBeTruthy();
 		fireEvent.change( input, { target: { value: 'https://example.org' } } );
 		expect(
 			screen.getByText( 'The site will sit at the top of its domain.' )
@@ -454,7 +481,9 @@ describe( 'App', () => {
 		);
 		render( <App /> );
 
-		const input = await screen.findByLabelText( 'Where will the site live?' );
+		const input = await screen.findByLabelText(
+			'Where will the site live?'
+		);
 		fireEvent.change( input, {
 			target: { value: 'https://example.com/blog/' },
 		} );
@@ -521,7 +550,10 @@ describe( 'App', () => {
 		vi.mocked( api.createSource ).mockResolvedValue( {
 			...source,
 			theme: { ...source.theme, needed: false },
-			download: { createdAt: 1700000000, url: 'https://example.com/source' },
+			download: {
+				createdAt: 1700000000,
+				url: 'https://example.com/source',
+			},
 			summary: {
 				posts: 2,
 				pages: 1,
@@ -540,7 +572,9 @@ describe( 'App', () => {
 
 		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
 		expect(
-			await screen.findByText( 'Where does the theme "Field Theme" come from?' )
+			await screen.findByText(
+				'Where does the theme "Field Theme" come from?'
+			)
 		).toBeTruthy();
 		expect( screen.getByText( 'https://example.com/blog/' ) ).toBeTruthy();
 		// Nothing is assumed about the theme until an origin is chosen.
@@ -566,8 +600,12 @@ describe( 'App', () => {
 			source: 'git',
 			repository: 'https://github.com/owner/name',
 		} );
-		expect( screen.getByText( '2 posts, 1 page, 1 category or tag' ) ).toBeTruthy();
-		expect( screen.getByText( 'One plugin is not part of source.' ) ).toBeTruthy();
+		expect(
+			screen.getByText( '2 posts, 1 page, 1 category or tag' )
+		).toBeTruthy();
+		expect(
+			screen.getByText( 'One plugin is not part of source.' )
+		).toBeTruthy();
 		expect(
 			screen
 				.getByRole( 'link', { name: /Download site source/ } )
@@ -910,9 +948,8 @@ describe( 'App', () => {
 		render( <App /> );
 
 		expect(
-			(
-				await screen.findAllByText( 'An import stopped partway.' )
-			).length
+			( await screen.findAllByText( 'An import stopped partway.' ) )
+				.length
 		).toBeGreaterThan( 0 );
 		expect(
 			screen.queryByRole( 'button', {
@@ -1178,5 +1215,90 @@ describe( 'Theme update', () => {
 		expect(
 			screen.queryByRole( 'button', { name: 'Update theme' } )
 		).toBeNull();
+	} );
+} );
+
+describe( 'Plugin updates', () => {
+	const release = ( slug: string, name: string ) => ( {
+		slug,
+		name,
+		current: 'v1.0.0',
+		latest: 'v1.1.0',
+		commit: 'b'.repeat( 40 ),
+		currentCommit: 'a'.repeat( 40 ),
+		repository: `https://github.com/example/${ slug }`,
+	} );
+
+	beforeEach( () => {
+		vi.mocked( api.status ).mockResolvedValue( state( { lastBuild } ) );
+		vi.mocked( api.pluginUpdates ).mockResolvedValue( {
+			updates: [
+				release( 'blocks', 'Blocks' ),
+				release( 'icons', 'Icons' ),
+			],
+			error: '',
+			canUpdate: true,
+		} );
+	} );
+
+	it( 'updates the chosen plugin after confirmation, one at a time', async () => {
+		let finish: ( value: object ) => void = () => {};
+		vi.mocked( api.updatePlugin ).mockReturnValue(
+			new Promise( ( resolve ) => {
+				finish = resolve;
+			} )
+		);
+		render( <App /> );
+
+		fireEvent.click(
+			await screen.findByRole( 'button', {
+				name: 'Update plugin "Blocks"',
+			} )
+		);
+		expect( api.updatePlugin ).not.toHaveBeenCalled();
+		fireEvent.click(
+			within( await screen.findByRole( 'dialog' ) ).getByRole( 'button', {
+				name: 'Update plugin',
+			} )
+		);
+
+		expect( api.updatePlugin ).toHaveBeenCalledWith(
+			'blocks',
+			'v1.1.0',
+			'b'.repeat( 40 )
+		);
+		await waitFor( () =>
+			expect(
+				screen
+					.getByRole( 'button', { name: 'Update plugin "Icons"' } )
+					.getAttribute( 'aria-disabled' )
+			).toBe( 'true' )
+		);
+		finish( {} );
+		expect(
+			(
+				await screen.findAllByText(
+					/The plugin "Blocks" is now at v1\.1\.0/
+				)
+			).length
+		).toBeGreaterThan( 0 );
+		await waitFor( () => expect( api.status ).toHaveBeenCalledTimes( 2 ) );
+	} );
+
+	it( 'says when GitHub could not be asked', async () => {
+		vi.mocked( api.pluginUpdates ).mockResolvedValue( {
+			updates: [],
+			error: 'GitHub could not be reached.',
+			canUpdate: true,
+		} );
+		render( <App /> );
+
+		expect(
+			(
+				await screen.findAllByText(
+					/Could not check for plugin updates\. GitHub could not be reached/
+				)
+			).length
+		).toBeGreaterThan( 0 );
 	} );
 } );

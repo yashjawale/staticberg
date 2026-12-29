@@ -217,18 +217,7 @@ final class ThemeInstaller {
 			return false;
 		}
 		// Comparisons skip hidden files and node_modules, so their presence (a Git checkout, say) is checked separately.
-		$skipped = false;
-		SourceFilesystem::list_files(
-			$target,
-			static function ( string $relative ) use ( &$skipped ): bool {
-				$included = ThemeFiles::is_included( $relative );
-				$skipped  = $skipped || ! $included;
-
-				return $included;
-			}
-		);
-
-		return ! $skipped && ( new SiteTheme() )->is_untouched_git_theme( $slug );
+		return ThemeFiles::holds_only_included( $target ) && ( new SiteTheme() )->is_untouched_git_theme( $slug );
 	}
 
 	/**

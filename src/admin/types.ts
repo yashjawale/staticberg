@@ -70,16 +70,26 @@ export type ThemeRequest = {
 	ref?: string;
 };
 
+// A newer tag of an installed GitHub theme or plugin.
+export type Release = {
+	name: string;
+	current: string;
+	latest: string;
+	commit: string;
+	currentCommit: string;
+	repository: string;
+};
+
 export type ThemeUpdateState = {
 	// Null when there is nothing newer, or nothing to compare.
-	update: {
-		name: string;
-		current: string;
-		latest: string;
-		commit: string;
-		currentCommit: string;
-		repository: string;
-	} | null;
+	update: Release | null;
+	// Why GitHub could not be asked.
+	error: string;
+	canUpdate: boolean;
+};
+
+export type PluginUpdatesState = {
+	updates: ( Release & { slug: string } )[];
 	// Why GitHub could not be asked.
 	error: string;
 	canUpdate: boolean;

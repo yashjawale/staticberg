@@ -11,6 +11,7 @@
  */
 
 use Staticberg\Build\BuildStore;
+use Staticberg\Build\SiteSnapshot;
 use Staticberg\Source\PluginInstaller;
 use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SourceArchive;
@@ -24,6 +25,8 @@ require_once ABSPATH . 'wp-admin/includes/plugin.php';
 const STATICBERG_TEST_BLOCKS        = 'staticberg-test-blocks';
 const STATICBERG_TEST_ADDON         = 'staticberg-test-addon';
 const STATICBERG_TEST_PLUGIN_COMMIT = '0123456789abcdef0123456789abcdef01234567';
+const STATICBERG_TEST_NEXT_COMMIT   = '89abcdef0123456789abcdef0123456789abcdef';
+const STATICBERG_TEST_BROKEN_COMMIT = 'fedcba9876543210fedcba9876543210fedcba98';
 
 /**
  * Provides the files of a plugin with a dynamic block and a stylesheet of its own.
@@ -157,10 +160,31 @@ try {
 		$org_url => $staticberg_tmp . '/org.zip',
 		$git_url => $staticberg_tmp . '/git.zip',
 	);
-	$mock     = "<?php\nadd_filter( 'pre_http_request', static function ( \$response, \$args, \$url ) {\n"
+	// The next release keeps its version header, so only the commit tells it apart.
+	$next = array( 'plugin/extra.php' => "<?php\n// New in v2.1.\n" );
+	foreach ( staticberg_plugin_test_addon() as $relative => $contents ) {
+		$next[ 'plugin/' . $relative ] = $contents;
+	}
+	$broken                     = $next;
+	$broken['plugin/addon.php'] = str_replace( 'Version: 2.0', "Version: 3.0\n * Requires PHP: 99.0", $next['plugin/addon.php'] );
+	foreach ( array(
+		STATICBERG_TEST_NEXT_COMMIT   => $next,
+		STATICBERG_TEST_BROKEN_COMMIT => $broken,
+	) as $commit => $files_of_commit ) {
+		staticberg_plugin_test_package( $staticberg_tmp . '/' . $commit . '.zip', 'addon-' . $commit, $files_of_commit );
+		$packages[ 'https://codeload.github.com/example/addon/zip/' . $commit ] = $staticberg_tmp . '/' . $commit . '.zip';
+	}
+	$answers = array(
+		'commits/refs/tags/v2.0'  => STATICBERG_TEST_PLUGIN_COMMIT,
+		'commits/refs/tags/v2.1'  => STATICBERG_TEST_NEXT_COMMIT,
+		'git/matching-refs/tags/' => '[{"ref":"refs/tags/v2.0"},{"ref":"refs/tags/v2.1"}]',
+	);
+	$mock    = "<?php\nadd_filter( 'pre_http_request', static function ( \$response, \$args, \$url ) {\n"
 		. "\t\$packages = " . var_export( $packages, true ) . ";\n" // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- Writes the fixture list into the generated test plugin.
-		. "\tif ( 'https://api.github.com/repos/example/addon/commits/refs/tags/v2.0' === \$url ) {\n"
-		. "\t\treturn array( 'headers' => array(), 'body' => '" . STATICBERG_TEST_PLUGIN_COMMIT . "', 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );\n\t}\n"
+		. "\t\$answers = " . var_export( $answers, true ) . ";\n" // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- Writes the fixture answers into the generated test plugin.
+		. "\t\$asked = str_replace( 'https://api.github.com/repos/example/addon/', '', \$url );\n"
+		. "\tif ( isset( \$answers[ \$asked ] ) ) {\n"
+		. "\t\treturn array( 'headers' => array(), 'body' => \$answers[ \$asked ], 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );\n\t}\n"
 		. "\tif ( ! preg_match( '#^https://(downloads\\.wordpress\\.org/plugin|codeload\\.github\\.com|api\\.github\\.com)/#', \$url ) ) {\n\t\treturn \$response;\n\t}\n" // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- A host name in a pattern, not prose.
 		. "\tif ( ! isset( \$packages[ \$url ] ) ) {\n\t\treturn new WP_Error( 'http_request_failed', 'No fixture package for ' . \$url );\n\t}\n"
 		. "\tcopy( \$packages[ \$url ], \$args['filename'] );\n"
@@ -345,6 +369,45 @@ try {
 	staticberg_source_test_assert( 200 === $response->get_status() && 'plugin' === $response->get_data()['slug'], 'The endpoint did not install: ' . wp_json_encode( $response->get_data() ) );
 	staticberg_source_test_assert( 'v2.0' === get_option( SitePlugins::OPTION )['plugin']['plugin']['ref'], 'The tag was not recorded.' );
 	staticberg_source_test_assert( get_option( SitePlugins::OPTION )['plugin']['plugin']['repository'] === $repo_url, 'The trailing slash was recorded.' );
+	// A newer tag is offered, installed after confirmation, and marks the last build out of date.
+	delete_transient( 'staticberg_plugin_update_plugin' );
+	$response = rest_do_request( new WP_REST_Request( 'GET', '/staticberg/v1/plugin-updates' ) );
+	$offered  = $response->get_data()['updates'];
+	staticberg_source_test_assert( array( 'v2.1' ) === array_column( $offered, 'latest' ) && array( STATICBERG_TEST_NEXT_COMMIT ) === array_column( $offered, 'commit' ), 'The newer tag was not offered: ' . wp_json_encode( $response->get_data() ) );
+	$snapshot                  = ( new SiteSnapshot() )->take()['plugins']['hash'];
+	$update                    = static function ( string $commit ): array {
+		$request = new WP_REST_Request( 'POST', '/staticberg/v1/plugin-updates' );
+		$request->set_body_params(
+			array(
+				'slug'   => 'plugin',
+				'ref'    => 'v2.1',
+				'commit' => $commit,
+			)
+		);
+		$response = rest_do_request( $request );
+
+		return array( $response->get_status(), (array) $response->get_data() );
+	};
+	list( $answered, $result ) = $update( STATICBERG_TEST_BROKEN_COMMIT );
+	staticberg_source_test_assert( 422 === $answered && 'staticberg_ref_moved' === $result['code'], 'Only the tag’s own commit may be installed: ' . wp_json_encode( $result ) );
+	SourceFilesystem::write_file( WP_PLUGIN_DIR . '/plugin/.git/HEAD', 'ref: refs/heads/main' );
+	list( $answered, $result ) = $update( STATICBERG_TEST_NEXT_COMMIT );
+	staticberg_source_test_assert( 422 === $answered && 'staticberg_plugin_conflict' === $result['code'] && file_exists( WP_PLUGIN_DIR . '/plugin/.git/HEAD' ), 'A Git checkout was not protected: ' . wp_json_encode( $result ) );
+	SourceFilesystem::remove_tree( WP_PLUGIN_DIR . '/plugin/.git' );
+	list( $answered, $result ) = $update( STATICBERG_TEST_NEXT_COMMIT );
+	staticberg_source_test_assert( 200 === $answered && file_exists( WP_PLUGIN_DIR . '/plugin/extra.php' ) && is_plugin_active( 'plugin/addon.php' ), 'The update was not installed: ' . wp_json_encode( $result ) );
+	$record = get_option( SitePlugins::OPTION )['plugin']['plugin'];
+	staticberg_source_test_assert( 'v2.1' === $record['ref'] && STATICBERG_TEST_NEXT_COMMIT === $record['commit'], 'The update was not recorded.' );
+	staticberg_source_test_assert( ( new SiteSnapshot() )->take()['plugins']['hash'] !== $snapshot, 'The same version at another commit must count as a change.' );
+	staticberg_source_test_assert( array() === rest_do_request( new WP_REST_Request( 'GET', '/staticberg/v1/plugin-updates' ) )->get_data()['updates'], 'An update was still offered afterwards.' );
+
+	// A release that cannot run here is rolled back.
+	$result = staticberg_plugin_test_code( static fn() => $installer->install_repository( $repo_url, STATICBERG_TEST_BROKEN_COMMIT, 'plugin', 'plugin', true, '', true ) );
+	staticberg_source_test_assert( str_starts_with( $result, 'plugin_install_failed|' ) && str_contains( SourceFilesystem::read_file( WP_PLUGIN_DIR . '/plugin/addon.php' ), 'Version: 2.0' ), 'A plugin that cannot run replaced the old one: ' . $result );
+	staticberg_source_test_assert( array() === (array) glob( WP_PLUGIN_DIR . '/.staticberg-plugin-*' ), 'A rolled back update left files behind.' );
+	$outcome = $installer->install_repository( $repo_url, STATICBERG_TEST_PLUGIN_COMMIT, 'plugin', 'plugin', true, 'v2.0', true );
+	staticberg_source_test_assert( $outcome['replaced'] && ! file_exists( WP_PLUGIN_DIR . '/plugin/extra.php' ), 'Replacing from the command line failed.' );
+
 	// Deleting a plugin in WordPress forgets where it came from.
 	deactivate_plugins( 'plugin/addon.php', true );
 	delete_plugins( array( 'plugin/addon.php' ) );

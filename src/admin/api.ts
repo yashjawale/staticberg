@@ -7,6 +7,7 @@ import type {
 	ImportState,
 	ImportUpload,
 	PluginRequest,
+	PluginUpdatesState,
 	SourceState,
 	ThemeRequest,
 	ThemeUpdateState,
@@ -18,6 +19,7 @@ const SOURCE_PATH = '/staticberg/v1/source';
 const IMPORT_PATH = '/staticberg/v1/import';
 const THEME_UPDATE_PATH = '/staticberg/v1/theme-update';
 const PLUGINS_PATH = '/staticberg/v1/plugins';
+const PLUGIN_UPDATES_PATH = '/staticberg/v1/plugin-updates';
 
 export const api = {
 	status: () => apiFetch< BuildState >( { path: PATH } ),
@@ -90,6 +92,14 @@ export const api = {
 			path: THEME_UPDATE_PATH,
 			method: 'POST',
 			data: { ref, commit },
+		} ),
+	pluginUpdates: () =>
+		apiFetch< PluginUpdatesState >( { path: PLUGIN_UPDATES_PATH } ),
+	updatePlugin: ( slug: string, ref: string, commit: string ) =>
+		apiFetch( {
+			path: PLUGIN_UPDATES_PATH,
+			method: 'POST',
+			data: { slug, ref, commit },
 		} ),
 };
 
