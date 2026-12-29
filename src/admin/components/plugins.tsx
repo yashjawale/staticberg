@@ -80,10 +80,11 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 					<h2>{ __( 'Plugins', 'staticberg' ) }</h2>
 					<p>
 						{ __(
-							'A rebuild installs these plugins. Use plugins that add blocks or change how pages look: their settings and content are not included, and features that need a server, such as forms, do not work on the published site.',
+							'A rebuild installs these plugins.',
 							'staticberg'
 						) }
 					</p>
+					<SupportNotice />
 					{ plugins.length === 0 ? (
 						<p>
 							{ __(
@@ -233,6 +234,48 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 				</Stack>
 			</Card.Content>
 		</Card.Root>
+	);
+}
+
+/**
+ * Says up front which plugins a static site can use, since a build cannot detect the others.
+ */
+function SupportNotice() {
+	return (
+		<Notice.Root intent="info" className="staticberg-notice">
+			<Notice.Title>
+				{ __( 'Which plugins work', 'staticberg' ) }
+			</Notice.Title>
+			{ /* A div, because the lines are stacked blocks, which a span may not hold. */ }
+			<Notice.Description render={ <div /> }>
+				<Stack direction="column" gap="sm">
+					<span>
+						{ __(
+							'Use plugins that add blocks or change how pages look.',
+							'staticberg'
+						) }
+					</span>
+					<span>
+						{ __(
+							'Forms, carts, logins, and other features that need a server do not work on the published site. Staticberg does not check for this.',
+							'staticberg'
+						) }
+					</span>
+					<span>
+						{ __(
+							'Plugin settings, custom post types, custom fields, and database tables are not copied to rebuilds.',
+							'staticberg'
+						) }
+					</span>
+					<span>
+						{ __(
+							'Only plugins from WordPress.org or a public GitHub repository can be included. Others, such as paid plugins and single-file ones like Hello Dolly, are left out.',
+							'staticberg'
+						) }
+					</span>
+				</Stack>
+			</Notice.Description>
+		</Notice.Root>
 	);
 }
 
