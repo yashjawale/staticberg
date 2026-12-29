@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-23T21:26:07+00:00\n"
+"POT-Creation-Date: 2026-12-29T14:38:41+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -17,13 +17,64 @@ msgstr ""
 #: staticberg.php:3
 #: src/classes/class-admin.php:31
 #: src/classes/class-admin.php:32
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Staticberg"
 msgstr ""
 
 #. Description of the plugin
 #: staticberg.php:4
 msgid "Build static sites from WordPress."
+msgstr ""
+
+#. translators: %s: why the import failed.
+#: preview/wordpress/staticberg-preview.php:107
+#, php-format
+msgid "The preview could not import this source: %s"
+msgstr ""
+
+#: preview/wordpress/staticberg-preview.php:116
+msgid "This is a preview of a pull request. Nothing you change here is saved to the repository."
+msgstr ""
+
+#: preview/wordpress/staticberg-preview.php:119
+msgid "A build with search on fails here, because Playground cannot run the search indexer. The static preview includes search."
+msgstr ""
+
+#: src/classes/build/search/class-searchpage.php:80
+#: build/admin/index.js:38
+msgid "Search"
+msgstr ""
+
+#: src/classes/build/search/class-searchpage.php:97
+msgid "Type something to search for."
+msgstr ""
+
+#: src/classes/build/search/class-searchpage.php:98
+msgid "Searching…"
+msgstr ""
+
+#. translators: %s: search term.
+#: src/classes/build/search/class-searchpage.php:100
+#, php-format
+msgid "No results for “%s”."
+msgstr ""
+
+#. translators: 1: search term, 2: number of results.
+#: src/classes/build/search/class-searchpage.php:102
+#, php-format
+msgid "Results for “%1$s”: %2$d"
+msgstr ""
+
+#: src/classes/build/search/class-searchpage.php:103
+msgid "Search could not be loaded. Try again later."
+msgstr ""
+
+#: src/classes/build/search/class-searchpage.php:109
+msgid "More results"
+msgstr ""
+
+#: src/classes/build/search/class-searchpage.php:110
+msgid "Search needs JavaScript. Turn it on to see results."
 msgstr ""
 
 #. translators: %1$s: output file.
@@ -110,22 +161,22 @@ msgstr ""
 msgid "%s links to content that is not exported."
 msgstr ""
 
-#. translators: %s: output path.
+#. translators: 1: output path, 2: link.
 #: src/classes/build/validation/class-builddiagnostics.php:66
 #, php-format
-msgid "%s links to a route type that is not supported."
+msgid "%1$s links to %2$s, a route type that is not supported."
 msgstr ""
 
-#. translators: %s: output path.
+#. translators: 1: output path, 2: link.
 #: src/classes/build/validation/class-builddiagnostics.php:68
 #, php-format
-msgid "%s links to a REST API or oEmbed endpoint, which the static site does not have."
+msgid "%1$s links to %2$s, a REST API or oEmbed endpoint, which the static site does not have."
 msgstr ""
 
-#. translators: %s: output path.
+#. translators: 1: output path, 2: link.
 #: src/classes/build/validation/class-builddiagnostics.php:70
 #, php-format
-msgid "%s links to the WordPress admin, which the static site does not have."
+msgid "%1$s links to %2$s in the WordPress admin, which the static site does not have."
 msgstr ""
 
 #. translators: %s: output path.
@@ -134,34 +185,34 @@ msgstr ""
 msgid "%s links to search, which is not supported."
 msgstr ""
 
-#. translators: %s: output path.
+#. translators: 1: output path, 2: link.
 #: src/classes/build/validation/class-builddiagnostics.php:74
 #, php-format
-msgid "%s links to a preview, which is not supported."
+msgid "%1$s links to %2$s, a preview, which is not supported."
 msgstr ""
 
-#. translators: %s: output path.
+#. translators: 1: output path, 2: link.
 #: src/classes/build/validation/class-builddiagnostics.php:76
 #, php-format
-msgid "%s links to an author archive, which is not supported."
+msgid "%1$s links to %2$s, an author archive, which is not supported."
 msgstr ""
 
-#. translators: %s: output path.
+#. translators: 1: output path, 2: link.
 #: src/classes/build/validation/class-builddiagnostics.php:78
 #, php-format
-msgid "%s links to a date archive, which is not supported."
+msgid "%1$s links to %2$s, a date archive, which is not supported."
 msgstr ""
 
-#. translators: %s: output path.
+#. translators: 1: output path, 2: link.
 #: src/classes/build/validation/class-builddiagnostics.php:80
 #, php-format
-msgid "%s links to a custom taxonomy archive, which is not supported."
+msgid "%1$s links to %2$s, a custom taxonomy archive, which is not supported."
 msgstr ""
 
-#. translators: %s: output path.
+#. translators: 1: output path, 2: link.
 #: src/classes/build/validation/class-builddiagnostics.php:82
 #, php-format
-msgid "%s links to a custom post type, which is not supported."
+msgid "%1$s links to %2$s, a custom post type, which is not supported."
 msgstr ""
 
 #. translators: %s: output path.
@@ -173,377 +224,452 @@ msgstr ""
 #. translators: %s: output path.
 #: src/classes/build/validation/class-builddiagnostics.php:86
 #, php-format
+msgid "The comment form in %s was removed, because a static site cannot receive comments."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:88
+#, php-format
+msgid "The login form in %s was removed, because visitors cannot sign in to a static site."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:90
+#, php-format
+msgid "The archives dropdown in %s was removed, because date archives are not exported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:92
+#, php-format
+msgid "The categories dropdown in %s was removed, because it needs WordPress to open the chosen page."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:94
+#, php-format
+msgid "Date archive links in %s were replaced by their text, because date archives are not exported."
+msgstr ""
+
+#. translators: %s: output path.
+#: src/classes/build/validation/class-builddiagnostics.php:96
+#, php-format
 msgid "Links to the WordPress admin in %s were replaced by their text."
 msgstr ""
 
 #. translators: 1: output path, 2: path of the missing file.
-#: src/classes/build/validation/class-builddiagnostics.php:88
+#: src/classes/build/validation/class-builddiagnostics.php:98
 #, php-format
 msgid "A script or style in %1$s names %2$s, which could not be copied."
 msgstr ""
 
 #. translators: %s: output path.
-#: src/classes/build/validation/class-builddiagnostics.php:93
+#: src/classes/build/validation/class-builddiagnostics.php:103
 #, php-format
 msgid "%s has an unsupported feature (see the code in the manifest)."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:129
+#: src/classes/build/validation/class-builddiagnostics.php:139
 #, php-format
 msgid "%s links to a missing page"
 msgstr ""
 
 #. translators: %s: address of the link.
-#: src/classes/build/validation/class-builddiagnostics.php:131
+#: src/classes/build/validation/class-builddiagnostics.php:141
 #, php-format
 msgid "%s is not part of the static site. Publish that page, or change the link."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:135
+#: src/classes/build/validation/class-builddiagnostics.php:145
 #, php-format
 msgid "%s links outside the published site"
 msgstr ""
 
 #. translators: %s: address of the link.
-#: src/classes/build/validation/class-builddiagnostics.php:137
+#: src/classes/build/validation/class-builddiagnostics.php:147
 #, php-format
 msgid "%s does not start with the address the site is published under."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:142
+#: src/classes/build/validation/class-builddiagnostics.php:152
 #, php-format
 msgid "%s uses a file that could not be found"
 msgstr ""
 
 #. translators: %s: file name.
-#: src/classes/build/validation/class-builddiagnostics.php:144
+#: src/classes/build/validation/class-builddiagnostics.php:154
 #, php-format
 msgid "%s could not be downloaded. Choose another file, or remove the block that uses it."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:148
+#: src/classes/build/validation/class-builddiagnostics.php:158
 #, php-format
 msgid "%s uses a file that is too large"
 msgstr ""
 
 #. translators: %s: file name.
-#: src/classes/build/validation/class-builddiagnostics.php:150
+#: src/classes/build/validation/class-builddiagnostics.php:160
 #, php-format
 msgid "%s is larger than 100 MB. Use a smaller file."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:154
+#: src/classes/build/validation/class-builddiagnostics.php:164
 #, php-format
 msgid "%s uses a file at an unsafe address"
 msgstr ""
 
 #. translators: %s: address of the file.
-#: src/classes/build/validation/class-builddiagnostics.php:156
+#: src/classes/build/validation/class-builddiagnostics.php:166
 #, php-format
 msgid "Correct the address %s."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:160
+#: src/classes/build/validation/class-builddiagnostics.php:170
 #, php-format
 msgid "%s still contains this WordPress site’s address"
 msgstr ""
 
 #. translators: %s: address.
-#: src/classes/build/validation/class-builddiagnostics.php:162
+#: src/classes/build/validation/class-builddiagnostics.php:172
 #, php-format
 msgid "%s would not work on the published site. Remove it or write it as a link."
 msgstr ""
 
 #. translators: %s: page address.
-#: src/classes/build/validation/class-builddiagnostics.php:166
-#: src/classes/build/validation/class-builddiagnostics.php:172
-#: src/classes/build/validation/class-builddiagnostics.php:185
+#: src/classes/build/validation/class-builddiagnostics.php:176
+#: src/classes/build/validation/class-builddiagnostics.php:182
+#: src/classes/build/validation/class-builddiagnostics.php:195
 #, php-format
 msgid "%s could not be built"
 msgstr ""
 
 #. translators: %d: HTTP status code.
-#: src/classes/build/validation/class-builddiagnostics.php:168
+#: src/classes/build/validation/class-builddiagnostics.php:178
 #, php-format
 msgid "It returned HTTP status %d. Check that it loads without signing in or redirecting."
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:173
+#: src/classes/build/validation/class-builddiagnostics.php:183
 msgid "The site did not answer the request for it. Check that the page loads."
 msgstr ""
 
 #. translators: %s: page address.
-#: src/classes/build/validation/class-builddiagnostics.php:177
+#: src/classes/build/validation/class-builddiagnostics.php:187
 #, php-format
 msgid "%s is too large"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:178
+#: src/classes/build/validation/class-builddiagnostics.php:188
 msgid "A page may be at most 10 MB."
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:186
+#: src/classes/build/validation/class-builddiagnostics.php:196
 msgid "It did not return a readable page. Check that it loads."
 msgstr ""
 
 #. translators: %s: file name.
-#: src/classes/build/validation/class-builddiagnostics.php:190
+#: src/classes/build/validation/class-builddiagnostics.php:200
 #, php-format
 msgid "%s is missing"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:191
+#: src/classes/build/validation/class-builddiagnostics.php:201
 msgid "A static site needs this page."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:195
+#: src/classes/build/validation/class-builddiagnostics.php:205
 #, php-format
 msgid "%s has a search box"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:196
-msgid "Search needs WordPress to be running. Visitors will see it, but it will not find anything. Consider removing it."
+#: src/classes/build/validation/class-builddiagnostics.php:206
+msgid "Visitors will see it, but it will not find anything. To make search work, use the Search block and turn on search under Settings."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:200
+#: src/classes/build/validation/class-builddiagnostics.php:210
+#, php-format
+msgid "%s had a comment form, which was removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:211
+msgid "Visitors cannot comment on a static site. Existing comments are still shown."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:215
+#, php-format
+msgid "%s had a login form, which was removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:216
+#: src/classes/build/validation/class-builddiagnostics.php:257
+msgid "Visitors cannot sign in to a static site."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:220
+#, php-format
+msgid "%s had an archives dropdown, which was removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:221
+#: src/classes/build/validation/class-builddiagnostics.php:252
+msgid "Archives by day, month, or year are not part of a static site."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:225
+#, php-format
+msgid "%s had a categories dropdown, which was removed"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:226
+msgid "The dropdown needs WordPress. A list of categories with links works on a static site."
+msgstr ""
+
+#. translators: %s: page or template part.
+#: src/classes/build/validation/class-builddiagnostics.php:230
 #, php-format
 msgid "%s has a list of posts with its own page numbers"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:201
+#: src/classes/build/validation/class-builddiagnostics.php:231
 msgid "Only the first page of that list is exported."
 msgstr ""
 
 #. translators: %s: page or post.
-#: src/classes/build/validation/class-builddiagnostics.php:205
+#: src/classes/build/validation/class-builddiagnostics.php:235
 #, php-format
 msgid "%s is split into several pages"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:206
+#: src/classes/build/validation/class-builddiagnostics.php:236
 msgid "Only its first page is exported. Remove the page breaks to publish all of it."
 msgstr ""
 
 #. translators: %s: page address.
-#: src/classes/build/validation/class-builddiagnostics.php:210
+#: src/classes/build/validation/class-builddiagnostics.php:240
 #, php-format
 msgid "A script or style on %s names a missing file"
 msgstr ""
 
 #. translators: %s: address of the file.
-#: src/classes/build/validation/class-builddiagnostics.php:212
+#: src/classes/build/validation/class-builddiagnostics.php:242
 #, php-format
 msgid "%s could not be copied. Something on the page may not work."
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:216
+#: src/classes/build/validation/class-builddiagnostics.php:246
 msgid "Author names are shown as plain text"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:217
+#: src/classes/build/validation/class-builddiagnostics.php:247
 msgid "Author pages are not part of a static site."
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:221
+#: src/classes/build/validation/class-builddiagnostics.php:251
+msgid "Links to date archives are shown as plain text"
+msgstr ""
+
+#: src/classes/build/validation/class-builddiagnostics.php:256
 msgid "Links to the WordPress dashboard are shown as plain text"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:222
-msgid "Visitors cannot sign in to a static site."
-msgstr ""
-
-#: src/classes/build/validation/class-builddiagnostics.php:226
+#: src/classes/build/validation/class-builddiagnostics.php:261
 msgid "Links to unpublished content were removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:227
+#: src/classes/build/validation/class-builddiagnostics.php:262
 msgid "Their text stays on the page."
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:231
+#: src/classes/build/validation/class-builddiagnostics.php:266
 msgid "Some entries were left out of feeds"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:232
-#: src/classes/build/validation/class-builddiagnostics.php:237
+#: src/classes/build/validation/class-builddiagnostics.php:267
+#: src/classes/build/validation/class-builddiagnostics.php:272
 msgid "They point at content that is not exported."
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:236
+#: src/classes/build/validation/class-builddiagnostics.php:271
 msgid "Some addresses were left out of the sitemap"
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/validation/class-builddiagnostics.php:241
+#: src/classes/build/validation/class-builddiagnostics.php:276
 #, php-format
 msgid "%s has a link that will not work"
 msgstr ""
 
 #. translators: %s: address of the link.
-#: src/classes/build/validation/class-builddiagnostics.php:243
+#: src/classes/build/validation/class-builddiagnostics.php:278
 #, php-format
 msgid "%s points to a part of WordPress that a static site does not have."
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:244
+#: src/classes/build/validation/class-builddiagnostics.php:279
 msgid "It points to a part of WordPress that a static site does not have."
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:264
+#: src/classes/build/validation/class-builddiagnostics.php:299
 msgid "Site styles"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:265
+#: src/classes/build/validation/class-builddiagnostics.php:300
 msgid "Affects every page"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:270
+#: src/classes/build/validation/class-builddiagnostics.php:305
 msgid "Theme changed or updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:274
+#: src/classes/build/validation/class-builddiagnostics.php:309
 msgid "Site settings"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:275
-#: src/classes/build/validation/class-builddiagnostics.php:308
+#: src/classes/build/validation/class-builddiagnostics.php:310
+#: src/classes/build/validation/class-builddiagnostics.php:343
 msgid "Changed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:279
+#: src/classes/build/validation/class-builddiagnostics.php:314
+#: build/admin/index.js:15
+#: build/admin/index.js:38
 msgid "Plugins"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:280
+#: src/classes/build/validation/class-builddiagnostics.php:315
 msgid "Activated, deactivated, or updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:284
-#: build/admin/index.js:36
+#: src/classes/build/validation/class-builddiagnostics.php:319
+#: build/admin/index.js:15
+#: build/admin/index.js:38
 msgid "Website address"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:285
+#: src/classes/build/validation/class-builddiagnostics.php:320
 msgid "Changed in settings"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:290
+#: src/classes/build/validation/class-builddiagnostics.php:325
 msgid "New post"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:290
+#: src/classes/build/validation/class-builddiagnostics.php:325
 msgid "Post updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:290
+#: src/classes/build/validation/class-builddiagnostics.php:325
 msgid "Post removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:291
+#: src/classes/build/validation/class-builddiagnostics.php:326
 msgid "New page"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:291
+#: src/classes/build/validation/class-builddiagnostics.php:326
 msgid "Page updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:291
+#: src/classes/build/validation/class-builddiagnostics.php:326
 msgid "Page removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:292
+#: src/classes/build/validation/class-builddiagnostics.php:327
 msgid "New document"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:292
+#: src/classes/build/validation/class-builddiagnostics.php:327
 msgid "Document updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:292
+#: src/classes/build/validation/class-builddiagnostics.php:327
 msgid "Document removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:293
+#: src/classes/build/validation/class-builddiagnostics.php:328
 msgid "New menu"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:293
+#: src/classes/build/validation/class-builddiagnostics.php:328
 msgid "Menu updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:293
+#: src/classes/build/validation/class-builddiagnostics.php:328
 msgid "Menu removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:294
+#: src/classes/build/validation/class-builddiagnostics.php:329
 msgid "New pattern"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:294
+#: src/classes/build/validation/class-builddiagnostics.php:329
 msgid "Pattern updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:294
+#: src/classes/build/validation/class-builddiagnostics.php:329
 msgid "Pattern removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:295
+#: src/classes/build/validation/class-builddiagnostics.php:330
 msgid "New template"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:295
+#: src/classes/build/validation/class-builddiagnostics.php:330
 msgid "Template updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:295
+#: src/classes/build/validation/class-builddiagnostics.php:330
 msgid "Template removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:296
+#: src/classes/build/validation/class-builddiagnostics.php:331
 msgid "New template part"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:296
+#: src/classes/build/validation/class-builddiagnostics.php:331
 msgid "Template part updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:296
+#: src/classes/build/validation/class-builddiagnostics.php:331
 msgid "Template part removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:297
+#: src/classes/build/validation/class-builddiagnostics.php:332
 msgid "New category"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:297
+#: src/classes/build/validation/class-builddiagnostics.php:332
 msgid "Category updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:297
+#: src/classes/build/validation/class-builddiagnostics.php:332
 msgid "Category removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:298
+#: src/classes/build/validation/class-builddiagnostics.php:333
 msgid "New tag"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:298
+#: src/classes/build/validation/class-builddiagnostics.php:333
 msgid "Tag updated"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:298
+#: src/classes/build/validation/class-builddiagnostics.php:333
 msgid "Tag removed"
 msgstr ""
 
-#: src/classes/build/validation/class-builddiagnostics.php:307
+#: src/classes/build/validation/class-builddiagnostics.php:342
 msgid "(no title)"
 msgstr ""
 
@@ -551,275 +677,337 @@ msgstr ""
 msgid "You are not allowed to export this site."
 msgstr ""
 
-#: src/classes/class-cli.php:65
-msgid "Both --destination and --output are required."
+#: src/classes/class-cli.php:74
+#: src/classes/class-cli.php:146
+msgid "--output is required."
+msgstr ""
+
+#: src/classes/class-cli.php:77
+msgid "No address is saved for this site. Pass --destination, or save the website address in Staticberg's settings."
 msgstr ""
 
 #. translators: 1: number of routes, 2: output directory.
-#: src/classes/class-cli.php:78
+#: src/classes/class-cli.php:95
 #, php-format
 msgid "Exported %1$d routes to %2$s."
 msgstr ""
 
-#: src/classes/class-cli.php:125
-msgid "--output is required."
-msgstr ""
-
 #. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: output path.
-#: src/classes/class-cli.php:148
+#: src/classes/class-cli.php:169
 #, php-format
 msgid "Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts to %11$s."
 msgstr ""
 
-#: src/classes/class-cli.php:209
-msgid "Pass either --source or --repository."
-msgstr ""
-
-#: src/classes/class-cli.php:212
-msgid "--commit, --subdirectory, and --slug apply only with --repository."
-msgstr ""
-
-#: src/classes/class-cli.php:224
+#: src/classes/class-cli.php:240
+#: src/classes/class-cli.php:315
 msgid "Re-run with --yes to continue."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:231
+#: src/classes/class-cli.php:247
 #, php-format
 msgid "Installed and activated the theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:234
+#: src/classes/class-cli.php:250
 #, php-format
-msgid "Replaced the theme \"%s\" with the new commit; it is active."
+msgid "Replaced the theme \"%s\" with the new release; it is active."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:237
+#: src/classes/class-cli.php:253
 #, php-format
 msgid "Activated the already installed theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/class-cli.php:240
+#: src/classes/class-cli.php:256
 #, php-format
 msgid "The theme \"%s\" is already installed and active."
 msgstr ""
 
-#: src/classes/class-cli.php:285
-msgid "--source, --destination, and --output are required."
+#: src/classes/class-cli.php:317
+msgid "Pass --replace to update a GitHub plugin."
 msgstr ""
 
-#: src/classes/class-cli.php:289
-msgid "This installs the theme the source declares, deletes WordPress's sample content, and builds the site. Theme code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue."
+#: src/classes/class-cli.php:324
+msgid "The source declares no plugins."
+msgstr ""
+
+#. translators: %s: plugin slug.
+#: src/classes/class-cli.php:330
+#, php-format
+msgid "Installed and activated the plugin \"%s\"."
+msgstr ""
+
+#. translators: %s: plugin slug.
+#: src/classes/class-cli.php:333
+#, php-format
+msgid "Replaced the plugin \"%s\" with the new release; it is active."
+msgstr ""
+
+#. translators: %s: plugin slug.
+#: src/classes/class-cli.php:336
+#, php-format
+msgid "Activated the already installed plugin \"%s\"."
+msgstr ""
+
+#. translators: %s: plugin slug.
+#: src/classes/class-cli.php:339
+#, php-format
+msgid "The plugin \"%s\" is already installed and active."
+msgstr ""
+
+#: src/classes/class-cli.php:385
+msgid "--source and --output are required."
+msgstr ""
+
+#: src/classes/class-cli.php:389
+msgid "This installs the theme and plugins the source declares, deletes WordPress's sample content, and builds the site. Their code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue."
 msgstr ""
 
 #. translators: %s: software versions.
-#: src/classes/class-cli.php:298
+#: src/classes/class-cli.php:406
 #, php-format
 msgid "Build environment: %s."
 msgstr ""
 
+#. translators: 1: number of routes, 2: number of assets, 3: output directory.
+#: src/classes/class-cli.php:430
+#, php-format
+msgid "Built and validated %1$d routes and %2$d assets in %3$s."
+msgstr ""
+
+#: src/classes/class-cli.php:449
+msgid "Pass either --source or --repository."
+msgstr ""
+
+#: src/classes/class-cli.php:452
+msgid "--release, --asset, and --slug apply only with --repository."
+msgstr ""
+
+#: src/classes/class-cli.php:455
+msgid "--repository needs --release."
+msgstr ""
+
 #. translators: 1: number of problems, 2: output directory.
-#: src/classes/class-cli.php:322
+#: src/classes/class-cli.php:549
 #, php-format
 msgid "The build has %1$d problem and must not be published. The output was kept at %2$s for inspection."
 msgid_plural "The build has %1$d problems and must not be published. The output was kept at %2$s for inspection."
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: 1: number of routes, 2: number of assets, 3: output directory.
-#: src/classes/class-cli.php:334
-#, php-format
-msgid "Built and validated %1$d routes and %2$d assets in %3$s."
-msgstr ""
-
-#: src/classes/class-cli.php:463
+#: src/classes/class-cli.php:606
 msgid "--source is required."
 msgstr ""
 
+#. translators: 1: the website address saved before the import, 2: the address the source records, which is saved now.
+#: src/classes/class-cli.php:622
+#, php-format
+msgid "The saved website address %1$s was replaced by the one the source records, %2$s."
+msgstr ""
+
 #. translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: Markdown documents.
-#: src/classes/class-cli.php:476
+#: src/classes/class-cli.php:631
 #, php-format
 msgid "Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, %10$d fonts, and %11$d Markdown documents."
 msgstr ""
 
-#: src/classes/class-cli.php:514
+#: src/classes/class-cli.php:669
 msgid "Re-run with --yes to delete it and continue."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:137
+#: src/classes/class-importrestapi.php:143
+msgid "An import is running. Wait for it to finish."
+msgstr ""
+
+#: src/classes/class-importrestapi.php:147
 msgid "A build is running. Import is possible once it has finished."
 msgstr ""
 
 #. translators: %s: size such as "64 MB".
-#: src/classes/class-importrestapi.php:162
+#: src/classes/class-importrestapi.php:172
 #, php-format
 msgid "The file did not arrive. This server accepts uploads of up to %s."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:179
+#: src/classes/class-importrestapi.php:190
 msgid "The uploaded file could not be saved. Check that the uploads folder is writable."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:270
+#: src/classes/class-importrestapi.php:251
+#: src/classes/class-importrestapi.php:433
+msgid "Confirm installing the theme and plugins to continue."
+msgstr ""
+
+#: src/classes/class-importrestapi.php:307
+#: src/traits/trait-runswhileidle.php:60
 msgid "A build is running. Try again once it has finished."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:273
+#: src/classes/class-importrestapi.php:310
 msgid "Another import step is running. Wait for it to finish."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:284
-msgid "The site now holds part of the source. Reset it before importing again."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:303
+#: src/classes/class-importrestapi.php:337
 msgid "A private location for the upload could not be created. Check that the uploads folder is writable."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:332
+#: src/classes/class-importrestapi.php:353
+msgid "The site now holds part of the source. Reset it before importing again."
+msgstr ""
+
+#: src/classes/class-importrestapi.php:408
 msgid "The uploaded file is gone. Choose it again."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:355
-msgid "Your account may not import this site. Importing needs an administrator who may post unfiltered HTML and, for a new theme, install themes."
+#: src/classes/class-importrestapi.php:431
+msgid "Your account may not import this site. Importing needs an administrator who may post unfiltered HTML and, for new themes or plugins, install them."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:356
+#: src/classes/class-importrestapi.php:432
 msgid "A different version of the source’s theme is already installed. Update or delete it under Appearance → Themes, then try again."
 msgstr ""
 
-#: src/classes/class-importrestapi.php:357
-msgid "Confirm installing the theme to continue."
-msgstr ""
-
-#: src/classes/class-importrestapi.php:366
+#: src/classes/class-importrestapi.php:440
 msgid "This site already has content, so a source cannot be imported into it. Import needs a new or reset WordPress site."
 msgstr ""
 
-#. translators: 1: error message, 2: path of a file in the source.
-#: src/classes/class-importrestapi.php:374
-#: src/classes/class-sourcerestapi.php:102
-#, php-format
-msgid "%1$s (%2$s)"
+#: src/classes/class-pluginrestapi.php:142
+msgid "The plugin was not updated, because its folder holds files that updating would delete, such as a Git checkout."
 msgstr ""
 
-#: src/classes/class-restapi.php:201
+#: src/classes/class-restapi.php:207
 msgid "There is no finished build to download."
 msgstr ""
 
-#: src/classes/class-restapi.php:298
+#: src/classes/class-restapi.php:309
 msgid "This page comes from a Markdown file. Fix it in your repository and import again."
 msgstr ""
 
 #. translators: %s: template name.
-#: src/classes/class-restapi.php:314
+#: src/classes/class-restapi.php:325
 #, php-format
 msgid "The “%s” template"
 msgstr ""
 
 #. translators: %s: template part name.
-#: src/classes/class-restapi.php:316
+#: src/classes/class-restapi.php:327
 #, php-format
 msgid "The “%s” template part"
 msgstr ""
 
 #. translators: %s: menu name.
-#: src/classes/class-restapi.php:318
+#: src/classes/class-restapi.php:329
 #, php-format
 msgid "The “%s” menu"
 msgstr ""
 
 #. translators: %s: pattern name.
-#: src/classes/class-restapi.php:320
+#: src/classes/class-restapi.php:331
 #, php-format
 msgid "The “%s” pattern"
 msgstr ""
 
 #. translators: %s: title of a post or page.
-#: src/classes/class-restapi.php:324
+#: src/classes/class-restapi.php:335
 #, php-format
 msgid "“%s”"
 msgstr ""
 
-#: src/classes/class-restapi.php:352
+#: src/classes/class-restapi.php:363
 msgid "Edit template"
 msgstr ""
 
-#: src/classes/class-restapi.php:353
+#: src/classes/class-restapi.php:364
 msgid "Edit template part"
 msgstr ""
 
-#: src/classes/class-restapi.php:354
+#: src/classes/class-restapi.php:365
 msgid "Edit menu"
 msgstr ""
 
-#: src/classes/class-restapi.php:355
+#: src/classes/class-restapi.php:366
 msgid "Edit pattern"
 msgstr ""
 
-#: src/classes/class-restapi.php:356
+#: src/classes/class-restapi.php:367
 msgid "Edit content"
 msgstr ""
 
-#: src/classes/class-restapi.php:368
-#: build/admin/index.js:2
-msgid "Enter a valid HTTP or HTTPS destination URL."
+#: src/classes/class-restapi.php:379
+msgid "Enter an HTTP or HTTPS address without spaces, a user name, a password, \"?\", or \"#\"."
 msgstr ""
 
-#: src/classes/class-restapi.php:369
+#: src/classes/class-restapi.php:380
 msgid "A build is already running. Wait for it to finish, or cancel it."
 msgstr ""
 
-#: src/classes/class-restapi.php:370
-#: src/classes/class-restapi.php:371
+#: src/classes/class-restapi.php:381
+#: src/classes/class-restapi.php:382
 msgid "A private build location could not be created. Check that the uploads folder is writable."
 msgstr ""
 
-#: src/classes/class-restapi.php:372
+#: src/classes/class-restapi.php:383
 msgid "The build has problems, so it cannot be downloaded."
 msgstr ""
 
-#: src/classes/class-restapi.php:373
+#: src/classes/class-restapi.php:384
 msgid "The build made no progress for a day and was removed. Build again."
 msgstr ""
 
-#: src/classes/class-restapi.php:374
+#: src/classes/class-restapi.php:385
 msgid "The same step of the build failed three times, probably because the server ran out of time or memory. Check the server’s error log."
 msgstr ""
 
-#: src/classes/class-restapi.php:375
+#: src/classes/class-restapi.php:386
 msgid "The files of the build disappeared. Build again."
 msgstr ""
 
-#: src/classes/class-restapi.php:376
+#: src/classes/class-restapi.php:387
 msgid "The build could not write its files. Check the free disk space and the uploads folder."
 msgstr ""
 
-#: src/classes/class-restapi.php:377
+#: src/classes/class-restapi.php:388
+msgid "Search is on, but Pagefind, the program that indexes the site, cannot be run on this server. Install it, turn search off under Settings, or build with GitHub Actions."
+msgstr ""
+
+#: src/classes/class-restapi.php:389
+msgid "The search index could not be created. Check the server’s error log, or turn search off under Settings."
+msgstr ""
+
+#: src/classes/class-restapi.php:390
+msgid "A page uses an address that search needs (/search/, /pagefind/, or /staticberg-search/). Change that page’s address, or turn search off."
+msgstr ""
+
+#: src/classes/class-restapi.php:391
 msgid "The ZIP file could not be created. Check the free disk space."
 msgstr ""
 
-#: src/classes/class-restapi.php:378
+#: src/classes/class-restapi.php:392
 msgid "Two pages would be written to the same file. Change one page’s address."
 msgstr ""
 
-#: src/classes/class-restapi.php:381
+#: src/classes/class-restapi.php:393
+msgid "The front page is password protected, so the site has no home page to publish. Remove its password, or choose another front page."
+msgstr ""
+
+#: src/classes/class-restapi.php:396
 msgid "The build could not be completed. Check that the site’s pages load, then build again."
 msgstr ""
 
-#: src/classes/class-sourcerestapi.php:107
+#: src/classes/class-sourcerestapi.php:102
 msgid "A private location for the download could not be created. Check that the uploads folder is writable."
 msgstr ""
 
-#: src/classes/class-sourcerestapi.php:121
+#: src/classes/class-sourcerestapi.php:116
 msgid "There is no source to download yet."
 msgstr ""
 
-#: src/classes/class-sourcerestapi.php:173
-msgid "The theme’s files have changed since it was recorded as coming from GitHub. Say where it comes from now."
+#: src/classes/class-themerestapi.php:111
+msgid "The theme was not updated, because its folder holds files that updating would delete, such as a Git checkout."
 msgstr ""
 
 #. translators: 1: block name, 2: attribute name.
@@ -834,59 +1022,119 @@ msgstr ""
 msgid "The %1$s block uses \"%2$s\" to point at an item that is not a page, post, category, or tag, which source cannot represent yet."
 msgstr ""
 
+#: src/classes/source/class-githubpin.php:28
+msgid "A theme or plugin \"repository\" must be a GitHub URL such as \"https://github.com/owner/name\"."
+msgstr ""
+
+#: src/classes/source/class-githubpin.php:32
+msgid "A theme or plugin \"release\" must be a tag name made of letters, numbers, dots, hyphens, underscores, plus signs, and slashes, such as \"v1.2.0\"."
+msgstr ""
+
+#: src/classes/source/class-githubpin.php:36
+msgid "A theme or plugin \"asset\" must be the name of a ZIP file attached to the release, such as \"name.zip\"."
+msgstr ""
+
+#: src/classes/source/class-githubpin.php:40
+msgid "A theme or plugin \"sha256\" must be the 64-character lowercase SHA-256 of the ZIP file."
+msgstr ""
+
+#: src/classes/source/class-githubreleases.php:38
+msgid "This release has no ZIP file attached to it. GitHub’s own \"Source code\" downloads are not used."
+msgstr ""
+
+#. translators: %s: comma-separated file names.
+#: src/classes/source/class-githubreleases.php:41
+#, php-format
+msgid "Name which of the release’s ZIP files to use: %s."
+msgstr ""
+
+#: src/classes/source/class-githubreleases.php:79
+msgid "The release must be a plain tag name such as \"v1.2.0\"."
+msgstr ""
+
+#: src/classes/source/class-githubreleases.php:165
+msgid "The release’s file is no longer the one that was shown. Reload the page and check it again."
+msgstr ""
+
+#: src/classes/source/class-githubreleases.php:259
+msgid "The repository must be a GitHub URL such as \"https://github.com/owner/name\"."
+msgstr ""
+
+#: src/classes/source/class-githubreleases.php:274
+msgid "GitHub has no such release in a public repository."
+msgstr ""
+
+#: src/classes/source/class-githubreleases.php:291
+msgid "GitHub could not be reached, or allows no more requests for now. Try again later."
+msgstr ""
+
 #: src/classes/source/class-importguard.php:45
 msgid "The site still has WordPress's default sample content (Hello world!, Sample Page, Privacy Policy), which import deletes."
 msgstr ""
 
-#: src/classes/source/class-importguard.php:82
+#: src/classes/source/class-importguard.php:85
+msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
+msgstr ""
+
+#. translators: %s: folder such as "uploads/2026/10".
+#: src/classes/source/class-importguard.php:98
+#, php-format
+msgid "WordPress cannot write to the folder \"%s\". Fix its permissions and try again."
+msgstr ""
+
+#: src/classes/source/class-importguard.php:128
 msgid "Importing requires an administrator who may post unfiltered HTML. With WP-CLI, pass --user=<administrator>."
 msgstr ""
 
 #. translators: %s: list of existing content.
-#: src/classes/source/class-importguard.php:117
+#: src/classes/source/class-importguard.php:163
 #, php-format
 msgid "Import needs an empty site, but this site already has content: %s. Reset the site and try again."
 msgstr ""
 
-#: src/classes/source/class-sourceexporter.php:33
+#: src/classes/source/class-importrecord.php:100
+msgid "An import stopped partway, so this site holds part of the source. Reset the site, including its uploads folder, before importing again."
+msgstr ""
+
+#: src/classes/source/class-sourceexporter.php:40
 msgid "The destination must be a new path inside an existing directory."
 msgstr ""
 
 #. translators: 1: theme slug, 2: theme version.
-#: src/classes/source/class-sourceexporter.php:61
+#: src/classes/source/class-sourceexporter.php:68
 #, php-format
 msgid "No theme source was given, so \"%1$s\" %2$s was recorded as a WordPress.org theme. If it did not come from there, a rebuild will fail or use different code; export again with --theme-source."
 msgstr ""
 
-#: src/classes/source/class-sourceexporter.php:110
+#: src/classes/source/class-sourceexporter.php:92
+msgid "Save the website address under Settings first, or pass one with --destination. The source records where the site is published, and a build needs it."
+msgstr ""
+
+#: src/classes/source/class-sourceexporter.php:95
+msgid "The address must be an http or https address without spaces, a user name, a password, \"?\", or \"#\", such as \"https://owner.github.io/project/\"."
+msgstr ""
+
+#: src/classes/source/class-sourceexporter.php:142
 msgid "This page is inside a Markdown documentation section. Move it elsewhere, or write it as a Markdown file in the repository."
 msgstr ""
 
 #. translators: %s: page title.
-#: src/classes/source/class-sourceexporter.php:201
+#: src/classes/source/class-sourceexporter.php:234
 #, php-format
 msgid "The page \"%s\" has a parent that is not published (or is password protected), so its place in the hierarchy cannot be exported. Publish the parent or remove the page."
 msgstr ""
 
 #. translators: %s: list of folder names.
-#: src/classes/source/class-sourceexporter.php:326
+#: src/classes/source/class-sourceexporter.php:361
 #, php-format
 msgid "Markdown documents and their images are not exported. Keep these folders from your repository with this snapshot: %s, and public/images if documents use it."
 msgstr ""
 
 #. translators: 1: number of items, 2: post type name.
-#: src/classes/source/class-sourceexporter.php:354
+#: src/classes/source/class-sourceexporter.php:389
 #, php-format
 msgid "%1$d published \"%2$s\" item is not exported because custom post types are not supported."
 msgid_plural "%1$d published \"%2$s\" items are not exported because custom post types are not supported."
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: %d: number of plugins.
-#: src/classes/source/class-sourceexporter.php:367
-#, php-format
-msgid "%d other plugin is active. Plugins are not part of source, so content that depends on it may not rebuild the same way."
-msgid_plural "%d other plugins are active. Plugins are not part of source, so content that depends on them may not rebuild the same way."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -979,26 +1227,36 @@ msgstr ""
 msgid "The homepage setting refers to the page \"%s\", which does not exist in content/pages/."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:129
+#: src/classes/source/content/class-contentdocument.php:140
 #: src/classes/source/markdown/class-markdowndocument.php:90
 msgid "The file must start with YAML frontmatter between \"---\" lines."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:135
+#: src/classes/source/content/class-contentdocument.php:146
 #: src/classes/source/markdown/class-markdowndocument.php:96
 msgid "The frontmatter is not valid YAML."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:138
+#: src/classes/source/content/class-contentdocument.php:149
 #: src/classes/source/markdown/class-markdowndocument.php:99
 msgid "The frontmatter must be a YAML mapping."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:143
+#: src/classes/source/content/class-contentdocument.php:154
 msgid "Pages cannot have categories or tags."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:204
+#: src/classes/source/content/class-contentdocument.php:157
+msgid "Pages cannot be sticky or have a post format."
+msgstr ""
+
+#. translators: %s: comma-separated list of post formats.
+#: src/classes/source/content/class-contentdocument.php:162
+#, php-format
+msgid "The \"format\" must be one of: %s."
+msgstr ""
+
+#: src/classes/source/content/class-contentdocument.php:227
 msgid "The \"date\" must be a quoted RFC 3339 timestamp with a timezone, such as \"2026-10-18T10:00:00Z\"."
 msgstr ""
 
@@ -1010,7 +1268,7 @@ msgstr ""
 
 #. translators: %s: slug WordPress chose.
 #: src/classes/source/content/class-documentimporter.php:96
-#: src/classes/source/markdown/class-docsimporter.php:81
+#: src/classes/source/markdown/class-docsimporter.php:79
 #, php-format
 msgid "WordPress cannot use this filename as a slug; it would become \"%s\". Rename the file."
 msgstr ""
@@ -1075,12 +1333,12 @@ msgstr ""
 
 #. translators: %s: slug WordPress chose.
 #: src/classes/source/design/class-designimporter.php:131
-#: src/classes/source/fonts/class-fontimporter.php:128
+#: src/classes/source/fonts/class-fontimporter.php:126
 #, php-format
 msgid "WordPress cannot use this slug; it would become \"%s\". Rename the item."
 msgstr ""
 
-#: src/classes/source/design/class-designimporter.php:150
+#: src/classes/source/design/class-designimporter.php:151
 msgid "WordPress could not create its record of global styles."
 msgstr ""
 
@@ -1167,12 +1425,8 @@ msgstr ""
 msgid "A font face has no readable settings. Remove the font in the Font Library and install it again."
 msgstr ""
 
-#: src/classes/source/fonts/class-fontimporter.php:30
+#: src/classes/source/fonts/class-fontimporter.php:31
 msgid "The Font Library only supports woff2, woff, ttf, and otf font files."
-msgstr ""
-
-#: src/classes/source/fonts/class-fontimporter.php:49
-msgid "A font file already exists at this path. Reset the site, including its uploads folder, and import again."
 msgstr ""
 
 #. translators: 1: font face setting, 2: font family slug.
@@ -1314,28 +1568,32 @@ msgid "The file could not be written."
 msgstr ""
 
 #: src/classes/source/format/class-sourcefilesystem.php:68
-msgid "The file could not be copied without overwriting."
+msgid "A file already exists here, so it was not overwritten."
 msgstr ""
 
-#: src/classes/source/format/class-sourcefilesystem.php:81
+#: src/classes/source/format/class-sourcefilesystem.php:72
+msgid "The file could not be copied. Check that the folder can be written to."
+msgstr ""
+
+#: src/classes/source/format/class-sourcefilesystem.php:100
 msgid "The path could not be moved into place."
 msgstr ""
 
-#: src/classes/source/format/class-sourcefilesystem.php:110
+#: src/classes/source/format/class-sourcefilesystem.php:129
 #: src/classes/source/markdown/class-docsreader.php:143
 msgid "Symlinks and special files are not allowed in source."
 msgstr ""
 
-#: src/classes/source/format/class-sourcefilesystem.php:128
+#: src/classes/source/format/class-sourcefilesystem.php:147
 msgid "The file could not be deleted."
 msgstr ""
 
-#: src/classes/source/format/class-sourcefilesystem.php:143
-msgid "The path could not be deleted."
+#: src/classes/source/format/class-sourcefilesystem.php:165
+msgid "The directory could not be deleted."
 msgstr ""
 
-#: src/classes/source/format/class-sourcefilesystem.php:147
-msgid "The directory could not be deleted."
+#: src/classes/source/format/class-sourcefilesystem.php:186
+msgid "The path could not be deleted."
 msgstr ""
 
 #. translators: %d: supported format version.
@@ -1347,6 +1605,24 @@ msgstr ""
 #: src/classes/source/format/class-sourcejson.php:66
 #: src/classes/source/format/class-sourcejson.php:81
 msgid "The data could not be encoded as JSON."
+msgstr ""
+
+#. translators: %s: error message.
+#: src/classes/source/format/class-sourcepackage.php:32
+#, php-format
+msgid "The package could not be downloaded: %s"
+msgstr ""
+
+#: src/classes/source/format/class-sourcepackage.php:40
+msgid "The downloaded file is not the one that was recorded: its SHA-256 differs. It was probably replaced on GitHub."
+msgstr ""
+
+#: src/classes/source/format/class-sourcepackage.php:107
+msgid "WordPress could not write the files. Check that it can write to the folder."
+msgstr ""
+
+#: src/classes/source/format/class-sourcepackage.php:158
+msgid "The unpacked folder could not be renamed."
 msgstr ""
 
 #: src/classes/source/format/class-sourcepath.php:29
@@ -1371,33 +1647,42 @@ msgstr ""
 msgid "A path segment is longer than %d bytes."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:40
-msgid "This is not a Staticberg source: .staticberg/site.json is missing."
+#: src/classes/source/format/class-sourcereader.php:42
+#: src/classes/source/format/class-sourcereader.php:92
+msgid "This file is missing, so this is not a Staticberg source."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:45
+#: src/classes/source/format/class-sourcereader.php:47
 msgid "This file is not part of the source format supported by this version of Staticberg."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:105
+#: src/classes/source/format/class-sourcereader.php:115
+msgid "The destination must be an http or https address without spaces, a user name, a password, \"?\", or \"#\", such as \"https://owner.github.io/project/\"."
+msgstr ""
+
+#: src/classes/source/format/class-sourcereader.php:125
+msgid "This source does not say where the site is published. Add \"destination\" to .staticberg/site.json, or pass --destination."
+msgstr ""
+
+#: src/classes/source/format/class-sourcereader.php:161
 msgid "This file describes a template that has no markup file."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:111
+#: src/classes/source/format/class-sourcereader.php:167
 msgid "The file name must use only lowercase letters, numbers, hyphens, and underscores."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:179
+#: src/classes/source/format/class-sourcereader.php:235
 msgid "The local theme directory declared in .staticberg/site.json does not exist."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/format/class-sourcereader.php:212
+#: src/classes/source/format/class-sourcereader.php:268
 #, php-format
 msgid "The metadata refers to \"%s\", which does not exist."
 msgstr ""
 
-#: src/classes/source/format/class-sourcereader.php:237
+#: src/classes/source/format/class-sourcereader.php:293
 msgid "Only content/posts/<slug>.html and content/pages/<path>.html files are supported."
 msgstr ""
 
@@ -1407,12 +1692,7 @@ msgstr ""
 msgid "Two entities map to this path (also %s), including differences only in letter case. Rename one of them."
 msgstr ""
 
-#: src/classes/source/markdown/class-docsimporter.php:45
-#: src/classes/source/media/class-mediaimporter.php:52
-msgid "A file already exists at this upload path. Reset the site, including its uploads folder, and import again."
-msgstr ""
-
-#: src/classes/source/markdown/class-docsimporter.php:163
+#: src/classes/source/markdown/class-docsimporter.php:161
 msgid "Documentation"
 msgstr ""
 
@@ -1564,8 +1844,96 @@ msgstr ""
 msgid "Media metadata must be an object."
 msgstr ""
 
-#: src/classes/source/media/class-mediaimporter.php:28
+#: src/classes/source/media/class-mediaimporter.php:29
 msgid "WordPress does not allow uploading files of this type."
+msgstr ""
+
+#: src/classes/source/plugins/class-plugindeclaration.php:67
+msgid "A plugin \"source\" must be \"wordpress.org\" or \"github\"."
+msgstr ""
+
+#: src/classes/source/plugins/class-plugindeclaration.php:74
+msgid "A plugin \"slug\" must be a plugin directory name made of letters, numbers, hyphens, underscores, and dots, and not Staticberg itself."
+msgstr ""
+
+#: src/classes/source/plugins/class-plugindeclaration.php:82
+msgid "A plugin \"version\" must be one exact release, not \"latest\" or a range, such as \"1.5\"."
+msgstr ""
+
+#. translators: %s: plugin slug.
+#: src/classes/source/plugins/class-plugindeclaration.php:106
+#, php-format
+msgid "The plugin \"%s\" is declared twice."
+msgstr ""
+
+#: src/classes/source/plugins/class-plugininstaller.php:75
+msgid "Installing a plugin requires an administrator. With WP-CLI, pass --user=<administrator>."
+msgstr ""
+
+#: src/classes/source/plugins/class-plugininstaller.php:113
+#, php-format
+msgid "This installs, activates, or replaces these plugins: %s. Plugin code runs on this site, so confirm only if you trust it."
+msgstr ""
+
+#: src/classes/source/plugins/class-plugininstaller.php:115
+#, php-format
+msgid "This installs and activates these plugins: %s. Plugin code runs on this site, so confirm only if you trust it."
+msgstr ""
+
+#: src/classes/source/plugins/class-plugininstaller.php:214
+msgid "The new version has another main file. Delete the plugin and install it again."
+msgstr ""
+
+#. translators: %s: plugin slug.
+#: src/classes/source/plugins/class-plugininstaller.php:231
+#, php-format
+msgid "The plugin \"%s\" was not replaced: only a plugin that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Delete it under Plugins and try again."
+msgstr ""
+
+#. translators: 1: declared version, 2: version found.
+#: src/classes/source/plugins/class-plugininstaller.php:264
+#, php-format
+msgid "The downloaded plugin is version \"%2$s\", not the declared \"%1$s\"."
+msgstr ""
+
+#. translators: %s: plugin slug.
+#: src/classes/source/plugins/class-plugininstaller.php:340
+#, php-format
+msgid "A different plugin, or another version of it, is already installed as \"%s\". Delete it under Plugins and try again."
+msgstr ""
+
+#: src/classes/source/plugins/class-pluginupdate.php:61
+msgid "The plugin has no such update. Reload the page."
+msgstr ""
+
+#. translators: %s: plugin slug.
+#: src/classes/source/plugins/class-siteplugins.php:76
+#, php-format
+msgid "The declared plugin \"%s\" must be installed and active before import. Run \"wp staticberg install-plugin\" with the same --source first."
+msgstr ""
+
+#. translators: %s: plugin name.
+#: src/classes/source/plugins/class-siteplugins.php:130
+#, php-format
+msgid "The plugin \"%s\" is a single file without a folder, which source cannot declare. It is left out."
+msgstr ""
+
+#. translators: %s: plugin name.
+#: src/classes/source/plugins/class-siteplugins.php:144
+#, php-format
+msgid "The plugin \"%s\" is not in the WordPress.org directory, so it cannot be pinned. It is left out; install it from a GitHub release with Staticberg to include it."
+msgstr ""
+
+#. translators: %s: plugin name.
+#: src/classes/source/plugins/class-siteplugins.php:148
+#, php-format
+msgid "The plugin \"%s\" has no exact version to pin. It is left out."
+msgstr ""
+
+#. translators: 1: plugin name, 2: version.
+#: src/classes/source/plugins/class-siteplugins.php:162
+#, php-format
+msgid "WordPress has not checked where the plugin \"%1$s\" comes from, so version %2$s was recorded as a WordPress.org plugin. If it did not come from there, a rebuild will fail or use different code."
 msgstr ""
 
 #. translators: %s: page title.
@@ -1574,141 +1942,159 @@ msgstr ""
 msgid "The homepage setting uses the page \"%s\", which is not a published page without a password."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:55
+#: src/classes/source/settings/class-sitesettingsdocument.php:62
 msgid "The \"language\" must be a locale such as \"en-US\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:62
+#: src/classes/source/settings/class-sitesettingsdocument.php:69
 msgid "The \"timezone\" must be a named zone such as \"Europe/Paris\" or a UTC offset such as \"+05:30\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:68
+#: src/classes/source/settings/class-sitesettingsdocument.php:75
 msgid "The \"postsPerPage\" must be at least 1."
 msgstr ""
 
 #. translators: 1: field name, 2: required path prefix.
-#: src/classes/source/settings/class-sitesettingsdocument.php:85
+#: src/classes/source/settings/class-sitesettingsdocument.php:92
 #, php-format
 msgid "The \"%1$s\" must be a path under \"%2$s\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:109
+#: src/classes/source/settings/class-sitesettingsdocument.php:116
 msgid "The source must declare its theme under \"theme\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:162
+#: src/classes/source/settings/class-sitesettingsdocument.php:148
+msgid "The \"destination\" must be an http or https address without spaces, a user name, a password, \"?\", or \"#\", such as \"https://owner.github.io/project/\"."
+msgstr ""
+
+#: src/classes/source/settings/class-sitesettingsdocument.php:165
+msgid "The \"search\" must be true or false."
+msgstr ""
+
+#: src/classes/source/settings/class-sitesettingsdocument.php:230
 msgid "The permalink \"structure\" must be empty or start with \"/\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:179
+#: src/classes/source/settings/class-sitesettingsdocument.php:247
 msgid "The homepage \"show\" must be \"posts\" or \"page\"."
 msgstr ""
 
-#: src/classes/source/settings/class-sitesettingsdocument.php:186
+#: src/classes/source/settings/class-sitesettingsdocument.php:254
 msgid "The homepage \"page\" and \"postsPage\" apply only when \"show\" is \"page\"."
 msgstr ""
 
-#: src/classes/source/theme/class-sitetheme.php:40
+#: src/classes/source/theme/class-sitetheme.php:38
 msgid "Source supports block themes without a parent theme. Activate one and export again."
 msgstr ""
 
-#: src/classes/source/theme/class-sitetheme.php:58
-msgid "Pass --theme-source=git together with the other theme options."
-msgstr ""
-
-#. translators: 1: theme slug, 2: commit SHA.
-#: src/classes/source/theme/class-sitetheme.php:73
-#, php-format
-msgid "The files of the theme \"%1$s\" have changed since it was recorded as GitHub commit %2$s. Pass --theme-source to say where the active theme comes from now."
+#: src/classes/source/theme/class-sitetheme.php:60
+msgid "Pass --theme-source=github together with the other theme options."
 msgstr ""
 
 #. translators: %s: theme slug.
-#: src/classes/source/theme/class-sitetheme.php:116
-#, php-format
-msgid "The active theme \"%s\" has not been checked against the declared GitHub commit, or has changed since. Run \"wp staticberg install-theme\" with the same --source, which compares them."
-msgstr ""
-
-#. translators: %s: theme slug.
-#: src/classes/source/theme/class-sitetheme.php:128
+#: src/classes/source/theme/class-sitetheme.php:119
 #, php-format
 msgid "The declared theme \"%s\" must be installed and active before import. Run \"wp staticberg install-theme\" with the same --source first."
 msgstr ""
 
-#: src/classes/source/theme/class-themedeclaration.php:67
-msgid "The theme \"source\" must be \"wordpress.org\", \"git\", or \"local\"."
+#: src/classes/source/theme/class-themedeclaration.php:70
+msgid "The theme \"source\" must be \"wordpress.org\", \"github\", or \"local\"."
 msgstr ""
 
-#: src/classes/source/theme/class-themedeclaration.php:74
+#: src/classes/source/theme/class-themedeclaration.php:77
 msgid "The theme \"slug\" must be a theme directory name made of letters, numbers, hyphens, underscores, and dots."
 msgstr ""
 
-#: src/classes/source/theme/class-themedeclaration.php:85
+#: src/classes/source/theme/class-themedeclaration.php:86
 msgid "The theme \"version\" must be one exact release, not \"latest\" or a range. Copy the Version from the theme's style.css, such as \"1.5\"."
 msgstr ""
 
-#: src/classes/source/theme/class-themedeclaration.php:91
-msgid "The theme \"repository\" must be a GitHub URL such as \"https://github.com/owner/name\"."
-msgstr ""
-
-#: src/classes/source/theme/class-themedeclaration.php:95
-msgid "The theme \"commit\" must be a full 40-character lowercase commit SHA, not a branch or tag. Find it with \"git rev-parse <branch-or-tag>^{commit}\"."
-msgstr ""
-
-#: src/classes/source/theme/class-themefiles.php:75
+#: src/classes/source/theme/class-themefiles.php:97
 msgid "This is not a theme: it needs a style.css with a \"Theme Name\" header."
 msgstr ""
 
-#: src/classes/source/theme/class-themefiles.php:78
+#: src/classes/source/theme/class-themefiles.php:100
 msgid "Only block themes are supported, and this theme has no templates/index.html."
 msgstr ""
 
-#: src/classes/source/theme/class-themefiles.php:82
+#: src/classes/source/theme/class-themefiles.php:104
 msgid "Child themes are not supported yet."
 msgstr ""
 
 #: src/classes/source/theme/class-themeinstaller.php:54
-#: src/classes/source/theme/class-themeinstaller.php:119
+#: src/classes/source/theme/class-themeinstaller.php:107
 msgid "Installing a theme requires an administrator. With WP-CLI, pass --user=<administrator>."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:111
+#: src/classes/source/theme/class-themeinstaller.php:99
 msgid "Only a GitHub theme can be replaced."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:125
+#: src/classes/source/theme/class-themeinstaller.php:113
 #, php-format
 msgid "This replaces the theme \"%1$s\" with the code from %2$s and activates it. Theme code runs on this site, so confirm only if you trust it."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:127
+#: src/classes/source/theme/class-themeinstaller.php:115
 #, php-format
 msgid "This installs and activates the theme \"%1$s\" from %2$s. Theme code runs on this site, so confirm only if you trust it."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:196
+#: src/classes/source/theme/class-themeinstaller.php:181
 #, php-format
-msgid "The theme \"%s\" was not replaced: only a theme that install-theme put in place or checked, with unchanged files and no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again."
+msgid "The theme \"%s\" was not replaced: only a theme that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:198
+#: src/classes/source/theme/class-themeinstaller.php:183
 #, php-format
 msgid "A different theme is already installed as \"%s\". Remove it yourself and try again, or pass --replace to update a GitHub theme."
 msgstr ""
 
 #. translators: 1: declared version, 2: version found.
-#: src/classes/source/theme/class-themeinstaller.php:314
+#: src/classes/source/theme/class-themeinstaller.php:246
 #, php-format
 msgid "The downloaded theme is version \"%2$s\", not the declared \"%1$s\"."
 msgstr ""
 
-#. translators: %s: error message.
-#: src/classes/source/theme/class-themeinstaller.php:341
-#, php-format
-msgid "The theme package could not be downloaded: %s"
+#: src/classes/source/theme/class-themeinstaller.php:276
+msgid "WordPress did not activate the theme."
 msgstr ""
 
-#: src/classes/source/theme/class-themeinstaller.php:390
-msgid "WordPress did not activate the theme."
+#: src/classes/source/theme/class-themeupdate.php:39
+msgid "The active theme has no such update. Reload the page."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "The import stopped partway. Reset the site before trying again."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "The import stopped before changing anything. Try again."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Remove the spaces, quotation marks, angle brackets, or backslashes from the address."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Enter an address that starts with https:// or http://."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Enter a complete address, such as https://example.com/."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Remove the user name and password from the address."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Remove the \"?\" and everything after it from the address."
+msgstr ""
+
+#: build/admin/index.js:1
+msgid "Remove the \"#\" and everything after it from the address."
 msgstr ""
 
 #: build/admin/index.js:1
@@ -1730,6 +2116,14 @@ msgid "Where will the site live?"
 msgstr ""
 
 #: build/admin/index.js:2
+msgid "Search on the static site"
+msgstr ""
+
+#: build/admin/index.js:2
+msgid "Pagefind was not found on this server, so a build here with search on fails. Install Pagefind, and if it is not on the server’s PATH, set STATICBERG_PAGEFIND in wp-config.php. GitHub Actions builds include it."
+msgstr ""
+
+#: build/admin/index.js:2
 msgid "Turn this site into static files"
 msgstr ""
 
@@ -1738,13 +2132,17 @@ msgid "Staticberg builds your published pages and posts into files you can put o
 msgstr ""
 
 #: build/admin/index.js:2
-#: build/admin/index.js:32
-#: build/admin/index.js:36
+#: build/admin/index.js:34
+#: build/admin/index.js:38
 msgid "Build site"
 msgstr ""
 
 #: build/admin/index.js:2
 msgid "Build the static site"
+msgstr ""
+
+#: build/admin/index.js:2
+msgid "Makes your theme’s Search block work, using Pagefind. Adds a results page at /search/."
 msgstr ""
 
 #: build/admin/index.js:2
@@ -1760,7 +2158,7 @@ msgid "This WordPress site is empty, so you can load one from its source files."
 msgstr ""
 
 #: build/admin/index.js:2
-#: build/admin/index.js:37
+#: build/admin/index.js:45
 msgid "Start from existing source"
 msgstr ""
 
@@ -1849,6 +2247,38 @@ msgid "%s MB"
 msgstr ""
 
 #: build/admin/index.js:13
+msgid "Your site was imported."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "Preparing the theme and plugins."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "Importing your content."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "Checking whether the import finished."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "The import did not start. Try again."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "The server stopped answering, so it is not known whether the import finished. Reload the page to check before resetting anything."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "The import did not finish, and the site may hold part of the source. Reset the site before trying again."
+msgstr ""
+
+#: build/admin/index.js:13
+msgid "Preparing the theme and plugins did not finish. Reload the page and try again."
+msgstr ""
+
+#: build/admin/index.js:13
 msgid "Load a site from its source"
 msgstr ""
 
@@ -1889,26 +2319,6 @@ msgid "Choose source ZIP"
 msgstr ""
 
 #: build/admin/index.js:15
-msgid "Preparing the theme."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "Importing your content."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "Your site was imported."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "The import did not finish, and the site may hold part of the source. Reset the site before trying again."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "The theme step did not finish. Reload the page and try again."
-msgstr ""
-
-#: build/admin/index.js:15
 msgid "Look through the site, then build it from the Staticberg screen."
 msgstr ""
 
@@ -1925,6 +2335,8 @@ msgid "Close"
 msgstr ""
 
 #: build/admin/index.js:15
+#: build/admin/index.js:39
+#: build/admin/index.js:47
 msgid "Cancel"
 msgstr ""
 
@@ -1933,7 +2345,7 @@ msgid "Site"
 msgstr ""
 
 #: build/admin/index.js:15
-#: build/admin/index.js:30
+#: build/admin/index.js:32
 msgid "Contents"
 msgstr ""
 
@@ -1941,154 +2353,176 @@ msgstr ""
 msgid "Theme"
 msgstr ""
 
-#: build/admin/index.js:15
+#. translators: 1: the address the source records, 2: the address saved in this site's settings, which it replaces.
+#: build/admin/index.js:16
+#, js-format
+msgid "%1$s (replaces the saved address %2$s)"
+msgstr ""
+
+#: build/admin/index.js:16
 msgid "An import cannot be undone. If it fails partway, this WordPress site has to be reset before trying again."
 msgstr ""
 
-#: build/admin/index.js:15
+#: build/admin/index.js:16
 msgid "Delete the sample content WordPress created (Hello world!, Sample Page, Privacy Policy)"
 msgstr ""
 
-#: build/admin/index.js:15
+#: build/admin/index.js:16
 msgid "Theme code runs on this site, so tick this only if you trust where it comes from."
 msgstr ""
 
-#: build/admin/index.js:15
-msgid "Preparing the theme. Keep this page open."
+#. translators: %d: number of plugins.
+#: build/admin/index.js:17
+#, js-format
+msgid "Install and activate %d plugin"
+msgid_plural "Install and activate %d plugins"
+msgstr[0] ""
+msgstr[1] ""
+
+#: build/admin/index.js:17
+msgid "Plugin code runs on this site, so tick this only if you trust where it comes from."
 msgstr ""
 
-#: build/admin/index.js:15
-msgid "Importing your content. Keep this page open."
-msgstr ""
-
-#: build/admin/index.js:15
+#: build/admin/index.js:17
 msgid "Import"
 msgstr ""
 
+#: build/admin/index.js:17
+msgid "Preparing the theme and plugins. Keep this page open."
+msgstr ""
+
+#: build/admin/index.js:17
+msgid "Importing your content. Keep this page open."
+msgstr ""
+
+#: build/admin/index.js:17
+msgid "The server did not answer in time. Checking whether the import finished."
+msgstr ""
+
 #. translators: %s: theme directory name.
-#: build/admin/index.js:16
+#: build/admin/index.js:18
 #, js-format
 msgid "Activate the installed theme \"%s\""
 msgstr ""
 
 #. translators: %s: theme directory name.
-#: build/admin/index.js:17
+#: build/admin/index.js:19
 #, js-format
 msgid "Install and activate the theme \"%s\" from the files in this ZIP"
 msgstr ""
 
 #. translators: 1: theme directory name, 2: download URL.
-#: build/admin/index.js:18
+#: build/admin/index.js:20
 #, js-format
 msgid "Install and activate the theme \"%1$s\" from %2$s"
 msgstr ""
 
 #. translators: accessibility text appended to link text
-#: build/admin/index.js:20
+#: build/admin/index.js:22
 msgid "Find published pages"
 msgstr ""
 
-#: build/admin/index.js:20
+#: build/admin/index.js:22
 msgid "Render pages"
 msgstr ""
 
-#: build/admin/index.js:20
+#: build/admin/index.js:22
 msgid "Check links and files"
 msgstr ""
 
-#: build/admin/index.js:20
+#: build/admin/index.js:22
 msgid "Create the ZIP"
 msgstr ""
 
-#: build/admin/index.js:20
+#: build/admin/index.js:22
 msgid "Finding published pages"
 msgstr ""
 
 #. translators: 1: number of the current page, 2: number of pages and feeds.
-#: build/admin/index.js:21
+#: build/admin/index.js:23
 #, js-format
 msgid "Rendering page %1$d of %2$d"
 msgstr ""
 
-#: build/admin/index.js:21
+#: build/admin/index.js:23
 msgid "Checking links and files"
 msgstr ""
 
-#: build/admin/index.js:21
+#: build/admin/index.js:23
 msgid "Creating the ZIP"
 msgstr ""
 
-#: build/admin/index.js:21
+#: build/admin/index.js:23
 msgid "Building"
 msgstr ""
 
-#: build/admin/index.js:21
+#: build/admin/index.js:23
 msgid "You can leave this page. The build carries on, and the result will be here when you return."
 msgstr ""
 
-#: build/admin/index.js:21
+#: build/admin/index.js:23
 msgid "Keep this page open. This site does not run scheduled tasks, so the build pauses when you leave."
 msgstr ""
 
-#: build/admin/index.js:21
+#: build/admin/index.js:23
 msgid "Build progress"
 msgstr ""
 
 #. translators: %s: address of the page being rendered.
-#: build/admin/index.js:22
+#: build/admin/index.js:24
 #, js-format
 msgid "Now: %s"
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:24
 msgid "Cancelling…"
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:24
 msgid "Cancel build"
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:24
 msgid "Keep the site in Git?"
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:24
 msgid "Site source is the editable version of your content and design, not the files you upload to a host."
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:24
 msgid "Save site source or set up GitHub Pages"
 msgstr ""
 
-#: build/admin/index.js:22
+#: build/admin/index.js:24
 msgid "Not ready"
 msgstr ""
 
 #. translators: %d: number of problems.
-#: build/admin/index.js:23
+#: build/admin/index.js:25
 #, js-format
 msgid "Fix %d problem, then build again"
 msgid_plural "Fix %d problems, then build again"
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin/index.js:23
+#: build/admin/index.js:25
 msgid "The build did not finish"
 msgstr ""
 
-#: build/admin/index.js:23
-#: build/admin/index.js:31
+#: build/admin/index.js:25
+#: build/admin/index.js:33
 msgid "Build again"
 msgstr ""
 
 #. translators: %s: date and time.
-#: build/admin/index.js:24
+#: build/admin/index.js:26
 #, js-format
 msgid "Download previous build (%s)"
 msgstr ""
 
 #. translators: %d: number of pages.
-#: build/admin/index.js:25
+#: build/admin/index.js:27
 #, js-format
 msgid "This appears on %d page, but you only need to fix it once."
 msgid_plural "This appears on %d pages, but you only need to fix it once."
@@ -2096,69 +2530,69 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of problems.
-#: build/admin/index.js:27
+#: build/admin/index.js:29
 #, js-format
 msgid "Must fix (%d)"
 msgstr ""
 
 #. translators: %d: number of problems.
-#: build/admin/index.js:29
+#: build/admin/index.js:31
 #, js-format
 msgid "Won’t work on a static site (%d)"
 msgstr ""
 
 #. translators: %d: number of adjustments.
-#: build/admin/index.js:30
+#: build/admin/index.js:32
 #, js-format
 msgid "Adjusted for you (%d)"
 msgstr ""
 
-#: build/admin/index.js:30
+#: build/admin/index.js:32
 msgid "Ready to publish"
 msgstr ""
 
-#: build/admin/index.js:30
+#: build/admin/index.js:32
 msgid "Your site is built and checked"
 msgstr ""
 
-#: build/admin/index.js:30
+#: build/admin/index.js:32
 msgid "No broken links or missing files were found."
 msgstr ""
 
-#: build/admin/index.js:30
+#: build/admin/index.js:32
 msgid "Built"
 msgstr ""
 
 #. translators: 1: number of pages, 2: size of the download.
-#: build/admin/index.js:31
+#: build/admin/index.js:33
 #, js-format
 msgid "%1$d page, %2$s"
 msgid_plural "%1$d pages, %2$s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin/index.js:31
+#: build/admin/index.js:33
 msgid "Address"
 msgstr ""
 
-#: build/admin/index.js:31
+#: build/admin/index.js:33
 msgid "Download website files"
 msgstr ""
 
-#: build/admin/index.js:31
+#: build/admin/index.js:33
 msgid "Out of date"
 msgstr ""
 
-#: build/admin/index.js:31
+#: build/admin/index.js:33
 msgid "Your site has changed since the last build"
 msgstr ""
 
-#: build/admin/index.js:31
+#: build/admin/index.js:33
 msgid "Build again to include these changes."
 msgstr ""
 
 #. translators: %d: number of changes not listed.
-#: build/admin/index.js:32
+#: build/admin/index.js:34
 #, js-format
 msgid "And %d more change."
 msgid_plural "And %d more changes."
@@ -2166,252 +2600,444 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: date and time.
-#: build/admin/index.js:33
+#: build/admin/index.js:35
 #, js-format
 msgid "Download last build (%s)"
 msgstr ""
 
-#: build/admin/index.js:33
+#: build/admin/index.js:35
 msgid "Technical details"
 msgstr ""
 
 #. translators: %s: build identifier.
-#: build/admin/index.js:34
+#: build/admin/index.js:36
 #, js-format
 msgid "Failed build %s"
 msgstr ""
 
 #. translators: %s: build identifier.
-#: build/admin/index.js:35
+#: build/admin/index.js:37
 #, js-format
 msgid "Last successful build %s. Its ZIP includes these files and staticberg-manifest.json."
 msgstr ""
 
-#: build/admin/index.js:35
+#: build/admin/index.js:37
 msgid "Manifest warnings"
 msgstr ""
 
-#: build/admin/index.js:35
+#: build/admin/index.js:37
 msgid "The previous build is still available"
 msgstr ""
 
 #. translators: %s: date and time.
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 #, js-format
 msgid "Download website files from %s"
 msgstr ""
 
-#: build/admin/index.js:36
 #: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "The build was cancelled."
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "Links, feeds, and the sitemap are written for this address. Build again after changing it."
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "Save"
 msgstr ""
 
-#: build/admin/index.js:36
 #: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Settings"
 msgstr ""
 
-#: build/admin/index.js:36
 #: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Settings saved."
 msgstr ""
 
-#: build/admin/index.js:36
-msgid "Workflow copied."
+#: build/admin/index.js:38
+msgid "Makes your theme’s Search block work, using Pagefind. Adds a results page at /search/. Build again after changing it."
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "Set up GitHub Pages"
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "GitHub builds and publishes the site from its source. Staticberg does not connect to GitHub; you do these steps there."
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
+msgid "The source you download records this website address, and GitHub builds the site for it:"
+msgstr ""
+
+#: build/admin/index.js:38
+msgid "Save the website address under Settings here first. The source you download records it, and GitHub builds the site for that address."
+msgstr ""
+
+#: build/admin/index.js:38
 msgid "Create a repository and put the contents of the site source ZIP at its top level, including the hidden <code>.staticberg</code> folder."
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "Add the workflow file below as <code>.github/workflows/staticberg.yml</code>."
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "In the repository’s Settings > Pages, set Source to GitHub Actions."
 msgstr ""
 
-#: build/admin/index.js:36
-msgid "In Settings > Secrets and variables > Actions > Variables, set <code>STATICBERG_DESTINATION</code> to this address:"
-msgstr ""
-
-#: build/admin/index.js:36
-msgid "Save the website address under Settings here first, so this guide can say what to set on GitHub."
-msgstr ""
-
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "Push to the <code>main</code> branch. The Actions tab shows the build; it publishes only if the checks pass."
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "Workflow file"
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
+msgid "Workflow copied."
+msgstr ""
+
+#: build/admin/index.js:38
 msgid "Copy workflow"
 msgstr ""
 
-#: build/admin/index.js:36
+#: build/admin/index.js:38
 msgid "Download workflow file"
 msgstr ""
 
-#. translators: %s: date and time.
-#: build/admin/index.js:37
-#, js-format
-msgid "Download site source (%s)"
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "The source settings could not be loaded. Reload the page."
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "Site source"
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "Website files are the finished pages, for a web host. Site source is your content and design as editable files, to keep in Git and build from again."
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "Included"
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme to use."
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "Left out"
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "Drafts, private and password-protected content, comments, users, plugins and their data, custom post types, unused media, and Markdown documentation files."
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "The site source is ready to download."
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "The source could not be created. A large site may take longer than the server allows; use \"wp staticberg export\" instead."
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "Create source download"
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "Load a site from source"
-msgstr ""
-
-#: build/admin/index.js:37
-msgid "This WordPress site is empty, so you can load an existing site into it."
-msgstr ""
-
-#. translators: %s: theme name.
 #: build/admin/index.js:38
-#, js-format
-msgid "Where does the theme \"%s\" come from?"
+msgid "A rebuild installs these plugins."
 msgstr ""
 
 #: build/admin/index.js:38
-msgid "A rebuild installs the theme from here. This is asked once."
+msgid "No other plugins are active."
 msgstr ""
 
 #: build/admin/index.js:38
-msgid "The WordPress.org theme directory"
+msgid "Add a plugin from GitHub"
 msgstr ""
 
 #: build/admin/index.js:38
-msgid "A GitHub repository"
+msgid "For WordPress.org plugins, use the Plugins screen. From GitHub, the repository must be public and the release must have a ZIP file of the plugin attached, ready to run."
 msgstr ""
 
 #: build/admin/index.js:38
-msgid "Neither: include its files in the source"
-msgstr ""
-
-#: build/admin/index.js:38
+#: build/admin/index.js:46
 msgid "Repository URL"
 msgstr ""
 
 #: build/admin/index.js:38
-msgid "Commit SHA"
+#: build/admin/index.js:46
+msgid "Release"
 msgstr ""
 
 #: build/admin/index.js:38
-msgid "The full 40 characters of the installed version."
+msgid "The tag of the release, such as v1.2.0."
 msgstr ""
 
 #: build/admin/index.js:38
-msgid "Folder in the repository (optional)"
+#: build/admin/index.js:46
+msgid "ZIP file name (optional)"
 msgstr ""
 
 #: build/admin/index.js:38
+#: build/admin/index.js:46
+msgid "Needed only when the release has several."
+msgstr ""
+
+#: build/admin/index.js:38
+msgid "I trust this code. It will run on this site and on builds from its source."
+msgstr ""
+
+#. translators: %s: plugin directory name.
+#: build/admin/index.js:39
+#, js-format
+msgid "The plugin \"%s\" is installed and active."
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "The server did not answer, so the plugin may or may not have been installed. Reload the page to check."
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "Install and activate"
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "Plugins that need a server, such as forms, carts, and logins, will not work on the published site."
+msgstr ""
+
+#. translators: %s: version number.
+#: build/admin/index.js:40
+#, js-format
+msgid "WordPress.org, version %s"
+msgstr ""
+
+#. translators: 1: GitHub repository URL, 2: release tag such as v1.2.0.
+#: build/admin/index.js:41
+#, js-format
+msgid "%1$s, release %2$s"
+msgstr ""
+
+#: build/admin/index.js:41
+msgid "Not included"
+msgstr ""
+
+#. translators: %s: date and time.
+#: build/admin/index.js:42
+#, js-format
+msgid "Download site source (%s)"
+msgstr ""
+
+#: build/admin/index.js:42
+msgid "The source settings could not be loaded. Reload the page."
+msgstr ""
+
+#: build/admin/index.js:42
+msgid "Site source"
+msgstr ""
+
+#: build/admin/index.js:42
+msgid "Website files are the finished pages, for a web host. Site source is your content and design as editable files, to keep in Git and build from again."
+msgstr ""
+
+#: build/admin/index.js:42
+msgid "Included"
+msgstr ""
+
+#: build/admin/index.js:42
+msgid "Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme and plugins to use."
+msgstr ""
+
+#: build/admin/index.js:42
+msgid "Left out"
+msgstr ""
+
+#: build/admin/index.js:42
+msgid "Drafts, private and password-protected content, comments, users, plugin settings and data, custom post types, unused media, and Markdown documentation files."
+msgstr ""
+
+#. translators: 1: theme name, 2: GitHub repository URL, 3: release tag such as v1.2.0.
+#: build/admin/index.js:43
+#, js-format
+msgid "The theme \"%1$s\" is recorded as coming from %2$s, release %3$s."
+msgstr ""
+
+#. translators: %s: theme name.
+#: build/admin/index.js:44
+#, js-format
+msgid "The source includes the files of the theme \"%s\"."
+msgstr ""
+
+#. translators: %s: theme name.
+#: build/admin/index.js:45
+#, js-format
+msgid "The theme \"%s\" is recorded as coming from the WordPress.org theme directory."
+msgstr ""
+
+#: build/admin/index.js:45
+msgid "Change where the theme comes from"
+msgstr ""
+
+#: build/admin/index.js:45
+msgid "Keep the recorded answer"
+msgstr ""
+
+#: build/admin/index.js:45
+msgid "Save the website address under Settings first. The source records where the site is published, and GitHub builds the site for that address."
+msgstr ""
+
+#: build/admin/index.js:45
+msgid "The site source is ready to download."
+msgstr ""
+
+#: build/admin/index.js:45
+msgid "The source could not be created. A large site may take longer than the server allows; use \"wp staticberg export\" instead."
+msgstr ""
+
+#: build/admin/index.js:45
+msgid "Create source download"
+msgstr ""
+
+#: build/admin/index.js:45
+msgid "Load a site from source"
+msgstr ""
+
+#: build/admin/index.js:45
+msgid "This WordPress site is empty, so you can load an existing site into it."
+msgstr ""
+
+#. translators: %s: theme name.
+#: build/admin/index.js:46
+#, js-format
+msgid "Where does the theme \"%s\" come from?"
+msgstr ""
+
+#: build/admin/index.js:46
+msgid "A rebuild installs the theme from here. Your answer is remembered."
+msgstr ""
+
+#: build/admin/index.js:46
+msgid "The WordPress.org theme directory"
+msgstr ""
+
+#: build/admin/index.js:46
+msgid "A GitHub release"
+msgstr ""
+
+#: build/admin/index.js:46
+msgid "Neither: include its files in the source"
+msgstr ""
+
+#: build/admin/index.js:46
+msgid "The tag of the installed release, such as v1.2.0."
+msgstr ""
+
+#: build/admin/index.js:46
+msgid "See the release notes on GitHub"
+msgstr ""
+
+#. translators: 1: what is replaced and by which release, 2: ZIP file name, 3: GitHub repository URL.
+#: build/admin/index.js:47
+#, js-format
+msgid "%1$s (%2$s) from %3$s. Its code runs on this site, so continue only if you trust it."
+msgstr ""
+
+#. translators: %s: reason.
+#: build/admin/index.js:48
+#, js-format
+msgid "Could not check for plugin updates. %s"
+msgstr ""
+
+#. translators: 1: plugin name, 2: installed tag, 3: newer tag.
+#: build/admin/index.js:49
+#, js-format
+msgid "Plugin update available for \"%1$s\": %2$s → %3$s."
+msgstr ""
+
+#: build/admin/index.js:49
+msgid "Update plugin"
+msgstr ""
+
+#. translators: %s: plugin name.
+#: build/admin/index.js:50
+#, js-format
+msgid "Update plugin \"%s\""
+msgstr ""
+
+#: build/admin/index.js:50
+msgid "Your account cannot install plugins on this site, so it cannot be updated here."
+msgstr ""
+
+#: build/admin/index.js:50
+msgid "Update the plugin?"
+msgstr ""
+
+#. translators: 1: plugin name, 2: newer tag.
+#. translators: 1: theme name, 2: newer tag.
+#: build/admin/index.js:51
+#: build/admin/index.js:55
+#, js-format
+msgid "This replaces \"%1$s\" with %2$s"
+msgstr ""
+
+#. translators: 1: plugin name, 2: tag such as v1.3.0.
+#: build/admin/index.js:52
+#, js-format
+msgid "The plugin \"%1$s\" is now at %2$s. Build the site again, and download the site source again if you keep it in Git."
+msgstr ""
+
+#: build/admin/index.js:52
+msgid "The server did not answer, so the plugin may or may not have been updated. Reload the page to check."
+msgstr ""
+
+#. translators: %s: reason.
+#: build/admin/index.js:53
+#, js-format
+msgid "Could not check for a theme update. %s"
+msgstr ""
+
+#. translators: 1: theme name, 2: installed release tag, 3: newer release tag.
+#: build/admin/index.js:54
+#, js-format
+msgid "Theme update available for \"%1$s\": %2$s → %3$s."
+msgstr ""
+
+#: build/admin/index.js:54
+msgid "Update theme"
+msgstr ""
+
+#: build/admin/index.js:54
+msgid "Your account cannot install themes on this site, so it cannot be updated here."
+msgstr ""
+
+#: build/admin/index.js:54
+msgid "Update the theme?"
+msgstr ""
+
+#. translators: 1: theme name, 2: tag such as v1.3.0.
+#: build/admin/index.js:56
+#, js-format
+msgid "The theme \"%1$s\" is now at %2$s. Build the site again, and download the site source again if you keep it in Git."
+msgstr ""
+
+#: build/admin/index.js:56
+msgid "The server did not answer, so the theme may or may not have been updated. Reload the page to check."
+msgstr ""
+
+#: build/admin/index.js:56
 msgid "The build status could not be loaded. Reload the page."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "The server did not answer. The build is saved and is tried again in a few seconds."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "The site is built and ready to download."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Finding published pages."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Rendering pages."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Checking links and files."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Creating the ZIP."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "The build could not be started. Reload the page and try again."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "The build could not be cancelled."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "The settings could not be saved."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Whether this site can take an import could not be checked. Reload the page."
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Overview"
 msgstr ""
 
-#: build/admin/index.js:38
+#: build/admin/index.js:56
 msgid "Source"
 msgstr ""

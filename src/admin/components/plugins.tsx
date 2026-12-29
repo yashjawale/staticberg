@@ -243,7 +243,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
  */
 function SupportNotice() {
 	return (
-		<Notice.Root intent="info">
+		<Notice.Root intent="info" className="staticberg-notice">
 			<Notice.Description>
 				{ __(
 					'Plugins that need a server, such as forms, carts, and logins, will not work on the published site.',
