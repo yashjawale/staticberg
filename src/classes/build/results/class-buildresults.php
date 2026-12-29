@@ -48,7 +48,7 @@ final class BuildResults {
 		foreach ( $failures as $failure ) {
 			$is_file = in_array( $failure['code'], self::FILE_CODES, true );
 			$target  = $is_file ? '/' . ltrim( $failure['target'], '/' ) : $failure['target'];
-			$failed[ $is_file ? $this->original_file( $target ) : $this->route_address( $failure['routes'][0] ?? '' ) ] = true;
+			$failed[ $is_file ? $this->original_file( $target ) : RoutePlanner::address( $failure['routes'][0] ?? '' ) ] = true;
 			foreach ( $failure['routes'] as $route ) {
 				$this->add( $groups, self::MUST_FIX, $failure['code'], $is_file ? $this->original_file( $target ) : $target, $route, $failure['status'] );
 			}
@@ -170,15 +170,5 @@ final class BuildResults {
 	 */
 	private function original_file( string $path ): string {
 		return (string) preg_replace( '/-\d+x\d+(?=\.[a-z0-9]+$)/i', '', $path );
-	}
-
-	/**
-	 * Returns the address a route is linked by.
-	 *
-	 * @param string $route Output path.
-	 * @return string Path beginning with `/`.
-	 */
-	private function route_address( string $route ): string {
-		return '/' . preg_replace( '#(^|/)index\.html$#', '$1', $route );
 	}
 }

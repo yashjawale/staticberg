@@ -120,4 +120,14 @@ final class RoutePlanner {
 
 		return array_values( $routes );
 	}
+
+	/**
+	 * Returns the address a route is linked by, the reverse of planning its output path.
+	 *
+	 * @param string $path Output path such as `about/index.html`.
+	 * @return string Path beginning with `/`, such as `/about/`.
+	 */
+	public static function address( string $path ): string {
+		return '/' . preg_replace( '#(^|/)index\.html$#', '$1', $path );
+	}
 }

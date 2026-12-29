@@ -67,15 +67,6 @@ final class ExportedFonts {
 	}
 
 	/**
-	 * Counts the font files referenced so far.
-	 *
-	 * @return int Number of files.
-	 */
-	public function count(): int {
-		return count( $this->paths );
-	}
-
-	/**
 	 * Copies every referenced file into the snapshot.
 	 *
 	 * @param SourceWriter $writer Snapshot writer.

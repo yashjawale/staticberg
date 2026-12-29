@@ -24,7 +24,7 @@ final class OutputPackagerTest extends SourceFilesTestCase {
 		$this->put( 'site/index.html', '<p>Home</p>' );
 		$this->put( 'site/feed/index.html', '<rss/>' );
 
-		OutputPackager::get_instance()->create_zip( $this->directory . '/site', $this->directory . '/site.zip' );
+		OutputPackager::get_instance()->add_to_zip( $this->directory . '/site', $this->directory . '/site.zip', 0 );
 
 		$archive = new \ZipArchive();
 		$this->assertTrue( $archive->open( $this->directory . '/site.zip' ) );
@@ -71,7 +71,7 @@ final class OutputPackagerTest extends SourceFilesTestCase {
 	/**
 	 * Refuses a symlink, which could pull a file from outside the output into the archive.
 	 */
-	public function test_rejects_symlinks_and_removes_the_partial_archive(): void {
+	public function test_rejects_symlinks_without_starting_an_archive(): void {
 		$this->put( 'site/index.html', '<p>Home</p>' );
 		$this->put( 'outside.txt', 'private' );
 		symlink( $this->directory . '/outside.txt', $this->directory . '/site/leak.txt' );
@@ -81,24 +81,13 @@ final class OutputPackagerTest extends SourceFilesTestCase {
 	}
 
 	/**
-	 * Refuses to overwrite an existing archive.
-	 */
-	public function test_rejects_an_existing_archive_path(): void {
-		$this->put( 'site/index.html', '<p>Home</p>' );
-		$this->put( 'site.zip', 'existing' );
-
-		$this->assert_packaging_fails( 'zip_failed' );
-		$this->assertSame( 'existing', file_get_contents( $this->directory . '/site.zip' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read a local test fixture without WordPress loaded.
-	}
-
-	/**
 	 * Packages `site/` into `site.zip` and asserts the failure code.
 	 *
 	 * @param string $error_code Expected RenderException code.
 	 */
 	private function assert_packaging_fails( string $error_code ): void {
 		try {
-			OutputPackager::get_instance()->create_zip( $this->directory . '/site', $this->directory . '/site.zip' );
+			OutputPackager::get_instance()->add_to_zip( $this->directory . '/site', $this->directory . '/site.zip', 0 );
 		} catch ( RenderException $exception ) {
 			$this->assertSame( $error_code, $exception->get_error_code() );
 			return;

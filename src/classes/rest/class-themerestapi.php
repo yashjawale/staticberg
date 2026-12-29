@@ -20,35 +20,24 @@ final class ThemeRestApi {
 	use RunsWhileIdle;
 
 	/**
-	 * Registers the endpoints.
-	 */
-	public function init(): void {
-		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
-	}
-
-	/**
 	 * Registers the theme update endpoints.
 	 */
 	public function register_routes(): void {
-		$argument = array(
-			'type'     => 'string',
-			'required' => true,
-		);
 		register_rest_route(
-			RestApi::NAMESPACE,
+			self::NAMESPACE,
 			'/theme-update',
 			array(
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_update' ),
-					'permission_callback' => array( RestApi::get_instance(), 'can_build' ),
+					'permission_callback' => array( $this, 'can_manage' ),
 				),
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'update' ),
 					'permission_callback' => array( $this, 'can_update' ),
 					'args'                => array(
-						'release' => $argument,
+						'release' => self::REQUIRED_STRING,
 						'assetId' => array(
 							'type'     => 'integer',
 							'required' => true,
@@ -65,7 +54,7 @@ final class ThemeRestApi {
 	 * @return bool True for administrators who may install and switch themes.
 	 */
 	public function can_update(): bool {
-		return current_user_can( 'manage_options' ) && current_user_can( 'install_themes' ) && current_user_can( 'switch_themes' );
+		return $this->can_manage() && current_user_can( 'install_themes' ) && current_user_can( 'switch_themes' );
 	}
 
 	/**
@@ -89,7 +78,7 @@ final class ThemeRestApi {
 			$data['error'] = $exception->get_explanation();
 		}
 
-		return new \WP_REST_Response( $data, 200, array( 'Cache-Control' => 'no-store' ) );
+		return $this->respond_with( $data );
 	}
 
 	/**
@@ -108,7 +97,7 @@ final class ThemeRestApi {
 		);
 		// The installer's own message is about the command line.
 		if ( is_wp_error( $result ) && 'staticberg_theme_conflict' === $result->get_error_code() ) {
-			return new \WP_Error( 'staticberg_theme_conflict', __( 'The theme was not updated, because its folder holds files that updating would delete, such as a Git checkout.', 'staticberg' ), array( 'status' => 422 ) );
+			return $this->refuse( 'theme_conflict', __( 'The theme was not updated, because its folder holds files that updating would delete, such as a Git checkout.', 'staticberg' ), 422 );
 		}
 
 		return $result;

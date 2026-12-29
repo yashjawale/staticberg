@@ -173,7 +173,7 @@ final class SourcePackage {
 
 		foreach ( (array) $wp_filesystem->dirlist( $directory, true ) as $name => $entry ) {
 			$path = trailingslashit( $directory ) . $name;
-			if ( ! ThemeFiles::is_included( (string) $name ) ) {
+			if ( ! PackageFiles::is_included( (string) $name ) ) {
 				$wp_filesystem->delete( $path, true );
 			} elseif ( 'd' === $entry['type'] ) {
 				self::drop_excluded( $path );

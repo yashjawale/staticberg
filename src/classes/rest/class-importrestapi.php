@@ -8,14 +8,16 @@
 namespace Staticberg;
 
 use Staticberg\Build\BackgroundBuild;
-use Staticberg\Build\BuildStore;
 use Staticberg\Build\RenderException;
+use Staticberg\Build\SourceStore;
 use Staticberg\Source\ImportGuard;
+use Staticberg\Source\ImportLock;
 use Staticberg\Source\ImportRecord;
 use Staticberg\Source\PluginInstaller;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceImporter;
 use Staticberg\Source\ThemeInstaller;
+use Staticberg\Traits\RestEndpoints;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -27,43 +29,16 @@ use Staticberg\Traits\Singleton;
  */
 final class ImportRestApi {
 	use Singleton;
-
-	/** Lock name; core stores it in the option `staticberg_import.lock`. */
-	private const LOCK = 'staticberg_import';
-
-	/** Seconds after which the lock of a killed request is ignored. */
-	private const LOCK_EXPIRY = 30 * MINUTE_IN_SECONDS;
-
-	/**
-	 * Whether this request holds the lock.
-	 *
-	 * @var bool
-	 */
-	private bool $held = false;
-
-	/**
-	 * Registers the endpoints.
-	 */
-	public function init(): void {
-		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
-	}
+	use RestEndpoints;
 
 	/**
 	 * Registers the import endpoints.
 	 */
 	public function register_routes(): void {
 		$permission = array( $this, 'can_import' );
-		$id         = array(
-			'type'     => 'string',
-			'required' => true,
-			'pattern'  => '^[a-f0-9]{16}$',
-		);
-		$consent    = array(
-			'type'    => 'boolean',
-			'default' => false,
-		);
+		$id         = self::REQUIRED_STRING + array( 'pattern' => '^[a-f0-9]{16}$' );
 		register_rest_route(
-			RestApi::NAMESPACE,
+			self::NAMESPACE,
 			'/import',
 			array(
 				array(
@@ -77,13 +52,13 @@ final class ImportRestApi {
 					'permission_callback' => $permission,
 					'args'                => array(
 						'id'                  => $id,
-						'removeSampleContent' => $consent,
+						'removeSampleContent' => self::CONSENT,
 					),
 				),
 			)
 		);
 		register_rest_route(
-			RestApi::NAMESPACE,
+			self::NAMESPACE,
 			'/import/upload',
 			array(
 				array(
@@ -99,7 +74,7 @@ final class ImportRestApi {
 			)
 		);
 		register_rest_route(
-			RestApi::NAMESPACE,
+			self::NAMESPACE,
 			'/import/theme',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -107,9 +82,9 @@ final class ImportRestApi {
 				'permission_callback' => $permission,
 				'args'                => array(
 					'id'                  => $id,
-					'confirmTheme'        => $consent,
-					'confirmPlugins'      => $consent,
-					'removeSampleContent' => $consent,
+					'confirmTheme'        => self::CONSENT,
+					'confirmPlugins'      => self::CONSENT,
+					'removeSampleContent' => self::CONSENT,
 				),
 			)
 		);
@@ -121,7 +96,7 @@ final class ImportRestApi {
 	 * @return bool True for administrators who may import.
 	 */
 	public function can_import(): bool {
-		return current_user_can( 'manage_options' ) && current_user_can( 'import' );
+		return $this->can_manage() && current_user_can( 'import' );
 	}
 
 	/**
@@ -143,7 +118,7 @@ final class ImportRestApi {
 				$state['reason'] = __( 'An import is running. Wait for it to finish.', 'staticberg' );
 			} elseif ( $last['partial'] ?? false ) {
 				$state['reason'] = ImportRecord::partial_message();
-			} elseif ( $this->is_building() ) {
+			} elseif ( BackgroundBuild::get_instance()->is_running() ) {
 				$state['reason'] = __( 'A build is running. Import is possible once it has finished.', 'staticberg' );
 			} else {
 				$state['sampleContent'] = ( new ImportGuard() )->has_sample_content();
@@ -153,7 +128,7 @@ final class ImportRestApi {
 			$state['reason'] = $this->message( $exception );
 		}
 
-		return new \WP_REST_Response( $state, 200, array( 'Cache-Control' => 'no-store' ) );
+		return $this->respond_with( $state );
 	}
 
 	/**
@@ -166,11 +141,11 @@ final class ImportRestApi {
 		$file = $request->get_file_params()['file'] ?? array();
 		// PHP drops a body over `post_max_size` entirely, so a missing file usually means it was too large.
 		if ( UPLOAD_ERR_OK !== ( $file['error'] ?? UPLOAD_ERR_NO_FILE ) || ! is_uploaded_file( $file['tmp_name'] ) ) {
-			return new \WP_Error(
-				'staticberg_upload_failed',
+			return $this->refuse(
+				'upload_failed',
 				/* translators: %s: size such as "64 MB". */
 				sprintf( __( 'The file did not arrive. This server accepts uploads of up to %s.', 'staticberg' ), size_format( wp_max_upload_size() ) ),
-				array( 'status' => 400 )
+				400
 			);
 		}
 
@@ -179,7 +154,7 @@ final class ImportRestApi {
 				// Refuses a site that cannot take an import before anything is stored.
 				ImportRecord::assert_no_partial();
 				$sample_content = ( new ImportGuard() )->has_sample_content();
-				$store          = BuildStore::get_instance();
+				$store          = SourceStore::get_instance();
 				$store->remove_imports();
 				$id   = bin2hex( random_bytes( 8 ) );
 				$path = $store->import_path( $id );
@@ -222,7 +197,7 @@ final class ImportRestApi {
 	public function discard(): \WP_REST_Response|\WP_Error {
 		return $this->locked(
 			function (): array {
-				BuildStore::get_instance()->remove_imports();
+				SourceStore::get_instance()->remove_imports();
 
 				return array();
 			}
@@ -285,7 +260,7 @@ final class ImportRestApi {
 					throw $exception;
 				}
 				ImportRecord::succeed();
-				BuildStore::get_instance()->remove_imports();
+				SourceStore::get_instance()->remove_imports();
 
 				return array( 'counts' => $counts );
 			},
@@ -301,19 +276,15 @@ final class ImportRestApi {
 	 * @return \WP_REST_Response|\WP_Error Result of the operation.
 	 */
 	private function locked( \Closure $operation, ?SourceImporter $importer = null ): \WP_REST_Response|\WP_Error {
-		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-
-		if ( $this->is_building() ) {
-			return new \WP_Error( 'staticberg_build_running', __( 'A build is running. Try again once it has finished.', 'staticberg' ), array( 'status' => 409 ) );
+		$lock = ImportLock::get_instance();
+		if ( BackgroundBuild::get_instance()->is_running() ) {
+			return $this->refuse_while_building();
 		}
-		if ( ! \WP_Upgrader::create_lock( self::LOCK, self::LOCK_EXPIRY ) ) {
-			return new \WP_Error( 'staticberg_import_running', __( 'Another import step is running. Wait for it to finish.', 'staticberg' ), array( 'status' => 409 ) );
+		if ( ! $lock->acquire() ) {
+			return $this->refuse( 'import_running', __( 'Another import step is running. Wait for it to finish.', 'staticberg' ), 409 );
 		}
-		$this->held = true;
-		// A fatal error or time limit skips the `finally` below, and must not block retries until the lock expires.
-		register_shutdown_function( array( $this, 'release' ) );
 		try {
-			return new \WP_REST_Response( $operation(), 200, array( 'Cache-Control' => 'no-store' ) );
+			return $this->respond_with( $operation() );
 		} catch ( SourceException $exception ) {
 			$partial = 'partial_import' === $exception->get_error_code() || ( null !== $importer && $importer->has_changed_site() );
 			$status  = array(
@@ -325,18 +296,16 @@ final class ImportRestApi {
 				'no_upload'              => 404,
 			);
 
-			return new \WP_Error(
-				'staticberg_' . $exception->get_error_code(),
+			return $this->refuse(
+				$exception->get_error_code(),
 				$this->failure_message( $exception, $importer ),
-				array(
-					'status'  => $status[ $exception->get_error_code() ] ?? 422,
-					'partial' => $partial,
-				)
+				$status[ $exception->get_error_code() ] ?? 422,
+				array( 'partial' => $partial )
 			);
 		} catch ( RenderException $exception ) {
-			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), __( 'A private location for the upload could not be created. Check that the uploads folder is writable.', 'staticberg' ), array( 'status' => 500 ) );
+			return $this->refuse( $exception->get_error_code(), __( 'A private location for the upload could not be created. Check that the uploads folder is writable.', 'staticberg' ), 500 );
 		} finally {
-			$this->release();
+			$lock->release();
 		}
 	}
 
@@ -368,7 +337,7 @@ final class ImportRestApi {
 		}
 		$status = $record['status'];
 		// Every step holds the lock while it runs and releases it however it ends.
-		if ( 'running' === $status && (int) get_option( self::LOCK . '.lock' ) <= time() - self::LOCK_EXPIRY ) {
+		if ( 'running' === $status && ! ImportLock::get_instance()->is_active() ) {
 			// It may have finished between the two reads.
 			$record = ImportRecord::find();
 			$status = 'running' === $record['status'] ? 'interrupted' : $record['status'];
@@ -383,19 +352,6 @@ final class ImportRestApi {
 	}
 
 	/**
-	 * Releases the lock if this request holds it.
-	 */
-	public function release(): void {
-		if ( ! $this->held ) {
-			return;
-		}
-		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-
-		\WP_Upgrader::release_lock( self::LOCK );
-		$this->held = false;
-	}
-
-	/**
 	 * Returns the kept upload.
 	 *
 	 * @param string $id Upload ID.
@@ -403,21 +359,12 @@ final class ImportRestApi {
 	 * @throws SourceException With code `no_upload` when it was discarded or replaced.
 	 */
 	private function uploaded( string $id ): string {
-		$path = BuildStore::get_instance()->import_path( $id );
+		$path = SourceStore::get_instance()->import_path( $id );
 		if ( ! is_file( $path ) ) {
 			throw SourceException::create( 'no_upload', __( 'The uploaded file is gone. Choose it again.', 'staticberg' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Becomes a JSON error message, which the app renders as text.
 		}
 
 		return $path;
-	}
-
-	/**
-	 * Tells whether a build is running, which an import would change the site under.
-	 *
-	 * @return bool True while one runs.
-	 */
-	private function is_building(): bool {
-		return 'running' === ( BackgroundBuild::get_instance()->status()['status'] ?? '' );
 	}
 
 	/**

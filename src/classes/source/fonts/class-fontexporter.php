@@ -29,13 +29,13 @@ final class FontExporter {
 	 */
 	public function families(): array {
 		$families = array();
-		foreach ( self::published( 'wp_font_family' ) as $post ) {
+		foreach ( PublishedPosts::find( 'wp_font_family' ) as $post ) {
 			$slug     = rawurldecode( $post->post_name );
 			$settings = json_decode( $post->post_content, true );
 			$settings = is_array( $settings ) ? $settings : array();
 
 			$faces = array();
-			foreach ( self::published( 'wp_font_face', $post->ID ) as $face ) {
+			foreach ( PublishedPosts::find( 'wp_font_face', array( 'post_parent' => $post->ID ) ) as $face ) {
 				$faces[] = $this->face( $face, FontsDocument::PATH . ' (font "' . $slug . '")' );
 			}
 			$families[] = array(
@@ -71,27 +71,5 @@ final class FontExporter {
 			: $this->fonts->portable_source( (string) $face['src'], $file );
 
 		return $face;
-	}
-
-	/**
-	 * Lists the published font posts of a type.
-	 *
-	 * @param string $post_type `wp_font_family` or `wp_font_face`.
-	 * @param int    $parent_id Parent family when listing faces; zero lists all families.
-	 * @return \WP_Post[] Posts in ID order.
-	 */
-	private static function published( string $post_type, int $parent_id = 0 ): array {
-		$arguments = array(
-			'post_type'   => $post_type,
-			'post_status' => 'publish',
-			'numberposts' => -1,
-			'orderby'     => 'ID',
-			'order'       => 'ASC',
-		);
-		if ( 0 < $parent_id ) {
-			$arguments['post_parent'] = $parent_id;
-		}
-
-		return get_posts( $arguments );
 	}
 }

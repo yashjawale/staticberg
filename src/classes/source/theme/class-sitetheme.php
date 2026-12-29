@@ -105,7 +105,7 @@ final class SiteTheme {
 			$matches = (string) $theme->get( 'Version' ) === $declaration->version;
 		}
 		if ( $matches && ThemeDeclaration::LOCAL === $declaration->source ) {
-			$matches = ThemeFiles::digests( $files ) === ThemeFiles::hashes( $theme->get_stylesheet_directory() );
+			$matches = PackageFiles::digests( $files ) === PackageFiles::hashes( $theme->get_stylesheet_directory() );
 		}
 		if ( $matches && ThemeDeclaration::GITHUB === $declaration->source ) {
 			$matches = $this->holds( $declaration );

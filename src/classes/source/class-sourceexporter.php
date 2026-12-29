@@ -162,8 +162,8 @@ final class SourceExporter {
 		$writer->write( SiteSettingsDocument::PATH, SiteSettingsDocument::serialize( $settings, $theme, $sections, $address, SiteSearch::is_enabled(), array_values( array_filter( array_column( $plugins, 'declaration' ) ) ) ) );
 		// Remote themes are only referenced; a local theme has no other copy, so its files travel with the source.
 		if ( ThemeDeclaration::LOCAL === $theme->source ) {
-			$files = ThemeFiles::list( wp_get_theme()->get_stylesheet_directory() );
-			ThemeFiles::assert_block_theme( $files, 'themes/' . $theme->slug );
+			$files = PackageFiles::list( wp_get_theme()->get_stylesheet_directory() );
+			PackageFiles::assert_block_theme( $files, 'themes/' . $theme->slug );
 			foreach ( $files as $relative => $absolute ) {
 				$writer->copy( 'themes/' . $theme->slug . '/' . $relative, $absolute );
 			}
@@ -193,16 +193,7 @@ final class SourceExporter {
 	 * @return \WP_Post[] Posts in ID order.
 	 */
 	private function published( string $post_type ): array {
-		return get_posts(
-			array(
-				'post_type'    => $post_type,
-				'post_status'  => 'publish',
-				'has_password' => false,
-				'numberposts'  => -1,
-				'orderby'      => 'ID',
-				'order'        => 'ASC',
-			)
-		);
+		return PublishedPosts::find( $post_type, array( 'has_password' => false ) );
 	}
 
 	/**

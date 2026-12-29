@@ -10,12 +10,12 @@ namespace Staticberg\Tests;
 require_once __DIR__ . '/class-sourcefilestestcase.php';
 
 use Staticberg\Source\SourceException;
-use Staticberg\Source\ThemeFiles;
+use Staticberg\Source\PackageFiles;
 
 /**
  * Verifies development and private files are left out and unsupported themes are rejected.
  */
-final class ThemeFilesTest extends SourceFilesTestCase {
+final class PackageFilesTest extends SourceFilesTestCase {
 	/**
 	 * Skips hidden entries and node_modules, including symlinks inside them.
 	 */
@@ -28,7 +28,7 @@ final class ThemeFilesTest extends SourceFilesTestCase {
 		$this->put( 'node_modules/.bin/real', 'x' );
 		symlink( 'real', $this->directory . '/node_modules/.bin/link' );
 
-		$this->assertSame( array( 'assets/a.js', 'style.css' ), array_keys( ThemeFiles::list( $this->directory ) ) );
+		$this->assertSame( array( 'assets/a.js', 'style.css' ), array_keys( PackageFiles::list( $this->directory ) ) );
 	}
 
 	/**
@@ -37,9 +37,9 @@ final class ThemeFilesTest extends SourceFilesTestCase {
 	public function test_reads_style_headers(): void {
 		$css = "/*\r\n * Theme Name: My Theme\r\n * Version: 1.2 */\r\n";
 
-		$this->assertSame( 'My Theme', ThemeFiles::header( $css, 'Theme Name' ) );
-		$this->assertSame( '1.2', ThemeFiles::header( $css, 'Version' ) );
-		$this->assertSame( '', ThemeFiles::header( $css, 'Template' ) );
+		$this->assertSame( 'My Theme', PackageFiles::header( $css, 'Theme Name' ) );
+		$this->assertSame( '1.2', PackageFiles::header( $css, 'Version' ) );
+		$this->assertSame( '', PackageFiles::header( $css, 'Template' ) );
 	}
 
 	/**
@@ -57,7 +57,7 @@ final class ThemeFilesTest extends SourceFilesTestCase {
 			'child'   => 'unsupported_feature',
 		) as $theme => $code ) {
 			try {
-				ThemeFiles::assert_block_theme( ThemeFiles::list( $this->directory . '/' . $theme ), $theme );
+				PackageFiles::assert_block_theme( PackageFiles::list( $this->directory . '/' . $theme ), $theme );
 				$this->fail( "Expected the {$theme} theme to be rejected." );
 			} catch ( SourceException $exception ) {
 				$this->assertSame( $code, $exception->get_error_code() );
@@ -66,6 +66,6 @@ final class ThemeFilesTest extends SourceFilesTestCase {
 
 		$this->put( 'block/style.css', '/* Theme Name: Block */' );
 		$this->put( 'block/templates/index.html', 'x' );
-		ThemeFiles::assert_block_theme( ThemeFiles::list( $this->directory . '/block' ), 'block' );
+		PackageFiles::assert_block_theme( PackageFiles::list( $this->directory . '/block' ), 'block' );
 	}
 }

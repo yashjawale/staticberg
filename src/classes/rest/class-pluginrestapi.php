@@ -22,58 +22,44 @@ final class PluginRestApi {
 	use RunsWhileIdle;
 
 	/**
-	 * Registers the endpoint.
-	 */
-	public function init(): void {
-		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
-	}
-
-	/**
 	 * Registers the plugin install and update endpoints.
 	 */
 	public function register_routes(): void {
-		$argument = array(
-			'type'     => 'string',
-			'required' => true,
-		);
 		register_rest_route(
-			RestApi::NAMESPACE,
+			self::NAMESPACE,
 			'/plugins',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'install' ),
 				'permission_callback' => array( $this, 'can_install' ),
 				'args'                => array(
-					'repository' => $argument,
-					'release'    => $argument,
+					'repository' => self::REQUIRED_STRING,
+					'release'    => self::REQUIRED_STRING,
 					'asset'      => array(
 						'type'    => 'string',
 						'default' => '',
 					),
-					'confirm'    => array(
-						'type'    => 'boolean',
-						'default' => false,
-					),
+					'confirm'    => self::CONSENT,
 				),
 			)
 		);
 
 		register_rest_route(
-			RestApi::NAMESPACE,
+			self::NAMESPACE,
 			'/plugin-updates',
 			array(
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_updates' ),
-					'permission_callback' => array( RestApi::get_instance(), 'can_build' ),
+					'permission_callback' => array( $this, 'can_manage' ),
 				),
 				array(
 					'methods'             => \WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'update' ),
 					'permission_callback' => array( $this, 'can_install' ),
 					'args'                => array(
-						'slug'    => $argument,
-						'release' => $argument,
+						'slug'    => self::REQUIRED_STRING,
+						'release' => self::REQUIRED_STRING,
 						'assetId' => array(
 							'type'     => 'integer',
 							'required' => true,
@@ -90,7 +76,7 @@ final class PluginRestApi {
 	 * @return bool True for administrators who may install and activate plugins.
 	 */
 	public function can_install(): bool {
-		return current_user_can( 'manage_options' ) && current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugins' );
+		return $this->can_manage() && current_user_can( 'install_plugins' ) && current_user_can( 'activate_plugins' );
 	}
 
 	/**
@@ -116,11 +102,7 @@ final class PluginRestApi {
 	 * @return \WP_REST_Response `updates`, `error` when GitHub could not be asked, and `canUpdate`.
 	 */
 	public function get_updates(): \WP_REST_Response {
-		return new \WP_REST_Response(
-			( new PluginUpdate() )->find() + array( 'canUpdate' => $this->can_install() ),
-			200,
-			array( 'Cache-Control' => 'no-store' )
-		);
+		return $this->respond_with( ( new PluginUpdate() )->find() + array( 'canUpdate' => $this->can_install() ) );
 	}
 
 	/**
@@ -139,7 +121,7 @@ final class PluginRestApi {
 		);
 		// The installer's own message is about deleting the plugin, which an update should not need.
 		if ( is_wp_error( $result ) && 'staticberg_plugin_conflict' === $result->get_error_code() ) {
-			return new \WP_Error( 'staticberg_plugin_conflict', __( 'The plugin was not updated, because its folder holds files that updating would delete, such as a Git checkout.', 'staticberg' ), array( 'status' => 422 ) );
+			return $this->refuse( 'plugin_conflict', __( 'The plugin was not updated, because its folder holds files that updating would delete, such as a Git checkout.', 'staticberg' ), 422 );
 		}
 
 		return $result;

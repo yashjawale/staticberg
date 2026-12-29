@@ -236,11 +236,8 @@ final class RouteLinkDiagnostics {
 	 * @return string Diagnostic code, or an empty string for supported/unknown paths.
 	 */
 	private function get_unsupported_path_link_code( string $path ): string {
-		$site_path = trim( (string) UrlParser::parse( home_url( '/' ), PHP_URL_PATH ), '/' );
-		$path      = trim( rawurldecode( $path ), '/' );
-		if ( '' !== $site_path && ( $path === $site_path || str_starts_with( $path, $site_path . '/' ) ) ) {
-			$path = ltrim( substr( $path, strlen( $site_path ) ), '/' );
-		}
+		$site_path = '/' . trim( (string) UrlParser::parse( home_url( '/' ), PHP_URL_PATH ), '/' );
+		$path      = trim( UrlParser::strip_base_path( '/' . trim( rawurldecode( $path ), '/' ), $site_path ), '/' );
 
 		global $wp_rewrite;
 		$author_base = is_object( $wp_rewrite )

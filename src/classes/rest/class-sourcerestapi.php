@@ -7,13 +7,14 @@
 
 namespace Staticberg;
 
-use Staticberg\Build\BuildStore;
 use Staticberg\Build\RenderException;
+use Staticberg\Build\SourceStore;
 use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SiteTheme;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\ThemeDeclaration;
+use Staticberg\Traits\RestEndpoints;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -21,24 +22,18 @@ use Staticberg\Traits\Singleton;
  */
 final class SourceRestApi {
 	use Singleton;
+	use RestEndpoints;
 
 	/** Workflow the GitHub Pages guide shows, relative to the plugin directory. */
 	private const WORKFLOW = 'examples/github-pages/staticberg.yml';
 
 	/**
-	 * Registers the endpoints.
-	 */
-	public function init(): void {
-		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
-	}
-
-	/**
 	 * Registers the source endpoints.
 	 */
 	public function register_routes(): void {
-		$permission = array( RestApi::get_instance(), 'can_build' );
+		$permission = array( $this, 'can_manage' );
 		register_rest_route(
-			RestApi::NAMESPACE,
+			self::NAMESPACE,
 			'/source',
 			array(
 				array(
@@ -65,7 +60,7 @@ final class SourceRestApi {
 			)
 		);
 		register_rest_route(
-			RestApi::NAMESPACE,
+			self::NAMESPACE,
 			'/source/download',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
@@ -92,31 +87,31 @@ final class SourceRestApi {
 	 */
 	public function create( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		try {
-			$store   = BuildStore::get_instance();
+			$store   = SourceStore::get_instance();
 			$path    = $store->new_source_path();
 			$summary = ( new SourceExporter() )->export( $path, $this->theme_request( $request['theme'] ) );
 			$store->keep_source( $path, $summary );
 		} catch ( SourceException $exception ) {
-			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $exception->get_screen_message(), array( 'status' => 422 ) );
+			return $this->refuse( $exception->get_error_code(), $exception->get_screen_message(), 422 );
 		} catch ( RenderException $exception ) {
-			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), __( 'A private location for the download could not be created. Check that the uploads folder is writable.', 'staticberg' ), array( 'status' => 500 ) );
+			return $this->refuse( $exception->get_error_code(), __( 'A private location for the download could not be created. Check that the uploads folder is writable.', 'staticberg' ), 500 );
 		}
 
 		return $this->respond();
 	}
 
 	/**
-	 * Prepares the source ZIP for download; {@see RestApi::send_file()} streams it.
+	 * Prepares the source ZIP for download; {@see BuildRestApi::send_file()} streams it.
 	 *
 	 * @return \WP_REST_Response|\WP_Error File response, or an error before an export.
 	 */
 	public function download(): \WP_REST_Response|\WP_Error {
-		$path = BuildStore::get_instance()->source_path();
+		$path = SourceStore::get_instance()->source_path();
 		if ( null === $path ) {
-			return new \WP_Error( 'staticberg_no_source', __( 'There is no source to download yet.', 'staticberg' ), array( 'status' => 404 ) );
+			return $this->refuse( 'no_source', __( 'There is no source to download yet.', 'staticberg' ), 404 );
 		}
 
-		return new \WP_REST_Response( $path, 200, array( RestApi::FILE_HEADER => 'staticberg-source.zip' ) );
+		return $this->file_response( $path, 'staticberg-source.zip' );
 	}
 
 	/**
@@ -125,11 +120,11 @@ final class SourceRestApi {
 	 * @return \WP_REST_Response State.
 	 */
 	private function respond(): \WP_REST_Response {
-		$store    = BuildStore::get_instance();
+		$store    = SourceStore::get_instance();
 		$path     = $store->source_path();
-		$workflow = dirname( __DIR__, 2 ) . '/' . self::WORKFLOW;
+		$workflow = dirname( __DIR__, 3 ) . '/' . self::WORKFLOW;
 
-		return new \WP_REST_Response(
+		return $this->respond_with(
 			array(
 				'theme'             => $this->theme_state(),
 				'plugins'           => $this->plugin_state(),
@@ -140,12 +135,9 @@ final class SourceRestApi {
 				'workflow'          => is_file( $workflow ) ? (string) file_get_contents( $workflow ) : '',
 				'download'          => null === $path ? null : array(
 					'createdAt' => (int) filemtime( $path ),
-					// Plain links cannot send the nonce header, so it travels in the address.
-					'url'       => add_query_arg( '_wpnonce', wp_create_nonce( 'wp_rest' ), rest_url( RestApi::NAMESPACE . '/source/download' ) ),
+					'url'       => $this->download_url( '/source/download' ),
 				),
-			),
-			200,
-			array( 'Cache-Control' => 'no-store' )
+			)
 		);
 	}
 

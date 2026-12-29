@@ -1,6 +1,6 @@
 <?php
 /**
- * Rules for the files of a theme directory.
+ * Rules for the files of a theme or plugin directory.
  *
  * @package Staticberg
  */
@@ -8,17 +8,17 @@
 namespace Staticberg\Source;
 
 /**
- * Decides which theme files belong in source or an installed copy, and whether a file set is a supported theme.
+ * Decides which files of a theme or plugin belong in source or an installed copy, and whether a file set is a supported theme.
  */
-final class ThemeFiles {
+final class PackageFiles {
 	/**
-	 * Tells whether a theme-relative path is a theme file rather than development or private data.
+	 * Tells whether a relative path belongs to the theme or plugin rather than development or private data.
 	 *
 	 * Hidden entries (`.git`, `.env`, `.DS_Store`) can hold secrets or local state, and `node_modules` is
 	 * development tooling, so neither is exported, installed, or compared.
 	 *
-	 * @param string $relative Slash-separated path within the theme.
-	 * @return bool Whether the file is part of the theme.
+	 * @param string $relative Slash-separated path within the directory.
+	 * @return bool Whether the file is part of the theme or plugin.
 	 */
 	public static function is_included( string $relative ): bool {
 		foreach ( explode( '/', $relative ) as $segment ) {
@@ -53,9 +53,9 @@ final class ThemeFiles {
 	}
 
 	/**
-	 * Lists a theme directory's files.
+	 * Lists the files of a theme or plugin directory.
 	 *
-	 * @param string $directory Theme directory.
+	 * @param string $directory Theme or plugin directory.
 	 * @return array<string, string> Relative path => absolute path, sorted; empty when the directory does not exist.
 	 * @throws SourceException With code `invalid_path` when an included entry is a symlink or special file.
 	 */
@@ -64,9 +64,9 @@ final class ThemeFiles {
 	}
 
 	/**
-	 * Fingerprints a theme directory, so two copies can be compared.
+	 * Fingerprints a directory, so two copies can be compared.
 	 *
-	 * @param string $directory Theme directory.
+	 * @param string $directory Theme or plugin directory.
 	 * @return array<string, string> Relative path => SHA-256 digest.
 	 * @throws SourceException When a file cannot be listed or read.
 	 */
@@ -106,9 +106,9 @@ final class ThemeFiles {
 	}
 
 	/**
-	 * Reads one `style.css` header the way WordPress does, without needing WordPress.
+	 * Reads one `style.css` or plugin file header the way WordPress does, without needing WordPress.
 	 *
-	 * @param string $css  Contents of `style.css`.
+	 * @param string $css  Contents of the file.
 	 * @param string $name Header name such as `Version`.
 	 * @return string Header value, or an empty string when absent.
 	 */

@@ -9,7 +9,7 @@ namespace Staticberg\Traits;
 
 use Staticberg\Source\PluginDeclaration;
 use Staticberg\Source\ThemeDeclaration;
-use Staticberg\Source\ThemeFiles;
+use Staticberg\Source\PackageFiles;
 
 /**
  * Keeps one declaration per installed directory, in the option the using class names in `OPTION`.
@@ -111,7 +111,7 @@ trait InstallRecords {
 	 * @return bool True for a GitHub install without hidden files, `node_modules`, or symlinks, such as a Git checkout.
 	 */
 	public function can_replace( string $slug, string $directory ): bool {
-		return ! is_link( $directory ) && is_dir( $directory ) && $this->is_from_github( $slug ) && ThemeFiles::holds_only_included( $directory );
+		return ! is_link( $directory ) && is_dir( $directory ) && $this->is_from_github( $slug ) && PackageFiles::holds_only_included( $directory );
 	}
 
 	/**

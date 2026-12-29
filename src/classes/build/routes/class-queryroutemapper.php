@@ -135,13 +135,7 @@ final class QueryRouteMapper {
 			return null;
 		}
 
-		$path      = rawurldecode( $parts['path'] ?? '/' );
-		$home_path = rtrim( $home['path'] ?? '', '/' );
-		if ( '' !== $home_path && ( $path === $home_path || str_starts_with( $path, $home_path . '/' ) ) ) {
-			$path = substr( $path, strlen( $home_path ) );
-		}
-
-		return trim( $path, '/' );
+		return trim( UrlParser::strip_base_path( rawurldecode( $parts['path'] ?? '/' ), $home['path'] ?? '' ), '/' );
 	}
 
 	/**

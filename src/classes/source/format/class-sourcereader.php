@@ -234,8 +234,8 @@ final class SourceReader {
 		if ( ! is_dir( $directory . '/' . $path ) || is_link( $directory . '/themes' ) || is_link( $directory . '/' . $path ) ) {
 			throw SourceException::create( 'missing_reference', __( 'The local theme directory declared in .staticberg/site.json does not exist.', 'staticberg' ), $path );
 		}
-		$files = ThemeFiles::list( $directory . '/' . $path );
-		ThemeFiles::assert_block_theme( $files, $path );
+		$files = PackageFiles::list( $directory . '/' . $path );
+		PackageFiles::assert_block_theme( $files, $path );
 
 		return $files;
 	}

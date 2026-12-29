@@ -27,7 +27,7 @@ final class Plugin {
 	public function init(): void {
 		Admin::get_instance()->init();
 		CLI::get_instance()->init();
-		RestApi::get_instance()->init();
+		BuildRestApi::get_instance()->init();
 		SourceRestApi::get_instance()->init();
 		ImportRestApi::get_instance()->init();
 		ThemeRestApi::get_instance()->init();
