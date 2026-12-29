@@ -13,7 +13,6 @@ use Staticberg\Source\DocsPostType;
 use Staticberg\Source\GeneratedPages;
 use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SiteTheme;
-use Staticberg\Source\ThemeUpdate;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -37,7 +36,7 @@ final class Plugin {
 		GeneratedPages::get_instance()->init();
 		DocsPostType::get_instance()->init();
 		RenderRequest::get_instance()->register_hooks();
-		add_filter( 'site_transient_update_themes', array( new ThemeUpdate(), 'hide_other_offers' ) );
+		add_filter( 'site_transient_update_themes', array( new SiteTheme(), 'hide_other_offers' ) );
 		add_filter( 'site_transient_update_plugins', array( new SitePlugins(), 'hide_other_offers' ) );
 		add_action( 'deleted_plugin', array( new SitePlugins(), 'forget' ), 10, 2 );
 		add_action( 'deleted_theme', array( new SiteTheme(), 'forget' ), 10, 2 );

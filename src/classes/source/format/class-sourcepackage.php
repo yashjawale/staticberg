@@ -44,23 +44,25 @@ final class SourcePackage {
 	}
 
 	/**
-	 * Installs a package with WordPress's installer, as the Plugins and Themes screens do.
+	 * Downloads a package and installs it with WordPress's installer, as the Plugins and Themes screens do.
 	 *
 	 * @param string   $type       `plugin` or `theme`.
-	 * @param string   $package    Path of the ZIP.
+	 * @param string   $url        HTTPS URL of the ZIP.
+	 * @param string   $sha256     Expected SHA-256 of the ZIP, or empty when nothing pins it.
 	 * @param string   $slug       Directory to install into.
 	 * @param \Closure $check      `fn( string $directory ): void` that sees the unpacked files and throws to refuse them.
 	 * @param bool     $overwrite  Whether to replace the installed directory.
-	 * @param string   $error_code Code of an installation WordPress refuses or cannot do.
+	 * @param string   $error_code Code of a failed download, or an installation WordPress refuses or cannot do.
 	 * @throws SourceException With the given code, or whatever the check throws. Nothing installed is changed then.
 	 */
-	public static function install( string $type, string $package, string $slug, \Closure $check, bool $overwrite, string $error_code ): void {
+	public static function install( string $type, string $url, string $sha256, string $slug, \Closure $check, bool $overwrite, string $error_code ): void {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/misc.php';
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
+		$package  = self::download( $url, $error_code, $sha256 );
 		$skin     = new \WP_Ajax_Upgrader_Skin();
 		$upgrader = 'theme' === $type ? new \Theme_Upgrader( $skin ) : new \Plugin_Upgrader( $skin );
 		$refusal  = null;
@@ -89,6 +91,7 @@ final class SourcePackage {
 			$result = $upgrader->install( $package, array( 'overwrite_package' => $overwrite ) );
 		} finally {
 			remove_filter( 'upgrader_source_selection', $prepare, 20 );
+			wp_delete_file( $package );
 		}
 
 		if ( null !== $refusal ) {

@@ -7,6 +7,8 @@
 
 namespace Staticberg\Source;
 
+use Staticberg\Traits\InstallRecords;
+
 /**
  * Says which pinned source each active plugin has, and requires the declared ones before an import.
  *
@@ -14,6 +16,8 @@ namespace Staticberg\Source;
  * without one was added some other way, and is pinned to WordPress.org when WordPress knows it from there.
  */
 final class SitePlugins {
+	use InstallRecords;
+
 	/** Option mapping plugin directory names to the declaration in its source form. */
 	public const OPTION = 'staticberg_plugins';
 
@@ -76,85 +80,6 @@ final class SitePlugins {
 				);
 			}
 		}
-	}
-
-	/**
-	 * Tells whether Staticberg recorded an installed plugin as coming from the declared release file.
-	 *
-	 * @param PluginDeclaration $declaration GitHub declaration.
-	 * @return bool True when the recorded ZIP has the declared hash.
-	 */
-	public function holds( PluginDeclaration $declaration ): bool {
-		return $this->package_hash( $declaration->slug ) === $declaration->sha256;
-	}
-
-	/**
-	 * Tells whether a plugin directory is recorded as installed from GitHub.
-	 *
-	 * @param string $slug Plugin directory name.
-	 * @return bool True for a GitHub record.
-	 */
-	public function is_from_github( string $slug ): bool {
-		return PluginDeclaration::GITHUB === ( $this->record( $slug )['source'] ?? '' );
-	}
-
-	/**
-	 * Gets the hash of the release file a plugin directory was installed from.
-	 *
-	 * A new release need not change the version header, so a build would otherwise not look out of date.
-	 *
-	 * @param string $slug Plugin directory name.
-	 * @return string SHA-256, or an empty string for any other plugin.
-	 */
-	public function package_hash( string $slug ): string {
-		return (string) ( $this->record( $slug )['sha256'] ?? '' );
-	}
-
-	/**
-	 * Records where an installed plugin came from.
-	 *
-	 * @param PluginDeclaration $declaration Declared plugin.
-	 */
-	public function save( PluginDeclaration $declaration ): void {
-		$records                       = (array) get_option( self::OPTION, array() );
-		$records[ $declaration->slug ] = $declaration->to_array();
-		update_option( self::OPTION, $records, false );
-	}
-
-	/**
-	 * Drops the record of a deleted plugin, so another one in the same directory starts fresh.
-	 *
-	 * @param string $file    Plugin file that was deleted.
-	 * @param bool   $deleted Whether deleting it worked.
-	 */
-	public function forget( string $file, bool $deleted ): void {
-		$records = (array) get_option( self::OPTION, array() );
-		if ( $deleted && isset( $records[ dirname( $file ) ] ) ) {
-			unset( $records[ dirname( $file ) ] );
-			update_option( self::OPTION, $records, false );
-		}
-	}
-
-	/**
-	 * Takes WordPress's own update offers away from plugins installed from GitHub.
-	 *
-	 * WordPress matches plugins by directory name, so it can offer wordpress.org's plugin of the same name.
-	 * Applying that would replace the pinned code.
-	 *
-	 * @param mixed $updates Value of the `update_plugins` site transient.
-	 * @return mixed The same value, without offers for those plugins.
-	 */
-	public function hide_other_offers( mixed $updates ): mixed {
-		if ( ! is_object( $updates ) || empty( $updates->response ) ) {
-			return $updates;
-		}
-		foreach ( array_keys( $updates->response ) as $file ) {
-			if ( $this->is_from_github( dirname( (string) $file ) ) ) {
-				unset( $updates->response[ $file ] );
-			}
-		}
-
-		return $updates;
 	}
 
 	/**
@@ -272,12 +197,12 @@ final class SitePlugins {
 	}
 
 	/**
-	 * Looks up the record of one plugin directory.
+	 * Gets the directory name from the key WordPress uses.
 	 *
-	 * @param string $slug Plugin directory name.
-	 * @return array<string, string>|null Declaration in its source form, or null when nothing is recorded.
+	 * @param string $key Plugin file.
+	 * @return string Directory name.
 	 */
-	private function record( string $slug ): ?array {
-		return ( (array) get_option( self::OPTION, array() ) )[ $slug ] ?? null;
+	private function directory_of( string $key ): string {
+		return dirname( $key );
 	}
 }

@@ -23,37 +23,21 @@ final class PluginUpdate {
 		$updates = array();
 		$error   = '';
 		foreach ( $this->from_github() as $slug => $plugin ) {
-			$declaration = $plugin['declaration'];
-			// Keyed by what is installed, so an answer about an earlier release is not reused.
-			$key    = $declaration->repository . ' ' . $declaration->release . ' ' . $declaration->asset;
-			$cached = get_transient( self::CACHE . $slug );
-			if ( ! is_array( $cached ) || $cached['key'] !== $key ) {
-				try {
-					$cached = array(
-						'key'   => $key,
-						'newer' => ( new GitHubReleases() )->newer( $declaration->repository, $declaration->release, $declaration->asset, $slug ),
-					);
-				} catch ( SourceException $exception ) {
-					$error = $exception->get_explanation();
-					// An unreachable GitHub, or a used-up request limit, would fail for the other plugins too.
-					if ( 'github_unreachable' === $exception->get_error_code() ) {
-						break;
-					}
-					continue;
+			try {
+				$offer = ( new GitHubReleases() )->offer( self::CACHE . $slug, $plugin['declaration'] );
+			} catch ( SourceException $exception ) {
+				$error = $exception->get_explanation();
+				// An unreachable GitHub, or a used-up request limit, would fail for the other plugins too.
+				if ( 'github_unreachable' === $exception->get_error_code() ) {
+					break;
 				}
-				set_transient( self::CACHE . $slug, $cached, 12 * HOUR_IN_SECONDS );
+				continue;
 			}
-			$newer = $cached['newer'];
-			if ( null !== $newer ) {
+			if ( null !== $offer ) {
 				$updates[] = array(
-					'slug'       => $slug,
-					'name'       => $plugin['name'],
-					'current'    => $declaration->release,
-					'latest'     => $newer['release'],
-					'asset'      => $newer['asset'],
-					'assetId'    => $newer['id'],
-					'repository' => $declaration->repository,
-				);
+					'slug' => $slug,
+					'name' => $plugin['name'],
+				) + $offer;
 			}
 		}
 
@@ -76,14 +60,9 @@ final class PluginUpdate {
 		if ( null === $declaration || GitHubReleases::newest_after( $declaration->release, array( $release ) ) !== $release ) {
 			throw SourceException::create( 'no_plugin_update', __( 'The plugin has no such update. Reload the page.', 'staticberg' ) );
 		}
-		// A file uploaded again gets a new ID, so this refuses one that replaced what was shown.
-		$asset = array_search( $asset_id, ( new GitHubReleases() )->assets( $declaration->repository, $release ), true );
-		if ( false === $asset ) {
-			delete_transient( self::CACHE . $slug );
-			throw SourceException::create( 'release_changed', __( 'The release’s file is no longer the one that was shown. Reload the page and check it again.', 'staticberg' ) );
-		}
+		$asset = ( new GitHubReleases() )->confirmed_asset( self::CACHE . $slug, $declaration, $release, $asset_id );
 
-		( new PluginInstaller() )->install_repository( $declaration->repository, $release, (string) $asset, $slug, true, true );
+		( new PluginInstaller() )->install_repository( $declaration->repository, $release, $asset, $slug, true, true );
 		delete_transient( self::CACHE . $slug );
 	}
 

@@ -44,18 +44,7 @@ final class PluginInstaller {
 	 * @throws SourceException As for {@see GitHubReleases::pin()} or {@see self::install()}.
 	 */
 	public function install_repository( string $repository, string $release, string $asset = '', string $slug = '', bool $confirmed = false, bool $replace = false ): array {
-		$pin         = ( new GitHubReleases() )->pin( $repository, $release, $asset, $slug, 'plugin_install_failed' );
-		$declaration = PluginDeclaration::from_array(
-			array(
-				'source'     => PluginDeclaration::GITHUB,
-				'slug'       => $pin['slug'],
-				'repository' => $repository,
-				'release'    => $release,
-				'asset'      => $pin['asset'],
-				'sha256'     => $pin['sha256'],
-			),
-			''
-		);
+		$declaration = PluginDeclaration::from_array( ( new GitHubReleases() )->pin( $repository, $release, $asset, $slug, 'plugin_install_failed' ), '' );
 
 		return $this->install( array( $declaration ), $confirmed, $replace )[0];
 	}
@@ -137,7 +126,7 @@ final class PluginInstaller {
 					$this->install_package( $declaration, fn( string $directory ) => $this->check( $declaration, $directory ), false );
 					$created[] = $declaration->slug;
 				} elseif ( PluginDeclaration::GITHUB === $declaration->source && ! $site->holds( $declaration ) ) {
-					if ( ! $replace || ! $this->can_replace( $declaration->slug ) ) {
+					if ( ! $replace || ! $site->can_replace( $declaration->slug, WP_PLUGIN_DIR . '/' . $declaration->slug ) ) {
 						throw $replace ? $this->not_replaceable( $declaration ) : $this->conflict( $declaration );
 					}
 					$this->replace( $declaration );
@@ -192,7 +181,7 @@ final class PluginInstaller {
 	}
 
 	/**
-	 * Downloads a plugin's ZIP and has WordPress install it, leaving the old files when it is refused.
+	 * Has WordPress install a plugin's ZIP, leaving the old files when it is refused.
 	 *
 	 * @param PluginDeclaration $declaration Declared plugin.
 	 * @param \Closure          $check       `fn( string $directory ): void` that sees the unpacked files and throws to refuse them.
@@ -200,25 +189,11 @@ final class PluginInstaller {
 	 * @throws SourceException When the plugin is unusable or cannot be written.
 	 */
 	private function install_package( PluginDeclaration $declaration, \Closure $check, bool $overwrite ): void {
-		$package = SourcePackage::download( $declaration->package_url(), 'plugin_install_failed', $declaration->sha256 );
 		try {
-			SourcePackage::install( 'plugin', $package, $declaration->slug, $check, $overwrite, 'plugin_install_failed' );
+			SourcePackage::install( 'plugin', $declaration->package_url(), $declaration->sha256, $declaration->slug, $check, $overwrite, 'plugin_install_failed' );
 		} finally {
-			wp_delete_file( $package );
 			wp_clean_plugins_cache( false );
 		}
-	}
-
-	/**
-	 * Tells whether an installed plugin may be replaced.
-	 *
-	 * @param string $slug Plugin directory name.
-	 * @return bool True for a GitHub install without hidden files, `node_modules`, or symlinks, such as a Git checkout.
-	 */
-	private function can_replace( string $slug ): bool {
-		$target = WP_PLUGIN_DIR . '/' . $slug;
-
-		return ! is_link( $target ) && ( new SitePlugins() )->is_from_github( $slug ) && ThemeFiles::holds_only_included( $target );
 	}
 
 	/**

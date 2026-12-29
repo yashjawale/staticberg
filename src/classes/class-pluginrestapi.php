@@ -7,11 +7,10 @@
 
 namespace Staticberg;
 
-use Staticberg\Build\BackgroundBuild;
-use Staticberg\Build\BuildLock;
 use Staticberg\Source\PluginInstaller;
 use Staticberg\Source\PluginUpdate;
 use Staticberg\Source\SourceException;
+use Staticberg\Traits\RunsWhileIdle;
 use Staticberg\Traits\Singleton;
 
 /**
@@ -20,6 +19,7 @@ use Staticberg\Traits\Singleton;
  */
 final class PluginRestApi {
 	use Singleton;
+	use RunsWhileIdle;
 
 	/**
 	 * Registers the endpoint.
@@ -146,39 +146,12 @@ final class PluginRestApi {
 	}
 
 	/**
-	 * Changes plugin files while no build uses them.
+	 * Words a failure for the dashboard.
 	 *
-	 * @param \Closure $change Changes the plugins and returns the response data.
-	 * @return \WP_REST_Response|\WP_Error The data, or why nothing changed.
+	 * @param SourceException $exception Why the install or update failed.
+	 * @return string Message.
 	 */
-	private function while_idle( \Closure $change ): \WP_REST_Response|\WP_Error {
-		// A build renders with the active plugins, so none changes while one runs or takes a step.
-		$lock = BuildLock::get_instance();
-		if ( ! $lock->acquire() ) {
-			return $this->busy();
-		}
-		try {
-			if ( 'running' === ( BackgroundBuild::get_instance()->status()['status'] ?? '' ) ) {
-				return $this->busy();
-			}
-			// A closed page must not stop an install or a swap of files halfway.
-			ignore_user_abort( true );
-			$data = $change();
-		} catch ( SourceException $exception ) {
-			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $exception->get_screen_message(), array( 'status' => 422 ) );
-		} finally {
-			$lock->release();
-		}
-
-		return new \WP_REST_Response( $data, 200, array( 'Cache-Control' => 'no-store' ) );
-	}
-
-	/**
-	 * Words the refusal while a build uses the site.
-	 *
-	 * @return \WP_Error Conflict.
-	 */
-	private function busy(): \WP_Error {
-		return new \WP_Error( 'staticberg_build_running', __( 'A build is running. Try again once it has finished.', 'staticberg' ), array( 'status' => 409 ) );
+	private function describe_failure( SourceException $exception ): string {
+		return $exception->get_screen_message();
 	}
 }

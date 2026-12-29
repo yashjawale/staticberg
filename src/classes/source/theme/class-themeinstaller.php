@@ -78,18 +78,7 @@ final class ThemeInstaller {
 	 * @throws SourceException As for {@see GitHubReleases::pin()} or {@see self::install()}.
 	 */
 	public function install_repository( string $repository, string $release, string $asset = '', string $slug = '', bool $confirmed = false, bool $replace = false ): array {
-		$pin         = ( new GitHubReleases() )->pin( $repository, $release, $asset, $slug, 'theme_install_failed' );
-		$declaration = ThemeDeclaration::from_array(
-			array(
-				'source'     => ThemeDeclaration::GITHUB,
-				'slug'       => $pin['slug'],
-				'repository' => $repository,
-				'release'    => $release,
-				'asset'      => $pin['asset'],
-				'sha256'     => $pin['sha256'],
-			),
-			''
-		);
+		$declaration = ThemeDeclaration::from_array( ( new GitHubReleases() )->pin( $repository, $release, $asset, $slug, 'theme_install_failed' ), '' );
 
 		return $this->install_declared( $declaration, array(), $confirmed, $replace );
 	}
@@ -130,7 +119,7 @@ final class ThemeInstaller {
 		$replaced = false;
 		if ( ! $installed ) {
 			$this->place( $declaration, $local_files, $target );
-		} elseif ( $replace && ! ( new SiteTheme() )->holds( $declaration ) && $this->can_replace( $declaration->slug, $target ) ) {
+		} elseif ( $replace && ! ( new SiteTheme() )->holds( $declaration ) && ( new SiteTheme() )->can_replace( $declaration->slug, $target ) ) {
 			$this->install_package( $declaration, true );
 			$replaced = true;
 		} else {
@@ -197,17 +186,6 @@ final class ThemeInstaller {
 	}
 
 	/**
-	 * Tells whether an installed theme may be replaced.
-	 *
-	 * @param string $slug   Theme directory name.
-	 * @param string $target Its path.
-	 * @return bool True for a GitHub install without hidden files, `node_modules`, or symlinks, such as a Git checkout.
-	 */
-	private function can_replace( string $slug, string $target ): bool {
-		return ! is_link( $target ) && is_dir( $target ) && ( new SiteTheme() )->is_from_github( $slug ) && ThemeFiles::holds_only_included( $target );
-	}
-
-	/**
 	 * Puts a new theme into the themes directory.
 	 *
 	 * @param ThemeDeclaration      $declaration Declared theme.
@@ -235,18 +213,16 @@ final class ThemeInstaller {
 	}
 
 	/**
-	 * Downloads a theme's ZIP and has WordPress install it, leaving the old files when it is refused.
+	 * Has WordPress install a theme's ZIP, leaving the old files when it is refused.
 	 *
 	 * @param ThemeDeclaration $declaration WordPress.org or GitHub declaration.
 	 * @param bool             $overwrite   Whether to replace the installed theme.
 	 * @throws SourceException When the theme is unusable or cannot be written.
 	 */
 	private function install_package( ThemeDeclaration $declaration, bool $overwrite ): void {
-		$package = SourcePackage::download( $declaration->package_url(), 'theme_install_failed', $declaration->sha256 );
 		try {
-			SourcePackage::install( 'theme', $package, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), $overwrite, 'theme_install_failed' );
+			SourcePackage::install( 'theme', $declaration->package_url(), $declaration->sha256, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), $overwrite, 'theme_install_failed' );
 		} finally {
-			wp_delete_file( $package );
 			$this->refresh( $declaration->slug );
 		}
 	}

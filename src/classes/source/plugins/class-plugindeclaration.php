@@ -29,7 +29,7 @@ final readonly class PluginDeclaration {
 	 */
 	private const FIELDS = array(
 		self::WORDPRESS_ORG => array( 'source', 'slug', 'version' ),
-		self::GITHUB        => array( 'source', 'slug', 'repository', 'release', 'asset', 'sha256' ),
+		self::GITHUB        => array( 'source', 'slug', ...GitHubPin::FIELDS ),
 	);
 
 	/**
@@ -70,40 +70,22 @@ final readonly class PluginDeclaration {
 
 		$slug = SourceFields::string( $data, 'slug', $file_path, true );
 		// The slug becomes a directory name under wp-content/plugins, so it must not be a path or hidden.
-		if ( ! preg_match( '/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/D', $slug ) || str_ends_with( $slug, '.' ) || 'staticberg' === strtolower( $slug ) ) {
+		if ( ! SourceFields::is_directory_name( $slug ) || 'staticberg' === strtolower( $slug ) ) {
 			throw SourceException::create( 'invalid_file', __( 'A plugin "slug" must be a plugin directory name made of letters, numbers, hyphens, underscores, and dots, and not Staticberg itself.', 'staticberg' ), $file_path );
 		}
 
-		$version    = '';
-		$repository = '';
-		$release    = '';
-		$asset      = '';
-		$sha256     = '';
+		$version = '';
+		$pin     = array_fill_keys( GitHubPin::FIELDS, '' );
 		if ( self::WORDPRESS_ORG === $source ) {
 			$version = SourceFields::string( $data, 'version', $file_path, true );
 			if ( ! self::is_version( $version ) ) {
 				throw SourceException::create( 'invalid_file', __( 'A plugin "version" must be one exact release, not "latest" or a range, such as "1.5".', 'staticberg' ), $file_path );
 			}
 		} else {
-			$repository = SourceFields::string( $data, 'repository', $file_path, true );
-			if ( null === ThemeDeclaration::repository_parts( $repository ) ) {
-				throw SourceException::create( 'invalid_file', __( 'A plugin "repository" must be a GitHub URL such as "https://github.com/owner/name".', 'staticberg' ), $file_path );
-			}
-			$release = SourceFields::string( $data, 'release', $file_path, true );
-			if ( ! ThemeDeclaration::is_tag_name( $release ) ) {
-				throw SourceException::create( 'invalid_file', __( 'A plugin "release" must be a tag name made of letters, numbers, dots, hyphens, underscores, plus signs, and slashes, such as "v1.2.0".', 'staticberg' ), $file_path );
-			}
-			$asset = SourceFields::string( $data, 'asset', $file_path, true );
-			if ( ! ThemeDeclaration::is_asset_name( $asset ) ) {
-				throw SourceException::create( 'invalid_file', __( 'A plugin "asset" must be the name of a ZIP file attached to the release, such as "name.zip".', 'staticberg' ), $file_path );
-			}
-			$sha256 = SourceFields::string( $data, 'sha256', $file_path, true );
-			if ( ! preg_match( '/^[0-9a-f]{64}$/D', $sha256 ) ) {
-				throw SourceException::create( 'invalid_file', __( 'A plugin "sha256" must be the 64-character lowercase SHA-256 of the ZIP file.', 'staticberg' ), $file_path );
-			}
+			$pin = GitHubPin::validate( $data, $file_path );
 		}
 
-		return new self( $source, $slug, $version, $repository, $release, $asset, $sha256 );
+		return new self( $source, $slug, $version, $pin['repository'], $pin['release'], $pin['asset'], $pin['sha256'] );
 	}
 
 	/**
@@ -165,6 +147,6 @@ final readonly class PluginDeclaration {
 		if ( self::WORDPRESS_ORG === $this->source ) {
 			return sprintf( 'https://downloads.wordpress.org/plugin/%s.%s.zip', rawurlencode( $this->slug ), rawurlencode( $this->version ) );
 		}
-		return ThemeDeclaration::release_url( $this->repository, $this->release, $this->asset );
+		return GitHubPin::url( $this->repository, $this->release, $this->asset );
 	}
 }

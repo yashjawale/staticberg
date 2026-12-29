@@ -7,6 +7,8 @@
 
 namespace Staticberg\Source;
 
+use Staticberg\Traits\InstallRecords;
+
 /**
  * Remembers where each theme came from.
  *
@@ -14,6 +16,8 @@ namespace Staticberg\Source;
  * Staticberg) and back again still exports the right source for whichever theme is active.
  */
 final class SiteTheme {
+	use InstallRecords;
+
 	/** Option mapping theme directory names to the declaration in its source form. */
 	private const OPTION = 'staticberg_themes';
 
@@ -121,63 +125,6 @@ final class SiteTheme {
 	}
 
 	/**
-	 * Tells whether Staticberg recorded an installed theme as coming from the declared release file.
-	 *
-	 * @param ThemeDeclaration $declaration GitHub declaration.
-	 * @return bool True when the recorded ZIP has the declared hash.
-	 */
-	public function holds( ThemeDeclaration $declaration ): bool {
-		return $this->package_hash( $declaration->slug ) === $declaration->sha256;
-	}
-
-	/**
-	 * Tells whether a theme directory is recorded as installed from GitHub.
-	 *
-	 * @param string $slug Theme directory name.
-	 * @return bool True for a GitHub record.
-	 */
-	public function is_from_github( string $slug ): bool {
-		return ThemeDeclaration::GITHUB === ( $this->record( $slug )['source'] ?? '' );
-	}
-
-	/**
-	 * Gets the hash of the release file a theme directory was installed from.
-	 *
-	 * A new release need not change the version header, so a build would otherwise not look out of date.
-	 *
-	 * @param string $slug Theme directory name.
-	 * @return string SHA-256, or an empty string for any other theme.
-	 */
-	public function package_hash( string $slug ): string {
-		return (string) ( $this->record( $slug )['sha256'] ?? '' );
-	}
-
-	/**
-	 * Records where an installed theme came from, replacing any earlier record for its directory.
-	 *
-	 * @param ThemeDeclaration $declaration Declared theme.
-	 */
-	public function save( ThemeDeclaration $declaration ): void {
-		$records                       = (array) get_option( self::OPTION, array() );
-		$records[ $declaration->slug ] = $declaration->to_array();
-		update_option( self::OPTION, $records, false );
-	}
-
-	/**
-	 * Drops the record of a deleted theme, so another one in the same directory starts fresh.
-	 *
-	 * @param string $slug    Theme directory that was deleted.
-	 * @param bool   $deleted Whether deleting it worked.
-	 */
-	public function forget( string $slug, bool $deleted ): void {
-		$records = (array) get_option( self::OPTION, array() );
-		if ( $deleted && isset( $records[ $slug ] ) ) {
-			unset( $records[ $slug ] );
-			update_option( self::OPTION, $records, false );
-		}
-	}
-
-	/**
 	 * Adds the file and hash that pin a GitHub request, which only names a release.
 	 *
 	 * @param array<string, string> $data  Request with the active theme's `slug`.
@@ -208,12 +155,12 @@ final class SiteTheme {
 	}
 
 	/**
-	 * Looks up the record of one theme directory.
+	 * Gets the directory name from the key WordPress uses.
 	 *
-	 * @param string $slug Theme directory name.
-	 * @return array<string, string>|null Declaration in its source form, or null when nothing is recorded.
+	 * @param string $key Theme directory.
+	 * @return string Directory name.
 	 */
-	private function record( string $slug ): ?array {
-		return ( (array) get_option( self::OPTION, array() ) )[ $slug ] ?? null;
+	private function directory_of( string $key ): string {
+		return $key;
 	}
 }

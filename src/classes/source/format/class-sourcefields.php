@@ -236,4 +236,14 @@ final class SourceFields {
 			);
 		}
 	}
+
+	/**
+	 * Tells whether a theme's or plugin's slug is safe as a directory name.
+	 *
+	 * @param string $name Slug.
+	 * @return bool False for a path or a hidden name.
+	 */
+	public static function is_directory_name( string $name ): bool {
+		return 1 === preg_match( '/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/D', $name ) && ! str_ends_with( $name, '.' );
+	}
 }

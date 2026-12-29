@@ -22,7 +22,7 @@ final class GitHubReleases {
 	 * @param string $asset      Name of the ZIP file; empty when the release has only one, or one named after the repository or slug.
 	 * @param string $slug       Directory the caller installs into, or empty when it has none yet.
 	 * @param string $error_code Code of a failed download.
-	 * @return array{asset: string, sha256: string, slug: string} The file's name and hash, and the directory to install into.
+	 * @return array{source: string, slug: string, repository: string, release: string, asset: string, sha256: string} A theme or plugin declaration.
 	 * @throws SourceException With code `invalid_file`, `release_not_found`, `release_asset`, `github_unreachable`, or the given code.
 	 */
 	public function pin( string $repository, string $release, string $asset, string $slug, string $error_code ): array {
@@ -45,7 +45,7 @@ final class GitHubReleases {
 			);
 		}
 
-		$package = SourcePackage::download( ThemeDeclaration::release_url( $repository, $release, $asset ), $error_code );
+		$package = SourcePackage::download( GitHubPin::url( $repository, $release, $asset ), $error_code );
 		try {
 			if ( '' === $slug ) {
 				// The ZIP's own folder is what the theme or plugin expects to be called, unless it carries the version.
@@ -54,9 +54,12 @@ final class GitHubReleases {
 			}
 
 			return array(
-				'asset'  => $asset,
-				'sha256' => (string) hash_file( 'sha256', $package ),
-				'slug'   => $slug,
+				'source'     => ThemeDeclaration::GITHUB,
+				'slug'       => $slug,
+				'repository' => $repository,
+				'release'    => $release,
+				'asset'      => $asset,
+				'sha256'     => (string) hash_file( 'sha256', $package ),
 			);
 		} finally {
 			wp_delete_file( $package );
@@ -72,7 +75,7 @@ final class GitHubReleases {
 	 * @throws SourceException With code `invalid_file`, `release_not_found`, or `github_unreachable`.
 	 */
 	public function assets( string $repository, string $release ): array {
-		if ( ! ThemeDeclaration::is_tag_name( $release ) ) {
+		if ( ! GitHubPin::is_tag_name( $release ) ) {
 			throw SourceException::create( 'invalid_file', __( 'The release must be a plain tag name such as "v1.2.0".', 'staticberg' ) );
 		}
 		$data = $this->get( $repository, 'releases/tags/' . implode( '/', array_map( 'rawurlencode', explode( '/', $release ) ) ) );
@@ -95,7 +98,7 @@ final class GitHubReleases {
 		// The newest releases come first, so one page holds any that could be an update.
 		foreach ( $this->get( $repository, 'releases?per_page=100' ) as $data ) {
 			$tag = (string) ( $data['tag_name'] ?? '' );
-			if ( ! empty( $data['draft'] ) || ! empty( $data['prerelease'] ) || ! ThemeDeclaration::is_tag_name( $tag ) ) {
+			if ( ! empty( $data['draft'] ) || ! empty( $data['prerelease'] ) || ! GitHubPin::is_tag_name( $tag ) ) {
 				continue;
 			}
 			$assets = self::zips( $data );
@@ -112,6 +115,57 @@ final class GitHubReleases {
 		}
 
 		return $found[ self::newest_after( $release, array_map( 'strval', array_keys( $found ) ) ) ] ?? null;
+	}
+
+	/**
+	 * Finds the update to offer for an installed release, asking GitHub at most twice a day.
+	 *
+	 * @param string                             $cache     Transient holding the last answer.
+	 * @param ThemeDeclaration|PluginDeclaration $installed GitHub declaration of what is installed.
+	 * @return array{current: string, latest: string, asset: string, assetId: int, repository: string}|null The update, or null when there is none.
+	 * @throws SourceException As for {@see self::newer()}.
+	 */
+	public function offer( string $cache, ThemeDeclaration|PluginDeclaration $installed ): ?array {
+		// Keyed by what is installed, so an answer about an earlier release or another theme is not reused.
+		$key    = $installed->repository . ' ' . $installed->release . ' ' . $installed->asset;
+		$cached = get_transient( $cache );
+		if ( ! is_array( $cached ) || $cached['key'] !== $key ) {
+			$cached = array(
+				'key'   => $key,
+				'newer' => $this->newer( $installed->repository, $installed->release, $installed->asset, $installed->slug ),
+			);
+			set_transient( $cache, $cached, 12 * HOUR_IN_SECONDS );
+		}
+		$newer = $cached['newer'];
+
+		return null === $newer ? null : array(
+			'current'    => $installed->release,
+			'latest'     => $newer['release'],
+			'asset'      => $newer['asset'],
+			'assetId'    => $newer['id'],
+			'repository' => $installed->repository,
+		);
+	}
+
+	/**
+	 * Gets the name of the ZIP file the user confirmed, refusing one that replaced it since.
+	 *
+	 * @param string                             $cache     Transient of the offer, dropped on refusal.
+	 * @param ThemeDeclaration|PluginDeclaration $installed GitHub declaration of what is installed.
+	 * @param string                             $release   Tag shown to the user.
+	 * @param int                                $asset_id  GitHub's ID of the file shown to the user.
+	 * @return string File name.
+	 * @throws SourceException With code `release_changed`, or as for {@see self::assets()}.
+	 */
+	public function confirmed_asset( string $cache, ThemeDeclaration|PluginDeclaration $installed, string $release, int $asset_id ): string {
+		// A file uploaded again gets a new ID.
+		$asset = array_search( $asset_id, $this->assets( $installed->repository, $release ), true );
+		if ( false === $asset ) {
+			delete_transient( $cache );
+			throw SourceException::create( 'release_changed', __( 'The release’s file is no longer the one that was shown. Reload the page and check it again.', 'staticberg' ) );
+		}
+
+		return (string) $asset;
 	}
 
 	/**
@@ -183,7 +237,7 @@ final class GitHubReleases {
 		foreach ( (array) ( $release['assets'] ?? array() ) as $asset ) {
 			$name = (string) ( $asset['name'] ?? '' );
 			// An asset whose upload did not finish has another state and cannot be downloaded.
-			if ( 'uploaded' === ( $asset['state'] ?? '' ) && ThemeDeclaration::is_asset_name( $name ) ) {
+			if ( 'uploaded' === ( $asset['state'] ?? '' ) && GitHubPin::is_asset_name( $name ) ) {
 				$zips[ $name ] = (int) ( $asset['id'] ?? 0 );
 			}
 		}
@@ -200,7 +254,7 @@ final class GitHubReleases {
 	 * @throws SourceException With code `invalid_file`, `release_not_found`, or `github_unreachable`.
 	 */
 	private function get( string $repository, string $path ): array {
-		$parts = ThemeDeclaration::repository_parts( $repository );
+		$parts = GitHubPin::repository_parts( $repository );
 		if ( null === $parts ) {
 			throw SourceException::create( 'invalid_file', __( 'The repository must be a GitHub URL such as "https://github.com/owner/name".', 'staticberg' ) );
 		}
