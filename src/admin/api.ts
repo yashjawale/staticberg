@@ -87,19 +87,19 @@ export const api = {
 		} ),
 	themeUpdate: () =>
 		apiFetch< ThemeUpdateState >( { path: THEME_UPDATE_PATH } ),
-	updateTheme: ( ref: string, commit: string ) =>
+	updateTheme: ( release: string, assetId: number ) =>
 		apiFetch( {
 			path: THEME_UPDATE_PATH,
 			method: 'POST',
-			data: { ref, commit },
+			data: { release, assetId },
 		} ),
 	pluginUpdates: () =>
 		apiFetch< PluginUpdatesState >( { path: PLUGIN_UPDATES_PATH } ),
-	updatePlugin: ( slug: string, ref: string, commit: string ) =>
+	updatePlugin: ( slug: string, release: string, assetId: number ) =>
 		apiFetch( {
 			path: PLUGIN_UPDATES_PATH,
 			method: 'POST',
-			data: { slug, ref, commit },
+			data: { slug, release, assetId },
 		} ),
 };
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Finds and applies a newer tag of the active GitHub theme.
+ * Finds and applies a newer release of the active GitHub theme.
  *
  * @package Staticberg
  */
@@ -8,17 +8,17 @@
 namespace Staticberg\Source;
 
 /**
- * Offers an update only for a theme whose record names the tag its commit came from.
+ * Offers a higher version than the release the theme was installed from, when tags name versions.
  */
 final class ThemeUpdate {
 	/** Transient holding the last answer, so that opening the dashboard does not ask GitHub every time. */
 	private const CACHE = 'staticberg_theme_update';
 
 	/**
-	 * Takes WordPress's own update offers away from themes installed from a GitHub tag.
+	 * Takes WordPress's own update offers away from themes installed from a GitHub release.
 	 *
 	 * WordPress matches themes by folder name, so it can offer wordpress.org's theme of the same name. Applying
-	 * that, by hand or automatically, would replace the pinned code. The dashboard offers newer tags instead.
+	 * that, by hand or automatically, would replace the pinned code. The dashboard offers newer releases instead.
 	 *
 	 * @param mixed $updates Value of the `update_themes` site transient.
 	 * @return mixed The same value, without offers for those themes.
@@ -29,7 +29,7 @@ final class ThemeUpdate {
 		}
 		$site = new SiteTheme();
 		foreach ( array_keys( $updates->response ) as $slug ) {
-			if ( $site->is_tagged_git_theme( (string) $slug ) ) {
+			if ( $site->is_untouched_github_theme( (string) $slug ) ) {
 				unset( $updates->response[ $slug ] );
 			}
 		}
@@ -40,56 +40,55 @@ final class ThemeUpdate {
 	/**
 	 * Finds a newer version of the active theme.
 	 *
-	 * @return array{current: string, latest: string, commit: string, repository: string, currentCommit: string}|null The update, or null when there is none to offer.
-	 * @throws SourceException With code `ref_not_found` or `github_unreachable` when GitHub could not answer.
+	 * @return array{current: string, latest: string, asset: string, assetId: int, repository: string}|null The update, or null when there is none to offer.
+	 * @throws SourceException With code `release_not_found` or `github_unreachable` when GitHub could not answer.
 	 */
 	public function find(): ?array {
 		$record = ( new SiteTheme() )->recorded();
-		if ( null === $record || ! isset( $record['ref'] ) ) {
+		if ( null === $record || ThemeDeclaration::GITHUB !== $record['source'] ) {
 			return null;
 		}
-		// Keyed by what is installed, so an answer about an earlier tag or another theme is not reused.
-		$key    = $record['repository'] . ' ' . $record['ref'];
+		// Keyed by what is installed, so an answer about an earlier release or another theme is not reused.
+		$key    = $record['repository'] . ' ' . $record['release'] . ' ' . $record['asset'];
 		$cached = get_transient( self::CACHE );
 		if ( ! is_array( $cached ) || $cached['key'] !== $key ) {
-			$releases = new GitHubTags();
-			$latest   = GitHubTags::newest_after( $record['ref'], $releases->tags( $record['repository'] ) );
-			$cached   = array(
-				'key'    => $key,
-				'latest' => $latest,
-				'commit' => '' === $latest ? '' : $releases->resolve( $record['repository'], $latest ),
+			$cached = array(
+				'key'   => $key,
+				'newer' => ( new GitHubReleases() )->newer( $record['repository'], $record['release'], $record['asset'], $record['slug'] ),
 			);
 			set_transient( self::CACHE, $cached, 12 * HOUR_IN_SECONDS );
 		}
+		$newer = $cached['newer'];
 
-		return '' === $cached['latest'] ? null : array(
-			'current'       => $record['ref'],
-			'latest'        => $cached['latest'],
-			'commit'        => $cached['commit'],
-			'repository'    => $record['repository'],
-			'currentCommit' => $record['commit'],
+		return null === $newer ? null : array(
+			'current'    => $record['release'],
+			'latest'     => $newer['release'],
+			'asset'      => $newer['asset'],
+			'assetId'    => $newer['id'],
+			'repository' => $record['repository'],
 		);
 	}
 
 	/**
 	 * Replaces the active theme with the version the user confirmed.
 	 *
-	 * @param string $ref    Tag shown to the user.
-	 * @param string $commit Commit shown to the user.
-	 * @throws SourceException With code `no_theme_update`, `ref_moved`, or as for {@see ThemeInstaller::install_repository()}.
+	 * @param string $release  Tag shown to the user.
+	 * @param int    $asset_id GitHub's ID of the ZIP file shown to the user.
+	 * @throws SourceException With code `no_theme_update`, `release_changed`, or as for {@see ThemeInstaller::install_repository()}.
 	 */
-	public function apply( string $ref, string $commit ): void {
+	public function apply( string $release, int $asset_id ): void {
 		$record = ( new SiteTheme() )->recorded();
-		if ( null === $record || ! isset( $record['ref'] ) || GitHubTags::newest_after( $record['ref'], array( $ref ) ) !== $ref ) {
+		if ( null === $record || ThemeDeclaration::GITHUB !== $record['source'] || GitHubReleases::newest_after( $record['release'], array( $release ) ) !== $release ) {
 			throw SourceException::create( 'no_theme_update', __( 'The active theme has no such update. Reload the page.', 'staticberg' ) );
 		}
-		// GitHub also serves a fork's commits under the parent repository, so a commit is only taken from the tag itself.
-		if ( ( new GitHubTags() )->resolve( $record['repository'], $ref ) !== $commit ) {
+		// A file uploaded again gets a new ID, so this refuses one that replaced what was shown.
+		$asset = array_search( $asset_id, ( new GitHubReleases() )->assets( $record['repository'], $release ), true );
+		if ( false === $asset ) {
 			delete_transient( self::CACHE );
-			throw SourceException::create( 'ref_moved', __( 'The tag now points to different code than what was shown. Reload the page and check it again.', 'staticberg' ) );
+			throw SourceException::create( 'release_changed', __( 'The release’s file is no longer the one that was shown. Reload the page and check it again.', 'staticberg' ) );
 		}
 
-		( new ThemeInstaller() )->install_repository( $record['repository'], $commit, $record['subdirectory'] ?? '', $record['slug'], true, true, $ref );
+		( new ThemeInstaller() )->install_repository( $record['repository'], $release, (string) $asset, $record['slug'], true, true );
 		delete_transient( self::CACHE );
 	}
 }

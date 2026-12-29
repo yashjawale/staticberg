@@ -54,10 +54,10 @@ final class SourceRestApi {
 						'theme' => array(
 							'type'       => 'object',
 							'properties' => array(
-								'source'       => array( 'type' => 'string' ),
-								'repository'   => array( 'type' => 'string' ),
-								'commit'       => array( 'type' => 'string' ),
-								'subdirectory' => array( 'type' => 'string' ),
+								'source'     => array( 'type' => 'string' ),
+								'repository' => array( 'type' => 'string' ),
+								'release'    => array( 'type' => 'string' ),
+								'asset'      => array( 'type' => 'string' ),
 							),
 						),
 					),
@@ -208,9 +208,10 @@ final class SourceRestApi {
 			return null;
 		}
 		$request = array( 'source' => (string) $theme['source'] );
-		if ( ThemeDeclaration::GIT === $request['source'] ) {
-			foreach ( array( 'repository', 'commit', 'subdirectory' ) as $field ) {
-				$value = trim( (string) ( $theme[ $field ] ?? '' ) );
+		if ( ThemeDeclaration::GITHUB === $request['source'] ) {
+			foreach ( array( 'repository', 'release', 'asset' ) as $field ) {
+				// Addresses copied from a browser can end in a slash.
+				$value = rtrim( trim( (string) ( $theme[ $field ] ?? '' ) ), '/' );
 				if ( '' !== $value ) {
 					$request[ $field ] = $value;
 				}

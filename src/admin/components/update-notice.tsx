@@ -79,9 +79,10 @@ export function UpdateNotice( {
 			</div>
 		);
 	}
-	const changes = `${ update.repository.replace( /\.git$/, '' ) }/compare/${
-		update.currentCommit
-	}...${ update.commit }`;
+	const notes = `${ update.repository.replace(
+		/\.git$/,
+		''
+	) }/releases/tag/${ encodeURI( update.latest ) }`;
 
 	return (
 		<>
@@ -89,8 +90,11 @@ export function UpdateNotice( {
 				<Notice.Description>
 					<Stack direction="column" gap="sm" align="flex-start">
 						<span>{ text.available }</span>
-						<Link href={ changes } openInNewTab>
-							{ __( 'See what changed on GitHub', 'staticberg' ) }
+						<Link href={ notes } openInNewTab>
+							{ __(
+								'See the release notes on GitHub',
+								'staticberg'
+							) }
 						</Link>
 						{ canUpdate ? (
 							<Button
@@ -125,13 +129,13 @@ export function UpdateNotice( {
 					<Stack direction="column" gap="lg">
 						<div>
 							{ sprintf(
-								/* translators: 1: what is replaced and by which tag, 2: short commit SHA, 3: GitHub repository URL. */
+								/* translators: 1: what is replaced and by which release, 2: ZIP file name, 3: GitHub repository URL. */
 								__(
-									'%1$s (commit %2$s) from %3$s. Its code runs on this site, so continue only if you trust it.',
+									'%1$s (%2$s) from %3$s. Its code runs on this site, so continue only if you trust it.',
 									'staticberg'
 								),
 								text.confirm,
-								update.commit.slice( 0, 7 ),
+								update.asset,
 								update.repository
 							) }
 						</div>

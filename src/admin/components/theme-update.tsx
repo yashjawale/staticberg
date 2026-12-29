@@ -49,7 +49,7 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 			update={ update }
 			text={ {
 				available: sprintf(
-					/* translators: 1: theme name, 2: installed tag, 3: newer tag. */
+					/* translators: 1: theme name, 2: installed release tag, 3: newer release tag. */
 					__(
 						'Theme update available for "%1$s": %2$s → %3$s.',
 						'staticberg'
@@ -86,7 +86,7 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 			} }
 			canUpdate={ state.canUpdate }
 			isBlocked={ isBuilding }
-			install={ () => api.updateTheme( update.latest, update.commit ) }
+			install={ () => api.updateTheme( update.latest, update.assetId ) }
 			onUpdated={ onUpdated }
 		/>
 	);

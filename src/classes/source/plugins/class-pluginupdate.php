@@ -1,6 +1,6 @@
 <?php
 /**
- * Finds and applies newer tags of active GitHub plugins.
+ * Finds and applies newer releases of active GitHub plugins.
  *
  * @package Staticberg
  */
@@ -8,7 +8,7 @@
 namespace Staticberg\Source;
 
 /**
- * Offers an update only for an unchanged GitHub plugin whose record names the tag its commit came from.
+ * Offers an update only for an unchanged GitHub plugin whose release tag names a version.
  */
 final class PluginUpdate {
 	/** Prefix of the transients holding the last answers, so that opening the dashboard does not ask GitHub every time. */
@@ -17,24 +17,21 @@ final class PluginUpdate {
 	/**
 	 * Finds newer versions of the active plugins.
 	 *
-	 * @return array{updates: list<array{slug: string, name: string, current: string, latest: string, commit: string, repository: string, currentCommit: string}>, error: string} The updates, and why GitHub could not be asked about some plugin.
+	 * @return array{updates: list<array{slug: string, name: string, current: string, latest: string, asset: string, assetId: int, repository: string}>, error: string} The updates, and why GitHub could not be asked about some plugin.
 	 */
 	public function find(): array {
 		$updates = array();
 		$error   = '';
-		foreach ( $this->tagged() as $slug => $plugin ) {
+		foreach ( $this->from_github() as $slug => $plugin ) {
 			$declaration = $plugin['declaration'];
-			// Keyed by what is installed, so an answer about an earlier tag is not reused.
-			$key    = $declaration->repository . ' ' . $declaration->ref;
+			// Keyed by what is installed, so an answer about an earlier release is not reused.
+			$key    = $declaration->repository . ' ' . $declaration->release . ' ' . $declaration->asset;
 			$cached = get_transient( self::CACHE . $slug );
 			if ( ! is_array( $cached ) || $cached['key'] !== $key ) {
 				try {
-					$releases = new GitHubTags();
-					$latest   = GitHubTags::newest_after( $declaration->ref, $releases->tags( $declaration->repository ) );
-					$cached   = array(
-						'key'    => $key,
-						'latest' => $latest,
-						'commit' => '' === $latest ? '' : $releases->resolve( $declaration->repository, $latest ),
+					$cached = array(
+						'key'   => $key,
+						'newer' => ( new GitHubReleases() )->newer( $declaration->repository, $declaration->release, $declaration->asset, $slug ),
 					);
 				} catch ( SourceException $exception ) {
 					$error = $exception->get_explanation();
@@ -46,15 +43,16 @@ final class PluginUpdate {
 				}
 				set_transient( self::CACHE . $slug, $cached, 12 * HOUR_IN_SECONDS );
 			}
-			if ( '' !== $cached['latest'] ) {
+			$newer = $cached['newer'];
+			if ( null !== $newer ) {
 				$updates[] = array(
-					'slug'          => $slug,
-					'name'          => $plugin['name'],
-					'current'       => $declaration->ref,
-					'latest'        => $cached['latest'],
-					'commit'        => $cached['commit'],
-					'repository'    => $declaration->repository,
-					'currentCommit' => $declaration->commit,
+					'slug'       => $slug,
+					'name'       => $plugin['name'],
+					'current'    => $declaration->release,
+					'latest'     => $newer['release'],
+					'asset'      => $newer['asset'],
+					'assetId'    => $newer['id'],
+					'repository' => $declaration->repository,
 				);
 			}
 		}
@@ -68,36 +66,36 @@ final class PluginUpdate {
 	/**
 	 * Replaces a plugin with the version the user confirmed.
 	 *
-	 * @param string $slug   Plugin directory name.
-	 * @param string $ref    Tag shown to the user.
-	 * @param string $commit Commit shown to the user.
-	 * @throws SourceException With code `no_plugin_update`, `ref_moved`, or as for {@see PluginInstaller::install_repository()}.
+	 * @param string $slug     Plugin directory name.
+	 * @param string $release  Tag shown to the user.
+	 * @param int    $asset_id GitHub's ID of the ZIP file shown to the user.
+	 * @throws SourceException With code `no_plugin_update`, `release_changed`, or as for {@see PluginInstaller::install_repository()}.
 	 */
-	public function apply( string $slug, string $ref, string $commit ): void {
-		$declaration = $this->tagged()[ $slug ]['declaration'] ?? null;
-		if ( null === $declaration || GitHubTags::newest_after( $declaration->ref, array( $ref ) ) !== $ref ) {
+	public function apply( string $slug, string $release, int $asset_id ): void {
+		$declaration = $this->from_github()[ $slug ]['declaration'] ?? null;
+		if ( null === $declaration || GitHubReleases::newest_after( $declaration->release, array( $release ) ) !== $release ) {
 			throw SourceException::create( 'no_plugin_update', __( 'The plugin has no such update. Reload the page.', 'staticberg' ) );
 		}
-		// GitHub also serves a fork's commits under the parent repository, so a commit is only taken from the tag itself.
-		if ( ( new GitHubTags() )->resolve( $declaration->repository, $ref ) !== $commit ) {
+		// A file uploaded again gets a new ID, so this refuses one that replaced what was shown.
+		$asset = array_search( $asset_id, ( new GitHubReleases() )->assets( $declaration->repository, $release ), true );
+		if ( false === $asset ) {
 			delete_transient( self::CACHE . $slug );
-			throw SourceException::create( 'ref_moved', __( 'The tag now points to different code than what was shown. Reload the page and check it again.', 'staticberg' ) );
+			throw SourceException::create( 'release_changed', __( 'The release’s file is no longer the one that was shown. Reload the page and check it again.', 'staticberg' ) );
 		}
 
-		( new PluginInstaller() )->install_repository( $declaration->repository, $commit, $declaration->subdirectory, $slug, true, $ref, true );
+		( new PluginInstaller() )->install_repository( $declaration->repository, $release, (string) $asset, $slug, true, true );
 		delete_transient( self::CACHE . $slug );
 	}
 
 	/**
-	 * Lists the active plugins that can be updated: unchanged GitHub installs that record their tag.
+	 * Lists the active plugins that can be updated: unchanged GitHub installs.
 	 *
 	 * @return array<string, array{name: string, declaration: PluginDeclaration}> Plugins by directory name.
 	 */
-	private function tagged(): array {
+	private function from_github(): array {
 		$plugins = array();
 		foreach ( ( new SitePlugins() )->describe() as $plugin ) {
-			// Only a GitHub declaration has a ref.
-			if ( '' !== ( $plugin['declaration']->ref ?? '' ) ) {
+			if ( PluginDeclaration::GITHUB === ( $plugin['declaration']->source ?? '' ) ) {
 				$plugins[ $plugin['slug'] ] = array(
 					'name'        => $plugin['name'],
 					'declaration' => $plugin['declaration'],

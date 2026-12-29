@@ -18,11 +18,11 @@ use Staticberg\Source\ThemeDeclaration;
  */
 final class ThemeDeclarationTest extends TestCase {
 	/**
-	 * Full commit SHA used by the Git declarations.
+	 * Hash used by the GitHub declarations.
 	 *
 	 * @var string
 	 */
-	private const SHA = '0123456789abcdef0123456789abcdef01234567';
+	private const HASH = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 	/**
 	 * Keeps each source's fields and derives its package URL.
@@ -39,13 +39,14 @@ final class ThemeDeclarationTest extends TestCase {
 			),
 			array(
 				array(
-					'source'       => 'git',
-					'slug'         => 'docs',
-					'repository'   => 'https://github.com/example/docs-theme.git',
-					'commit'       => self::SHA,
-					'subdirectory' => 'themes/docs',
+					'source'     => 'github',
+					'slug'       => 'docs',
+					'repository' => 'https://github.com/example/docs-theme.git',
+					'release'    => 'themes/v1.2',
+					'asset'      => 'docs.1.2.zip',
+					'sha256'     => self::HASH,
 				),
-				'https://codeload.github.com/example/docs-theme/zip/' . self::SHA,
+				'https://github.com/example/docs-theme/releases/download/themes/v1.2/docs.1.2.zip',
 			),
 			array(
 				array(
@@ -61,25 +62,6 @@ final class ThemeDeclarationTest extends TestCase {
 			$this->assertSame( $data, $declaration->to_array() );
 			$this->assertSame( $url, $declaration->package_url() );
 		}
-	}
-
-	/**
-	 * Keeps the tag beside the commit without letting it decide which code is used.
-	 */
-	public function test_ref_is_recorded_but_not_part_of_the_identity(): void {
-		$data        = array(
-			'source'     => 'git',
-			'slug'       => 'a',
-			'repository' => 'https://github.com/o/r',
-			'ref'        => 'v1.2.0',
-			'commit'     => self::SHA,
-		);
-		$declaration = ThemeDeclaration::from_array( $data );
-
-		$this->assertSame( $data, $declaration->to_array() );
-		unset( $data['ref'] );
-		$this->assertSame( $data, $declaration->identity() );
-		$this->assertSame( 'https://codeload.github.com/o/r/zip/' . self::SHA, $declaration->package_url() );
 	}
 
 	/**
@@ -121,16 +103,18 @@ final class ThemeDeclarationTest extends TestCase {
 	 * @return array<string, array{0: array<string, mixed>, 1: string}>
 	 */
 	public static function invalid_declarations(): array {
-		$org = static fn( string $version ): array => array(
+		$org    = static fn( string $version ): array => array(
 			'source'  => 'wordpress.org',
 			'slug'    => 'a',
 			'version' => $version,
 		);
-		$git = static fn( array $fields ): array => $fields + array(
-			'source'     => 'git',
+		$github = static fn( array $fields ): array => $fields + array(
+			'source'     => 'github',
 			'slug'       => 'a',
 			'repository' => 'https://github.com/o/r',
-			'commit'     => self::SHA,
+			'release'    => 'v1.0',
+			'asset'      => 'a.zip',
+			'sha256'     => self::HASH,
 		);
 
 		return array(
@@ -138,18 +122,17 @@ final class ThemeDeclarationTest extends TestCase {
 			'range'              => array( $org( '^1.0' ), 'exact release' ),
 			'wildcard'           => array( $org( '1.x' ), 'exact release' ),
 			'trailing newline'   => array( $org( "1.5\n" ), 'exact release' ),
-			'branch'             => array( $git( array( 'commit' => 'main' ) ), 'git rev-parse' ),
-			'tag'                => array( $git( array( 'commit' => 'v1.0.0' ) ), 'git rev-parse' ),
-			'short SHA'          => array( $git( array( 'commit' => '0123456' ) ), 'git rev-parse' ),
-			'other host'         => array( $git( array( 'repository' => 'https://example.com/o/r' ) ), 'GitHub URL' ),
-			'credentials'        => array( $git( array( 'repository' => 'https://token@github.com/o/r' ) ), 'GitHub URL' ),
-			'plain HTTP'         => array( $git( array( 'repository' => 'http://github.com/o/r' ) ), 'GitHub URL' ),
-			'dot repository'     => array( $git( array( 'repository' => 'https://github.com/o/..' ) ), 'GitHub URL' ),
-			'shell characters'   => array( $git( array( 'ref' => 'v1$(id)' ) ), 'tag name' ),
-			'option as a ref'    => array( $git( array( 'ref' => '--yes' ) ), 'tag name' ),
-			'ref with dots'      => array( $git( array( 'ref' => 'v1/../..' ) ), 'tag name' ),
-			'ref of a release'   => array( $org( '1.0' ) + array( 'ref' => 'v1.0' ), 'ref' ),
-			'traversal'          => array( $git( array( 'subdirectory' => '../x' ) ), 'relative segment' ),
+			'other host'         => array( $github( array( 'repository' => 'https://example.com/o/r' ) ), 'GitHub URL' ),
+			'credentials'        => array( $github( array( 'repository' => 'https://token@github.com/o/r' ) ), 'GitHub URL' ),
+			'plain HTTP'         => array( $github( array( 'repository' => 'http://github.com/o/r' ) ), 'GitHub URL' ),
+			'dot repository'     => array( $github( array( 'repository' => 'https://github.com/o/..' ) ), 'GitHub URL' ),
+			'shell characters'   => array( $github( array( 'release' => 'v1$(id)' ) ), 'tag name' ),
+			'option as a tag'    => array( $github( array( 'release' => '--yes' ) ), 'tag name' ),
+			'tag with dots'      => array( $github( array( 'release' => 'v1/../..' ) ), 'tag name' ),
+			'release of a zip'   => array( $org( '1.0' ) + array( 'release' => 'v1.0' ), 'release' ),
+			'path as asset'      => array( $github( array( 'asset' => '../a.zip' ) ), 'ZIP file' ),
+			'asset not a ZIP'    => array( $github( array( 'asset' => 'a.tar.gz' ) ), 'ZIP file' ),
+			'short hash'         => array( $github( array( 'sha256' => 'abc123' ) ), 'SHA-256' ),
 			'path as slug'       => array(
 				array(
 					'source' => 'local',

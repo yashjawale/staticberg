@@ -1,6 +1,6 @@
 <?php
 /**
- * Installs and activates the theme a source declares, or one from a GitHub repository.
+ * Installs and activates the theme a source declares, or one from a GitHub release.
  *
  * @package Staticberg
  */
@@ -11,7 +11,7 @@ namespace Staticberg\Source;
  * The only place source handling puts code on the site, and only when explicitly confirmed.
  *
  * An installed theme that matches the declaration is only activated, and a different one is refused.
- * The exception is an explicit replace of an untouched GitHub install with another commit. New files
+ * The exception is an explicit replace of an untouched GitHub install with another release. New files
  * are validated in a private staging directory and then renamed into place.
  */
 final class ThemeInstaller {
@@ -20,7 +20,7 @@ final class ThemeInstaller {
 	 *
 	 * @param string $source_path Source directory, or a ZIP archive of one.
 	 * @param bool   $confirmed   Whether the user agreed to install and activate theme code.
-	 * @param bool   $replace     Whether an untouched GitHub theme may be replaced with the declared commit.
+	 * @param bool   $replace     Whether an untouched GitHub theme may be replaced with the declared release.
 	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
 	 * @throws SourceException With code `confirmation_required`, `theme_conflict`, `theme_install_failed`, `forbidden`, `unsupported_feature`, or a source validation code.
 	 */
@@ -66,30 +66,27 @@ final class ThemeInstaller {
 	}
 
 	/**
-	 * Installs and activates a theme from a GitHub commit, which export then declares.
+	 * Installs and activates a theme from a GitHub release, which export then declares.
 	 *
-	 * @param string $repository   GitHub repository URL.
-	 * @param string $commit       Full commit SHA.
-	 * @param string $subdirectory Theme directory within the repository, or empty for its root.
-	 * @param string $slug         Directory to install into; empty uses the subdirectory or repository name.
-	 * @param bool   $confirmed    Whether the user agreed to install and activate theme code.
-	 * @param bool   $replace      Whether an untouched GitHub theme in that directory may be replaced.
-	 * @param string $ref          Tag the commit was looked up from, recorded beside it.
+	 * @param string $repository GitHub repository URL.
+	 * @param string $release    Tag of the release.
+	 * @param string $asset      ZIP file of the release; empty when there is only one, or one named after the repository or slug.
+	 * @param string $slug       Directory to install into; empty uses the ZIP's folder or the repository name.
+	 * @param bool   $confirmed  Whether the user agreed to install and activate theme code.
+	 * @param bool   $replace    Whether an untouched GitHub theme in that directory may be replaced.
 	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
-	 * @throws SourceException With code `invalid_file` for an unusable request, or as for {@see self::install()}.
+	 * @throws SourceException As for {@see GitHubReleases::pin()} or {@see self::install()}.
 	 */
-	public function install_repository( string $repository, string $commit, string $subdirectory = '', string $slug = '', bool $confirmed = false, bool $replace = false, string $ref = '' ): array {
-		if ( '' === $slug ) {
-			$slug = '' === $subdirectory ? (string) preg_replace( '/\.git$/', '', basename( $repository ) ) : basename( $subdirectory );
-		}
+	public function install_repository( string $repository, string $release, string $asset = '', string $slug = '', bool $confirmed = false, bool $replace = false ): array {
+		$pin         = ( new GitHubReleases() )->pin( $repository, $release, $asset, $slug, 'theme_install_failed' );
 		$declaration = ThemeDeclaration::from_array(
 			array(
-				'source'       => ThemeDeclaration::GIT,
-				'slug'         => $slug,
-				'repository'   => $repository,
-				'commit'       => $commit,
-				'subdirectory' => $subdirectory,
-				'ref'          => $ref,
+				'source'     => ThemeDeclaration::GITHUB,
+				'slug'       => $pin['slug'],
+				'repository' => $repository,
+				'release'    => $release,
+				'asset'      => $pin['asset'],
+				'sha256'     => $pin['sha256'],
 			),
 			''
 		);
@@ -108,8 +105,8 @@ final class ThemeInstaller {
 	 * @throws SourceException When the theme cannot be installed or activated.
 	 */
 	private function install_declared( ThemeDeclaration $declaration, array $local_files, bool $confirmed, bool $replace ): array {
-		// Only a GitHub commit can be swapped safely; WordPress updates its own directory's themes.
-		if ( $replace && ThemeDeclaration::GIT !== $declaration->source ) {
+		// Only a GitHub release can be swapped safely; WordPress updates its own directory's themes.
+		if ( $replace && ThemeDeclaration::GITHUB !== $declaration->source ) {
 			throw SourceException::create( 'unsupported_feature', __( 'Only a GitHub theme can be replaced.', 'staticberg' ) );
 		}
 		$this->refresh( $declaration->slug );
@@ -136,7 +133,7 @@ final class ThemeInstaller {
 		} elseif ( $replace && $this->can_replace( $declaration->slug, $target ) ) {
 			$replaced = $this->replace( $declaration, $target );
 			if ( $replaced ) {
-				( new SiteTheme() )->mark_replaced( $declaration->slug, $declaration->commit );
+				( new SiteTheme() )->mark_replaced( $declaration->slug, $declaration->sha256 );
 			}
 		} else {
 			$this->assert_matches( $declaration, $local_files, $replace );
@@ -171,8 +168,8 @@ final class ThemeInstaller {
 	/**
 	 * Verifies an already installed theme is the declared one.
 	 *
-	 * A WordPress.org release is identified by its version. A Git commit or local theme has no such
-	 * label, so the declared files are compared with the installed ones.
+	 * A WordPress.org release is identified by its version. A GitHub release or local theme is not,
+	 * so the declared files are compared with the installed ones.
 	 *
 	 * @param ThemeDeclaration      $declaration Declared theme.
 	 * @param array<string, string> $local_files Files of a local theme.
@@ -217,13 +214,13 @@ final class ThemeInstaller {
 			return false;
 		}
 		// Comparisons skip hidden files and node_modules, so their presence (a Git checkout, say) is checked separately.
-		return ThemeFiles::holds_only_included( $target ) && ( new SiteTheme() )->is_untouched_git_theme( $slug );
+		return ThemeFiles::holds_only_included( $target ) && ( new SiteTheme() )->is_untouched_github_theme( $slug );
 	}
 
 	/**
 	 * Swaps an installed theme's files for the declared ones, restoring them if the new ones cannot run.
 	 *
-	 * @param ThemeDeclaration $declaration Git declaration.
+	 * @param ThemeDeclaration $declaration GitHub declaration.
 	 * @param string           $target      Installed theme directory.
 	 * @return bool False when the installed files already are the declared ones.
 	 * @throws SourceException When the new theme is unusable or cannot be moved into place.
@@ -294,7 +291,7 @@ final class ThemeInstaller {
 				SourceFilesystem::copy_file( $absolute, $staging . '/' . $relative );
 			}
 		} else {
-			SourcePackage::extract( $declaration->package_url(), $declaration->subdirectory, $staging, 'theme_install_failed' );
+			SourcePackage::extract( $declaration->package_url(), $staging, 'theme_install_failed', $declaration->sha256 );
 		}
 
 		ThemeFiles::assert_block_theme( ThemeFiles::list( $staging ), $this->origin( $declaration ) );

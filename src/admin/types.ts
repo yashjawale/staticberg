@@ -62,21 +62,21 @@ export type BuildState = {
 };
 
 export type ThemeRequest = {
-	source: 'wordpress.org' | 'git' | 'local';
+	source: 'wordpress.org' | 'github' | 'local';
 	repository?: string;
-	commit?: string;
-	subdirectory?: string;
-	// The tag the commit came from, when one was recorded.
-	ref?: string;
+	release?: string;
+	// Only needed when the release has several ZIP files.
+	asset?: string;
 };
 
-// A newer tag of an installed GitHub theme or plugin.
+// A newer release of an installed GitHub theme or plugin.
 export type Release = {
 	name: string;
 	current: string;
 	latest: string;
-	commit: string;
-	currentCommit: string;
+	// The ZIP file the update installs, and GitHub's ID of it.
+	asset: string;
+	assetId: number;
 	repository: string;
 };
 
@@ -100,13 +100,13 @@ export type PluginState = {
 	name: string;
 	// Null when export leaves it out.
 	declaration: {
-		source: 'wordpress.org' | 'git';
+		source: 'wordpress.org' | 'github';
 		slug: string;
 		version?: string;
 		repository?: string;
-		commit?: string;
-		subdirectory?: string;
-		ref?: string;
+		release?: string;
+		asset?: string;
+		sha256?: string;
 	} | null;
 	// Why it is left out, or what was assumed.
 	warning: string;
@@ -114,9 +114,9 @@ export type PluginState = {
 
 export type PluginRequest = {
 	repository: string;
-	// A tag, or a full commit SHA.
-	ref: string;
-	subdirectory: string;
+	release: string;
+	// Empty lets the server choose.
+	asset: string;
 	confirm: boolean;
 };
 

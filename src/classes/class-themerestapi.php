@@ -48,8 +48,11 @@ final class ThemeRestApi {
 					'callback'            => array( $this, 'update' ),
 					'permission_callback' => array( $this, 'can_update' ),
 					'args'                => array(
-						'ref'    => $argument,
-						'commit' => $argument,
+						'release' => $argument,
+						'assetId' => array(
+							'type'     => 'integer',
+							'required' => true,
+						),
 					),
 				),
 			)
@@ -92,7 +95,7 @@ final class ThemeRestApi {
 	/**
 	 * Updates the active theme.
 	 *
-	 * @param \WP_REST_Request $request Request with the `ref` and `commit` the user confirmed.
+	 * @param \WP_REST_Request $request Request with the `release` and `assetId` the user confirmed.
 	 * @return \WP_REST_Response|\WP_Error Empty result, or why the theme was left as it was.
 	 */
 	public function update( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
@@ -107,7 +110,7 @@ final class ThemeRestApi {
 			}
 			// A closed page must not stop the swap of the old files for the new ones halfway.
 			ignore_user_abort( true );
-			( new ThemeUpdate() )->apply( $request['ref'], $request['commit'] );
+			( new ThemeUpdate() )->apply( $request['release'], $request['assetId'] );
 		} catch ( SourceException $exception ) {
 			// The installer's own message is about the command line.
 			$message = 'theme_conflict' === $exception->get_error_code()

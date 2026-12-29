@@ -1,6 +1,6 @@
 <?php
 /**
- * Installs and activates the plugins a source declares, or one from a GitHub repository.
+ * Installs and activates the plugins a source declares, or one from a GitHub release.
  *
  * @package Staticberg
  */
@@ -11,7 +11,7 @@ namespace Staticberg\Source;
  * Puts plugin code on the site, and only when explicitly confirmed.
  *
  * An installed plugin that matches its declaration is only activated, and a different one is refused. The
- * exception is an explicit replace of an untouched GitHub install with another commit. New files are
+ * exception is an explicit replace of an untouched GitHub install with another release. New files are
  * validated in a private staging directory and then renamed into place.
  */
 final class PluginInstaller {
@@ -20,7 +20,7 @@ final class PluginInstaller {
 	 *
 	 * @param string $source_path Source directory, or a ZIP archive of one.
 	 * @param bool   $confirmed   Whether the user agreed to install and activate plugin code.
-	 * @param bool   $replace     Whether untouched GitHub plugins may be replaced with the declared commits.
+	 * @param bool   $replace     Whether untouched GitHub plugins may be replaced with the declared releases.
 	 * @return list<array{slug: string, installed: bool, replaced: bool, activated: bool}> What changed.
 	 * @throws SourceException As for {@see self::install()}, or a source validation code.
 	 */
@@ -32,30 +32,27 @@ final class PluginInstaller {
 	}
 
 	/**
-	 * Installs and activates one plugin from a GitHub commit, which export then declares.
+	 * Installs and activates one plugin from a GitHub release, which export then declares.
 	 *
-	 * @param string $repository   GitHub repository URL.
-	 * @param string $commit       Full commit SHA.
-	 * @param string $subdirectory Plugin directory within the repository, or empty for its root.
-	 * @param string $slug         Directory to install into; empty uses the subdirectory or repository name.
-	 * @param bool   $confirmed    Whether the user agreed to install and activate plugin code.
-	 * @param string $ref          Tag the commit was looked up from, recorded beside it.
-	 * @param bool   $replace      Whether an untouched GitHub plugin in that directory may be replaced.
+	 * @param string $repository GitHub repository URL.
+	 * @param string $release    Tag of the release.
+	 * @param string $asset      ZIP file of the release; empty when there is only one, or one named after the repository or slug.
+	 * @param string $slug       Directory to install into; empty uses the ZIP's folder or the repository name.
+	 * @param bool   $confirmed  Whether the user agreed to install and activate plugin code.
+	 * @param bool   $replace    Whether an untouched GitHub plugin in that directory may be replaced.
 	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
-	 * @throws SourceException With code `invalid_file` for an unusable request, or as for {@see self::install()}.
+	 * @throws SourceException As for {@see GitHubReleases::pin()} or {@see self::install()}.
 	 */
-	public function install_repository( string $repository, string $commit, string $subdirectory = '', string $slug = '', bool $confirmed = false, string $ref = '', bool $replace = false ): array {
-		if ( '' === $slug ) {
-			$slug = '' === $subdirectory ? (string) preg_replace( '/\.git$/', '', basename( $repository ) ) : basename( $subdirectory );
-		}
+	public function install_repository( string $repository, string $release, string $asset = '', string $slug = '', bool $confirmed = false, bool $replace = false ): array {
+		$pin         = ( new GitHubReleases() )->pin( $repository, $release, $asset, $slug, 'plugin_install_failed' );
 		$declaration = PluginDeclaration::from_array(
 			array(
-				'source'       => PluginDeclaration::GIT,
-				'slug'         => $slug,
-				'repository'   => $repository,
-				'commit'       => $commit,
-				'subdirectory' => $subdirectory,
-				'ref'          => $ref,
+				'source'     => PluginDeclaration::GITHUB,
+				'slug'       => $pin['slug'],
+				'repository' => $repository,
+				'release'    => $release,
+				'asset'      => $pin['asset'],
+				'sha256'     => $pin['sha256'],
 			),
 			''
 		);
@@ -88,7 +85,7 @@ final class PluginInstaller {
 			if ( ( 'none' !== $change && ! current_user_can( 'activate_plugins' ) ) || ( 'install' === $change && ! current_user_can( 'install_plugins' ) ) ) {
 				throw SourceException::create( 'forbidden', __( 'Installing a plugin requires an administrator. With WP-CLI, pass --user=<administrator>.', 'staticberg' ) );
 			}
-			// A release's version is cheap to compare now; a commit needs its files, which installing fetches.
+			// A WordPress.org version is cheap to compare now; a GitHub release needs its files, which installing fetches.
 			if ( $installed && ( '' === $file || ( PluginDeclaration::WORDPRESS_ORG === $declaration->source && $site->version( $file ) !== $declaration->version ) ) ) {
 				throw $this->conflict( $declaration );
 			}
@@ -116,7 +113,7 @@ final class PluginInstaller {
 		$plan    = $this->plan( $plugins );
 		$changes = array();
 		foreach ( $plan as $index => $step ) {
-			if ( 'none' !== $step['change'] || ( $replace && PluginDeclaration::GIT === $plugins[ $index ]->source ) ) {
+			if ( 'none' !== $step['change'] || ( $replace && PluginDeclaration::GITHUB === $plugins[ $index ]->source ) ) {
 				$changes[] = sprintf( '"%s" (%s)', $step['slug'], $step['origin'] );
 			}
 		}
@@ -139,7 +136,7 @@ final class PluginInstaller {
 				if ( 'install' === $plan[ $index ]['change'] ) {
 					$this->place( $declaration );
 					$created[] = $declaration->slug;
-				} elseif ( PluginDeclaration::GIT === $declaration->source ) {
+				} elseif ( PluginDeclaration::GITHUB === $declaration->source ) {
 					if ( $replace && $this->can_replace( $declaration->slug ) ) {
 						$replaced[ $index ] = $this->replace( $declaration );
 						// Recorded at once: the new files stay even if a later plugin fails.
@@ -219,7 +216,7 @@ final class PluginInstaller {
 		$target = WP_PLUGIN_DIR . '/' . $slug;
 
 		// Comparisons skip hidden files and node_modules, so their presence (a Git checkout, say) is checked separately.
-		return ! is_link( $target ) && ( new SitePlugins() )->is_untouched_git_plugin( $slug ) && ThemeFiles::holds_only_included( $target );
+		return ! is_link( $target ) && ( new SitePlugins() )->is_untouched_github_plugin( $slug ) && ThemeFiles::holds_only_included( $target );
 	}
 
 	/**
@@ -227,7 +224,7 @@ final class PluginInstaller {
 	 *
 	 * The new code is not loaded here, because the old version already is, and loading both would be fatal.
 	 *
-	 * @param PluginDeclaration $declaration Git declaration.
+	 * @param PluginDeclaration $declaration GitHub declaration.
 	 * @return bool False when the installed files already are the declared ones.
 	 * @throws SourceException When the new plugin is unusable or cannot be moved into place.
 	 */
@@ -279,9 +276,9 @@ final class PluginInstaller {
 	}
 
 	/**
-	 * Verifies an installed directory holds exactly the declared commit.
+	 * Verifies an installed directory holds exactly the declared release.
 	 *
-	 * @param PluginDeclaration $declaration Git declaration.
+	 * @param PluginDeclaration $declaration GitHub declaration.
 	 * @param bool              $replace     Whether replacing was asked for but is not safe.
 	 * @throws SourceException With code `plugin_conflict` when the files differ.
 	 */
@@ -314,7 +311,7 @@ final class PluginInstaller {
 	 * @throws SourceException With code `plugin_install_failed`, or an archive code.
 	 */
 	private function stage( PluginDeclaration $declaration, string $staging ): void {
-		SourcePackage::extract( $declaration->package_url(), $declaration->subdirectory, $staging, 'plugin_install_failed' );
+		SourcePackage::extract( $declaration->package_url(), $staging, 'plugin_install_failed', $declaration->sha256 );
 
 		$versions = array();
 		foreach ( ThemeFiles::list( $staging ) as $relative => $absolute ) {
@@ -326,7 +323,7 @@ final class PluginInstaller {
 			}
 		}
 		if ( array() === $versions ) {
-			throw SourceException::create( 'plugin_install_failed', __( 'This is not a plugin: no PHP file at its top level has a "Plugin Name" header. A plugin in a folder of its repository needs that folder named.', 'staticberg' ), $declaration->package_url() );
+			throw SourceException::create( 'plugin_install_failed', __( 'This is not a plugin: no PHP file at its top level has a "Plugin Name" header.', 'staticberg' ), $declaration->package_url() );
 		}
 		if ( PluginDeclaration::WORDPRESS_ORG === $declaration->source && ! in_array( $declaration->version, $versions, true ) ) {
 			throw SourceException::create(

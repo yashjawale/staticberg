@@ -16,7 +16,7 @@ namespace Staticberg\Source;
 final class SitePlugins {
 	/**
 	 * Option mapping plugin directory names to `plugin`, the declaration in its source form, and `files`, a
-	 * fingerprint of a Git plugin's files (empty for WordPress.org).
+	 * fingerprint of a GitHub plugin's files (empty for WordPress.org).
 	 *
 	 * @var string
 	 */
@@ -65,13 +65,11 @@ final class SitePlugins {
 			if ( $matches && PluginDeclaration::WORDPRESS_ORG === $declaration->source ) {
 				$matches = $this->version( $file ) === $declaration->version;
 			}
-			// Installed files do not show their commit, so only what the installer compared and nothing changed since counts.
-			if ( $matches && PluginDeclaration::GIT === $declaration->source ) {
+			// Installed files do not show their release, so only what the installer compared and nothing changed since counts.
+			if ( $matches && PluginDeclaration::GITHUB === $declaration->source ) {
 				$record  = $this->record( $declaration->slug );
 				$matches = null !== $record
-					&& ( $record['plugin']['commit'] ?? '' ) === $declaration->commit
-					&& ( $record['plugin']['repository'] ?? '' ) === $declaration->repository
-					&& ( $record['plugin']['subdirectory'] ?? '' ) === $declaration->subdirectory
+					&& $record['plugin'] === $declaration->to_array()
 					&& $this->fingerprint( $declaration->slug ) === $record['files'];
 			}
 			if ( ! $matches ) {
@@ -94,9 +92,9 @@ final class SitePlugins {
 	 * @param string $slug Plugin directory name.
 	 * @return bool False also when the files cannot be compared.
 	 */
-	public function is_untouched_git_plugin( string $slug ): bool {
+	public function is_untouched_github_plugin( string $slug ): bool {
 		$record = $this->record( $slug );
-		if ( PluginDeclaration::GIT !== ( $record['plugin']['source'] ?? '' ) ) {
+		if ( PluginDeclaration::GITHUB !== ( $record['plugin']['source'] ?? '' ) ) {
 			return false;
 		}
 		try {
@@ -108,15 +106,15 @@ final class SitePlugins {
 	}
 
 	/**
-	 * Gets the GitHub commit a plugin directory was installed from.
+	 * Gets the hash of the release file a plugin directory was installed from.
 	 *
-	 * A new commit need not change the version header, so a build would otherwise not look out of date.
+	 * A new release need not change the version header, so a build would otherwise not look out of date.
 	 *
 	 * @param string $slug Plugin directory name.
-	 * @return string Commit SHA, or an empty string for any other plugin.
+	 * @return string SHA-256, or an empty string for any other plugin.
 	 */
-	public function commit( string $slug ): string {
-		return (string) ( $this->record( $slug )['plugin']['commit'] ?? '' );
+	public function package_hash( string $slug ): string {
+		return (string) ( $this->record( $slug )['plugin']['sha256'] ?? '' );
 	}
 
 	/**
@@ -128,7 +126,7 @@ final class SitePlugins {
 		$records                       = (array) get_option( self::OPTION, array() );
 		$records[ $declaration->slug ] = array(
 			'plugin' => $declaration->to_array(),
-			'files'  => PluginDeclaration::GIT === $declaration->source ? $this->fingerprint( $declaration->slug ) : '',
+			'files'  => PluginDeclaration::GITHUB === $declaration->source ? $this->fingerprint( $declaration->slug ) : '',
 		);
 		update_option( self::OPTION, $records, false );
 	}
@@ -161,7 +159,7 @@ final class SitePlugins {
 			return $updates;
 		}
 		foreach ( array_keys( $updates->response ) as $file ) {
-			if ( PluginDeclaration::GIT === ( $this->record( dirname( (string) $file ) )['plugin']['source'] ?? '' ) ) {
+			if ( PluginDeclaration::GITHUB === ( $this->record( dirname( (string) $file ) )['plugin']['source'] ?? '' ) ) {
 				unset( $updates->response[ $file ] );
 			}
 		}
@@ -218,8 +216,8 @@ final class SitePlugins {
 		}
 
 		$record = $this->record( $slug );
-		if ( PluginDeclaration::GIT === ( $record['plugin']['source'] ?? '' ) ) {
-			if ( ! $this->is_untouched_git_plugin( $slug ) ) {
+		if ( PluginDeclaration::GITHUB === ( $record['plugin']['source'] ?? '' ) ) {
+			if ( ! $this->is_untouched_github_plugin( $slug ) ) {
 				/* translators: %s: plugin name. */
 				return $this->left_out( __( 'The files of the plugin "%s" have changed since it was installed from GitHub. It is left out; delete and install it again to include it.', 'staticberg' ), $name );
 			}
@@ -233,7 +231,7 @@ final class SitePlugins {
 		$listed = null === $record ? $this->is_listed( $file ) : true;
 		if ( false === $listed ) {
 			/* translators: %s: plugin name. */
-			return $this->left_out( __( 'The plugin "%s" is not in the WordPress.org directory, so it cannot be pinned. It is left out; install it from a GitHub repository with Staticberg to include it.', 'staticberg' ), $name );
+			return $this->left_out( __( 'The plugin "%s" is not in the WordPress.org directory, so it cannot be pinned. It is left out; install it from a GitHub release with Staticberg to include it.', 'staticberg' ), $name );
 		}
 		if ( ! PluginDeclaration::is_version( $version ) || 'staticberg' === strtolower( $slug ) ) {
 			/* translators: %s: plugin name. */

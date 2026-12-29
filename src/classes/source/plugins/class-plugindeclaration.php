@@ -13,14 +13,14 @@ namespace Staticberg\Source;
  * Two shapes exist, told apart by `source`:
  *
  * - `wordpress.org`: `slug` and an exact `version`.
- * - `git`: `slug`, a GitHub `repository` URL, a full `commit` SHA, an optional `subdirectory` holding the plugin,
- *   and an optional `ref`, the tag the commit was looked up from. Only `commit` decides which code is used.
+ * - `github`: `slug`, a GitHub `repository` URL, the tag of a `release`, the name of the ZIP `asset` attached to it,
+ *   and the `sha256` of that file.
  *
  * `slug` is the plugin's directory under `wp-content/plugins`, which appears in built asset URLs.
  */
 final readonly class PluginDeclaration {
 	public const WORDPRESS_ORG = ThemeDeclaration::WORDPRESS_ORG;
-	public const GIT           = ThemeDeclaration::GIT;
+	public const GITHUB        = ThemeDeclaration::GITHUB;
 
 	/**
 	 * Fields of each source in output order.
@@ -29,28 +29,28 @@ final readonly class PluginDeclaration {
 	 */
 	private const FIELDS = array(
 		self::WORDPRESS_ORG => array( 'source', 'slug', 'version' ),
-		self::GIT           => array( 'source', 'slug', 'repository', 'ref', 'commit', 'subdirectory' ),
+		self::GITHUB        => array( 'source', 'slug', 'repository', 'release', 'asset', 'sha256' ),
 	);
 
 	/**
 	 * Creates a declaration from values {@see self::from_array()} has validated.
 	 *
-	 * @param string $source       One of the class constants.
-	 * @param string $slug         Plugin directory name.
-	 * @param string $version      Exact version for WordPress.org, otherwise empty.
-	 * @param string $repository   GitHub repository URL for Git, otherwise empty.
-	 * @param string $commit       Full commit SHA for Git, otherwise empty.
-	 * @param string $subdirectory Plugin directory within the repository, or empty for its root.
-	 * @param string $ref          Tag the commit came from, or empty when it was given directly.
+	 * @param string $source     One of the class constants.
+	 * @param string $slug       Plugin directory name.
+	 * @param string $version    Exact version for WordPress.org, otherwise empty.
+	 * @param string $repository GitHub repository URL for GitHub, otherwise empty.
+	 * @param string $release    Tag of the GitHub release, otherwise empty.
+	 * @param string $asset      Name of the release's ZIP file, otherwise empty.
+	 * @param string $sha256     SHA-256 of that file, otherwise empty.
 	 */
 	private function __construct(
 		public string $source,
 		public string $slug,
 		public string $version,
 		public string $repository,
-		public string $commit,
-		public string $subdirectory,
-		public string $ref
+		public string $release,
+		public string $asset,
+		public string $sha256
 	) {}
 
 	/**
@@ -64,7 +64,7 @@ final readonly class PluginDeclaration {
 	public static function from_array( array $data, string $file_path = SiteSettingsDocument::PATH ): self {
 		$source = SourceFields::string( $data, 'source', $file_path, true );
 		if ( ! isset( self::FIELDS[ $source ] ) ) {
-			throw SourceException::create( 'invalid_file', __( 'A plugin "source" must be "wordpress.org" or "git".', 'staticberg' ), $file_path );
+			throw SourceException::create( 'invalid_file', __( 'A plugin "source" must be "wordpress.org" or "github".', 'staticberg' ), $file_path );
 		}
 		SourceFields::assert_keys( $data, self::FIELDS[ $source ], $file_path );
 
@@ -74,11 +74,11 @@ final readonly class PluginDeclaration {
 			throw SourceException::create( 'invalid_file', __( 'A plugin "slug" must be a plugin directory name made of letters, numbers, hyphens, underscores, and dots, and not Staticberg itself.', 'staticberg' ), $file_path );
 		}
 
-		$version      = '';
-		$repository   = '';
-		$commit       = '';
-		$subdirectory = '';
-		$ref          = '';
+		$version    = '';
+		$repository = '';
+		$release    = '';
+		$asset      = '';
+		$sha256     = '';
 		if ( self::WORDPRESS_ORG === $source ) {
 			$version = SourceFields::string( $data, 'version', $file_path, true );
 			if ( ! self::is_version( $version ) ) {
@@ -89,21 +89,21 @@ final readonly class PluginDeclaration {
 			if ( null === ThemeDeclaration::repository_parts( $repository ) ) {
 				throw SourceException::create( 'invalid_file', __( 'A plugin "repository" must be a GitHub URL such as "https://github.com/owner/name".', 'staticberg' ), $file_path );
 			}
-			$commit = SourceFields::string( $data, 'commit', $file_path, true );
-			if ( ! preg_match( '/^[0-9a-f]{40}$/D', $commit ) ) {
-				throw SourceException::create( 'invalid_file', __( 'A plugin "commit" must be a full 40-character lowercase commit SHA, not a branch or tag.', 'staticberg' ), $file_path );
+			$release = SourceFields::string( $data, 'release', $file_path, true );
+			if ( ! ThemeDeclaration::is_tag_name( $release ) ) {
+				throw SourceException::create( 'invalid_file', __( 'A plugin "release" must be a tag name made of letters, numbers, dots, hyphens, underscores, plus signs, and slashes, such as "v1.2.0".', 'staticberg' ), $file_path );
 			}
-			$subdirectory = SourceFields::string( $data, 'subdirectory', $file_path );
-			if ( '' !== $subdirectory ) {
-				SourcePath::assert_safe( $subdirectory );
+			$asset = SourceFields::string( $data, 'asset', $file_path, true );
+			if ( ! ThemeDeclaration::is_asset_name( $asset ) ) {
+				throw SourceException::create( 'invalid_file', __( 'A plugin "asset" must be the name of a ZIP file attached to the release, such as "name.zip".', 'staticberg' ), $file_path );
 			}
-			$ref = SourceFields::string( $data, 'ref', $file_path );
-			if ( '' !== $ref && ! ThemeDeclaration::is_tag_name( $ref ) ) {
-				throw SourceException::create( 'invalid_file', __( 'A plugin "ref" must be a tag name made of letters, numbers, dots, hyphens, underscores, plus signs, and slashes, such as "v1.2.0".', 'staticberg' ), $file_path );
+			$sha256 = SourceFields::string( $data, 'sha256', $file_path, true );
+			if ( ! preg_match( '/^[0-9a-f]{64}$/D', $sha256 ) ) {
+				throw SourceException::create( 'invalid_file', __( 'A plugin "sha256" must be the 64-character lowercase SHA-256 of the ZIP file.', 'staticberg' ), $file_path );
 			}
 		}
 
-		return new self( $source, $slug, $version, $repository, $commit, $subdirectory, $ref );
+		return new self( $source, $slug, $version, $repository, $release, $asset, $sha256 );
 	}
 
 	/**
@@ -165,8 +165,6 @@ final readonly class PluginDeclaration {
 		if ( self::WORDPRESS_ORG === $this->source ) {
 			return sprintf( 'https://downloads.wordpress.org/plugin/%s.%s.zip', rawurlencode( $this->slug ), rawurlencode( $this->version ) );
 		}
-		list( $owner, $name ) = ThemeDeclaration::repository_parts( $this->repository );
-
-		return sprintf( 'https://codeload.github.com/%s/%s/zip/%s', $owner, $name, $this->commit );
+		return ThemeDeclaration::release_url( $this->repository, $this->release, $this->asset );
 	}
 }

@@ -105,7 +105,7 @@ export function PluginUpdates( { isBuilding, onUpdated }: Props ) {
 							await api.updatePlugin(
 								update.slug,
 								update.latest,
-								update.commit
+								update.assetId
 							);
 						} finally {
 							setUpdating( '' );

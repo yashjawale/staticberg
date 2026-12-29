@@ -1,5 +1,5 @@
 /**
- * Lists the plugins a rebuild will install, and installs one from a GitHub repository.
+ * Lists the plugins a rebuild will install, and installs one from a GitHub release.
  */
 import { Button, CheckboxControl, TextControl } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
@@ -19,8 +19,8 @@ type Props = {
 export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 	const [ isAdding, setIsAdding ] = useState( false );
 	const [ repository, setRepository ] = useState( '' );
-	const [ ref, setRef ] = useState( '' );
-	const [ subdirectory, setSubdirectory ] = useState( '' );
+	const [ release, setRelease ] = useState( '' );
+	const [ asset, setAsset ] = useState( '' );
 	const [ isTrusted, setIsTrusted ] = useState( false );
 	const [ isInstalling, setIsInstalling ] = useState( false );
 	const [ error, setError ] = useState( '' );
@@ -41,8 +41,8 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 		try {
 			const result = await api.installPlugin( {
 				repository,
-				ref,
-				subdirectory,
+				release,
+				asset,
 				confirm: isTrusted,
 			} );
 			const message = sprintf(
@@ -54,8 +54,8 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 			speak( message );
 			setIsAdding( false );
 			setRepository( '' );
-			setRef( '' );
-			setSubdirectory( '' );
+			setRelease( '' );
+			setAsset( '' );
 			setIsTrusted( false );
 			onInstalled();
 		} catch ( caught ) {
@@ -142,7 +142,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 								</h3>
 								<p>
 									{ __(
-										'For WordPress.org plugins, use the Plugins screen. The repository must be public and hold the plugin ready to run: nothing is built after downloading it.',
+										'For WordPress.org plugins, use the Plugins screen. From GitHub, the repository must be public and the release must have a ZIP file of the plugin attached, ready to run.',
 										'staticberg'
 									) }
 								</p>
@@ -157,25 +157,26 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 									__next40pxDefaultSize
 								/>
 								<TextControl
-									label={ __(
-										'Tag or commit',
-										'staticberg'
-									) }
+									label={ __( 'Release', 'staticberg' ) }
 									help={ __(
-										'A tag such as v1.2.0, or a full 40-character commit SHA.',
+										'The tag of the release, such as v1.2.0.',
 										'staticberg'
 									) }
-									value={ ref }
-									onChange={ setRef }
+									value={ release }
+									onChange={ setRelease }
 									__next40pxDefaultSize
 								/>
 								<TextControl
 									label={ __(
-										'Folder in the repository (optional)',
+										'ZIP file name (optional)',
 										'staticberg'
 									) }
-									value={ subdirectory }
-									onChange={ setSubdirectory }
+									help={ __(
+										'Needed only when the release has several.',
+										'staticberg'
+									) }
+									value={ asset }
+									onChange={ setAsset }
 									__next40pxDefaultSize
 								/>
 								<CheckboxControl
@@ -205,7 +206,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 											isInstalling ||
 											! isTrusted ||
 											! repository.trim() ||
-											! ref.trim()
+											! release.trim()
 										}
 										accessibleWhenDisabled
 										__next40pxDefaultSize
@@ -269,7 +270,7 @@ function SupportNotice() {
 					</span>
 					<span>
 						{ __(
-							'Only plugins from WordPress.org or a public GitHub repository can be included. Others, such as paid plugins and single-file ones like Hello Dolly, are left out.',
+							'Only plugins from WordPress.org or a public GitHub release can be included. Others, such as paid plugins and single-file ones like Hello Dolly, are left out.',
 							'staticberg'
 						) }
 					</span>
@@ -317,12 +318,10 @@ function describePlugin( plugin: PluginState ): string {
 			declaration.version ?? ''
 		);
 	}
-	const commit = ( declaration.commit ?? '' ).slice( 0, 7 );
-
 	return sprintf(
-		/* translators: 1: GitHub repository URL, 2: tag such as v1.2.0, or a short commit SHA. */
-		__( '%1$s at %2$s', 'staticberg' ),
+		/* translators: 1: GitHub repository URL, 2: release tag such as v1.2.0. */
+		__( '%1$s, release %2$s', 'staticberg' ),
 		declaration.repository ?? '',
-		declaration.ref ? `${ declaration.ref } (${ commit })` : commit
+		declaration.release ?? ''
 	);
 }

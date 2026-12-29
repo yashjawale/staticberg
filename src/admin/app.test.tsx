@@ -136,8 +136,8 @@ const themeUpdate = {
 		name: 'Ollie',
 		current: 'v1.2.0',
 		latest: 'v1.3.0',
-		commit: 'b'.repeat( 40 ),
-		currentCommit: 'a'.repeat( 40 ),
+		asset: 'theme.zip',
+		assetId: 7,
 		repository: 'https://github.com/example/theme',
 	},
 	error: '',
@@ -587,9 +587,12 @@ describe( 'App', () => {
 			screen.getByRole( 'button', { name: 'Create source download' } )
 		);
 		expect( api.createSource ).not.toHaveBeenCalled();
-		fireEvent.click( screen.getByLabelText( 'A GitHub repository' ) );
+		fireEvent.click( screen.getByLabelText( 'A GitHub release' ) );
 		fireEvent.change( screen.getByLabelText( 'Repository URL' ), {
 			target: { value: 'https://github.com/owner/name' },
+		} );
+		fireEvent.change( screen.getByLabelText( 'Release' ), {
+			target: { value: 'v1.2.0' },
 		} );
 		await act( async () => {
 			fireEvent.click(
@@ -597,8 +600,9 @@ describe( 'App', () => {
 			);
 		} );
 		expect( api.createSource ).toHaveBeenCalledWith( {
-			source: 'git',
+			source: 'github',
 			repository: 'https://github.com/owner/name',
+			release: 'v1.2.0',
 		} );
 		expect(
 			screen.getByText( '2 posts, 1 page, 1 category or tag' )
@@ -1022,11 +1026,12 @@ describe( 'App', () => {
 				{
 					name: 'Fancy Blocks',
 					declaration: {
-						source: 'git',
+						source: 'github',
 						slug: 'fancy-blocks',
 						repository: 'https://github.com/owner/fancy-blocks',
-						ref: 'v1.0.0',
-						commit: 'a'.repeat( 40 ),
+						release: 'v1.0.0',
+						asset: 'fancy-blocks.zip',
+						sha256: 'a'.repeat( 64 ),
 					},
 					warning: '',
 				},
@@ -1047,7 +1052,7 @@ describe( 'App', () => {
 		fireEvent.click( await screen.findByRole( 'tab', { name: 'Source' } ) );
 		expect(
 			await screen.findByText(
-				'https://github.com/owner/fancy-blocks at v1.0.0 (aaaaaaa)'
+				'https://github.com/owner/fancy-blocks, release v1.0.0'
 			)
 		).toBeTruthy();
 		expect( screen.getByText( 'Not included' ) ).toBeTruthy();
@@ -1060,7 +1065,7 @@ describe( 'App', () => {
 		fireEvent.change( screen.getByLabelText( 'Repository URL' ), {
 			target: { value: 'https://github.com/owner/more' },
 		} );
-		fireEvent.change( screen.getByLabelText( 'Tag or commit' ), {
+		fireEvent.change( screen.getByLabelText( 'Release' ), {
 			target: { value: 'v2.0.0' },
 		} );
 		const install = screen.getByRole( 'button', {
@@ -1075,8 +1080,8 @@ describe( 'App', () => {
 		} );
 		expect( api.installPlugin ).toHaveBeenCalledWith( {
 			repository: 'https://github.com/owner/more',
-			ref: 'v2.0.0',
-			subdirectory: '',
+			release: 'v2.0.0',
+			asset: '',
 			confirm: true,
 		} );
 		const success = screen.getByText(
@@ -1160,10 +1165,7 @@ describe( 'Theme update', () => {
 			within( dialog ).getByRole( 'button', { name: 'Update theme' } )
 		);
 
-		expect( api.updateTheme ).toHaveBeenCalledWith(
-			'v1.3.0',
-			'b'.repeat( 40 )
-		);
+		expect( api.updateTheme ).toHaveBeenCalledWith( 'v1.3.0', 7 );
 		expect(
 			( await screen.findAllByText( /is now at v1\.3\.0/ ) ).length
 		).toBeGreaterThan( 0 );
@@ -1225,8 +1227,8 @@ describe( 'Plugin updates', () => {
 		name,
 		current: 'v1.0.0',
 		latest: 'v1.1.0',
-		commit: 'b'.repeat( 40 ),
-		currentCommit: 'a'.repeat( 40 ),
+		asset: `${ slug }.zip`,
+		assetId: 7,
 		repository: `https://github.com/example/${ slug }`,
 	} );
 
@@ -1266,7 +1268,7 @@ describe( 'Plugin updates', () => {
 		expect( api.updatePlugin ).toHaveBeenCalledWith(
 			'blocks',
 			'v1.1.0',
-			'b'.repeat( 40 )
+			7
 		);
 		await waitFor( () =>
 			expect(
