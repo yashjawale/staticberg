@@ -3,8 +3,9 @@
  */
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Card, Notice, Stack } from '@wordpress/ui';
+import { Card, Stack } from '@wordpress/ui';
 import { DestinationForm } from './destination-form';
+import { Message } from './message';
 import { SearchSetting } from './search-setting';
 import type { BuildState } from '../types';
 
@@ -27,7 +28,6 @@ export function Settings( {
 }: Props ) {
 	const [ isSaving, setIsSaving ] = useState( false );
 	const [ isSaved, setIsSaved ] = useState( false );
-	const [ isSavingSearch, setIsSavingSearch ] = useState( false );
 
 	return (
 		<>
@@ -59,11 +59,9 @@ export function Settings( {
 							} }
 						/>
 						{ isSaved && (
-							<Notice.Root intent="success">
-								<Notice.Description>
-									{ __( 'Settings saved.', 'staticberg' ) }
-								</Notice.Description>
-							</Notice.Root>
+							<Message intent="success">
+								{ __( 'Settings saved.', 'staticberg' ) }
+							</Message>
 						) }
 					</Stack>
 				</Card.Content>
@@ -75,17 +73,12 @@ export function Settings( {
 						<SearchSetting
 							search={ search }
 							searchAvailable={ searchAvailable }
-							isSaving={ isSavingSearch }
 							help={ __(
 								'Makes your theme’s Search block work, using Pagefind. Adds a results page at /search/. Build again after changing it.',
 								'staticberg'
 							) }
-							onChange={ async ( checked ) => {
-								setIsSavingSearch( true );
-								onEdit();
-								await onSave( { search: checked } );
-								setIsSavingSearch( false );
-							} }
+							onSave={ onSave }
+							onEdit={ onEdit }
 						/>
 					</Stack>
 				</Card.Content>

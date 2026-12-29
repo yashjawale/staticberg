@@ -4,18 +4,18 @@
 import { Spinner } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Notice, Stack, Tabs } from '@wordpress/ui';
-import { api } from './api';
-import { IMPORT_CHECK_MS } from './follow-import';
+import { Stack, Tabs } from '@wordpress/ui';
 import { FirstRun } from './components/first-run';
 import { ImportSource } from './components/import-source';
+import { Message } from './components/message';
 import { Overview } from './components/overview';
 import { Settings } from './components/settings';
 import { Source } from './components/source';
 import { PluginUpdates } from './components/plugin-updates';
 import { ThemeUpdate } from './components/theme-update';
 import { useBuild } from './use-build';
-import type { BuildState, ImportState } from './types';
+import { useImportState } from './use-import-state';
+import type { BuildState } from './types';
 
 /**
  * Names the state the overview is in.
@@ -49,11 +49,8 @@ export function App() {
 	const view = viewOf( state );
 	const [ tab, setTab ] = useState( 'overview' );
 	const [ isGuideOpen, setIsGuideOpen ] = useState( false );
-	const [ importState, setImportState ] = useState< ImportState | null >(
-		null
-	);
 	const [ isImporting, setIsImporting ] = useState( false );
-	const [ importChecks, setImportChecks ] = useState( 0 );
+	const { importState, isImportNews } = useImportState( view, isImporting );
 	const previousView = useRef( view );
 
 	// Replacing a screen removes the button that was pressed; put focus on what took its place.
@@ -72,43 +69,6 @@ export function App() {
 			heading?.focus();
 		}
 	}, [ view ] );
-
-	// Whether import is possible changes with the site's content, and while a build runs.
-	useEffect( () => {
-		if ( isImporting ) {
-			return;
-		}
-		api.importState()
-			.then( setImportState )
-			.catch( () =>
-				setImportState( {
-					available: false,
-					reason: __(
-						'Whether this site can take an import could not be checked. Reload the page.',
-						'staticberg'
-					),
-					sampleContent: false,
-					maxUploadBytes: 0,
-					import: null,
-				} )
-			);
-	}, [ view, isImporting, importChecks ] );
-
-	// An import that began before this page was loaded finishes without telling it, so look again.
-	const importStatus = importState?.import?.status;
-	const isImportNews =
-		importStatus === 'running' || !! importState?.import?.partial;
-	useEffect( () => {
-		if ( isImporting || importStatus !== 'running' ) {
-			return;
-		}
-		const timer = setTimeout(
-			() => setImportChecks( ( checks ) => checks + 1 ),
-			IMPORT_CHECK_MS
-		);
-
-		return () => clearTimeout( timer );
-	}, [ importState, importStatus, isImporting ] );
 
 	// An error answers what was done on one tab, so it does not follow to another.
 	function openTab( value: string ): void {
@@ -211,11 +171,7 @@ export function App() {
 			ref={ container }
 		>
 			<h1>{ __( 'Staticberg', 'staticberg' ) }</h1>
-			{ error && (
-				<Notice.Root intent="error">
-					<Notice.Description>{ error }</Notice.Description>
-				</Notice.Root>
-			) }
+			{ error && <Message intent="error">{ error }</Message> }
 			{ state && tab === 'overview' && ! isImporting && (
 				<>
 					<ThemeUpdate

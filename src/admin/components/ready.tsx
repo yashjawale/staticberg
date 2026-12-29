@@ -6,6 +6,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { Badge, Card, Stack } from '@wordpress/ui';
 import { formatSize, formatTime } from '../format';
 import type { LastBuild } from '../types';
+import { BuildButton } from './build-button';
 
 type Props = {
 	build: LastBuild;
@@ -58,16 +59,12 @@ export function Ready( { build, isStarting, onBuild }: Props ) {
 						>
 							{ __( 'Download website files', 'staticberg' ) }
 						</Button>
-						<Button
+						<BuildButton
+							label={ __( 'Build again', 'staticberg' ) }
 							variant="secondary"
-							onClick={ onBuild }
-							isBusy={ isStarting }
-							disabled={ isStarting }
-							accessibleWhenDisabled
-							__next40pxDefaultSize
-						>
-							{ __( 'Build again', 'staticberg' ) }
-						</Button>
+							isStarting={ isStarting }
+							onBuild={ onBuild }
+						/>
 					</Stack>
 				</Stack>
 			</Card.Content>

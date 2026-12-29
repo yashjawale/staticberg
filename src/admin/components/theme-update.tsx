@@ -3,9 +3,9 @@
  */
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { Notice } from '@wordpress/ui';
 import { api } from '../api';
 import type { ThemeUpdateState } from '../types';
+import { Message } from './message';
 import { UpdateNotice } from './update-notice';
 
 type Props = {
@@ -25,18 +25,16 @@ export function ThemeUpdate( { isBuilding, onUpdated }: Props ) {
 
 	if ( state?.error ) {
 		return (
-			<Notice.Root intent="warning">
-				<Notice.Description>
-					{ sprintf(
-						/* translators: %s: reason. */
-						__(
-							'Could not check for a theme update. %s',
-							'staticberg'
-						),
-						state.error
-					) }
-				</Notice.Description>
-			</Notice.Root>
+			<Message intent="warning">
+				{ sprintf(
+					/* translators: %s: reason. */
+					__(
+						'Could not check for a theme update. %s',
+						'staticberg'
+					),
+					state.error
+				) }
+			</Message>
 		);
 	}
 	const update = state?.update;

@@ -50,6 +50,11 @@ export function useBuild() {
 	const announced = useRef( '' );
 	const runningId = state?.job?.status === 'running' ? state.job.id : '';
 
+	// A failed refresh keeps what is on screen.
+	const refresh = useCallback( () => {
+		api.status().then( setState, () => {} );
+	}, [] );
+
 	useEffect( () => {
 		api.status()
 			.then( setState )
@@ -117,17 +122,16 @@ export function useBuild() {
 		if ( runningId ) {
 			return;
 		}
-		const refresh = () => {
+		const refreshVisible = () => {
 			if ( document.visibilityState === 'visible' ) {
-				// A failed refresh keeps what is on screen.
-				api.status().then( setState, () => {} );
+				refresh();
 			}
 		};
-		document.addEventListener( 'visibilitychange', refresh );
+		document.addEventListener( 'visibilitychange', refreshVisible );
 
 		return () =>
-			document.removeEventListener( 'visibilitychange', refresh );
-	}, [ runningId ] );
+			document.removeEventListener( 'visibilitychange', refreshVisible );
+	}, [ runningId, refresh ] );
 
 	async function saveSettings(
 		settings: Partial< BuildState[ 'settings' ] >
@@ -182,10 +186,6 @@ export function useBuild() {
 	}
 
 	const clearError = useCallback( () => setError( '' ), [] );
-	// A failed refresh keeps what is on screen.
-	const refresh = useCallback( () => {
-		api.status().then( setState, () => {} );
-	}, [] );
 
 	return {
 		state,

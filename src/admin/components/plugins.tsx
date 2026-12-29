@@ -1,13 +1,15 @@
 /**
  * Lists the plugins a rebuild will install, and installs one from a GitHub release.
  */
-import { Button, CheckboxControl, TextControl } from '@wordpress/components';
+import { Button, CheckboxControl } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
-import { Card, Notice, Stack } from '@wordpress/ui';
+import { Card, Stack } from '@wordpress/ui';
 import { api, errorMessage } from '../api';
 import type { PluginState } from '../types';
+import { GitHubReleaseFields } from './github-release-fields';
+import { Message } from './message';
 
 type Props = {
 	plugins: PluginState[];
@@ -16,11 +18,11 @@ type Props = {
 	onInstalled: () => void;
 };
 
+const NO_RELEASE = { repository: '', release: '', asset: '' };
+
 export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 	const [ isAdding, setIsAdding ] = useState( false );
-	const [ repository, setRepository ] = useState( '' );
-	const [ release, setRelease ] = useState( '' );
-	const [ asset, setAsset ] = useState( '' );
+	const [ fields, setFields ] = useState( NO_RELEASE );
 	const [ isTrusted, setIsTrusted ] = useState( false );
 	const [ isInstalling, setIsInstalling ] = useState( false );
 	const [ error, setError ] = useState( '' );
@@ -40,9 +42,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 		setInstalled( '' );
 		try {
 			const result = await api.installPlugin( {
-				repository,
-				release,
-				asset,
+				...fields,
 				confirm: isTrusted,
 			} );
 			const message = sprintf(
@@ -53,9 +53,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 			setInstalled( message );
 			speak( message );
 			setIsAdding( false );
-			setRepository( '' );
-			setRelease( '' );
-			setAsset( '' );
+			setFields( NO_RELEASE );
 			setIsTrusted( false );
 			onInstalled();
 		} catch ( caught ) {
@@ -84,7 +82,13 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 							'staticberg'
 						) }
 					</p>
-					<SupportNotice />
+					{ /* A build cannot detect these, so it is said up front. */ }
+					<Message intent="info">
+						{ __(
+							'Plugins that need a server, such as forms, carts, and logins, will not work on the published site.',
+							'staticberg'
+						) }
+					</Message>
 					{ plugins.length === 0 ? (
 						<p>
 							{ __(
@@ -108,11 +112,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 							tabIndex={ -1 }
 							className="staticberg-notice"
 						>
-							<Notice.Root intent="success">
-								<Notice.Description>
-									{ installed }
-								</Notice.Description>
-							</Notice.Root>
+							<Message intent="success">{ installed }</Message>
 						</div>
 					) }
 					{ canInstall && ! isAdding && (
@@ -146,38 +146,15 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 										'staticberg'
 									) }
 								</p>
-								<TextControl
-									label={ __(
-										'Repository URL',
-										'staticberg'
-									) }
-									placeholder="https://github.com/owner/name"
-									value={ repository }
-									onChange={ setRepository }
-									__next40pxDefaultSize
-								/>
-								<TextControl
-									label={ __( 'Release', 'staticberg' ) }
-									help={ __(
+								<GitHubReleaseFields
+									value={ fields }
+									releaseHelp={ __(
 										'The tag of the release, such as v1.2.0.',
 										'staticberg'
 									) }
-									value={ release }
-									onChange={ setRelease }
-									__next40pxDefaultSize
-								/>
-								<TextControl
-									label={ __(
-										'ZIP file name (optional)',
-										'staticberg'
-									) }
-									help={ __(
-										'Needed only when the release has several.',
-										'staticberg'
-									) }
-									value={ asset }
-									onChange={ setAsset }
-									__next40pxDefaultSize
+									onChange={ ( change ) =>
+										setFields( { ...fields, ...change } )
+									}
 								/>
 								<CheckboxControl
 									label={ __(
@@ -188,14 +165,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 									onChange={ setIsTrusted }
 								/>
 								{ error && (
-									<Notice.Root
-										intent="error"
-										className="staticberg-notice"
-									>
-										<Notice.Description>
-											{ error }
-										</Notice.Description>
-									</Notice.Root>
+									<Message intent="error">{ error }</Message>
 								) }
 								<Stack direction="row" gap="sm">
 									<Button
@@ -205,8 +175,8 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 										disabled={
 											isInstalling ||
 											! isTrusted ||
-											! repository.trim() ||
-											! release.trim()
+											! fields.repository.trim() ||
+											! fields.release.trim()
 										}
 										accessibleWhenDisabled
 										__next40pxDefaultSize
@@ -235,22 +205,6 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 				</Stack>
 			</Card.Content>
 		</Card.Root>
-	);
-}
-
-/**
- * Says up front that server features do not work, since a build cannot detect them.
- */
-function SupportNotice() {
-	return (
-		<Notice.Root intent="info" className="staticberg-notice">
-			<Notice.Description>
-				{ __(
-					'Plugins that need a server, such as forms, carts, and logins, will not work on the published site.',
-					'staticberg'
-				) }
-			</Notice.Description>
-		</Notice.Root>
 	);
 }
 

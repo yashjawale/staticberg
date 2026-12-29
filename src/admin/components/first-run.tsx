@@ -4,8 +4,10 @@
 import { Button } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Card, Notice, Stack } from '@wordpress/ui';
+import { Card, Stack } from '@wordpress/ui';
 import { DestinationForm } from './destination-form';
+import { ImportCard } from './import-card';
+import { Message } from './message';
 import { SearchSetting } from './search-setting';
 import type { BuildState } from '../types';
 
@@ -43,9 +45,7 @@ export function FirstRun( {
 	return (
 		<>
 			{ importNotice && (
-				<Notice.Root intent="warning" className="staticberg-notice">
-					<Notice.Description>{ importNotice }</Notice.Description>
-				</Notice.Root>
+				<Message intent="warning">{ importNotice }</Message>
 			) }
 			<Card.Root>
 				<Card.Content>
@@ -77,17 +77,13 @@ export function FirstRun( {
 							<SearchSetting
 								search={ search }
 								searchAvailable={ searchAvailable }
-								isSaving={ isSavingSearch }
 								help={ __(
 									'Makes your theme’s Search block work, using Pagefind. Adds a results page at /search/.',
 									'staticberg'
 								) }
-								onChange={ async ( checked ) => {
-									setIsSavingSearch( true );
-									onEdit();
-									await onSave( { search: checked } );
-									setIsSavingSearch( false );
-								} }
+								onSave={ onSave }
+								onEdit={ onEdit }
+								onSavingChange={ setIsSavingSearch }
 							/>
 						</DestinationForm>
 						<div>
@@ -102,34 +98,21 @@ export function FirstRun( {
 				</Card.Content>
 			</Card.Root>
 			{ onImport && (
-				<Card.Root>
-					<Card.Content>
-						<Stack direction="column" gap="md" align="flex-start">
-							<h3>
-								{ __(
-									'Already have a Staticberg site?',
-									'staticberg'
-								) }
-							</h3>
-							<p>
-								{ __(
-									'This WordPress site is empty, so you can load one from its source files.',
-									'staticberg'
-								) }
-							</p>
-							<Button
-								variant="secondary"
-								onClick={ onImport }
-								__next40pxDefaultSize
-							>
-								{ __(
-									'Start from existing source',
-									'staticberg'
-								) }
-							</Button>
-						</Stack>
-					</Card.Content>
-				</Card.Root>
+				<ImportCard
+					heading={
+						<h3>
+							{ __(
+								'Already have a Staticberg site?',
+								'staticberg'
+							) }
+						</h3>
+					}
+					text={ __(
+						'This WordPress site is empty, so you can load one from its source files.',
+						'staticberg'
+					) }
+					onImport={ onImport }
+				/>
 			) }
 		</>
 	);
