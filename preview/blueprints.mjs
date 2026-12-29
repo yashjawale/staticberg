@@ -1,5 +1,6 @@
 /**
- * The parts of the pull request preview that need no network or filesystem, shared by pack.mjs and publish.mjs.
+ * The parts of the pull request preview that need no network or filesystem, shared by pack.mjs, publish.mjs, and
+ * cleanup.mjs.
  *
  * @package
  */
@@ -195,6 +196,31 @@ export function staleAssets(
 			? match[ 2 ] !== sha
 			: ! openPullRequests.includes( number );
 	} );
+}
+
+/**
+ * Picks every release asset of one pull request, whichever commit it was built for.
+ *
+ * @param {Array<{id: string, name: string}>} assets      Assets of the previews release.
+ * @param {number}                            pullRequest Pull request number.
+ * @return {Array<{id: string, name: string}>} Its assets.
+ */
+export function pullRequestAssets( assets, pullRequest ) {
+	const name = new RegExp( `^pr-${ pullRequest }-[0-9a-f]+-[a-z]+\\.zip$` );
+	return assets.filter( ( asset ) => name.test( asset.name ) );
+}
+
+/**
+ * Writes the comment that replaces the links of a closed pull request. It keeps MARKER, so reopening updates it.
+ *
+ * @return {string} Markdown, starting with MARKER.
+ */
+export function removedCommentBody() {
+	return `${ MARKER }
+### Staticberg preview
+
+The preview files were removed because this pull request is closed. Reopen it to publish them again.
+`;
 }
 
 /**
