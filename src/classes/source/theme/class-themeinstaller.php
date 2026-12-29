@@ -11,8 +11,8 @@ namespace Staticberg\Source;
  * The only place source handling puts code on the site, and only when explicitly confirmed.
  *
  * An installed theme that matches the declaration is only activated, and a different one is refused.
- * The exception is an explicit replace of an untouched GitHub install with another release. New files
- * are validated in a private staging directory and then renamed into place.
+ * The exception is an explicit replace of an untouched GitHub install with another release. WordPress's
+ * own installer unpacks and places a downloaded theme; a local theme's files are copied.
  */
 final class ThemeInstaller {
 	/**
@@ -183,12 +183,22 @@ final class ThemeInstaller {
 		} elseif ( ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
 			$matches = (string) $theme->get( 'Version' ) === $declaration->version;
 		} else {
-			$staging = get_temp_dir() . 'staticberg-theme-' . bin2hex( random_bytes( 8 ) );
+			$temporary = get_temp_dir() . 'staticberg-theme-' . bin2hex( random_bytes( 8 ) );
+			$package   = '';
 			try {
-				$this->stage( $declaration, $local_files, $staging );
-				$matches = ThemeFiles::hashes( $staging ) === ThemeFiles::hashes( $theme->get_stylesheet_directory() );
+				if ( ThemeDeclaration::LOCAL === $declaration->source ) {
+					$this->copy( $local_files, $temporary );
+					$expected = $temporary;
+				} else {
+					$package  = SourcePackage::download( $declaration->package_url(), 'theme_install_failed', $declaration->sha256 );
+					$expected = SourcePackage::unpack( $package, $temporary );
+				}
+				$matches = ThemeFiles::hashes( $expected ) === ThemeFiles::hashes( $theme->get_stylesheet_directory() );
 			} finally {
-				SourceFilesystem::remove_tree( $staging );
+				SourceFilesystem::remove_tree( $temporary );
+				if ( '' !== $package ) {
+					wp_delete_file( $package );
+				}
 			}
 		}
 
@@ -218,40 +228,25 @@ final class ThemeInstaller {
 	}
 
 	/**
-	 * Swaps an installed theme's files for the declared ones, restoring them if the new ones cannot run.
+	 * Swaps an installed theme's files for the declared ones, keeping them if WordPress cannot run the new ones.
 	 *
 	 * @param ThemeDeclaration $declaration GitHub declaration.
 	 * @param string           $target      Installed theme directory.
 	 * @return bool False when the installed files already are the declared ones.
-	 * @throws SourceException When the new theme is unusable or cannot be moved into place.
+	 * @throws SourceException When the new theme is unusable or cannot be written.
 	 */
 	private function replace( ThemeDeclaration $declaration, string $target ): bool {
-		$suffix  = bin2hex( random_bytes( 8 ) );
-		$staging = dirname( $target ) . '/.staticberg-theme-' . $suffix;
-		$backup  = $staging . '-previous';
+		$package   = SourcePackage::download( $declaration->package_url(), 'theme_install_failed', $declaration->sha256 );
+		$temporary = get_temp_dir() . 'staticberg-theme-' . bin2hex( random_bytes( 8 ) );
 		try {
-			$this->stage( $declaration, array(), $staging );
-			if ( ThemeFiles::hashes( $staging ) === ThemeFiles::hashes( $target ) ) {
+			if ( ThemeFiles::hashes( SourcePackage::unpack( $package, $temporary ) ) === ThemeFiles::hashes( $target ) ) {
 				return false;
 			}
-
-			SourceFilesystem::rename( $target, $backup );
-			$swapped = false;
-			try {
-				SourceFilesystem::rename( $staging, $target );
-				$this->refresh( $declaration->slug );
-				$this->assert_runnable( $declaration->slug );
-				$swapped = true;
-			} finally {
-				if ( ! $swapped ) {
-					SourceFilesystem::remove_tree( $target );
-					SourceFilesystem::rename( $backup, $target );
-					$this->refresh( $declaration->slug );
-				}
-			}
-			SourceFilesystem::remove_tree( $backup );
+			SourcePackage::install( 'theme', $package, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), true, 'theme_install_failed' );
 		} finally {
-			SourceFilesystem::remove_tree( $staging );
+			SourceFilesystem::remove_tree( $temporary );
+			wp_delete_file( $package );
+			$this->refresh( $declaration->slug );
 		}
 
 		return true;
@@ -266,37 +261,51 @@ final class ThemeInstaller {
 	 * @throws SourceException When the theme is unusable or cannot be written.
 	 */
 	private function place( ThemeDeclaration $declaration, array $local_files, string $target ): void {
-		// Staged beside the target so the final move is a rename; WordPress ignores hidden theme directories.
-		$staging = dirname( $target ) . '/.staticberg-theme-' . bin2hex( random_bytes( 8 ) );
-		try {
-			$this->stage( $declaration, $local_files, $staging );
-			SourceFilesystem::rename( $staging, $target );
-		} finally {
-			SourceFilesystem::remove_tree( $staging );
+		if ( ThemeDeclaration::LOCAL === $declaration->source ) {
+			// Staged beside the target so the final move is a rename; WordPress ignores hidden theme directories.
+			$staging = dirname( $target ) . '/.staticberg-theme-' . bin2hex( random_bytes( 8 ) );
+			try {
+				$this->copy( $local_files, $staging );
+				$this->check( $declaration, $staging );
+				SourceFilesystem::rename( $staging, $target );
+			} finally {
+				SourceFilesystem::remove_tree( $staging );
+			}
+		} else {
+			$package = SourcePackage::download( $declaration->package_url(), 'theme_install_failed', $declaration->sha256 );
+			try {
+				SourcePackage::install( 'theme', $package, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), false, 'theme_install_failed' );
+			} finally {
+				wp_delete_file( $package );
+			}
 		}
 		$this->refresh( $declaration->slug );
 	}
 
 	/**
-	 * Collects the declared theme's files into a new directory and validates them.
+	 * Copies a local theme's files into a new directory.
 	 *
-	 * @param ThemeDeclaration      $declaration Declared theme.
 	 * @param array<string, string> $local_files Files of a local theme.
-	 * @param string                $staging     New directory; the caller removes it.
-	 * @throws SourceException When downloading, extracting, or validating fails.
+	 * @param string                $directory   New directory; the caller removes it.
+	 * @throws SourceException With code `io_error`.
 	 */
-	private function stage( ThemeDeclaration $declaration, array $local_files, string $staging ): void {
-		if ( ThemeDeclaration::LOCAL === $declaration->source ) {
-			foreach ( $local_files as $relative => $absolute ) {
-				SourceFilesystem::copy_file( $absolute, $staging . '/' . $relative );
-			}
-		} else {
-			SourcePackage::extract( $declaration->package_url(), $staging, 'theme_install_failed', $declaration->sha256 );
+	private function copy( array $local_files, string $directory ): void {
+		foreach ( $local_files as $relative => $absolute ) {
+			SourceFilesystem::copy_file( $absolute, $directory . '/' . $relative );
 		}
+	}
 
-		ThemeFiles::assert_block_theme( ThemeFiles::list( $staging ), $this->origin( $declaration ) );
+	/**
+	 * Requires a theme's files to be a block theme of the declared version.
+	 *
+	 * @param ThemeDeclaration $declaration Declared theme.
+	 * @param string           $directory   Directory holding the files, not yet installed.
+	 * @throws SourceException With code `unsupported_feature` or `theme_install_failed`.
+	 */
+	private function check( ThemeDeclaration $declaration, string $directory ): void {
+		ThemeFiles::assert_block_theme( ThemeFiles::list( $directory ), $this->origin( $declaration ) );
 		if ( ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
-			$version = ThemeFiles::header( SourceFilesystem::read_file( $staging . '/style.css' ), 'Version' );
+			$version = ThemeFiles::header( SourceFilesystem::read_file( $directory . '/style.css' ), 'Version' );
 			if ( $version !== $declaration->version ) {
 				throw SourceException::create(
 					'theme_install_failed',

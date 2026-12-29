@@ -157,12 +157,12 @@ try {
 		'v2.1' => $next,
 		'v3.0' => $broken,
 		'v0.1' => array( 'README.md' => 'Not a plugin.' ),
-	) as $tag => $files_of_release ) {
-		staticberg_plugin_test_package( $staticberg_tmp . '/' . $tag . '.zip', STATICBERG_TEST_ADDON, $files_of_release );
-		$packages[ 'https://github.com/example/addon/releases/download/' . $tag . '/addon.zip' ] = $staticberg_tmp . '/' . $tag . '.zip';
+	) as $release_tag => $files_of_release ) {
+		staticberg_plugin_test_package( $staticberg_tmp . '/' . $release_tag . '.zip', STATICBERG_TEST_ADDON, $files_of_release );
+		$packages[ 'https://github.com/example/addon/releases/download/' . $release_tag . '/addon.zip' ] = $staticberg_tmp . '/' . $release_tag . '.zip';
 
-		$releases[ $tag ]                   = array(
-			'tag_name' => $tag,
+		$releases[ $release_tag ]                   = array(
+			'tag_name' => $release_tag,
 			'assets'   => array(
 				array(
 					'name'  => 'addon.zip',
@@ -171,7 +171,7 @@ try {
 				),
 			),
 		);
-		$answers[ 'releases/tags/' . $tag ] = wp_json_encode( $releases[ $tag ] );
+		$answers[ 'releases/tags/' . $release_tag ] = wp_json_encode( $releases[ $release_tag ] );
 	}
 	// v3.0 is left out of the list, so that only installing it by name reaches the release that cannot run.
 	$answers['releases?per_page=100'] = wp_json_encode( array( $releases['v2.1'], $releases['v2.0'] ) );
@@ -179,6 +179,8 @@ try {
 		. "\t\$packages = " . var_export( $packages, true ) . ";\n" // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- Writes the fixture list into the generated test plugin.
 		. "\t\$answers = " . var_export( $answers, true ) . ";\n" // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- Writes the fixture answers into the generated test plugin.
 		. "\t\$asked = str_replace( 'https://api.github.com/repos/example/addon/', '', \$url );\n"
+		// WordPress's installer checks for updates afterwards, which must not reach the network.
+		. "\tif ( str_starts_with( \$url, 'https://api.wordpress.org/' ) ) {\n\t\treturn new WP_Error( 'http_request_failed', 'No requests to WordPress.org in tests.' );\n\t}\n"
 		. "\tif ( isset( \$answers[ \$asked ] ) ) {\n"
 		. "\t\treturn array( 'headers' => array(), 'body' => \$answers[ \$asked ], 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );\n\t}\n"
 		. "\tif ( ! preg_match( '#^https://(downloads\\.wordpress\\.org/plugin|github\\.com|api\\.github\\.com)/#', \$url ) ) {\n\t\treturn \$response;\n\t}\n" // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- A host name in a pattern, not prose.

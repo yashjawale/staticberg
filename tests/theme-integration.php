@@ -53,14 +53,14 @@ function staticberg_theme_test_write( string $directory, array $files ): void {
  * Builds a ZIP package whose entries all sit under one wrapper directory.
  *
  * @param string                $zip_path New ZIP.
- * @param string                $wrapper  Wrapper directory name.
+ * @param string                $wrapper  Wrapper directory name, or empty for none.
  * @param array<string, string> $files    Path inside the wrapper => contents.
  */
 function staticberg_theme_test_package( string $zip_path, string $wrapper, array $files ): void {
 	$zip = new ZipArchive();
 	staticberg_source_test_assert( true === $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ), 'Could not create a fixture package.' );
 	foreach ( $files as $relative => $contents ) {
-		$zip->addFromString( $wrapper . '/' . $relative, $contents );
+		$zip->addFromString( ltrim( $wrapper . '/' . $relative, '/' ), $contents );
 	}
 	$zip->close();
 }
@@ -151,6 +151,10 @@ SourceFilesystem::make_directory( $staticberg_tmp );
 $staticberg_packages = array();
 $staticberg_api      = array();
 $staticberg_serve    = static function ( $response, array $args, string $url ) use ( &$staticberg_packages, &$staticberg_api ) {
+	// WordPress's installer checks for updates afterwards, which must not reach the network.
+	if ( str_starts_with( $url, 'https://api.wordpress.org/' ) ) {
+		return new WP_Error( 'http_request_failed', 'No requests to WordPress.org in tests.' );
+	}
 	if ( str_starts_with( $url, 'https://api.github.com/' ) ) {
 		return array(
 			'headers'  => array(),
@@ -442,6 +446,24 @@ try {
 	staticberg_theme_test_assert_nothing_installed( 'A replaced release file' );
 	$staticberg_packages[ $release_url( 'v1.0.0' ) ] = $staticberg_tmp . '/release.zip';
 
+	// Release ZIPs come without a folder or with one of any name, and the theme still lands in its own.
+	foreach ( array(
+		'v0.3' => '',
+		'v0.4' => 'theme-build',
+	) as $release_tag => $folder ) {
+		staticberg_theme_test_remove_theme();
+		delete_option( 'staticberg_themes' );
+		staticberg_theme_test_package( $staticberg_tmp . '/' . $release_tag . '.zip', $folder, staticberg_theme_test_files() + array( '.env' => 'SECRET=1' ) );
+		$staticberg_packages[ $release_url( $release_tag ) ]      = $staticberg_tmp . '/' . $release_tag . '.zip';
+		$staticberg_api[ $api . 'releases/tags/' . $release_tag ] = wp_json_encode( staticberg_theme_test_release( $release_tag, array( 'theme.zip' => 6 ) ) );
+		( new ThemeInstaller() )->install_repository( STATICBERG_TEST_REPO, $release_tag, '', STATICBERG_TEST_THEME, true );
+		$installed = array_keys( Staticberg\Source\ThemeFiles::list( get_theme_root() . '/' . STATICBERG_TEST_THEME ) );
+		staticberg_source_test_assert( STATICBERG_TEST_THEME === get_stylesheet() && array_keys( Staticberg\Source\ThemeFiles::list( $staticberg_tmp . '/expected' ) ) === $installed, "A release ZIP with folder '{$folder}' was not installed as the theme." );
+		staticberg_source_test_assert( ! file_exists( get_theme_root() . '/' . STATICBERG_TEST_THEME . '/.env' ), 'A hidden file was installed.' );
+	}
+	staticberg_theme_test_remove_theme();
+	delete_option( 'staticberg_themes' );
+
 	// The release's files are looked up, and an unclear choice is not guessed.
 	$releases = new GitHubReleases();
 	$failure  = static function ( string $tag, string $asset = '' ) use ( $releases ): string {
@@ -552,7 +574,8 @@ try {
 	$source    = $staticberg_tmp . '/wordpress.org';
 	$bad_cases = array(
 		'wrong version'    => array( staticberg_theme_test_files( '2.0.0' ), 'theme_install_failed' ),
-		'classic theme'    => array( array_diff_key( staticberg_theme_test_files(), array( 'templates/index.html' => '' ) ), 'unsupported_feature' ),
+		// With index.php WordPress accepts it, so the refusal is Staticberg's.
+		'classic theme'    => array( array_diff_key( staticberg_theme_test_files(), array( 'templates/index.html' => '' ) ) + array( 'index.php' => '<?php' ), 'unsupported_feature' ),
 		'incompatible PHP' => array( array( 'style.css' => "/*\nTheme Name: Staticberg Test Theme\nVersion: 1.2.3\nRequires PHP: 99.0\n*/" ) + staticberg_theme_test_files(), 'theme_install_failed' ),
 	);
 	foreach ( $bad_cases as $name => list( $files, $code ) ) {

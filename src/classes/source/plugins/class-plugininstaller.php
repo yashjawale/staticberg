@@ -11,8 +11,8 @@ namespace Staticberg\Source;
  * Puts plugin code on the site, and only when explicitly confirmed.
  *
  * An installed plugin that matches its declaration is only activated, and a different one is refused. The
- * exception is an explicit replace of an untouched GitHub install with another release. New files are
- * validated in a private staging directory and then renamed into place.
+ * exception is an explicit replace of an untouched GitHub install with another release. WordPress's own
+ * installer unpacks and places the files.
  */
 final class PluginInstaller {
 	/**
@@ -195,15 +195,13 @@ final class PluginInstaller {
 	 * @throws SourceException When the plugin is unusable or cannot be written.
 	 */
 	private function place( PluginDeclaration $declaration ): void {
-		// Staged beside the target so the final move is a rename; WordPress ignores hidden plugin directories.
-		$staging = WP_PLUGIN_DIR . '/.staticberg-plugin-' . bin2hex( random_bytes( 8 ) );
+		$package = SourcePackage::download( $declaration->package_url(), 'plugin_install_failed', $declaration->sha256 );
 		try {
-			$this->stage( $declaration, $staging );
-			SourceFilesystem::rename( $staging, WP_PLUGIN_DIR . '/' . $declaration->slug );
+			SourcePackage::install( 'plugin', $package, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), false, 'plugin_install_failed' );
 		} finally {
-			SourceFilesystem::remove_tree( $staging );
+			wp_delete_file( $package );
+			wp_clean_plugins_cache( false );
 		}
-		wp_clean_plugins_cache( false );
 	}
 
 	/**
@@ -220,56 +218,35 @@ final class PluginInstaller {
 	}
 
 	/**
-	 * Swaps an installed plugin's files for the declared ones, restoring them if WordPress cannot run the new ones.
+	 * Swaps an installed plugin's files for the declared ones, keeping them if WordPress cannot run the new ones.
 	 *
 	 * The new code is not loaded here, because the old version already is, and loading both would be fatal.
 	 *
 	 * @param PluginDeclaration $declaration GitHub declaration.
 	 * @return bool False when the installed files already are the declared ones.
-	 * @throws SourceException When the new plugin is unusable or cannot be moved into place.
+	 * @throws SourceException When the new plugin is unusable or cannot be written.
 	 */
 	private function replace( PluginDeclaration $declaration ): bool {
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-
-		$site    = new SitePlugins();
-		$file    = $site->main_file( $declaration->slug );
-		$target  = WP_PLUGIN_DIR . '/' . $declaration->slug;
-		$staging = WP_PLUGIN_DIR . '/.staticberg-plugin-' . bin2hex( random_bytes( 8 ) );
-		$backup  = $staging . '-previous';
+		$file      = ( new SitePlugins() )->main_file( $declaration->slug );
+		$package   = SourcePackage::download( $declaration->package_url(), 'plugin_install_failed', $declaration->sha256 );
+		$temporary = get_temp_dir() . 'staticberg-plugin-' . bin2hex( random_bytes( 8 ) );
 		try {
-			$this->stage( $declaration, $staging );
-			if ( ThemeFiles::hashes( $staging ) === ThemeFiles::hashes( $target ) ) {
+			if ( ThemeFiles::hashes( SourcePackage::unpack( $package, $temporary ) ) === ThemeFiles::hashes( WP_PLUGIN_DIR . '/' . $declaration->slug ) ) {
 				return false;
 			}
-
-			SourceFilesystem::rename( $target, $backup );
-			$swapped = false;
-			try {
-				SourceFilesystem::rename( $staging, $target );
-				wp_clean_plugins_cache( false );
+			$check = function ( string $directory ) use ( $declaration, $file ): void {
+				$this->check( $declaration, $directory );
 				// WordPress keeps the main file's path in its list of active plugins, so a renamed one would go inactive.
-				if ( $site->main_file( $declaration->slug ) !== $file ) {
+				$main = $directory . '/' . basename( $file );
+				if ( ! is_file( $main ) || '' === ThemeFiles::header( SourceFilesystem::read_file( $main ), 'Plugin Name' ) ) {
 					throw SourceException::create( 'plugin_install_failed', __( 'The new version has another main file. Delete the plugin and install it again.', 'staticberg' ), $declaration->slug );
 				}
-				$requirements = validate_plugin_requirements( $file );
-				if ( is_wp_error( $requirements ) ) {
-					throw SourceException::create( 'plugin_install_failed', trim( wp_strip_all_tags( $requirements->get_error_message() ) ), $declaration->slug );
-				}
-				$swapped = true;
-			} finally {
-				if ( ! $swapped ) {
-					SourceFilesystem::remove_tree( $target );
-					SourceFilesystem::rename( $backup, $target );
-					wp_clean_plugins_cache( false );
-				}
-				// PHP may still hold the replaced files in compiled form.
-				foreach ( ThemeFiles::list( $target ) as $path ) {
-					wp_opcache_invalidate( $path, true );
-				}
-			}
-			SourceFilesystem::remove_tree( $backup );
+			};
+			SourcePackage::install( 'plugin', $package, $declaration->slug, $check, true, 'plugin_install_failed' );
 		} finally {
-			SourceFilesystem::remove_tree( $staging );
+			SourceFilesystem::remove_tree( $temporary );
+			wp_delete_file( $package );
+			wp_clean_plugins_cache( false );
 		}
 
 		return true;
@@ -283,10 +260,10 @@ final class PluginInstaller {
 	 * @throws SourceException With code `plugin_conflict` when the files differ.
 	 */
 	private function assert_matches( PluginDeclaration $declaration, bool $replace ): void {
-		$staging = get_temp_dir() . 'staticberg-plugin-' . bin2hex( random_bytes( 8 ) );
+		$package   = SourcePackage::download( $declaration->package_url(), 'plugin_install_failed', $declaration->sha256 );
+		$temporary = get_temp_dir() . 'staticberg-plugin-' . bin2hex( random_bytes( 8 ) );
 		try {
-			$this->stage( $declaration, $staging );
-			if ( ThemeFiles::hashes( $staging ) !== ThemeFiles::hashes( WP_PLUGIN_DIR . '/' . $declaration->slug ) ) {
+			if ( ThemeFiles::hashes( SourcePackage::unpack( $package, $temporary ) ) !== ThemeFiles::hashes( WP_PLUGIN_DIR . '/' . $declaration->slug ) ) {
 				throw $replace
 					? SourceException::create(
 						'plugin_conflict',
@@ -299,22 +276,26 @@ final class PluginInstaller {
 					: $this->conflict( $declaration );
 			}
 		} finally {
-			SourceFilesystem::remove_tree( $staging );
+			SourceFilesystem::remove_tree( $temporary );
+			wp_delete_file( $package );
 		}
 	}
 
 	/**
-	 * Downloads the declared plugin into a new directory and checks it is one.
+	 * Requires unpacked WordPress.org files to be the declared version.
+	 *
+	 * WordPress's installer has already required a plugin header and compatible PHP and WordPress versions.
 	 *
 	 * @param PluginDeclaration $declaration Declared plugin.
-	 * @param string            $staging     New directory; the caller removes it.
-	 * @throws SourceException With code `plugin_install_failed`, or an archive code.
+	 * @param string            $directory   Unpacked plugin.
+	 * @throws SourceException With code `plugin_install_failed`.
 	 */
-	private function stage( PluginDeclaration $declaration, string $staging ): void {
-		SourcePackage::extract( $declaration->package_url(), $staging, 'plugin_install_failed', $declaration->sha256 );
-
+	private function check( PluginDeclaration $declaration, string $directory ): void {
+		if ( PluginDeclaration::WORDPRESS_ORG !== $declaration->source ) {
+			return;
+		}
 		$versions = array();
-		foreach ( ThemeFiles::list( $staging ) as $relative => $absolute ) {
+		foreach ( ThemeFiles::list( $directory ) as $relative => $absolute ) {
 			if ( ! str_contains( $relative, '/' ) && str_ends_with( $relative, '.php' ) ) {
 				$contents = SourceFilesystem::read_file( $absolute );
 				if ( '' !== ThemeFiles::header( $contents, 'Plugin Name' ) ) {
@@ -322,17 +303,14 @@ final class PluginInstaller {
 				}
 			}
 		}
-		if ( array() === $versions ) {
-			throw SourceException::create( 'plugin_install_failed', __( 'This is not a plugin: no PHP file at its top level has a "Plugin Name" header.', 'staticberg' ), $declaration->package_url() );
-		}
-		if ( PluginDeclaration::WORDPRESS_ORG === $declaration->source && ! in_array( $declaration->version, $versions, true ) ) {
+		if ( ! in_array( $declaration->version, $versions, true ) ) {
 			throw SourceException::create(
 				'plugin_install_failed',
 				sprintf(
 					/* translators: 1: declared version, 2: version found. */
 					__( 'The downloaded plugin is version "%2$s", not the declared "%1$s".', 'staticberg' ),
 					$declaration->version,
-					$versions[0]
+					$versions[0] ?? ''
 				),
 				$declaration->package_url()
 			);
