@@ -216,7 +216,7 @@ export function pullRequestAssets( assets, pullRequest ) {
  */
 export function removedCommentBody() {
 	return `${ MARKER }
-### Test Changes
+### View Changes
 
 The preview files were removed because this pull request is closed. Reopen it to publish them again.
 `;
@@ -233,7 +233,7 @@ The preview files were removed because this pull request is closed. Reopen it to
  */
 export function commentBody( { sha, staticLink, wordpressLink } ) {
 	return `${ MARKER }
-### Test Changes
+### View Changes
 
 Built for commit \`${ sha.slice( 0, 7 ) }\`.
 
