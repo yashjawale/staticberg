@@ -333,12 +333,15 @@ The workflow also previews a pull request in [WordPress Playground](https://word
 - **The static site**, as it would be published, with no WordPress behind it.
 - **WordPress with the pull request's source imported**, signed in as an administrator, to try the dashboard, the editor, an export, or a plugin on it.
 
-There is nothing to set up: no secrets, settings, or Pages changes. To turn previews off, delete the `preview` and `preview-link` jobs. For a source in a subdirectory, give the [`preview` action](preview/action.yml) the same `source:` as the build step.
+There is nothing to set up: no secrets, settings, or Pages changes. To turn previews off, delete the `preview`, `preview-link`, and `preview-cleanup` jobs. For a source in a subdirectory, give the [`preview` action](preview/action.yml) the same `source:` as the build step.
 
-The `preview` job builds the site again for a placeholder address, compiles the plugin and its dashboard, and keeps both, with the committed source, as an artifact. The `preview-link` job [uploads them](preview/publish/action.yml) to a prerelease named `staticberg-previews` in your repository and writes the comment. It is the only job with write access, and it runs nothing from the pull request.
+The `preview` job builds the site again for a placeholder address, compiles the plugin and its dashboard, and keeps both, with the committed source, as an artifact. The `preview-link` job [uploads them](preview/publish/action.yml) to a prerelease named `staticberg-previews` in your repository and writes the comment. When the pull request is closed or merged, the `preview-cleanup` job [deletes its files](preview/cleanup/action.yml) and replaces the buttons in the comment; reopening publishes them again. `preview-link` and `preview-cleanup` are the only preview jobs with write access, and they run nothing from the pull request.
+
+A workflow copied before cleanup was added does not get it from the actions; copy [the workflow](examples/github-pages/staticberg.yml) again.
 
 - Only pull requests from branches of the same repository get previews, because a fork's workflow token is read-only. Private repositories are skipped, because Playground cannot download their files.
-- The preview files are public release assets. Those of closed pull requests are removed by the next preview of any pull request.
+- The preview files are public release assets. GitHub runs no cleanup for a pull request with a merge conflict, or for one closed with the CLI or API after its base branch moved and before GitHub rechecked that it can merge. A cleanup run can also fail or be cancelled. The next preview of any pull request then removes the files and updates that comment.
+- Removing a file does not recall copies already downloaded, and the commit stays in Git. A secret committed by mistake still has to be revoked.
 - Changes made in a preview stay in your browser; nothing is written to the repository.
 - Both previews include the [plugins](#plugins) the source declares.
 - In the WordPress preview, pages are rendered without real HTTP requests, so a build there is not the check CI makes. A build with search on fails there, because Playground cannot run Pagefind; the static preview includes search.

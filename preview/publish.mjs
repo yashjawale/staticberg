@@ -9,25 +9,27 @@
  * @package
  */
 
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-	MARKER,
 	ZIPS,
 	assetName,
 	commentBody,
 	playgroundLink,
 	readVersions,
-	staleAssets,
 	staticBlueprint,
 	wordpressBlueprint,
 } from './blueprints.mjs';
-
-// Release assets are the one place a repository can hand a browser a file without committing it.
-const RELEASE = 'staticberg-previews';
+import {
+	RELEASE,
+	findComment,
+	gh,
+	lines,
+	writeComment,
+} from './release.mjs';
+import { removeStalePreviews } from './remove.mjs';
 
 const here = path.dirname( fileURLToPath( import.meta.url ) );
 const [ input ] = process.argv.slice( 2 );
@@ -50,29 +52,6 @@ if (
 	);
 }
 const pullRequest = Number( number );
-
-/**
- * Runs the GitHub CLI.
- *
- * @param {string[]} args    Arguments.
- * @param {Object}   options Extra options for execFileSync.
- * @return {string} What it printed.
- */
-function gh( args, options = {} ) {
-	return execFileSync( 'gh', args, {
-		encoding: 'utf8',
-		stdio: [ 'pipe', 'pipe', 'inherit' ],
-		...options,
-	} );
-}
-
-/**
- * Splits output into its non-empty lines.
- *
- * @param {string} text Output of a command.
- * @return {string[]} Lines.
- */
-const lines = ( text ) => text.split( '\n' ).filter( Boolean );
 
 /**
  * Tells whether the previews release is there.
@@ -163,74 +142,12 @@ if ( summary ) {
 }
 
 // One comment per pull request, updated on each push.
-const [ existing ] = lines(
-	gh( [
-		'api',
-		'--paginate',
-		`repos/${ repository }/issues/${ pullRequest }/comments?per_page=100`,
-		'--jq',
-		`.[] | select(.user.type == "Bot" and (.body | startswith("${ MARKER }"))) | .id`,
-	] )
-);
-gh(
-	[
-		'api',
-		existing
-			? `repos/${ repository }/issues/comments/${ existing }`
-			: `repos/${ repository }/issues/${ pullRequest }/comments`,
-		'--method',
-		existing ? 'PATCH' : 'POST',
-		'--silent',
-		'--input',
-		'-',
-	],
-	{ input: JSON.stringify( { body } ) }
+writeComment(
+	repository,
+	pullRequest,
+	findComment( repository, pullRequest ),
+	body
 );
 
-// Only after the comment points at the new files. Leftovers cost space, not correctness, so this only warns.
-try {
-	const release = gh( [
-		'api',
-		`repos/${ repository }/releases/tags/${ RELEASE }`,
-		'--jq',
-		'.id',
-	] ).trim();
-	// Assets are listed before pull requests, so one published meanwhile cannot look closed.
-	const assets = lines(
-		gh( [
-			'api',
-			'--paginate',
-			`repos/${ repository }/releases/${ release }/assets?per_page=100`,
-			'--jq',
-			'.[] | [.id, .name] | @tsv',
-		] )
-	).map( ( line ) => {
-		const [ id, name ] = line.split( '\t' );
-		return { id, name };
-	} );
-	const openPullRequests = lines(
-		gh( [
-			'api',
-			'--paginate',
-			`repos/${ repository }/pulls?state=open&per_page=100`,
-			'--jq',
-			'.[].number',
-		] )
-	).map( Number );
-	for ( const asset of staleAssets( assets, {
-		openPullRequests,
-		pullRequest,
-		sha,
-	} ) ) {
-		gh( [
-			'api',
-			'--method',
-			'DELETE',
-			`repos/${ repository }/releases/assets/${ asset.id }`,
-		] );
-	}
-} catch ( error ) {
-	console.log(
-		`::warning::Old preview files were not removed: ${ error.message.split( '\n' )[ 0 ] }`
-	);
-}
+// Only after the comment points at the new files.
+removeStalePreviews( repository, pullRequest, sha );

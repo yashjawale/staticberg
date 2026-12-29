@@ -150,7 +150,7 @@ it( 'marks the comment so the next push can update it', () => {
 		/\[!\[Preview built site\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#a\)/
 	);
 	expect( body ).toMatch(
-		/\[!\[Open in WordPress\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#b\)/
+		/\[!\[Preview WordPress\]\(https:[^)]+\)\]\(https:\/\/example\.org\/#b\)/
 	);
 	expect( body ).toContain( 'aaaaaaa' );
 } );

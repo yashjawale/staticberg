@@ -1,0 +1,19 @@
+# Removes a closed pull request's preview: deletes its files from the "staticberg-previews" prerelease and says so in
+# its comment.
+#
+# The job needs "contents: write" and "pull-requests: write", and nothing from the pull request. See
+# examples/github-pages/staticberg.yml.
+name: Remove a Staticberg preview
+description: Deletes a closed pull request's preview files and updates its comment.
+author: Staticberg
+
+runs:
+    using: composite
+    steps:
+        - name: Remove the preview
+          shell: bash
+          env:
+              ACTION_PATH: ${{ github.action_path }}
+              GH_TOKEN: ${{ github.token }}
+              PR_NUMBER: ${{ github.event.pull_request.number }}
+          run: node "$ACTION_PATH/../cleanup.mjs"

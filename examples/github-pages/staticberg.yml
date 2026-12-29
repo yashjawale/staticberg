@@ -6,14 +6,16 @@
 # - Pull requests build and check the site and keep it as a downloadable artifact. They never publish to Pages, and
 #   the job has a read-only token and no secrets.
 # - A pull request from a branch of this repository also gets a comment with two previews in WordPress Playground:
-#   the static site, and WordPress with the source imported. Delete the "preview" and "preview-link" jobs to turn
-#   that off. Forks and private repositories get none: the preview files are public release assets, and a fork's
-#   token cannot publish them.
+#   the static site, and WordPress with the source imported. Closing or merging it removes them. Delete the
+#   "preview", "preview-link", and "preview-cleanup" jobs to turn that off. Forks and private repositories get none:
+#   the preview files are public release assets, and a fork's token cannot publish them.
 # - A push to the branch below builds the same way, then deploys. Only the deploy job can write to Pages.
 name: Staticberg site
 
 on:
   pull_request:
+    # "closed" removes the preview. Naming it replaces the default types, so those are listed too.
+    types: [opened, synchronize, reopened, closed]
   push:
     # The branch that publishes the site.
     branches: [main]
@@ -22,14 +24,16 @@ on:
 permissions:
   contents: read
 
-# Never cancel a deployment that is under way; a pull request run is superseded by its next push.
+# Never cancel a deployment that is under way; a pull request run is superseded by its next push, or by closing it.
+# Its runs are grouped by number, because the "closed" run of a merged one has the same ref as the deployment.
 concurrency:
-  group: staticberg-${{ github.ref }}
+  group: staticberg-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     name: Build and check the site
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -74,6 +78,20 @@ jobs:
       pull-requests: write
     steps:
       - uses: yashjawale/staticberg/preview/publish@v0
+
+  preview-cleanup:
+    name: Remove the preview
+    if: >-
+      github.event.action == 'closed' && !github.event.repository.private &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # As for publishing: it can write, so it runs nothing from the pull request.
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: yashjawale/staticberg/preview/cleanup@v0
 
   deploy:
     name: Deploy to GitHub Pages

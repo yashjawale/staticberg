@@ -1,5 +1,5 @@
 /**
- * The parts of the pull request preview that need no network or filesystem, shared by pack.mjs and publish.mjs.
+ * The parts of the pull request preview that need no network or filesystem, shared by its scripts.
  *
  * @package
  */
@@ -20,8 +20,8 @@ export const MARKER = '<!-- staticberg-preview -->';
 
 // The comment's buttons. GitHub fetches them through its own image proxy, so readers never contact shields.io.
 const BADGES = 'https://img.shields.io/badge/';
-const STATIC_BADGE = `${ BADGES }Preview_built_site-2ea44f?style=for-the-badge`;
-const WORDPRESS_BADGE = `${ BADGES }Open_in_WordPress-3858e9?style=for-the-badge&logo=wordpress&logoColor=white`;
+const STATIC_BADGE = `${ BADGES }Preview-Built_site-2ea44f?logo=html5&logoColor=white`;
+const WORDPRESS_BADGE = `${ BADGES }Preview-WordPress-3858e9?logo=wordpress&logoColor=white`;
 
 /**
  * Turns every address of the placeholder site into a path on the same host.
@@ -198,6 +198,31 @@ export function staleAssets(
 }
 
 /**
+ * Picks every release asset of one pull request, whichever commit it was built for.
+ *
+ * @param {Array<{id: string, name: string}>} assets      Assets of the previews release.
+ * @param {number}                            pullRequest Pull request number.
+ * @return {Array<{id: string, name: string}>} Its assets.
+ */
+export function pullRequestAssets( assets, pullRequest ) {
+	const name = new RegExp( `^pr-${ pullRequest }-[0-9a-f]+-[a-z]+\\.zip$` );
+	return assets.filter( ( asset ) => name.test( asset.name ) );
+}
+
+/**
+ * Writes the comment that replaces the links of a closed pull request. It keeps MARKER, so reopening updates it.
+ *
+ * @return {string} Markdown, starting with MARKER.
+ */
+export function removedCommentBody() {
+	return `${ MARKER }
+### View Changes
+
+The preview files were removed because this pull request is closed. Reopen it to publish them again.
+`;
+}
+
+/**
  * Writes the pull request comment. It is English only, as GitHub comments have no WordPress translations.
  *
  * @param {Object} preview               Links to show.
@@ -208,15 +233,15 @@ export function staleAssets(
  */
 export function commentBody( { sha, staticLink, wordpressLink } ) {
 	return `${ MARKER }
-### Staticberg preview
+### View Changes
 
 Built for commit \`${ sha.slice( 0, 7 ) }\`.
 
-[![Preview built site](${ STATIC_BADGE })](${ staticLink }) [![Open in WordPress](${ WORDPRESS_BADGE })](${ wordpressLink })
+[![Preview built site](${ STATIC_BADGE })](${ staticLink }) [![Preview WordPress](${ WORDPRESS_BADGE })](${ wordpressLink })
 
 - **Built site:** the pages as they would be published.
 - **WordPress:** this source imported into a new WordPress site to test dashboard & editor features.
 
-Both run in [WordPress Playground](https://wordpress.org/playground/), inside your browser, and take a moment to start. Both include the plugins the source declares. Nothing you change there is saved to the repository.
+Powered by [WordPress Playground](https://wordpress.org/playground/)
 `;
 }
