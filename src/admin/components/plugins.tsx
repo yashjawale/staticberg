@@ -239,42 +239,16 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 }
 
 /**
- * Says up front which plugins a static site can use, since a build cannot detect the others.
+ * Says up front that server features do not work, since a build cannot detect them.
  */
 function SupportNotice() {
 	return (
-		<Notice.Root intent="info" className="staticberg-notice">
-			<Notice.Title>
-				{ __( 'Which plugins work', 'staticberg' ) }
-			</Notice.Title>
-			{ /* A div, because the lines are stacked blocks, which a span may not hold. */ }
-			<Notice.Description render={ <div /> }>
-				<Stack direction="column" gap="sm">
-					<span>
-						{ __(
-							'Use plugins that add blocks or change how pages look.',
-							'staticberg'
-						) }
-					</span>
-					<span>
-						{ __(
-							'Forms, carts, logins, and other features that need a server do not work on the published site. Staticberg does not check for this.',
-							'staticberg'
-						) }
-					</span>
-					<span>
-						{ __(
-							'Plugin settings, custom post types, custom fields, and database tables are not copied to rebuilds.',
-							'staticberg'
-						) }
-					</span>
-					<span>
-						{ __(
-							'Only plugins from WordPress.org or a public GitHub release can be included. Others, such as paid plugins and single-file ones like Hello Dolly, are left out.',
-							'staticberg'
-						) }
-					</span>
-				</Stack>
+		<Notice.Root intent="info">
+			<Notice.Description>
+				{ __(
+					'Plugins that need a server, such as forms, carts, and logins, will not work on the published site.',
+					'staticberg'
+				) }
 			</Notice.Description>
 		</Notice.Root>
 	);

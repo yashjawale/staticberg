@@ -1057,7 +1057,9 @@ describe( 'App', () => {
 		).toBeTruthy();
 		expect( screen.getByText( 'Not included' ) ).toBeTruthy();
 		expect( screen.getByText( 'It is left out.' ) ).toBeTruthy();
-		expect( screen.getByText( 'Which plugins work' ) ).toBeTruthy();
+		expect(
+			screen.getAllByText( /Plugins that need a server/ ).length
+		).toBeGreaterThan( 0 );
 
 		fireEvent.click(
 			screen.getByRole( 'button', { name: 'Add a plugin from GitHub' } )
