@@ -11,7 +11,7 @@ namespace Staticberg\Source;
  * The only place source handling puts code on the site, and only when explicitly confirmed.
  *
  * An installed theme that matches the declaration is only activated, and a different one is refused.
- * The exception is an explicit replace of an untouched GitHub install with another release. WordPress's
+ * The exception is an explicit replace of a GitHub theme Staticberg installed with another release. WordPress's
  * own installer unpacks and places a downloaded theme; a local theme's files are copied.
  */
 final class ThemeInstaller {
@@ -20,7 +20,7 @@ final class ThemeInstaller {
 	 *
 	 * @param string $source_path Source directory, or a ZIP archive of one.
 	 * @param bool   $confirmed   Whether the user agreed to install and activate theme code.
-	 * @param bool   $replace     Whether an untouched GitHub theme may be replaced with the declared release.
+	 * @param bool   $replace     Whether a GitHub theme Staticberg installed may be replaced with the declared release.
 	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
 	 * @throws SourceException With code `confirmation_required`, `theme_conflict`, `theme_install_failed`, `forbidden`, `unsupported_feature`, or a source validation code.
 	 */
@@ -37,7 +37,7 @@ final class ThemeInstaller {
 	/**
 	 * Says what installing a declared theme would have to change, without changing anything.
 	 *
-	 * Differences in the files of an installed GitHub or local theme are only found by {@see self::install()}.
+	 * Another release of an installed GitHub theme, or other local files, are only refused by {@see self::install()}.
 	 *
 	 * @param ThemeDeclaration $declaration Declared theme.
 	 * @return array{slug: string, origin: string, change: string} Theme directory, package URL (empty for a local theme), and `install`, `activate`, or `none`.
@@ -53,7 +53,7 @@ final class ThemeInstaller {
 		if ( ( 'none' !== $change && ! current_user_can( 'switch_themes' ) ) || ( 'install' === $change && ! current_user_can( 'install_themes' ) ) ) {
 			throw SourceException::create( 'forbidden', __( 'Installing a theme requires an administrator. With WP-CLI, pass --user=<administrator>.', 'staticberg' ) );
 		}
-		// A release's version is cheap to compare now; other sources need their files, which installing fetches.
+		// Only a version conflict is refused here, since other sources may be replaced or need their files read.
 		if ( $installed && ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
 			$this->assert_matches( $declaration, array(), false );
 		}
@@ -73,7 +73,7 @@ final class ThemeInstaller {
 	 * @param string $asset      ZIP file of the release; empty when there is only one, or one named after the repository or slug.
 	 * @param string $slug       Directory to install into; empty uses the ZIP's folder or the repository name.
 	 * @param bool   $confirmed  Whether the user agreed to install and activate theme code.
-	 * @param bool   $replace    Whether an untouched GitHub theme in that directory may be replaced.
+	 * @param bool   $replace    Whether a GitHub theme Staticberg installed in that directory may be replaced.
 	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
 	 * @throws SourceException As for {@see GitHubReleases::pin()} or {@see self::install()}.
 	 */
@@ -130,11 +130,9 @@ final class ThemeInstaller {
 		$replaced = false;
 		if ( ! $installed ) {
 			$this->place( $declaration, $local_files, $target );
-		} elseif ( $replace && $this->can_replace( $declaration->slug, $target ) ) {
-			$replaced = $this->replace( $declaration, $target );
-			if ( $replaced ) {
-				( new SiteTheme() )->mark_replaced( $declaration->slug, $declaration->sha256 );
-			}
+		} elseif ( $replace && ! ( new SiteTheme() )->holds( $declaration ) && $this->can_replace( $declaration->slug, $target ) ) {
+			$this->install_package( $declaration, true );
+			$replaced = true;
 		} else {
 			$this->assert_matches( $declaration, $local_files, $replace );
 		}
@@ -142,8 +140,8 @@ final class ThemeInstaller {
 		if ( ! $active ) {
 			$this->activate( $declaration->slug, $installed ? '' : $target );
 		}
-		// The installed code is now known to be the declared one, so export can reuse the declaration.
-		( new SiteTheme() )->save( $declaration, true );
+		// Recorded so export can reuse the declaration.
+		( new SiteTheme() )->save( $declaration );
 
 		return array(
 			'slug'      => $declaration->slug,
@@ -168,8 +166,8 @@ final class ThemeInstaller {
 	/**
 	 * Verifies an already installed theme is the declared one.
 	 *
-	 * A WordPress.org release is identified by its version. A GitHub release or local theme is not,
-	 * so the declared files are compared with the installed ones.
+	 * A WordPress.org release is identified by its version and a local theme by its files. A GitHub
+	 * release is identified by the hash recorded when Staticberg installed it.
 	 *
 	 * @param ThemeDeclaration      $declaration Declared theme.
 	 * @param array<string, string> $local_files Files of a local theme.
@@ -182,30 +180,16 @@ final class ThemeInstaller {
 			$matches = false;
 		} elseif ( ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
 			$matches = (string) $theme->get( 'Version' ) === $declaration->version;
+		} elseif ( ThemeDeclaration::LOCAL === $declaration->source ) {
+			$matches = ThemeFiles::digests( $local_files ) === ThemeFiles::hashes( $theme->get_stylesheet_directory() );
 		} else {
-			$temporary = get_temp_dir() . 'staticberg-theme-' . bin2hex( random_bytes( 8 ) );
-			$package   = '';
-			try {
-				if ( ThemeDeclaration::LOCAL === $declaration->source ) {
-					$this->copy( $local_files, $temporary );
-					$expected = $temporary;
-				} else {
-					$package  = SourcePackage::download( $declaration->package_url(), 'theme_install_failed', $declaration->sha256 );
-					$expected = SourcePackage::unpack( $package, $temporary );
-				}
-				$matches = ThemeFiles::hashes( $expected ) === ThemeFiles::hashes( $theme->get_stylesheet_directory() );
-			} finally {
-				SourceFilesystem::remove_tree( $temporary );
-				if ( '' !== $package ) {
-					wp_delete_file( $package );
-				}
-			}
+			$matches = ( new SiteTheme() )->holds( $declaration );
 		}
 
 		if ( ! $matches ) {
 			$message = $replace
 				/* translators: %s: theme slug. */
-				? __( 'The theme "%s" was not replaced: only a theme that install-theme put in place or checked, with unchanged files and no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again.', 'staticberg' )
+				? __( 'The theme "%s" was not replaced: only a theme that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Remove it yourself and try again.', 'staticberg' )
 				/* translators: %s: theme slug. */
 				: __( 'A different theme is already installed as "%s". Remove it yourself and try again, or pass --replace to update a GitHub theme.', 'staticberg' );
 			throw SourceException::create( 'theme_conflict', sprintf( $message, $declaration->slug ) );
@@ -213,43 +197,14 @@ final class ThemeInstaller {
 	}
 
 	/**
-	 * Tells whether deleting an installed theme's directory would lose nothing.
+	 * Tells whether an installed theme may be replaced.
 	 *
 	 * @param string $slug   Theme directory name.
 	 * @param string $target Its path.
-	 * @return bool True for an unchanged GitHub install holding only the files that were compared.
+	 * @return bool True for a GitHub install without hidden files, `node_modules`, or symlinks, such as a Git checkout.
 	 */
 	private function can_replace( string $slug, string $target ): bool {
-		if ( is_link( $target ) || ! is_dir( $target ) ) {
-			return false;
-		}
-		// Comparisons skip hidden files and node_modules, so their presence (a Git checkout, say) is checked separately.
-		return ThemeFiles::holds_only_included( $target ) && ( new SiteTheme() )->is_untouched_github_theme( $slug );
-	}
-
-	/**
-	 * Swaps an installed theme's files for the declared ones, keeping them if WordPress cannot run the new ones.
-	 *
-	 * @param ThemeDeclaration $declaration GitHub declaration.
-	 * @param string           $target      Installed theme directory.
-	 * @return bool False when the installed files already are the declared ones.
-	 * @throws SourceException When the new theme is unusable or cannot be written.
-	 */
-	private function replace( ThemeDeclaration $declaration, string $target ): bool {
-		$package   = SourcePackage::download( $declaration->package_url(), 'theme_install_failed', $declaration->sha256 );
-		$temporary = get_temp_dir() . 'staticberg-theme-' . bin2hex( random_bytes( 8 ) );
-		try {
-			if ( ThemeFiles::hashes( SourcePackage::unpack( $package, $temporary ) ) === ThemeFiles::hashes( $target ) ) {
-				return false;
-			}
-			SourcePackage::install( 'theme', $package, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), true, 'theme_install_failed' );
-		} finally {
-			SourceFilesystem::remove_tree( $temporary );
-			wp_delete_file( $package );
-			$this->refresh( $declaration->slug );
-		}
-
-		return true;
+		return ! is_link( $target ) && is_dir( $target ) && ( new SiteTheme() )->is_from_github( $slug ) && ThemeFiles::holds_only_included( $target );
 	}
 
 	/**
@@ -261,37 +216,38 @@ final class ThemeInstaller {
 	 * @throws SourceException When the theme is unusable or cannot be written.
 	 */
 	private function place( ThemeDeclaration $declaration, array $local_files, string $target ): void {
-		if ( ThemeDeclaration::LOCAL === $declaration->source ) {
-			// Staged beside the target so the final move is a rename; WordPress ignores hidden theme directories.
-			$staging = dirname( $target ) . '/.staticberg-theme-' . bin2hex( random_bytes( 8 ) );
-			try {
-				$this->copy( $local_files, $staging );
-				$this->check( $declaration, $staging );
-				SourceFilesystem::rename( $staging, $target );
-			} finally {
-				SourceFilesystem::remove_tree( $staging );
+		if ( ThemeDeclaration::LOCAL !== $declaration->source ) {
+			$this->install_package( $declaration, false );
+			return;
+		}
+		// Staged beside the target so the final move is a rename; WordPress ignores hidden theme directories.
+		$staging = dirname( $target ) . '/.staticberg-theme-' . bin2hex( random_bytes( 8 ) );
+		try {
+			foreach ( $local_files as $relative => $absolute ) {
+				SourceFilesystem::copy_file( $absolute, $staging . '/' . $relative );
 			}
-		} else {
-			$package = SourcePackage::download( $declaration->package_url(), 'theme_install_failed', $declaration->sha256 );
-			try {
-				SourcePackage::install( 'theme', $package, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), false, 'theme_install_failed' );
-			} finally {
-				wp_delete_file( $package );
-			}
+			$this->check( $declaration, $staging );
+			SourceFilesystem::rename( $staging, $target );
+		} finally {
+			SourceFilesystem::remove_tree( $staging );
 		}
 		$this->refresh( $declaration->slug );
 	}
 
 	/**
-	 * Copies a local theme's files into a new directory.
+	 * Downloads a theme's ZIP and has WordPress install it, leaving the old files when it is refused.
 	 *
-	 * @param array<string, string> $local_files Files of a local theme.
-	 * @param string                $directory   New directory; the caller removes it.
-	 * @throws SourceException With code `io_error`.
+	 * @param ThemeDeclaration $declaration WordPress.org or GitHub declaration.
+	 * @param bool             $overwrite   Whether to replace the installed theme.
+	 * @throws SourceException When the theme is unusable or cannot be written.
 	 */
-	private function copy( array $local_files, string $directory ): void {
-		foreach ( $local_files as $relative => $absolute ) {
-			SourceFilesystem::copy_file( $absolute, $directory . '/' . $relative );
+	private function install_package( ThemeDeclaration $declaration, bool $overwrite ): void {
+		$package = SourcePackage::download( $declaration->package_url(), 'theme_install_failed', $declaration->sha256 );
+		try {
+			SourcePackage::install( 'theme', $package, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), $overwrite, 'theme_install_failed' );
+		} finally {
+			wp_delete_file( $package );
+			$this->refresh( $declaration->slug );
 		}
 	}
 

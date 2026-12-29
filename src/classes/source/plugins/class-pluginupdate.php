@@ -8,7 +8,7 @@
 namespace Staticberg\Source;
 
 /**
- * Offers an update only for an unchanged GitHub plugin whose release tag names a version.
+ * Offers an update only for a plugin installed from GitHub whose release tag names a version.
  */
 final class PluginUpdate {
 	/** Prefix of the transients holding the last answers, so that opening the dashboard does not ask GitHub every time. */
@@ -88,7 +88,7 @@ final class PluginUpdate {
 	}
 
 	/**
-	 * Lists the active plugins that can be updated: unchanged GitHub installs.
+	 * Lists the active plugins that can be updated: those installed from GitHub.
 	 *
 	 * @return array<string, array{name: string, declaration: PluginDeclaration}> Plugins by directory name.
 	 */

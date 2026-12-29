@@ -135,11 +135,12 @@ Source records where the active theme comes from, pinned so a rebuild uses the s
 | `local` | The theme files, committed under `themes/<slug>/`. Hidden files and `node_modules` are left out. Check that nothing else in the theme is private. | None. |
 
 - Staticberg remembers, per theme folder, what an import, theme install, or export recorded. Without `--theme-source`, export uses the record for the active theme, so you can switch themes and back. With no record it assumes WordPress.org and warns; pass `--theme-source` if that is wrong.
-- A WordPress.org theme is declared at its currently installed version. A GitHub theme whose files have changed since it was recorded stops the export; pass `--theme-source` with the release they came from, or another source.
+- A WordPress.org theme is declared at its currently installed version. A GitHub theme is declared as the release that was recorded for its folder.
 - To start from a GitHub theme: `wp --user=<administrator> staticberg install-theme --repository=https://github.com/owner/name --release=v1.2.0 --yes`. Later exports declare what was installed. See [GitHub releases](#github-releases) for `--asset` and `--slug`.
 - `install-theme` is the only command that adds theme code to a site, and needs `--yes`. A matching installed theme is only activated, and a different one is refused.
-- To move a GitHub theme to another release, add `--replace` (with `--yes`). It replaces only a theme that `install-theme` put in place or checked and that has not changed since; edited files, a Git checkout, hidden files, `node_modules`, or a symlinked folder stop it. A release that is not a block theme, or that WordPress refuses (such as one needing a newer PHP), leaves the old one in place. Site Editor changes live in the database and are part of source, so they are kept and may hide changes the new release makes to the same templates.
-- A source must declare a theme, and `import` refuses to run unless that theme is already active. A GitHub theme must also have been checked by `install-theme` and be unchanged since; run it with the same `--source` even if you put the theme there yourself.
+- To move a GitHub theme to another release, add `--replace` (with `--yes`). It replaces only a theme that Staticberg installed from GitHub; a Git checkout, hidden files, `node_modules`, or a symlinked folder stop it. A release that is not a block theme, or that WordPress refuses (such as one needing a newer PHP), leaves the old one in place. Site Editor changes live in the database and are part of source, so they are kept and may hide changes the new release makes to the same templates.
+- A source must declare a theme, and `import` refuses to run unless that theme is already active. A GitHub theme must also have been installed by Staticberg from the declared ZIP. A copy you put there yourself is not recognized; delete it and run `install-theme`.
+- Staticberg trusts its record of what it installed and does not look for later edits. If you edit a GitHub theme's files, export still names the release, so rebuilds do not have your edits, and an update overwrites them.
 
 #### GitHub releases
 
@@ -156,7 +157,7 @@ For a GitHub theme, the Staticberg dashboard says when a later release has a hig
 
 - Only releases tagged with a plain version such as `v1.3.0` or `1.3.0` count. Drafts and pre-releases are ignored.
 - The update follows the rules of `--replace`.
-- WordPress matches themes by folder name, so it can offer WordPress.org's theme of the same name, which would replace your code. Staticberg hides that offer, automatic updates included, for a GitHub theme whose files are unchanged. A security fix published only on WordPress.org is therefore not offered; it reaches you once released on GitHub. The offer returns if you change the theme's files.
+- WordPress matches themes by folder name, so it can offer WordPress.org's theme of the same name, which would replace your code. Staticberg hides that offer, automatic updates included, for a theme installed from GitHub. A security fix published only on WordPress.org is therefore not offered; it reaches you once released on GitHub. The offer returns once you delete the theme.
 - Afterwards, build again. If the source is in Git, export it and commit, so `.staticberg/site.json` names the new release; a pull request then builds with it.
 - The check asks GitHub's API without signing in (60 requests an hour from one address) and keeps the answer for 12 hours, so a new release can take that long to show. Builds and imports never ask.
 
@@ -172,8 +173,8 @@ Source lists the active plugins under `plugins` in `.staticberg/site.json`, pinn
 ```
 
 - **WordPress.org plugins:** install and activate them under **Plugins** as usual. Export records the installed version, so updating the plugin and exporting again moves the pin. When WordPress has not yet checked where a plugin comes from, export assumes WordPress.org and warns.
-- **GitHub plugins:** install them with Staticberg, from **Add a plugin from GitHub** on the **Source** tab or with `wp --user=<administrator> staticberg install-plugin --repository=https://github.com/owner/name --release=v1.2.0 --yes`. Only then does Staticberg know the release. The repository must be public and the release must have a ZIP file of the plugin, ready to run; see [GitHub releases](#github-releases). Updating them is covered under [Plugin updates](#plugin-updates).
-- **Left out, with a warning:** a plugin that is neither (uploaded as a ZIP, or a paid plugin), a single-file plugin without a folder such as Hello Dolly, and a GitHub plugin whose files changed since it was installed.
+- **GitHub plugins:** install them with Staticberg, from **Add a plugin from GitHub** on the **Source** tab or with `wp --user=<administrator> staticberg install-plugin --repository=https://github.com/owner/name --release=v1.2.0 --yes`. Only then does Staticberg know the release. It does not look for later edits to the files, so export names the release even if you changed them. The repository must be public and the release must have a ZIP file of the plugin, ready to run; see [GitHub releases](#github-releases). Updating them is covered under [Plugin updates](#plugin-updates).
+- **Left out, with a warning:** a plugin that is neither (uploaded as a ZIP, or a paid plugin), and a single-file plugin without a folder such as Hello Dolly.
 - **Not carried:** plugin settings, custom post types, custom fields, and database tables. A plugin that creates pages or posts when activated makes the new site count as not empty, so importing into it fails. Features that need a server, such as forms, carts, and logins, do not work on the published site, and the build does not detect them.
 - Declared plugins run on every build, including a pull request's in CI. Review a change to `plugins` as you would any code that gets executed. `import` refuses to run until they are installed and active as declared, and `install-plugin` replaces a different installed plugin only with `--replace`. A plugin that calls an outside service while rendering can change the output from one build to the next.
 
@@ -181,9 +182,9 @@ Source lists the active plugins under `plugins` in `.staticberg/site.json`, pinn
 
 WordPress.org plugins update under **Plugins** as usual; export again to move the pin. For a GitHub plugin, the Staticberg dashboard says when a later release has a higher version and a ZIP file to install, and **Update plugin** replaces the plugin after you confirm. From the command line, run `install-plugin` again with the new `--release` and `--replace --yes`; with `--source`, `--replace` moves installed GitHub plugins to the releases the source declares.
 
-- An update follows the rules of `--replace` for themes: a plugin you edited, or one holding a Git checkout, hidden files, `node_modules`, or a symlinked folder, is not overwritten. The old version stays when the new one needs a newer WordPress or PHP, or renames its main file. A plugin the new release newly requires is not checked for.
+- An update follows the rules of `--replace` for themes: a folder holding a Git checkout, hidden files, `node_modules`, or a symlink is not overwritten, but your edits to other files are. The old version stays when the new one needs a newer WordPress or PHP, or renames its main file. A plugin the new release newly requires is not checked for.
 - The new code is first run by the next request, so a release that fails there is not rolled back. WordPress's recovery mode, or deleting the plugin's folder, gets the site back.
-- Only active plugins whose files are unchanged are offered an update. Drafts, pre-releases, and tags that are not plain version numbers are ignored.
+- Only active plugins that Staticberg installed from GitHub are offered an update. Drafts, pre-releases, and tags that are not plain version numbers are ignored.
 - WordPress's own update offers for GitHub plugins are hidden, because it could offer a WordPress.org plugin with the same folder name.
 
 See [`fixtures/source/README.md`](fixtures/source/README.md) for the format. Check the round trip with `npm run test:source` (WordPress integration) and `composer test` (unit tests).

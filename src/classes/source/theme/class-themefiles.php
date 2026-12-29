@@ -31,10 +31,10 @@ final class ThemeFiles {
 	}
 
 	/**
-	 * Tells whether a directory holds nothing that listing and comparing it would skip, such as a Git checkout.
+	 * Tells whether a directory holds nothing that source leaves out, such as a Git checkout.
 	 *
 	 * @param string $directory Theme or plugin directory.
-	 * @return bool True when every file counts, so replacing the directory from a package loses nothing else.
+	 * @return bool False when there is such a file, which replacing the directory would delete for good.
 	 * @throws SourceException With code `invalid_path` when an included entry is a symlink or special file.
 	 */
 	public static function holds_only_included( string $directory ): bool {

@@ -286,65 +286,55 @@ try {
 		$outcome = ( new ThemeInstaller() )->install( $export_a );
 		staticberg_source_test_assert( false === $outcome['installed'] && false === $outcome['activated'], "{$kind}: installing again was not a no-op." );
 
-		// A different installed theme under the same slug is never replaced.
+		// A different installed theme under the same slug is never replaced. A GitHub theme is known by the
+		// record of what was installed, so edits to its files are not looked for.
 		$changed = staticberg_theme_test_files( '9.9.9' );
 		staticberg_theme_test_write( $theme_directory, $changed );
 		staticberg_theme_test_refresh();
 		switch_theme( 'twentytwentyfive' );
 		$result = staticberg_theme_test_install_code( $export_a );
-		staticberg_source_test_assert( str_starts_with( $result, 'theme_conflict|' ), "{$kind}: a conflicting theme was not refused: {$result}" );
-		staticberg_source_test_assert( SourceFilesystem::read_file( $theme_directory . '/style.css' ) === $changed['style.css'] && 'twentytwentyfive' === get_stylesheet(), "{$kind}: a refused install changed the theme." );
+		if ( 'github' === $kind ) {
+			staticberg_source_test_assert( '' === $result, "{$kind}: an edited theme was not taken as installed: {$result}" );
+		} else {
+			staticberg_source_test_assert( str_starts_with( $result, 'theme_conflict|' ) && 'twentytwentyfive' === get_stylesheet(), "{$kind}: a conflicting theme was not refused: {$result}" );
+		}
+		staticberg_source_test_assert( SourceFilesystem::read_file( $theme_directory . '/style.css' ) === $changed['style.css'], "{$kind}: installing changed the theme's files." );
 
-		// Export must not repeat a record that no longer describes the theme's files.
 		switch_theme( STATICBERG_TEST_THEME );
 		if ( 'wordpress.org' === $kind ) {
 			( new SourceExporter() )->export( $staticberg_tmp . '/updated' );
 			staticberg_source_test_assert( '9.9.9' === staticberg_theme_test_declared( $staticberg_tmp . '/updated' )['version'], 'The WordPress.org pin did not follow the theme update.' );
 		}
-		if ( 'github' === $kind ) {
-			try {
-				( new SourceExporter() )->export( $staticberg_tmp . '/stale' );
-				staticberg_source_test_assert( false, 'Export declared a release whose files had changed.' );
-			} catch ( SourceException $exception ) {
-				staticberg_source_test_assert( 'theme_mismatch' === $exception->get_error_code(), 'Unexpected error code ' . $exception->get_error_code() );
-			}
-			staticberg_source_test_assert( ! file_exists( $staticberg_tmp . '/stale' ), 'A failed export left output behind.' );
-		}
 	}
 
-	// Import accepts a repository theme only after install-theme has compared it with the release.
+	// Import accepts a repository theme only when Staticberg installed it; files put there by hand are unknown.
 	staticberg_theme_test_remove_theme();
 	staticberg_source_test_wipe();
 	delete_option( 'staticberg_themes' );
-	$github_source        = $staticberg_tmp . '/github';
-	$theme_directory      = get_theme_root() . '/' . STATICBERG_TEST_THEME;
-	$edited               = staticberg_theme_test_files();
-	$edited['style.css'] .= "\n/* Edited by hand. */\n";
-	staticberg_theme_test_write( $theme_directory, $edited );
+	$github_source   = $staticberg_tmp . '/github';
+	$theme_directory = get_theme_root() . '/' . STATICBERG_TEST_THEME;
+	staticberg_theme_test_write( $theme_directory, staticberg_theme_test_files() );
 	staticberg_theme_test_refresh();
 	switch_theme( STATICBERG_TEST_THEME );
-	// Naming a release at export is the user's claim, not a check.
-	( new SourceExporter() )->export( $staticberg_tmp . '/claimed', $requests['github'] );
 	$result = staticberg_source_test_import_code( $github_source );
-	staticberg_source_test_assert( str_starts_with( $result, 'theme_mismatch|' ), 'Import accepted an unchecked repository theme: ' . $result );
+	staticberg_source_test_assert( str_starts_with( $result, 'theme_mismatch|' ), 'Import accepted a repository theme Staticberg did not install: ' . $result );
 	$result = staticberg_theme_test_install_code( $github_source, false );
-	staticberg_source_test_assert( str_starts_with( $result, 'theme_conflict|' ), 'Install accepted files that are not the release: ' . $result );
-	// Files put there by hand that do match the release are recorded without changing the site.
-	staticberg_theme_test_write( $theme_directory, staticberg_theme_test_files() );
-	$result = staticberg_theme_test_install_code( $github_source, false );
-	staticberg_source_test_assert( '' === $result, 'Checking a matching theme failed: ' . $result );
-	staticberg_theme_test_write( $theme_directory, $edited );
+	staticberg_source_test_assert( str_starts_with( $result, 'theme_conflict|' ), 'Install accepted a theme it did not put there: ' . $result );
+	switch_theme( 'twentytwentyfive' );
+	// Deleting it in WordPress and installing again records it.
+	staticberg_theme_test_remove_theme();
+	$result = staticberg_theme_test_install_code( $github_source );
+	staticberg_source_test_assert( '' === $result, 'Installing the declared theme failed: ' . $result );
 	$result = staticberg_source_test_import_code( $github_source );
-	staticberg_source_test_assert( str_starts_with( $result, 'theme_mismatch|' ), 'Import accepted a repository theme edited after its check: ' . $result );
-	staticberg_theme_test_write( $theme_directory, staticberg_theme_test_files() );
-	$result = staticberg_source_test_import_code( $github_source );
-	staticberg_source_test_assert( '' === $result, 'Import refused a checked repository theme: ' . $result );
+	staticberg_source_test_assert( '' === $result, 'Import refused an installed repository theme: ' . $result );
+	switch_theme( 'twentytwentyfive' );
+	delete_theme( STATICBERG_TEST_THEME );
+	staticberg_source_test_assert( ! isset( get_option( 'staticberg_themes' )[ STATICBERG_TEST_THEME ] ), 'A deleted theme kept its record.' );
 
 	// A theme can be installed straight from a release, and the next export declares it.
 	staticberg_theme_test_remove_theme();
 	staticberg_source_test_wipe();
 	delete_option( 'staticberg_themes' );
-	delete_option( 'staticberg_replaced_themes' );
 	$arguments = array( STATICBERG_TEST_REPO, 'v1.0.0', '', STATICBERG_TEST_THEME );
 	try {
 		( new ThemeInstaller() )->install_repository( ...$arguments );
@@ -379,7 +369,7 @@ try {
 	( new SourceExporter() )->export( $staticberg_tmp . '/switched-back' );
 	staticberg_source_test_assert( staticberg_theme_test_declared( $staticberg_tmp . '/switched-back' ) === $declared, 'Switching back lost the repository declaration.' );
 
-	// Moving to another release needs --replace, and only an untouched install is replaced.
+	// Moving to another release needs --replace, and a folder holding work is not replaced.
 	$next      = array( STATICBERG_TEST_REPO, 'v1.1.0', '', STATICBERG_TEST_THEME );
 	$old_files = staticberg_theme_test_files();
 	$new_files = staticberg_theme_test_files( '1.3.0' );
@@ -407,13 +397,10 @@ try {
 	staticberg_source_test_assert( 'theme_conflict' === $attempt( true, false ), 'Another release was installed without --replace.' );
 	staticberg_source_test_assert( 'confirmation_required' === $attempt( false, true ), 'A replace ran without confirmation.' );
 	$assert_kept( 'A refused replace' );
-	// Hidden files are not compared, so deleting them would be silent data loss.
+	// A release never carries hidden files, so deleting them would be silent data loss.
 	SourceFilesystem::write_file( $theme_directory . '/.git/HEAD', 'ref: refs/heads/work' );
 	staticberg_source_test_assert( 'theme_conflict' === $attempt( true, true ) && file_exists( $theme_directory . '/.git/HEAD' ), 'A Git checkout was replaced.' );
 	SourceFilesystem::remove_tree( $theme_directory . '/.git' );
-	SourceFilesystem::write_file( $theme_directory . '/notes.txt', 'Unpushed work.' );
-	staticberg_source_test_assert( 'theme_conflict' === $attempt( true, true ) && file_exists( $theme_directory . '/notes.txt' ), 'An edited theme was replaced.' );
-	SourceFilesystem::remove_tree( $theme_directory . '/notes.txt' );
 
 	$package( array( 'style.css' => "/*\nTheme Name: Staticberg Test Theme\nRequires PHP: 99.0\n*/" ) + $new_files );
 	staticberg_source_test_assert( 'theme_install_failed' === $attempt( true, true ), 'An incompatible release was accepted.' );
@@ -490,7 +477,6 @@ try {
 	staticberg_source_test_assert( 'other.zip' === $pin['asset'] && STATICBERG_TEST_THEME === $pin['slug'], 'The named file or the ZIP\'s folder was not used.' );
 
 	// A higher version with a ZIP is offered; pre-releases and releases without one are not.
-	delete_option( 'staticberg_replaced_themes' );
 	delete_transient( 'staticberg_theme_update' );
 	// The newer release keeps the theme's version number, as one that forgets to raise it does.
 	$package( $old_files + array( 'extra.css' => 'body{}' ) );
@@ -526,13 +512,6 @@ try {
 		return array_keys( get_site_transient( 'update_themes' )->response );
 	};
 	staticberg_source_test_assert( array( 'twentytwentyfour' ) === $offered(), 'A GitHub theme was offered another update.' );
-	SourceFilesystem::write_file( $theme_directory . '/notes.txt', 'Local work.' );
-	staticberg_source_test_assert( in_array( STATICBERG_TEST_THEME, $offered(), true ), 'A changed theme lost its WordPress updates.' );
-	SourceFilesystem::remove_tree( $theme_directory . '/notes.txt' );
-	// A symlink cannot be compared, and must not break the admin pages that read the offers.
-	symlink( $theme_directory . '/style.css', $theme_directory . '/linked.css' );
-	staticberg_source_test_assert( in_array( STATICBERG_TEST_THEME, $offered(), true ), 'A theme with a symlink was treated as untouched.' );
-	SourceFilesystem::remove_tree( $theme_directory . '/linked.css' );
 	delete_site_transient( 'update_themes' );
 
 	$update = ( new ThemeUpdate() )->find();
@@ -611,7 +590,6 @@ try {
 	remove_filter( 'pre_http_request', $staticberg_serve, 10 );
 	staticberg_theme_test_remove_theme();
 	delete_option( 'staticberg_themes' );
-	delete_option( 'staticberg_replaced_themes' );
 	delete_transient( 'staticberg_theme_update' );
 	SourceFilesystem::remove_tree( $staticberg_tmp );
 }

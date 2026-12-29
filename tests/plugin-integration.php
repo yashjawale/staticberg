@@ -209,7 +209,7 @@ try {
 	staticberg_source_test_assert( str_starts_with( $result, 'plugin_install_failed|' ) && $only_blocks(), 'A package without a plugin was not refused: ' . $result );
 	$result = staticberg_plugin_test_code( static fn() => $repository( true ) );
 	staticberg_source_test_assert( str_starts_with( $result, 'plugin_install_failed|' ) && $only_blocks(), 'A plugin without its required plugin was not refused: ' . $result );
-	staticberg_source_test_assert( false === get_option( SitePlugins::OPTION ), 'A refused install recorded a plugin.' );
+	staticberg_source_test_assert( ! get_option( SitePlugins::OPTION ), 'A refused install kept a record.' );
 
 	// Site A: the hand-added plugin, and one installed from GitHub.
 	wp_clean_plugins_cache( false );
@@ -331,19 +331,13 @@ try {
 	staticberg_source_test_assert( 200 === $answered, 'Importing after installing the plugins failed: ' . wp_json_encode( $result ) );
 	BuildStore::get_instance()->remove_all();
 
-	// A different installed plugin is never replaced, and an edited GitHub plugin is left out of source.
+	// A different installed plugin is never replaced.
 	wp_cache_flush();
 	foreach ( staticberg_plugin_test_blocks( '9.9.9' ) as $relative => $contents ) {
 		SourceFilesystem::write_file( WP_PLUGIN_DIR . '/' . STATICBERG_TEST_BLOCKS . '/' . $relative, $contents );
 	}
 	$result = staticberg_plugin_test_code( static fn() => $installer->install_source( $staticberg_tmp . '/source', true ) );
 	staticberg_source_test_assert( str_starts_with( $result, 'plugin_conflict|' ), 'Another version was not refused: ' . $result );
-	SourceFilesystem::write_file( WP_PLUGIN_DIR . '/' . STATICBERG_TEST_ADDON . '/notes.txt', 'Edited here.' );
-	$export = staticberg_plugin_test_export( $staticberg_tmp . '/edited' );
-	staticberg_source_test_assert( array( STATICBERG_TEST_BLOCKS ) === array_column( $export['plugins'], 'slug' ) && str_contains( $export['warnings'], 'have changed' ), 'An edited plugin must be left out and reported: ' . $export['warnings'] );
-	$result = staticberg_plugin_test_code( static fn() => $repository( true ) );
-	staticberg_source_test_assert( str_starts_with( $result, 'plugin_conflict|' ), 'An edited plugin was accepted as the commit: ' . $result );
-
 	// The dashboard installs a plugin by tag, for administrators who confirm.
 	staticberg_plugin_test_remove();
 	foreach ( staticberg_plugin_test_blocks() as $relative => $contents ) {
@@ -364,7 +358,7 @@ try {
 	$request->set_param( 'confirm', true );
 	$response = rest_do_request( $request );
 	staticberg_source_test_assert( 200 === $response->get_status() && STATICBERG_TEST_ADDON === $response->get_data()['slug'], 'The endpoint did not install: ' . wp_json_encode( $response->get_data() ) );
-	$record = get_option( SitePlugins::OPTION )[ STATICBERG_TEST_ADDON ]['plugin'];
+	$record = get_option( SitePlugins::OPTION )[ STATICBERG_TEST_ADDON ];
 	staticberg_source_test_assert( $record === $addon_declaration, 'The release was not recorded: ' . wp_json_encode( $record ) );
 	// A newer release is offered, installed after confirmation, and marks the last build out of date.
 	delete_transient( 'staticberg_plugin_update_' . STATICBERG_TEST_ADDON );
@@ -394,7 +388,7 @@ try {
 	SourceFilesystem::remove_tree( $installed . '/.git' );
 	list( $answered, $result ) = $update( 2 );
 	staticberg_source_test_assert( 200 === $answered && file_exists( $installed . '/extra.php' ) && is_plugin_active( $addon_file ), 'The update was not installed: ' . wp_json_encode( $result ) );
-	$record = get_option( SitePlugins::OPTION )[ STATICBERG_TEST_ADDON ]['plugin'];
+	$record = get_option( SitePlugins::OPTION )[ STATICBERG_TEST_ADDON ];
 	staticberg_source_test_assert( 'v2.1' === $record['release'], 'The update was not recorded.' );
 	staticberg_source_test_assert( ( new SiteSnapshot() )->take()['plugins']['hash'] !== $snapshot, 'The same version from another release must count as a change.' );
 	staticberg_source_test_assert( array() === rest_do_request( new WP_REST_Request( 'GET', '/staticberg/v1/plugin-updates' ) )->get_data()['updates'], 'An update was still offered afterwards.' );

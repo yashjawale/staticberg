@@ -61,11 +61,11 @@ final class SiteSnapshot {
 
 		$styles = wp_get_global_stylesheet() . wp_get_custom_css();
 		$theme  = wp_get_theme();
-		// A replaced theme can keep its version number. Left out otherwise, so other builds compare as before.
-		$version  = array( $theme->get_stylesheet(), $theme->get( 'Version' ), $theme->get_template(), wp_get_theme( $theme->get_template() )->get( 'Version' ) );
-		$replaced = ( new SiteTheme() )->replaced_package( $theme->get_stylesheet() );
-		if ( '' !== $replaced ) {
-			$version[] = $replaced;
+		// Another release can keep the version number. Left out for other themes, whose version says enough.
+		$version = array( $theme->get_stylesheet(), $theme->get( 'Version' ), $theme->get_template(), wp_get_theme( $theme->get_template() )->get( 'Version' ) );
+		$package = ( new SiteTheme() )->package_hash( $theme->get_stylesheet() );
+		if ( '' !== $package ) {
+			$version[] = $package;
 		}
 		$items += array(
 			'styles'   => $this->item( $styles, 'styles', '' ),
@@ -204,9 +204,9 @@ final class SiteSnapshot {
 		$site     = new SitePlugins();
 		foreach ( get_plugins() as $file => $plugin ) {
 			if ( is_plugin_active( $file ) ) {
-				// A GitHub plugin can be updated to another commit without a new version number.
-				$commit            = $site->package_hash( dirname( $file ) );
-				$versions[ $file ] = $plugin['Version'] . ( '' === $commit ? '' : ' ' . $commit );
+				// A GitHub plugin can be updated to another release without a new version number.
+				$package           = $site->package_hash( dirname( $file ) );
+				$versions[ $file ] = $plugin['Version'] . ( '' === $package ? '' : ' ' . $package );
 			}
 		}
 

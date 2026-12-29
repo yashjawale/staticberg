@@ -10,16 +10,11 @@ namespace Staticberg\Source;
 /**
  * Says which pinned source each active plugin has, and requires the declared ones before an import.
  *
- * A record is written only by {@see PluginInstaller}, after it compared the files with the package. A plugin
+ * A record is written only by {@see PluginInstaller}, for what it put on the site. A plugin
  * without one was added some other way, and is pinned to WordPress.org when WordPress knows it from there.
  */
 final class SitePlugins {
-	/**
-	 * Option mapping plugin directory names to `plugin`, the declaration in its source form, and `files`, a
-	 * fingerprint of a GitHub plugin's files (empty for WordPress.org).
-	 *
-	 * @var string
-	 */
+	/** Option mapping plugin directory names to the declaration in its source form. */
 	public const OPTION = 'staticberg_plugins';
 
 	/**
@@ -65,12 +60,9 @@ final class SitePlugins {
 			if ( $matches && PluginDeclaration::WORDPRESS_ORG === $declaration->source ) {
 				$matches = $this->version( $file ) === $declaration->version;
 			}
-			// Installed files do not show their release, so only what the installer compared and nothing changed since counts.
+			// Installed files do not show their release, so only what Staticberg installed counts.
 			if ( $matches && PluginDeclaration::GITHUB === $declaration->source ) {
-				$record  = $this->record( $declaration->slug );
-				$matches = null !== $record
-					&& $record['plugin'] === $declaration->to_array()
-					&& $this->fingerprint( $declaration->slug ) === $record['files'];
+				$matches = $this->holds( $declaration );
 			}
 			if ( ! $matches ) {
 				throw SourceException::create(
@@ -87,22 +79,23 @@ final class SitePlugins {
 	}
 
 	/**
-	 * Tells whether an installed plugin still is the GitHub code Staticberg put there.
+	 * Tells whether Staticberg recorded an installed plugin as coming from the declared release file.
+	 *
+	 * @param PluginDeclaration $declaration GitHub declaration.
+	 * @return bool True when the recorded ZIP has the declared hash.
+	 */
+	public function holds( PluginDeclaration $declaration ): bool {
+		return $this->package_hash( $declaration->slug ) === $declaration->sha256;
+	}
+
+	/**
+	 * Tells whether a plugin directory is recorded as installed from GitHub.
 	 *
 	 * @param string $slug Plugin directory name.
-	 * @return bool False also when the files cannot be compared.
+	 * @return bool True for a GitHub record.
 	 */
-	public function is_untouched_github_plugin( string $slug ): bool {
-		$record = $this->record( $slug );
-		if ( PluginDeclaration::GITHUB !== ( $record['plugin']['source'] ?? '' ) ) {
-			return false;
-		}
-		try {
-			return $this->fingerprint( $slug ) === $record['files'];
-		} catch ( SourceException $exception ) {
-			// A symlink or unreadable file means the folder is not what was installed.
-			return false;
-		}
+	public function is_from_github( string $slug ): bool {
+		return PluginDeclaration::GITHUB === ( $this->record( $slug )['source'] ?? '' );
 	}
 
 	/**
@@ -114,20 +107,17 @@ final class SitePlugins {
 	 * @return string SHA-256, or an empty string for any other plugin.
 	 */
 	public function package_hash( string $slug ): string {
-		return (string) ( $this->record( $slug )['plugin']['sha256'] ?? '' );
+		return (string) ( $this->record( $slug )['sha256'] ?? '' );
 	}
 
 	/**
 	 * Records where an installed plugin came from.
 	 *
-	 * @param PluginDeclaration $declaration Declaration describing the files now installed.
+	 * @param PluginDeclaration $declaration Declared plugin.
 	 */
 	public function save( PluginDeclaration $declaration ): void {
 		$records                       = (array) get_option( self::OPTION, array() );
-		$records[ $declaration->slug ] = array(
-			'plugin' => $declaration->to_array(),
-			'files'  => PluginDeclaration::GITHUB === $declaration->source ? $this->fingerprint( $declaration->slug ) : '',
-		);
+		$records[ $declaration->slug ] = $declaration->to_array();
 		update_option( self::OPTION, $records, false );
 	}
 
@@ -159,7 +149,7 @@ final class SitePlugins {
 			return $updates;
 		}
 		foreach ( array_keys( $updates->response ) as $file ) {
-			if ( PluginDeclaration::GITHUB === ( $this->record( dirname( (string) $file ) )['plugin']['source'] ?? '' ) ) {
+			if ( $this->is_from_github( dirname( (string) $file ) ) ) {
 				unset( $updates->response[ $file ] );
 			}
 		}
@@ -216,14 +206,9 @@ final class SitePlugins {
 		}
 
 		$record = $this->record( $slug );
-		if ( PluginDeclaration::GITHUB === ( $record['plugin']['source'] ?? '' ) ) {
-			if ( ! $this->is_untouched_github_plugin( $slug ) ) {
-				/* translators: %s: plugin name. */
-				return $this->left_out( __( 'The files of the plugin "%s" have changed since it was installed from GitHub. It is left out; delete and install it again to include it.', 'staticberg' ), $name );
-			}
-
+		if ( $this->is_from_github( $slug ) ) {
 			return array(
-				'declaration' => PluginDeclaration::from_array( $record['plugin'], '' ),
+				'declaration' => PluginDeclaration::from_array( $record, '' ),
 				'warning'     => '',
 			);
 		}
@@ -290,19 +275,9 @@ final class SitePlugins {
 	 * Looks up the record of one plugin directory.
 	 *
 	 * @param string $slug Plugin directory name.
-	 * @return array{plugin: array<string, string>, files: string}|null The record, or null when there is none.
+	 * @return array<string, string>|null Declaration in its source form, or null when nothing is recorded.
 	 */
 	private function record( string $slug ): ?array {
 		return ( (array) get_option( self::OPTION, array() ) )[ $slug ] ?? null;
-	}
-
-	/**
-	 * Summarizes a plugin's files so a later change to them can be detected.
-	 *
-	 * @param string $slug Plugin directory name.
-	 * @return string SHA-256 of the file paths and their hashes.
-	 */
-	private function fingerprint( string $slug ): string {
-		return hash( 'sha256', (string) wp_json_encode( ThemeFiles::hashes( WP_PLUGIN_DIR . '/' . $slug ) ) );
 	}
 }

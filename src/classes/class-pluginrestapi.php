@@ -139,7 +139,7 @@ final class PluginRestApi {
 		);
 		// The installer's own message is about deleting the plugin, which an update should not need.
 		if ( is_wp_error( $result ) && 'staticberg_plugin_conflict' === $result->get_error_code() ) {
-			return new \WP_Error( 'staticberg_plugin_conflict', __( 'The plugin was not updated, because its files were changed on this site or it holds extra files, such as a Git checkout. Updating would delete them.', 'staticberg' ), array( 'status' => 422 ) );
+			return new \WP_Error( 'staticberg_plugin_conflict', __( 'The plugin was not updated, because its folder holds files that updating would delete, such as a Git checkout.', 'staticberg' ), array( 'status' => 422 ) );
 		}
 
 		return $result;

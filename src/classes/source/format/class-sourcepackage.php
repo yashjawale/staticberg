@@ -1,6 +1,6 @@
 <?php
 /**
- * Downloads a theme or plugin package and has WordPress unpack and install it.
+ * Downloads a theme or plugin package and has WordPress install it.
  *
  * @package Staticberg
  */
@@ -41,29 +41,6 @@ final class SourcePackage {
 		}
 
 		return $package;
-	}
-
-	/**
-	 * Unpacks a package beside the site, to compare its files with installed ones.
-	 *
-	 * @param string $package   Path of the ZIP.
-	 * @param string $directory New temporary directory; the caller removes it.
-	 * @return string Directory that holds the theme's or plugin's files.
-	 * @throws SourceException With code `io_error` or `invalid_archive`.
-	 */
-	public static function unpack( string $package, string $directory ): string {
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-
-		if ( ! WP_Filesystem() ) {
-			throw SourceException::create( 'io_error', __( 'WordPress cannot write files on this server without FTP details.', 'staticberg' ) );
-		}
-		$result = unzip_file( $package, $directory );
-		if ( is_wp_error( $result ) ) {
-			throw SourceException::create( 'invalid_archive', $result->get_error_message() );
-		}
-		$folder = self::wrapper( $package );
-
-		return '' === $folder ? $directory : $directory . '/' . $folder;
 	}
 
 	/**

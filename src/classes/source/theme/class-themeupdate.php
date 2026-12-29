@@ -29,7 +29,7 @@ final class ThemeUpdate {
 		}
 		$site = new SiteTheme();
 		foreach ( array_keys( $updates->response ) as $slug ) {
-			if ( $site->is_untouched_github_theme( (string) $slug ) ) {
+			if ( $site->is_from_github( (string) $slug ) ) {
 				unset( $updates->response[ $slug ] );
 			}
 		}

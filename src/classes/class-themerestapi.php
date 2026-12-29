@@ -114,7 +114,7 @@ final class ThemeRestApi {
 		} catch ( SourceException $exception ) {
 			// The installer's own message is about the command line.
 			$message = 'theme_conflict' === $exception->get_error_code()
-				? __( 'The theme was not updated, because its files were changed on this site or it holds extra files, such as a Git checkout. Updating would delete them.', 'staticberg' )
+				? __( 'The theme was not updated, because its folder holds files that updating would delete, such as a Git checkout.', 'staticberg' )
 				: $exception->get_explanation();
 
 			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $message, array( 'status' => 422 ) );

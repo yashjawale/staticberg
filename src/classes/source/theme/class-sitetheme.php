@@ -8,23 +8,14 @@
 namespace Staticberg\Source;
 
 /**
- * Remembers where each theme came from, and refuses records that no longer describe its files.
+ * Remembers where each theme came from.
  *
  * Records are kept per theme directory, so switching themes by any means (wp-admin, WP-CLI, or
  * Staticberg) and back again still exports the right source for whichever theme is active.
  */
 final class SiteTheme {
-	/**
-	 * Option mapping theme directory names to `theme`, the declaration in its source form; `files`, a
-	 * fingerprint of a GitHub theme's files (empty for other sources); and `verified`, whether those files
-	 * were compared with the declared package.
-	 *
-	 * @var string
-	 */
+	/** Option mapping theme directory names to the declaration in its source form. */
 	private const OPTION = 'staticberg_themes';
-
-	/** Option mapping theme directory names to the SHA-256 of the release file they were last replaced with. */
-	private const REPLACED_OPTION = 'staticberg_replaced_themes';
 
 	/**
 	 * Determines the declaration export should write.
@@ -35,7 +26,7 @@ final class SiteTheme {
 	 *
 	 * @param array<string, string>|null $request `source`, plus `repository`, `release`, and optional `asset` for GitHub; null to use the record.
 	 * @return ThemeDeclaration Declaration matching the active theme.
-	 * @throws SourceException With code `theme_required`, `theme_mismatch`, `invalid_file`, `unsupported_feature`, or as for {@see GitHubReleases::pin()}.
+	 * @throws SourceException With code `theme_required`, `invalid_file`, `unsupported_feature`, or as for {@see GitHubReleases::pin()}.
 	 */
 	public function declare( ?array $request ): ThemeDeclaration {
 		$theme = wp_get_theme();
@@ -66,22 +57,10 @@ final class SiteTheme {
 		}
 
 		$record      = $this->record( $theme->get_stylesheet() );
-		$declaration = null === $record ? null : ThemeDeclaration::from_array( $record['theme'], '' );
+		$declaration = null === $record ? null : ThemeDeclaration::from_array( $record, '' );
 		// A WordPress.org release is identified by its version, so the pin follows theme updates.
 		if ( null === $declaration || ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
 			return $this->declare( array( 'source' => ThemeDeclaration::WORDPRESS_ORG ) );
-		}
-		// The directory may since have been edited or filled with another theme, which the release does not describe.
-		if ( ThemeDeclaration::GITHUB === $declaration->source && $this->fingerprint( $theme ) !== $record['files'] ) {
-			throw SourceException::create(
-				'theme_mismatch',
-				sprintf(
-					/* translators: 1: theme slug, 2: release tag. */
-					__( 'The files of the theme "%1$s" have changed since it was recorded as GitHub release %2$s. Pass --theme-source to say where the active theme comes from now.', 'staticberg' ),
-					$declaration->slug,
-					$declaration->release
-				)
-			);
 		}
 
 		return $declaration;
@@ -102,14 +81,14 @@ final class SiteTheme {
 	 * @return array<string, string>|null Declaration in its source form, or null when nothing is recorded.
 	 */
 	public function recorded(): ?array {
-		return $this->record( get_stylesheet() )['theme'] ?? null;
+		return $this->record( get_stylesheet() );
 	}
 
 	/**
 	 * Requires the declared theme to be active before content is imported.
 	 *
-	 * Installed files do not show which release they are, so a GitHub theme must be one that theme
-	 * install compared with that release and that has not changed since. Import stays offline this way.
+	 * Installed files do not show which release they are, so a GitHub theme must be one that Staticberg
+	 * installed from the declared ZIP. Import stays offline this way.
 	 *
 	 * @param ThemeDeclaration      $declaration Declared theme.
 	 * @param array<string, string> $files       Local theme files from the source.
@@ -124,16 +103,8 @@ final class SiteTheme {
 		if ( $matches && ThemeDeclaration::LOCAL === $declaration->source ) {
 			$matches = ThemeFiles::digests( $files ) === ThemeFiles::hashes( $theme->get_stylesheet_directory() );
 		}
-		if ( $matches && ThemeDeclaration::GITHUB === $declaration->source && ! $this->is_verified( $declaration ) ) {
-			throw SourceException::create(
-				'theme_mismatch',
-				sprintf(
-					/* translators: %s: theme slug. */
-					__( 'The active theme "%s" has not been checked against the declared GitHub release, or has changed since. Run "wp staticberg install-theme" with the same --source, which compares them.', 'staticberg' ),
-					$declaration->slug
-				),
-				SiteSettingsDocument::PATH
-			);
+		if ( $matches && ThemeDeclaration::GITHUB === $declaration->source ) {
+			$matches = $this->holds( $declaration );
 		}
 
 		if ( ! $matches ) {
@@ -150,78 +121,60 @@ final class SiteTheme {
 	}
 
 	/**
-	 * Tells whether an installed theme is an untouched GitHub install, whose files can be fetched again.
+	 * Tells whether Staticberg recorded an installed theme as coming from the declared release file.
+	 *
+	 * @param ThemeDeclaration $declaration GitHub declaration.
+	 * @return bool True when the recorded ZIP has the declared hash.
+	 */
+	public function holds( ThemeDeclaration $declaration ): bool {
+		return $this->package_hash( $declaration->slug ) === $declaration->sha256;
+	}
+
+	/**
+	 * Tells whether a theme directory is recorded as installed from GitHub.
 	 *
 	 * @param string $slug Theme directory name.
-	 * @return bool True when theme install checked a release and the files have not changed since.
+	 * @return bool True for a GitHub record.
 	 */
-	public function is_untouched_github_theme( string $slug ): bool {
-		$record = $this->record( $slug );
-		// Checked before comparing, which means reading every file of the theme.
-		if ( empty( $record['verified'] ) || ThemeDeclaration::GITHUB !== $record['theme']['source'] ) {
-			return false;
-		}
-		try {
-			return $this->fingerprint( wp_get_theme( $slug ) ) === $record['files'];
-		} catch ( SourceException $exception ) {
-			// A symlink or unreadable file means the folder is not what was installed. This runs on admin pages, which must still load.
-			return false;
-		}
+	public function is_from_github( string $slug ): bool {
+		return ThemeDeclaration::GITHUB === ( $this->record( $slug )['source'] ?? '' );
+	}
+
+	/**
+	 * Gets the hash of the release file a theme directory was installed from.
+	 *
+	 * A new release need not change the version header, so a build would otherwise not look out of date.
+	 *
+	 * @param string $slug Theme directory name.
+	 * @return string SHA-256, or an empty string for any other theme.
+	 */
+	public function package_hash( string $slug ): string {
+		return (string) ( $this->record( $slug )['sha256'] ?? '' );
 	}
 
 	/**
 	 * Records where an installed theme came from, replacing any earlier record for its directory.
 	 *
-	 * @param ThemeDeclaration $declaration Declaration describing the files now installed.
-	 * @param bool             $verified    Whether the caller compared the installed files with the declared package.
+	 * @param ThemeDeclaration $declaration Declared theme.
 	 */
-	public function save( ThemeDeclaration $declaration, bool $verified = false ): void {
+	public function save( ThemeDeclaration $declaration ): void {
 		$records                       = (array) get_option( self::OPTION, array() );
-		$records[ $declaration->slug ] = array(
-			'theme'    => $declaration->to_array(),
-			'files'    => ThemeDeclaration::GITHUB === $declaration->source ? $this->fingerprint( wp_get_theme( $declaration->slug ) ) : '',
-			// Repeating a record, as export does, keeps an earlier check of the same files; a new claim has none.
-			'verified' => $verified || $this->is_verified( $declaration ),
-		);
+		$records[ $declaration->slug ] = $declaration->to_array();
 		update_option( self::OPTION, $records, false );
 	}
 
 	/**
-	 * Remembers that an installed theme's files were swapped for another release.
+	 * Drops the record of a deleted theme, so another one in the same directory starts fresh.
 	 *
-	 * The theme's version number need not change with its code, so a build would otherwise not look out of date.
-	 *
-	 * @param string $slug   Theme directory name.
-	 * @param string $sha256 Hash of the release file now installed.
+	 * @param string $slug    Theme directory that was deleted.
+	 * @param bool   $deleted Whether deleting it worked.
 	 */
-	public function mark_replaced( string $slug, string $sha256 ): void {
-		$replaced          = (array) get_option( self::REPLACED_OPTION, array() );
-		$replaced[ $slug ] = $sha256;
-		update_option( self::REPLACED_OPTION, $replaced, false );
-	}
-
-	/**
-	 * Gets the hash of the release file an installed theme was last replaced with.
-	 *
-	 * @param string $slug Theme directory name.
-	 * @return string SHA-256, or an empty string when the theme was never replaced.
-	 */
-	public function replaced_package( string $slug ): string {
-		return (string) ( ( (array) get_option( self::REPLACED_OPTION, array() ) )[ $slug ] ?? '' );
-	}
-
-	/**
-	 * Tells whether theme install compared this declaration with the files that are installed now.
-	 *
-	 * @param ThemeDeclaration $declaration Declared theme.
-	 * @return bool True when the record is verified and still describes the files.
-	 */
-	private function is_verified( ThemeDeclaration $declaration ): bool {
-		$record = $this->record( $declaration->slug );
-
-		return ! empty( $record['verified'] )
-			&& $record['theme'] === $declaration->to_array()
-			&& ( ThemeDeclaration::GITHUB !== $declaration->source || $this->fingerprint( wp_get_theme( $declaration->slug ) ) === $record['files'] );
+	public function forget( string $slug, bool $deleted ): void {
+		$records = (array) get_option( self::OPTION, array() );
+		if ( $deleted && isset( $records[ $slug ] ) ) {
+			unset( $records[ $slug ] );
+			update_option( self::OPTION, $records, false );
+		}
 	}
 
 	/**
@@ -240,11 +193,10 @@ final class SiteTheme {
 			return $data;
 		}
 
-		// Saying again where the same files come from needs no download.
-		$record   = $this->record( $theme->get_stylesheet() );
-		$recorded = $record['theme'] ?? array();
+		// Repeating what is recorded needs no download.
+		$recorded = $this->record( $theme->get_stylesheet() ) ?? array();
 		if ( ( $recorded['repository'] ?? '' ) === $repository && ( $recorded['release'] ?? '' ) === $release
-			&& ( '' === $asset || $asset === $recorded['asset'] ) && $this->fingerprint( $theme ) === $record['files'] ) {
+			&& ( '' === $asset || $asset === $recorded['asset'] ) ) {
 			return $recorded;
 		}
 		$pin = ( new GitHubReleases() )->pin( $repository, $release, $asset, $theme->get_stylesheet(), 'theme_install_failed' );
@@ -259,19 +211,9 @@ final class SiteTheme {
 	 * Looks up the record of one theme directory.
 	 *
 	 * @param string $slug Theme directory name.
-	 * @return array{theme: array<string, string>, files: string, verified: bool}|null The record, or null when there is none.
+	 * @return array<string, string>|null Declaration in its source form, or null when nothing is recorded.
 	 */
 	private function record( string $slug ): ?array {
 		return ( (array) get_option( self::OPTION, array() ) )[ $slug ] ?? null;
-	}
-
-	/**
-	 * Summarizes a theme's files so a later change to them can be detected.
-	 *
-	 * @param \WP_Theme $theme Installed theme.
-	 * @return string SHA-256 of the file paths and their hashes.
-	 */
-	private function fingerprint( \WP_Theme $theme ): string {
-		return hash( 'sha256', (string) wp_json_encode( ThemeFiles::hashes( $theme->get_stylesheet_directory() ) ) );
 	}
 }

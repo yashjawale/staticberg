@@ -167,11 +167,7 @@ final class SourceRestApi {
 				$site->declare( null );
 			}
 		} catch ( SourceException $exception ) {
-			// The exporter's own message points to CLI options, which this screen replaces with fields.
-			$state['needed']  = 'theme_mismatch' === $exception->get_error_code();
-			$state['message'] = $state['needed']
-				? __( 'The theme’s files have changed since it was recorded as coming from GitHub. Say where it comes from now.', 'staticberg' )
-				: $exception->get_screen_message();
+			$state['message'] = $exception->get_screen_message();
 		}
 		// An answer that no longer applies is asked for again instead of being shown.
 		if ( ! $state['needed'] ) {

@@ -11,8 +11,8 @@ namespace Staticberg\Source;
  * Puts plugin code on the site, and only when explicitly confirmed.
  *
  * An installed plugin that matches its declaration is only activated, and a different one is refused. The
- * exception is an explicit replace of an untouched GitHub install with another release. WordPress's own
- * installer unpacks and places the files.
+ * exception is an explicit replace of a GitHub plugin Staticberg installed with another release. WordPress's
+ * own installer unpacks and places the files.
  */
 final class PluginInstaller {
 	/**
@@ -20,7 +20,7 @@ final class PluginInstaller {
 	 *
 	 * @param string $source_path Source directory, or a ZIP archive of one.
 	 * @param bool   $confirmed   Whether the user agreed to install and activate plugin code.
-	 * @param bool   $replace     Whether untouched GitHub plugins may be replaced with the declared releases.
+	 * @param bool   $replace     Whether GitHub plugins Staticberg installed may be replaced with the declared releases.
 	 * @return list<array{slug: string, installed: bool, replaced: bool, activated: bool}> What changed.
 	 * @throws SourceException As for {@see self::install()}, or a source validation code.
 	 */
@@ -39,7 +39,7 @@ final class PluginInstaller {
 	 * @param string $asset      ZIP file of the release; empty when there is only one, or one named after the repository or slug.
 	 * @param string $slug       Directory to install into; empty uses the ZIP's folder or the repository name.
 	 * @param bool   $confirmed  Whether the user agreed to install and activate plugin code.
-	 * @param bool   $replace    Whether an untouched GitHub plugin in that directory may be replaced.
+	 * @param bool   $replace    Whether a GitHub plugin Staticberg installed in that directory may be replaced.
 	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool} What changed.
 	 * @throws SourceException As for {@see GitHubReleases::pin()} or {@see self::install()}.
 	 */
@@ -63,7 +63,7 @@ final class PluginInstaller {
 	/**
 	 * Says what installing declared plugins would have to change, without changing anything.
 	 *
-	 * Differences in the files of an installed GitHub plugin are only found by {@see self::install()}.
+	 * Another release of an installed GitHub plugin is only refused by {@see self::install()}.
 	 *
 	 * @param PluginDeclaration[] $plugins Declared plugins.
 	 * @return list<array{slug: string, origin: string, change: string}> Directory, package URL, and `install`, `activate`, or `none` for each.
@@ -85,7 +85,7 @@ final class PluginInstaller {
 			if ( ( 'none' !== $change && ! current_user_can( 'activate_plugins' ) ) || ( 'install' === $change && ! current_user_can( 'install_plugins' ) ) ) {
 				throw SourceException::create( 'forbidden', __( 'Installing a plugin requires an administrator. With WP-CLI, pass --user=<administrator>.', 'staticberg' ) );
 			}
-			// A WordPress.org version is cheap to compare now; a GitHub release needs its files, which installing fetches.
+			// Only a version conflict is refused here, since a GitHub plugin may be replaced.
 			if ( $installed && ( '' === $file || ( PluginDeclaration::WORDPRESS_ORG === $declaration->source && $site->version( $file ) !== $declaration->version ) ) ) {
 				throw $this->conflict( $declaration );
 			}
@@ -104,7 +104,7 @@ final class PluginInstaller {
 	 *
 	 * @param PluginDeclaration[] $plugins   Declared plugins.
 	 * @param bool                $confirmed Whether the user confirmed.
-	 * @param bool                $replace   Whether untouched GitHub plugins may be replaced.
+	 * @param bool                $replace   Whether GitHub plugins Staticberg installed may be replaced.
 	 * @return list<array{slug: string, installed: bool, replaced: bool, activated: bool}> What changed, in the order given.
 	 * @throws SourceException With code `confirmation_required`, `plugin_conflict`, `plugin_install_failed`, `forbidden`, or a source validation code.
 	 */
@@ -134,17 +134,19 @@ final class PluginInstaller {
 		try {
 			foreach ( $plugins as $index => $declaration ) {
 				if ( 'install' === $plan[ $index ]['change'] ) {
-					$this->place( $declaration );
+					$this->install_package( $declaration, fn( string $directory ) => $this->check( $declaration, $directory ), false );
 					$created[] = $declaration->slug;
-				} elseif ( PluginDeclaration::GITHUB === $declaration->source ) {
-					if ( $replace && $this->can_replace( $declaration->slug ) ) {
-						$replaced[ $index ] = $this->replace( $declaration );
-						// Recorded at once: the new files stay even if a later plugin fails.
-						$site->save( $declaration );
-					} else {
-						$this->assert_matches( $declaration, $replace );
+				} elseif ( PluginDeclaration::GITHUB === $declaration->source && ! $site->holds( $declaration ) ) {
+					if ( ! $replace || ! $this->can_replace( $declaration->slug ) ) {
+						throw $replace ? $this->not_replaceable( $declaration ) : $this->conflict( $declaration );
 					}
+					$this->replace( $declaration );
+					$replaced[ $index ] = true;
+				} else {
+					continue;
 				}
+				// Recorded at once: the files stay even if a later plugin fails, and a retry must know them.
+				$site->save( $declaration );
 			}
 			$this->activate( array_column( $plan, 'slug' ) );
 			$done = true;
@@ -155,6 +157,7 @@ final class PluginInstaller {
 					$file = $site->main_file( $slug );
 					if ( '' === $file || ! is_plugin_active( $file ) ) {
 						SourceFilesystem::remove_tree( WP_PLUGIN_DIR . '/' . $slug );
+						$site->forget( $slug . '/' . $slug . '.php', true );
 					}
 				}
 				wp_clean_plugins_cache( false );
@@ -163,7 +166,7 @@ final class PluginInstaller {
 
 		$results = array();
 		foreach ( $plugins as $index => $declaration ) {
-			// The installed code is now known to be the declared one, so export can declare it.
+			// Also plugins that were already there, so export can declare them.
 			$site->save( $declaration );
 			$results[] = array(
 				'slug'      => $declaration->slug,
@@ -189,15 +192,17 @@ final class PluginInstaller {
 	}
 
 	/**
-	 * Puts a new plugin into the plugins directory.
+	 * Downloads a plugin's ZIP and has WordPress install it, leaving the old files when it is refused.
 	 *
-	 * @param PluginDeclaration $declaration Declared plugin, whose directory does not exist.
+	 * @param PluginDeclaration $declaration Declared plugin.
+	 * @param \Closure          $check       `fn( string $directory ): void` that sees the unpacked files and throws to refuse them.
+	 * @param bool              $overwrite   Whether to replace the installed plugin.
 	 * @throws SourceException When the plugin is unusable or cannot be written.
 	 */
-	private function place( PluginDeclaration $declaration ): void {
+	private function install_package( PluginDeclaration $declaration, \Closure $check, bool $overwrite ): void {
 		$package = SourcePackage::download( $declaration->package_url(), 'plugin_install_failed', $declaration->sha256 );
 		try {
-			SourcePackage::install( 'plugin', $package, $declaration->slug, fn( string $directory ) => $this->check( $declaration, $directory ), false, 'plugin_install_failed' );
+			SourcePackage::install( 'plugin', $package, $declaration->slug, $check, $overwrite, 'plugin_install_failed' );
 		} finally {
 			wp_delete_file( $package );
 			wp_clean_plugins_cache( false );
@@ -205,16 +210,15 @@ final class PluginInstaller {
 	}
 
 	/**
-	 * Tells whether deleting an installed plugin's directory would lose nothing.
+	 * Tells whether an installed plugin may be replaced.
 	 *
 	 * @param string $slug Plugin directory name.
-	 * @return bool True for an unchanged GitHub install holding only the files that were compared.
+	 * @return bool True for a GitHub install without hidden files, `node_modules`, or symlinks, such as a Git checkout.
 	 */
 	private function can_replace( string $slug ): bool {
 		$target = WP_PLUGIN_DIR . '/' . $slug;
 
-		// Comparisons skip hidden files and node_modules, so their presence (a Git checkout, say) is checked separately.
-		return ! is_link( $target ) && ( new SitePlugins() )->is_untouched_github_plugin( $slug ) && ThemeFiles::holds_only_included( $target );
+		return ! is_link( $target ) && ( new SitePlugins() )->is_from_github( $slug ) && ThemeFiles::holds_only_included( $target );
 	}
 
 	/**
@@ -223,62 +227,36 @@ final class PluginInstaller {
 	 * The new code is not loaded here, because the old version already is, and loading both would be fatal.
 	 *
 	 * @param PluginDeclaration $declaration GitHub declaration.
-	 * @return bool False when the installed files already are the declared ones.
 	 * @throws SourceException When the new plugin is unusable or cannot be written.
 	 */
-	private function replace( PluginDeclaration $declaration ): bool {
-		$file      = ( new SitePlugins() )->main_file( $declaration->slug );
-		$package   = SourcePackage::download( $declaration->package_url(), 'plugin_install_failed', $declaration->sha256 );
-		$temporary = get_temp_dir() . 'staticberg-plugin-' . bin2hex( random_bytes( 8 ) );
-		try {
-			if ( ThemeFiles::hashes( SourcePackage::unpack( $package, $temporary ) ) === ThemeFiles::hashes( WP_PLUGIN_DIR . '/' . $declaration->slug ) ) {
-				return false;
+	private function replace( PluginDeclaration $declaration ): void {
+		$file  = ( new SitePlugins() )->main_file( $declaration->slug );
+		$check = function ( string $directory ) use ( $declaration, $file ): void {
+			$this->check( $declaration, $directory );
+			// WordPress keeps the main file's path in its list of active plugins, so a renamed one would go inactive.
+			$main = $directory . '/' . basename( $file );
+			if ( ! is_file( $main ) || '' === ThemeFiles::header( SourceFilesystem::read_file( $main ), 'Plugin Name' ) ) {
+				throw SourceException::create( 'plugin_install_failed', __( 'The new version has another main file. Delete the plugin and install it again.', 'staticberg' ), $declaration->slug );
 			}
-			$check = function ( string $directory ) use ( $declaration, $file ): void {
-				$this->check( $declaration, $directory );
-				// WordPress keeps the main file's path in its list of active plugins, so a renamed one would go inactive.
-				$main = $directory . '/' . basename( $file );
-				if ( ! is_file( $main ) || '' === ThemeFiles::header( SourceFilesystem::read_file( $main ), 'Plugin Name' ) ) {
-					throw SourceException::create( 'plugin_install_failed', __( 'The new version has another main file. Delete the plugin and install it again.', 'staticberg' ), $declaration->slug );
-				}
-			};
-			SourcePackage::install( 'plugin', $package, $declaration->slug, $check, true, 'plugin_install_failed' );
-		} finally {
-			SourceFilesystem::remove_tree( $temporary );
-			wp_delete_file( $package );
-			wp_clean_plugins_cache( false );
-		}
-
-		return true;
+		};
+		$this->install_package( $declaration, $check, true );
 	}
 
 	/**
-	 * Verifies an installed directory holds exactly the declared release.
+	 * Words the refusal to replace an installed plugin.
 	 *
 	 * @param PluginDeclaration $declaration GitHub declaration.
-	 * @param bool              $replace     Whether replacing was asked for but is not safe.
-	 * @throws SourceException With code `plugin_conflict` when the files differ.
+	 * @return SourceException Failure with code `plugin_conflict`.
 	 */
-	private function assert_matches( PluginDeclaration $declaration, bool $replace ): void {
-		$package   = SourcePackage::download( $declaration->package_url(), 'plugin_install_failed', $declaration->sha256 );
-		$temporary = get_temp_dir() . 'staticberg-plugin-' . bin2hex( random_bytes( 8 ) );
-		try {
-			if ( ThemeFiles::hashes( SourcePackage::unpack( $package, $temporary ) ) !== ThemeFiles::hashes( WP_PLUGIN_DIR . '/' . $declaration->slug ) ) {
-				throw $replace
-					? SourceException::create(
-						'plugin_conflict',
-						sprintf(
-							/* translators: %s: plugin slug. */
-							__( 'The plugin "%s" was not replaced: only a GitHub plugin that Staticberg installed, with unchanged files and no Git checkout, hidden files, node_modules, or symlink, can be. Delete it under Plugins and try again.', 'staticberg' ),
-							$declaration->slug
-						)
-					)
-					: $this->conflict( $declaration );
-			}
-		} finally {
-			SourceFilesystem::remove_tree( $temporary );
-			wp_delete_file( $package );
-		}
+	private function not_replaceable( PluginDeclaration $declaration ): SourceException {
+		return SourceException::create(
+			'plugin_conflict',
+			sprintf(
+				/* translators: %s: plugin slug. */
+				__( 'The plugin "%s" was not replaced: only a plugin that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Delete it under Plugins and try again.', 'staticberg' ),
+				$declaration->slug
+			)
+		);
 	}
 
 	/**

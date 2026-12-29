@@ -208,7 +208,8 @@ final class CLI {
 	 * : Theme directory to install into. Defaults to the folder inside the ZIP, or the repository name.
 	 *
 	 * [--replace]
-	 * : Update a GitHub theme to another release. Refused if its files were changed since it was installed.
+	 * : Update a GitHub theme to another release. Refused if Staticberg did not install it, or its folder holds
+	 * a Git checkout or other hidden files.
 	 *
 	 * [--yes]
 	 * : Confirm installing, replacing, and activating the theme.
@@ -282,7 +283,8 @@ final class CLI {
 	 * : Plugin directory to install into. Defaults to the folder inside the ZIP, or the repository name.
 	 *
 	 * [--replace]
-	 * : Update a GitHub plugin to another release. Refused if its files were changed since it was installed.
+	 * : Update a GitHub plugin to another release. Refused if Staticberg did not install it, or its folder holds
+	 * a Git checkout or other hidden files.
 	 *
 	 * [--yes]
 	 * : Confirm installing, activating, and replacing plugin code.
