@@ -1,28 +1,28 @@
 <?php
 /**
- * REST endpoints for installing and updating a plugin from GitHub.
+ * REST endpoint for installing a plugin from GitHub.
  *
  * @package Staticberg
  */
 
 namespace Staticberg;
 
+use Staticberg\Build\BackgroundBuild;
+use Staticberg\Build\BuildLock;
 use Staticberg\Source\PluginInstaller;
-use Staticberg\Source\PluginUpdate;
 use Staticberg\Source\SourceException;
-use Staticberg\Traits\RunsWhileIdle;
+use Staticberg\Traits\RestEndpoints;
 use Staticberg\Traits\Singleton;
 
 /**
- * Adapts {@see PluginInstaller} and {@see PluginUpdate} to the dashboard. WordPress's own screen already covers
- * its plugin directory.
+ * Adapts {@see PluginInstaller} to the dashboard. WordPress's own screens cover its plugin directory, and updates.
  */
 final class PluginRestApi {
 	use Singleton;
-	use RunsWhileIdle;
+	use RestEndpoints;
 
 	/**
-	 * Registers the plugin install and update endpoints.
+	 * Registers the plugin install endpoint.
 	 */
 	public function register_routes(): void {
 		register_rest_route(
@@ -40,31 +40,6 @@ final class PluginRestApi {
 						'default' => '',
 					),
 					'confirm'    => self::CONSENT,
-				),
-			)
-		);
-
-		register_rest_route(
-			self::NAMESPACE,
-			'/plugin-updates',
-			array(
-				array(
-					'methods'             => \WP_REST_Server::READABLE,
-					'callback'            => array( $this, 'get_updates' ),
-					'permission_callback' => array( $this, 'can_manage' ),
-				),
-				array(
-					'methods'             => \WP_REST_Server::CREATABLE,
-					'callback'            => array( $this, 'update' ),
-					'permission_callback' => array( $this, 'can_install' ),
-					'args'                => array(
-						'slug'    => self::REQUIRED_STRING,
-						'release' => self::REQUIRED_STRING,
-						'assetId' => array(
-							'type'     => 'integer',
-							'required' => true,
-						),
-					),
 				),
 			)
 		);
@@ -86,54 +61,26 @@ final class PluginRestApi {
 	 * @return \WP_REST_Response|\WP_Error The installed directory, or why nothing was installed.
 	 */
 	public function install( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		return $this->while_idle(
-			static function () use ( $request ): array {
-				// Addresses copied from a browser can end in a slash.
-				$repository = rtrim( trim( $request['repository'] ), '/' );
-
-				return ( new PluginInstaller() )->install_repository( $repository, trim( $request['release'] ), trim( $request['asset'] ), '', $request['confirm'] );
+		// A build renders with the plugins' files, so none changes while one runs or takes a step.
+		$lock = BuildLock::get_instance();
+		if ( ! $lock->acquire() ) {
+			return $this->refuse_while_building();
+		}
+		try {
+			if ( BackgroundBuild::get_instance()->is_running() ) {
+				return $this->refuse_while_building();
 			}
-		);
-	}
-
-	/**
-	 * Says which active plugins have a newer version.
-	 *
-	 * @return \WP_REST_Response `updates`, `error` when GitHub could not be asked, and `canUpdate`.
-	 */
-	public function get_updates(): \WP_REST_Response {
-		return $this->respond_with( ( new PluginUpdate() )->find() + array( 'canUpdate' => $this->can_install() ) );
-	}
-
-	/**
-	 * Updates one plugin.
-	 *
-	 * @param \WP_REST_Request $request Request with the `slug`, and the `release` and `assetId` the user confirmed.
-	 * @return \WP_REST_Response|\WP_Error Empty result, or why the plugin was left as it was.
-	 */
-	public function update( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$result = $this->while_idle(
-			static function () use ( $request ): array {
-				( new PluginUpdate() )->apply( $request['slug'], $request['release'], $request['assetId'] );
-
-				return array();
-			}
-		);
-		// The installer's own message is about deleting the plugin, which an update should not need.
-		if ( is_wp_error( $result ) && 'staticberg_plugin_conflict' === $result->get_error_code() ) {
-			return $this->refuse( 'plugin_conflict', __( 'The plugin was not updated, because its folder holds files that updating would delete, such as a Git checkout.', 'staticberg' ), 422 );
+			// A closed page must not stop an install halfway.
+			ignore_user_abort( true );
+			// Addresses copied from a browser can end in a slash.
+			$repository = rtrim( trim( $request['repository'] ), '/' );
+			$result     = ( new PluginInstaller() )->install_repository( $repository, trim( $request['release'] ), trim( $request['asset'] ), '', $request['confirm'] );
+		} catch ( SourceException $exception ) {
+			return $this->refuse( $exception->get_error_code(), $exception->get_screen_message(), 422 );
+		} finally {
+			$lock->release();
 		}
 
-		return $result;
-	}
-
-	/**
-	 * Words a failure for the dashboard.
-	 *
-	 * @param SourceException $exception Why the install or update failed.
-	 * @return string Message.
-	 */
-	private function describe_failure( SourceException $exception ): string {
-		return $exception->get_screen_message();
+		return $this->respond_with( $result );
 	}
 }

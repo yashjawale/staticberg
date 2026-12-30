@@ -36,10 +36,7 @@ namespace Staticberg\Source;
  * - `plugin_install_failed`: a declared plugin could not be downloaded, installed, or activated.
  * - `release_not_found`: the GitHub repository or release does not exist.
  * - `release_asset`: the release has no ZIP file, or several and none was named.
- * - `release_changed`: a release's ZIP file is no longer the one that was confirmed.
  * - `github_unreachable`: GitHub could not be asked about releases.
- * - `no_theme_update`: the active theme has no newer tag to update to.
- * - `no_plugin_update`: the plugin has no newer tag to update to.
  * - `confirmation_required`: installing theme or plugin code needs the user's confirmation.
  * - `destination_required`: no address says where the site is published, so a source or a build has nothing to use.
  * - `invalid_destination`: an address given directly, as an override, cannot be a site's public URL.

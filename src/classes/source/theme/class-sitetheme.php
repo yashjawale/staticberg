@@ -160,7 +160,27 @@ final class SiteTheme {
 	 * @param string $key Theme directory.
 	 * @return string Directory name.
 	 */
-	private function directory_of( string $key ): string {
+	public function directory_of( string $key ): string {
 		return $key;
+	}
+
+	/**
+	 * Gets the key WordPress uses for an installed directory.
+	 *
+	 * @param string $slug Directory name.
+	 * @return string Theme directory, or an empty string when it is not installed.
+	 */
+	public function key_of( string $slug ): string {
+		return wp_get_theme( $slug )->exists() ? $slug : '';
+	}
+
+	/**
+	 * Reads a record.
+	 *
+	 * @param array<string, string> $record Declaration in its source form.
+	 * @return ThemeDeclaration Declaration.
+	 */
+	private function declaration( array $record ): ThemeDeclaration {
+		return ThemeDeclaration::from_array( $record, '' );
 	}
 }

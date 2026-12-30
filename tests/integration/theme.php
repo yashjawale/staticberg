@@ -9,14 +9,16 @@
  * @package Staticberg\Tests
  */
 
+use Staticberg\Source\SiteTheme;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Source\ThemeInstaller;
 use Staticberg\Source\GitHubReleases;
-use Staticberg\Source\ThemeUpdate;
 
 require_once __DIR__ . '/helpers.php';
+require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+require_once ABSPATH . 'wp-admin/includes/update.php';
 
 const STATICBERG_TEST_THEME = 'staticberg-test-theme';
 const STATICBERG_TEST_REPO  = 'https://github.com/example/themes';
@@ -443,7 +445,7 @@ try {
 	staticberg_source_test_assert( 'other.zip' === $pin['asset'] && STATICBERG_TEST_THEME === $pin['slug'], 'The named file or the ZIP\'s folder was not used.' );
 
 	// A higher version with a ZIP is offered; pre-releases and releases without one are not.
-	delete_transient( 'staticberg_theme_update' );
+	delete_transient( 'staticberg_theme_update_' . STATICBERG_TEST_THEME );
 	// The newer release keeps the theme's version number, as one that forgets to raise it does.
 	$package( $old_files + array( 'extra.css' => 'body{}' ) );
 	$staticberg_api[ $api . 'releases?per_page=100' ] = wp_json_encode(
@@ -457,58 +459,62 @@ try {
 	$installed                                        = array_merge( $arguments, array( true ) );
 	( new ThemeInstaller() )->install_repository( ...$installed );
 
-	// WordPress offers updates by folder name. A theme installed from a release does not get them, so nothing
-	// replaces the pinned code; an unrelated theme still does.
-	$offer   = array(
+	// WordPress offers updates by folder name. For a theme installed from a release its offer gives way to the
+	// newer release, so nothing else replaces the pinned code; an unrelated theme keeps its offer.
+	$offer = array(
 		'new_version' => '9.0.0',
 		'package'     => 'https://downloads.wordpress.org/theme/x.zip',
 	);
-	$offered = static function () use ( $offer ): array {
-		set_site_transient(
-			'update_themes',
-			(object) array(
-				'response'     => array(
-					STATICBERG_TEST_THEME => $offer,
-					'twentytwentyfour'    => $offer,
-				),
-				'last_checked' => time(),
-			)
-		);
-
-		return array_keys( get_site_transient( 'update_themes' )->response );
-	};
-	staticberg_source_test_assert( array( 'twentytwentyfour' ) === $offered(), 'A GitHub theme was offered another update.' );
-	delete_site_transient( 'update_themes' );
-
-	$update = ( new ThemeUpdate() )->find();
-	staticberg_source_test_assert( null !== $update && 'v1.1.0' === $update['latest'] && 2 === $update['assetId'], 'The newer release was not offered: ' . wp_json_encode( $update ) );
-	$request = static function ( string $method, array $params = array() ): WP_REST_Response {
-		$request = new WP_REST_Request( $method, '/staticberg/v1/theme-update' );
-		$request->set_body_params( $params );
-
-		return rest_do_request( $request );
-	};
-	$offered = $request( 'GET' )->get_data();
-	staticberg_source_test_assert( 'v1.1.0' === ( $offered['update']['latest'] ?? '' ) && true === $offered['canUpdate'], 'The dashboard was not told about the update.' );
-	$before   = ( new Staticberg\Build\SiteSnapshot() )->take()['theme']['hash'];
-	$response = $request(
-		'POST',
-		array(
-			'release' => 'v1.1.0',
-			'assetId' => 99,
+	set_site_transient(
+		'update_themes',
+		(object) array(
+			'response'     => array(
+				STATICBERG_TEST_THEME => $offer,
+				'twentytwentyfour'    => $offer,
+			),
+			'last_checked' => time(),
 		)
 	);
-	staticberg_source_test_assert( 'staticberg_release_changed' === ( $response->get_data()['code'] ?? '' ), 'A file other than the one shown was accepted.' );
-	staticberg_source_test_assert( ! file_exists( $theme_directory . '/extra.css' ), 'A refused update changed the theme.' );
-	$response = $request(
-		'POST',
-		array(
-			'release' => 'v1.1.0',
-			'assetId' => 2,
-		)
-	);
-	staticberg_source_test_assert( 200 === $response->get_status() && file_exists( $theme_directory . '/extra.css' ), 'The theme was not updated: ' . wp_json_encode( $response->get_data() ) );
-	staticberg_source_test_assert( null === ( new ThemeUpdate() )->find(), 'An update was still offered afterwards.' );
+	$offers = get_site_transient( 'update_themes' )->response;
+	staticberg_source_test_assert( '1.1.0' === ( $offers[ STATICBERG_TEST_THEME ]['new_version'] ?? '' ) && '9.0.0' === $offers['twentytwentyfour']['new_version'], 'WordPress does not offer the newer release: ' . wp_json_encode( $offers ) );
+	$details = plugins_api( 'plugin_information', array( 'slug' => 'staticberg-theme-' . STATICBERG_TEST_THEME ) );
+	staticberg_source_test_assert( ! is_wp_error( $details ) && str_contains( $details->sections['changelog'], STATICBERG_TEST_REPO . '/releases/tag/v1.1.0' ), 'The details do not link to the release.' );
+
+	// Nothing updates it without being asked, even on a site that updates everything else automatically.
+	add_filter( 'auto_update_theme', '__return_true' );
+	$automatic = static fn( string $theme ): bool => (bool) wp_is_auto_update_forced_for_item( 'theme', null, (object) array( 'theme' => $theme ) );
+	staticberg_source_test_assert( ! $automatic( STATICBERG_TEST_THEME ) && $automatic( 'twentytwentyfour' ), 'Only the GitHub theme must be kept from updating automatically.' );
+	remove_filter( 'auto_update_theme', '__return_true' );
+
+	$before = ( new Staticberg\Build\SiteSnapshot() )->take()['theme']['hash'];
+	// What the link on the Themes screen runs without JavaScript, which checks less than WordPress's other ways.
+	$update = static function () use ( $offer ): mixed {
+		// An update empties the stored check; storing any result adds the release again.
+		set_site_transient( 'update_themes', (object) array( 'response' => array( 'twentytwentyfour' => $offer ) ) );
+
+		$skin   = new WP_Ajax_Upgrader_Skin();
+		$result = ( new Theme_Upgrader( $skin ) )->upgrade( STATICBERG_TEST_THEME );
+
+		// WordPress returns nothing for a release that is refused and leaves the reason with the skin.
+		return $result ?? $skin->get_errors();
+	};
+	foreach ( array(
+		'incompatible_php_required_version' => array( 'style.css' => "/*\nTheme Name: Staticberg Test Theme\nVersion: 1.2.3\nRequires PHP: 99.0\n*/" ) + $old_files,
+		'staticberg_unsupported_feature'    => array_diff_key( $old_files, array( 'templates/index.html' => '' ) ) + array( 'index.php' => '<?php' ),
+	) as $code => $files_of_release ) {
+		$package( $files_of_release );
+		$result = $update();
+		staticberg_source_test_assert( is_wp_error( $result ) && $code === $result->get_error_code(), 'An unusable release was not refused: ' . wp_json_encode( $result ) );
+		$assert_kept( 'A refused update' );
+		staticberg_source_test_assert( ! file_exists( ABSPATH . '.maintenance' ), 'A refused update left the site in maintenance mode.' );
+		staticberg_source_test_assert( 'v1.0.0' === ( new SiteTheme() )->recorded()['release'], 'A refused update was recorded.' );
+	}
+	$package( $old_files + array( 'extra.css' => 'body{}' ) );
+	$result = $update();
+	staticberg_theme_test_refresh();
+	staticberg_source_test_assert( true === $result && file_exists( $theme_directory . '/extra.css' ), 'The theme was not updated: ' . wp_json_encode( $result ) );
+	wp_update_themes();
+	staticberg_source_test_assert( ! isset( get_site_transient( 'update_themes' )->response[ STATICBERG_TEST_THEME ] ), 'An update was still offered afterwards.' );
 	staticberg_source_test_assert( ( new Staticberg\Build\SiteSnapshot() )->take()['theme']['hash'] !== $before, 'The update does not make the last build out of date.' );
 	( new SourceExporter() )->export( $staticberg_tmp . '/updated-release' );
 	$declared = staticberg_theme_test_declared( $staticberg_tmp . '/updated-release' );
@@ -554,8 +560,11 @@ try {
 	WP_CLI::success( 'Theme install and rebuild integration checks passed.' );
 } finally {
 	remove_filter( 'pre_http_request', $staticberg_serve, 10 );
+	// A refused update has WordPress put its backup back at the end of the request, here of the later update.
+	remove_all_actions( 'shutdown', 10 );
 	staticberg_theme_test_remove_theme();
 	delete_option( 'staticberg_themes' );
-	delete_transient( 'staticberg_theme_update' );
+	delete_site_transient( 'update_themes' );
+	delete_transient( 'staticberg_theme_update_' . STATICBERG_TEST_THEME );
 	SourceFilesystem::remove_tree( $staticberg_tmp );
 }

@@ -16,10 +16,6 @@ export const api = {
 	discardUpload: vi.fn(),
 	installTheme: vi.fn(),
 	importSource: vi.fn(),
-	themeUpdate: vi.fn(),
-	pluginUpdates: vi.fn(),
-	updatePlugin: vi.fn(),
-	updateTheme: vi.fn(),
 	installPlugin: vi.fn(),
 };
 

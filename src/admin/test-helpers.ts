@@ -95,20 +95,6 @@ export const upload: ImportUpload = {
 	sampleContent: true,
 };
 
-export const noThemeUpdate = { update: null, error: '', canUpdate: true };
-export const themeUpdate = {
-	update: {
-		name: 'Ollie',
-		current: 'v1.2.0',
-		latest: 'v1.3.0',
-		asset: 'theme.zip',
-		assetId: 7,
-		repository: 'https://github.com/example/theme',
-	},
-	error: '',
-	canUpdate: true,
-};
-
 /**
  * Builds the answer about the site's source, for a theme that needs no question.
  *
@@ -149,12 +135,6 @@ export function setUpScreen(): void {
 		);
 		vi.mocked( api.advance ).mockReturnValue( new Promise( () => {} ) );
 		vi.mocked( api.importState ).mockResolvedValue( importState() );
-		vi.mocked( api.themeUpdate ).mockResolvedValue( noThemeUpdate );
-		vi.mocked( api.pluginUpdates ).mockResolvedValue( {
-			updates: [],
-			error: '',
-			canUpdate: true,
-		} );
 	} );
 	afterEach( () => {
 		cleanup();

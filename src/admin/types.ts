@@ -69,32 +69,6 @@ export type ThemeRequest = {
 	asset?: string;
 };
 
-// A newer release of an installed GitHub theme or plugin.
-export type Release = {
-	name: string;
-	current: string;
-	latest: string;
-	// The ZIP file the update installs, and GitHub's ID of it.
-	asset: string;
-	assetId: number;
-	repository: string;
-};
-
-export type ThemeUpdateState = {
-	// Null when there is nothing newer, or nothing to compare.
-	update: Release | null;
-	// Why GitHub could not be asked.
-	error: string;
-	canUpdate: boolean;
-};
-
-export type PluginUpdatesState = {
-	updates: ( Release & { slug: string } )[];
-	// Why GitHub could not be asked.
-	error: string;
-	canUpdate: boolean;
-};
-
 // One active plugin as export will record it.
 export type PluginState = {
 	name: string;

@@ -127,7 +127,7 @@ final class PluginInstaller {
 					if ( ! $replace || ! $site->can_replace( $declaration->slug, WP_PLUGIN_DIR . '/' . $declaration->slug ) ) {
 						throw $replace ? $this->not_replaceable( $declaration ) : $this->conflict( $declaration );
 					}
-					$this->replace( $declaration );
+					$this->install_package( $declaration, fn( string $directory ) => $this->check_replacement( $declaration, $directory ), true );
 					$replaced[ $index ] = true;
 				} else {
 					continue;
@@ -195,24 +195,20 @@ final class PluginInstaller {
 	}
 
 	/**
-	 * Swaps an installed plugin's files for the declared ones, keeping them if WordPress cannot run the new ones.
+	 * Requires a new release to keep the main file of the plugin it replaces.
 	 *
-	 * The new code is not loaded here, because the old version already is, and loading both would be fatal.
+	 * WordPress keeps that file's path in its list of active plugins, so a plugin with a renamed one would go
+	 * inactive. The new code is not loaded, because the old version already is, and loading both would be fatal.
 	 *
 	 * @param PluginDeclaration $declaration GitHub declaration.
-	 * @throws SourceException When the new plugin is unusable or cannot be written.
+	 * @param string            $directory   Unpacked new release.
+	 * @throws SourceException With code `plugin_install_failed`.
 	 */
-	private function replace( PluginDeclaration $declaration ): void {
-		$file  = ( new SitePlugins() )->main_file( $declaration->slug );
-		$check = function ( string $directory ) use ( $declaration, $file ): void {
-			$this->check( $declaration, $directory );
-			// WordPress keeps the main file's path in its list of active plugins, so a renamed one would go inactive.
-			$main = $directory . '/' . basename( $file );
-			if ( ! is_file( $main ) || '' === PackageFiles::header( SourceFilesystem::read_file( $main ), 'Plugin Name' ) ) {
-				throw SourceException::create( 'plugin_install_failed', __( 'The new version has another main file. Delete the plugin and install it again.', 'staticberg' ), $declaration->slug );
-			}
-		};
-		$this->install_package( $declaration, $check, true );
+	public function check_replacement( PluginDeclaration $declaration, string $directory ): void {
+		$main = $directory . '/' . basename( ( new SitePlugins() )->main_file( $declaration->slug ) );
+		if ( ! is_file( $main ) || '' === PackageFiles::header( SourceFilesystem::read_file( $main ), 'Plugin Name' ) ) {
+			throw SourceException::create( 'plugin_install_failed', __( 'The new version has another main file. Delete the plugin and install it again.', 'staticberg' ), $declaration->slug );
+		}
 	}
 
 	/**

@@ -195,6 +195,5 @@ export function useBuild() {
 		start,
 		cancel,
 		saveSettings,
-		refresh,
 	};
 }
