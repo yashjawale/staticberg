@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T04:09:18+00:00\n"
+"POT-Creation-Date: 2026-12-30T14:50:30+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -38,6 +38,18 @@ msgstr ""
 
 #: preview/wordpress/staticberg-preview.php:119
 msgid "A build with search on fails here, because Playground cannot run the search indexer. The static preview includes search."
+msgstr ""
+
+#: src/classes/blocks/class-codeblocks.php:109
+msgid "Copy"
+msgstr ""
+
+#: src/classes/blocks/class-codeblocks.php:110
+msgid "Copied"
+msgstr ""
+
+#: src/classes/blocks/class-codeblocks.php:111
+msgid "Copy failed"
 msgstr ""
 
 #. translators: %s: page or template part.
@@ -323,8 +335,8 @@ msgid "Changed"
 msgstr ""
 
 #: src/classes/build/results/class-builddiagnostics.php:247
-#: build/admin/index.js:15
-#: build/admin/index.js:38
+#: build/admin/index.js:14
+#: build/admin/index.js:39
 msgid "Plugins"
 msgstr ""
 
@@ -333,7 +345,7 @@ msgid "Activated, deactivated, or updated"
 msgstr ""
 
 #: src/classes/build/results/class-builddiagnostics.php:252
-#: build/admin/index.js:15
+#: build/admin/index.js:14
 #: build/admin/index.js:38
 msgid "Website address"
 msgstr ""
@@ -1578,28 +1590,33 @@ msgid "The \"docs\" object must list at least one section."
 msgstr ""
 
 #. translators: %s: Markdown file path.
-#: src/classes/source/markdown/class-generatedpages.php:84
+#: src/classes/source/markdown/class-generatedpages.php:83
 #, php-format
 msgid "Generated from %s"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:112
+#: src/classes/source/markdown/class-markdownalerts.php:79
+#: build/editor/index.js:1
 msgid "Note"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:113
+#: src/classes/source/markdown/class-markdownalerts.php:80
+#: build/editor/index.js:1
 msgid "Tip"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:114
+#: src/classes/source/markdown/class-markdownalerts.php:81
+#: build/editor/index.js:1
 msgid "Important"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:115
+#: src/classes/source/markdown/class-markdownalerts.php:82
+#: build/editor/index.js:1
 msgid "Warning"
 msgstr ""
 
-#: src/classes/source/markdown/class-markdownalerts.php:116
+#: src/classes/source/markdown/class-markdownalerts.php:83
+#: build/editor/index.js:1
 msgid "Caution"
 msgstr ""
 
@@ -1972,8 +1989,78 @@ msgstr ""
 msgid "This WordPress site is empty, so you can load one from its source files."
 msgstr ""
 
-#. translators: %d: number of posts.
+#: build/admin/index.js:2
+msgid "The import stopped partway. Reset the site before trying again."
+msgstr ""
+
+#: build/admin/index.js:2
+msgid "The import stopped before changing anything. Try again."
+msgstr ""
+
+#. translators: %d: file size in kilobytes.
 #: build/admin/index.js:3
+#, js-format
+msgid "%d KB"
+msgstr ""
+
+#. translators: %s: file size in megabytes.
+#: build/admin/index.js:4
+#, js-format
+msgid "%s MB"
+msgstr ""
+
+#. translators: 1: size of the chosen file, 2: largest size accepted.
+#: build/admin/index.js:5
+#, js-format
+msgid "This file is %1$s, and this server accepts up to %2$s. Raise the upload limit or use \"wp staticberg import\"."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "The source was checked. Nothing has changed yet."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "The file could not be uploaded."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Your site was imported."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Preparing the theme and plugins."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Importing your content."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Checking whether the import finished."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "The import did not start. Try again."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "The server stopped answering, so it is not known whether the import finished. Reload the page to check before resetting anything."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "The import did not finish, and the site may hold part of the source. Reset the site before trying again."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "Preparing the theme and plugins did not finish. Reload the page and try again."
+msgstr ""
+
+#: build/admin/index.js:5
+msgid "The uploaded file could not be deleted."
+msgstr ""
+
+#. translators: %d: number of posts.
+#: build/admin/index.js:6
 #, js-format
 msgid "%d post"
 msgid_plural "%d posts"
@@ -1981,7 +2068,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of pages.
-#: build/admin/index.js:4
+#: build/admin/index.js:7
 #, js-format
 msgid "%d page"
 msgid_plural "%d pages"
@@ -1989,7 +2076,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of media files.
-#: build/admin/index.js:5
+#: build/admin/index.js:8
 #, js-format
 msgid "%d media file"
 msgid_plural "%d media files"
@@ -1997,7 +2084,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of categories and tags.
-#: build/admin/index.js:6
+#: build/admin/index.js:9
 #, js-format
 msgid "%d category or tag"
 msgid_plural "%d categories and tags"
@@ -2005,7 +2092,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of edited templates and template parts.
-#: build/admin/index.js:7
+#: build/admin/index.js:10
 #, js-format
 msgid "%d edited template"
 msgid_plural "%d edited templates"
@@ -2013,7 +2100,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of patterns.
-#: build/admin/index.js:8
+#: build/admin/index.js:11
 #, js-format
 msgid "%d pattern"
 msgid_plural "%d patterns"
@@ -2021,7 +2108,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of menus.
-#: build/admin/index.js:9
+#: build/admin/index.js:12
 #, js-format
 msgid "%d menu"
 msgid_plural "%d menus"
@@ -2029,7 +2116,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of Markdown documentation files.
-#: build/admin/index.js:10
+#: build/admin/index.js:13
 #, js-format
 msgid "%d document"
 msgid_plural "%d documents"
@@ -2037,201 +2124,131 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of font families.
-#: build/admin/index.js:11
+#: build/admin/index.js:14
 #, js-format
 msgid "%d font"
 msgid_plural "%d fonts"
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: %d: file size in kilobytes.
-#: build/admin/index.js:12
-#, js-format
-msgid "%d KB"
-msgstr ""
-
-#. translators: %s: file size in megabytes.
-#: build/admin/index.js:13
-#, js-format
-msgid "%s MB"
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "The import stopped partway. Reset the site before trying again."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "The import stopped before changing anything. Try again."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Your site was imported."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Preparing the theme and plugins."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Importing your content."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Checking whether the import finished."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "The import did not start. Try again."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "The server stopped answering, so it is not known whether the import finished. Reload the page to check before resetting anything."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "The import did not finish, and the site may hold part of the source. Reset the site before trying again."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Preparing the theme and plugins did not finish. Reload the page and try again."
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Load a site from its source"
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Check what will be imported"
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Your site was imported"
-msgstr ""
-
-#: build/admin/index.js:13
-msgid "Choose a ZIP of the source, with the .staticberg folder at its top level, such as the one from the Source tab. A ZIP downloaded from GitHub wraps everything in a folder: unzip it and zip what is inside."
-msgstr ""
-
-#. translators: %s: largest size accepted.
 #: build/admin/index.js:14
-#, js-format
-msgid "Nothing changes until you confirm on the next screen. This server accepts files of up to %s."
-msgstr ""
-
-#. translators: 1: size of the chosen file, 2: largest size accepted.
-#: build/admin/index.js:15
-#, js-format
-msgid "This file is %1$s, and this server accepts up to %2$s. Raise the upload limit or use \"wp staticberg import\"."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "The source was checked. Nothing has changed yet."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "The file could not be uploaded."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "Choose source ZIP"
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "Look through the site, then build it from the Staticberg screen."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "Continue"
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "The uploaded file could not be deleted."
-msgstr ""
-
-#: build/admin/index.js:15
-msgid "Close"
-msgstr ""
-
-#: build/admin/index.js:15
-#: build/admin/index.js:39
-msgid "Cancel"
-msgstr ""
-
-#: build/admin/index.js:15
 msgid "Site"
 msgstr ""
 
-#: build/admin/index.js:15
+#: build/admin/index.js:14
 #: build/admin/index.js:32
 msgid "Contents"
 msgstr ""
 
-#: build/admin/index.js:15
+#: build/admin/index.js:14
 msgid "Theme"
 msgstr ""
 
 #. translators: 1: the address the source records, 2: the address saved in this site's settings, which it replaces.
-#: build/admin/index.js:16
+#: build/admin/index.js:15
 #, js-format
 msgid "%1$s (replaces the saved address %2$s)"
 msgstr ""
 
-#: build/admin/index.js:16
+#: build/admin/index.js:15
 msgid "An import cannot be undone. If it fails partway, this WordPress site has to be reset before trying again."
 msgstr ""
 
-#: build/admin/index.js:16
+#: build/admin/index.js:15
 msgid "Delete the sample content WordPress created (Hello world!, Sample Page, Privacy Policy)"
 msgstr ""
 
-#: build/admin/index.js:16
+#: build/admin/index.js:15
 msgid "Theme code runs on this site, so tick this only if you trust where it comes from."
 msgstr ""
 
 #. translators: %d: number of plugins.
-#: build/admin/index.js:17
+#: build/admin/index.js:16
 #, js-format
 msgid "Install and activate %d plugin"
 msgid_plural "Install and activate %d plugins"
 msgstr[0] ""
 msgstr[1] ""
 
-#: build/admin/index.js:17
+#: build/admin/index.js:16
 msgid "Plugin code runs on this site, so tick this only if you trust where it comes from."
 msgstr ""
 
-#: build/admin/index.js:17
+#: build/admin/index.js:16
 msgid "Import"
 msgstr ""
 
-#: build/admin/index.js:17
+#: build/admin/index.js:16
 msgid "Preparing the theme and plugins. Keep this page open."
 msgstr ""
 
-#: build/admin/index.js:17
+#: build/admin/index.js:16
 msgid "Importing your content. Keep this page open."
 msgstr ""
 
-#: build/admin/index.js:17
+#: build/admin/index.js:16
 msgid "The server did not answer in time. Checking whether the import finished."
 msgstr ""
 
 #. translators: %s: theme directory name.
-#: build/admin/index.js:18
+#: build/admin/index.js:17
 #, js-format
 msgid "Activate the installed theme \"%s\""
 msgstr ""
 
 #. translators: %s: theme directory name.
-#: build/admin/index.js:19
+#: build/admin/index.js:18
 #, js-format
 msgid "Install and activate the theme \"%s\" from the files in this ZIP"
 msgstr ""
 
 #. translators: 1: theme directory name, 2: download URL.
-#: build/admin/index.js:20
+#: build/admin/index.js:19
 #, js-format
 msgid "Install and activate the theme \"%1$s\" from %2$s"
+msgstr ""
+
+#: build/admin/index.js:19
+msgid "Load a site from its source"
+msgstr ""
+
+#: build/admin/index.js:19
+msgid "Check what will be imported"
+msgstr ""
+
+#: build/admin/index.js:19
+msgid "Your site was imported"
+msgstr ""
+
+#: build/admin/index.js:19
+msgid "Choose a ZIP of the source, with the .staticberg folder at its top level, such as the one from the Source tab. A ZIP downloaded from GitHub wraps everything in a folder: unzip it and zip what is inside."
+msgstr ""
+
+#. translators: %s: largest size accepted.
+#: build/admin/index.js:20
+#, js-format
+msgid "Nothing changes until you confirm on the next screen. This server accepts files of up to %s."
+msgstr ""
+
+#: build/admin/index.js:20
+msgid "Choose source ZIP"
+msgstr ""
+
+#: build/admin/index.js:20
+msgid "Look through the site, then build it from the Staticberg screen."
+msgstr ""
+
+#: build/admin/index.js:20
+msgid "Continue"
+msgstr ""
+
+#: build/admin/index.js:20
+msgid "Close"
+msgstr ""
+
+#: build/admin/index.js:20
+#: build/admin/index.js:39
+msgid "Cancel"
 msgstr ""
 
 #. translators: accessibility text appended to link text
@@ -2543,34 +2560,6 @@ msgstr ""
 msgid "Needed only when the release has several."
 msgstr ""
 
-#: build/admin/index.js:38
-msgid "A rebuild installs these plugins."
-msgstr ""
-
-#: build/admin/index.js:38
-msgid "Plugins that need a server, such as forms, carts, and logins, will not work on the published site."
-msgstr ""
-
-#: build/admin/index.js:38
-msgid "No other plugins are active."
-msgstr ""
-
-#: build/admin/index.js:38
-msgid "Add a plugin from GitHub"
-msgstr ""
-
-#: build/admin/index.js:38
-msgid "For WordPress.org plugins, use the Plugins screen. From GitHub, the repository must be public and the release must have a ZIP file of the plugin attached, ready to run."
-msgstr ""
-
-#: build/admin/index.js:38
-msgid "The tag of the release, such as v1.2.0."
-msgstr ""
-
-#: build/admin/index.js:38
-msgid "I trust this code. It will run on this site and on builds from its source."
-msgstr ""
-
 #. translators: %s: plugin directory name.
 #: build/admin/index.js:39
 #, js-format
@@ -2579,6 +2568,34 @@ msgstr ""
 
 #: build/admin/index.js:39
 msgid "The server did not answer, so the plugin may or may not have been installed. Reload the page to check."
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "A rebuild installs these plugins."
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "Plugins that need a server, such as forms, carts, and logins, will not work on the published site."
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "No other plugins are active."
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "Add a plugin from GitHub"
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "For WordPress.org plugins, use the Plugins screen. From GitHub, the repository must be public and the release must have a ZIP file of the plugin attached, ready to run."
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "The tag of the release, such as v1.2.0."
+msgstr ""
+
+#: build/admin/index.js:39
+msgid "I trust this code. It will run on this site and on builds from its source."
 msgstr ""
 
 #: build/admin/index.js:39
@@ -2607,108 +2624,108 @@ msgstr ""
 msgid "Download site source (%s)"
 msgstr ""
 
-#: build/admin/index.js:42
+#. translators: %s: theme name.
+#: build/admin/index.js:43
+#, js-format
+msgid "Where does the theme \"%s\" come from?"
+msgstr ""
+
+#: build/admin/index.js:43
+msgid "A rebuild installs the theme from here. Your answer is remembered."
+msgstr ""
+
+#: build/admin/index.js:43
+msgid "The WordPress.org theme directory"
+msgstr ""
+
+#: build/admin/index.js:43
+msgid "A GitHub release"
+msgstr ""
+
+#: build/admin/index.js:43
+msgid "Neither: include its files in the source"
+msgstr ""
+
+#: build/admin/index.js:43
+msgid "The tag of the installed release, such as v1.2.0."
+msgstr ""
+
+#: build/admin/index.js:43
 msgid "The source settings could not be loaded. Reload the page."
 msgstr ""
 
-#: build/admin/index.js:42
+#: build/admin/index.js:43
+msgid "The site source is ready to download."
+msgstr ""
+
+#: build/admin/index.js:43
+msgid "The source could not be created. A large site may take longer than the server allows; use \"wp staticberg export\" instead."
+msgstr ""
+
+#: build/admin/index.js:43
 msgid "Site source"
 msgstr ""
 
-#: build/admin/index.js:42
+#: build/admin/index.js:43
 msgid "Website files are the finished pages, for a web host. Site source is your content and design as editable files, to keep in Git and build from again."
 msgstr ""
 
-#: build/admin/index.js:42
+#: build/admin/index.js:43
 msgid "Included"
 msgstr ""
 
-#: build/admin/index.js:42
+#: build/admin/index.js:43
 msgid "Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme and plugins to use."
 msgstr ""
 
-#: build/admin/index.js:42
+#: build/admin/index.js:43
 msgid "Left out"
 msgstr ""
 
-#: build/admin/index.js:42
+#: build/admin/index.js:43
 msgid "Drafts, private and password-protected content, comments, users, plugin settings and data, custom post types, unused media, and Markdown documentation files."
 msgstr ""
 
 #. translators: 1: theme name, 2: GitHub repository URL, 3: release tag such as v1.2.0.
-#: build/admin/index.js:43
+#: build/admin/index.js:44
 #, js-format
 msgid "The theme \"%1$s\" is recorded as coming from %2$s, release %3$s."
 msgstr ""
 
 #. translators: %s: theme name.
-#: build/admin/index.js:44
+#: build/admin/index.js:45
 #, js-format
 msgid "The source includes the files of the theme \"%s\"."
 msgstr ""
 
 #. translators: %s: theme name.
-#: build/admin/index.js:45
+#: build/admin/index.js:46
 #, js-format
 msgid "The theme \"%s\" is recorded as coming from the WordPress.org theme directory."
 msgstr ""
 
-#: build/admin/index.js:45
+#: build/admin/index.js:46
 msgid "Change where the theme comes from"
 msgstr ""
 
-#: build/admin/index.js:45
+#: build/admin/index.js:46
 msgid "Keep the recorded answer"
 msgstr ""
 
-#: build/admin/index.js:45
+#: build/admin/index.js:46
 msgid "Save the website address under Settings first. The source records where the site is published, and GitHub builds the site for that address."
 msgstr ""
 
-#: build/admin/index.js:45
-msgid "The site source is ready to download."
-msgstr ""
-
-#: build/admin/index.js:45
-msgid "The source could not be created. A large site may take longer than the server allows; use \"wp staticberg export\" instead."
-msgstr ""
-
-#: build/admin/index.js:45
+#: build/admin/index.js:46
 msgid "Create source download"
 msgstr ""
 
-#: build/admin/index.js:45
+#: build/admin/index.js:46
 msgid "Load a site from source"
 msgstr ""
 
-#: build/admin/index.js:45
+#: build/admin/index.js:46
 msgid "This WordPress site is empty, so you can load an existing site into it."
-msgstr ""
-
-#. translators: %s: theme name.
-#: build/admin/index.js:46
-#, js-format
-msgid "Where does the theme \"%s\" come from?"
-msgstr ""
-
-#: build/admin/index.js:46
-msgid "A rebuild installs the theme from here. Your answer is remembered."
-msgstr ""
-
-#: build/admin/index.js:46
-msgid "The WordPress.org theme directory"
-msgstr ""
-
-#: build/admin/index.js:46
-msgid "A GitHub release"
-msgstr ""
-
-#: build/admin/index.js:46
-msgid "Neither: include its files in the source"
-msgstr ""
-
-#: build/admin/index.js:46
-msgid "The tag of the installed release, such as v1.2.0."
 msgstr ""
 
 #: build/admin/index.js:46
@@ -2761,4 +2778,48 @@ msgstr ""
 
 #: build/admin/index.js:46
 msgid "Source"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "None"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Plain text"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Highlighting"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Language"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "The published block is highlighted and has a copy button."
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Note alert"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Tip alert"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Important alert"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Warning alert"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Caution alert"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "A highlighted aside with a title."
 msgstr ""

@@ -79,6 +79,7 @@ final class MarkdownBlockRenderer implements NodeRendererInterface, Configuratio
 			// The priority only has to be above the library's own renderers.
 			$environment->addRenderer( $node, new self( $renderer, $block ), 100 );
 		}
+		$environment->addRenderer( AlertBlock::class, new self( new AlertRenderer(), 'core/group' ), 100 );
 	}
 
 	/**
@@ -108,7 +109,12 @@ final class MarkdownBlockRenderer implements NodeRendererInterface, Configuratio
 
 		$block      = $this->block;
 		$attributes = array();
-		if ( $node instanceof Heading && 2 !== $node->getLevel() ) {
+		if ( $node instanceof AlertBlock ) {
+			$attributes['className'] = $node->class_name();
+		} elseif ( $node instanceof Paragraph && $node->data->has( 'attributes/class' ) ) {
+			// The editor drops a class the block's attributes do not name. Only an alert's title has one.
+			$attributes['className'] = $node->data->get( 'attributes/class' );
+		} elseif ( $node instanceof Heading && 2 !== $node->getLevel() ) {
 			$attributes['level'] = $node->getLevel();
 		} elseif ( $node instanceof ListBlock && ListBlock::TYPE_ORDERED === $node->getListData()->type ) {
 			$attributes['ordered'] = true;

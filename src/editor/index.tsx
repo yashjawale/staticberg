@@ -1,0 +1,10 @@
+/**
+ * The plugin's additions to the block editor.
+ */
+import domReady from '@wordpress/dom-ready';
+import { registerAlerts } from './alerts';
+import { registerCodeLanguage } from './code-language';
+
+// Added before any block is shown; the variations wait until core has registered its blocks.
+registerCodeLanguage();
+domReady( registerAlerts );

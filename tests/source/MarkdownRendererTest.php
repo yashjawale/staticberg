@@ -180,7 +180,7 @@ final class MarkdownRendererTest extends TestCase {
 	}
 
 	/**
-	 * A marker alone on the first line of a top-level quote makes a titled quote of its kind.
+	 * A marker alone on the first line of a top-level quote makes a titled group of its kind.
 	 *
 	 * @param string $markdown Markdown holding one alert.
 	 * @param string $type     Kind of alert.
@@ -190,7 +190,8 @@ final class MarkdownRendererTest extends TestCase {
 	public function test_converts_alerts( string $markdown, string $type, string $title ): void {
 		$output = $this->render( $markdown );
 
-		$this->assertStringContainsString( "<blockquote class=\"wp-block-quote markdown-alert markdown-alert-{$type}\">\n<!-- wp:paragraph -->\n<p class=\"markdown-alert-title\"><strong>{$title}</strong></p>", $output );
+		$this->assertStringContainsString( "<!-- wp:group {\"className\":\"markdown-alert markdown-alert-{$type}\"} -->\n<div class=\"wp-block-group markdown-alert markdown-alert-{$type}\">\n<!-- wp:paragraph {\"className\":\"markdown-alert-title\"} -->\n<p class=\"markdown-alert-title\"><strong>{$title}</strong></p>", $output );
+		$this->assertStringNotContainsString( '<blockquote', $output );
 		$this->assertStringContainsString( 'Body', $output );
 		$this->assertStringNotContainsString( '&#91;!', $output );
 	}

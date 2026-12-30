@@ -15,6 +15,9 @@
 		"src/admin/**/*.ts",
 		"src/admin/**/*.tsx",
 		"src/admin/**/*.d.ts",
+		"src/editor/**/*.ts",
+		"src/editor/**/*.tsx",
+		"src/frontend/code.js",
 		"src/search/search.js",
 		"src/types/**/*.d.ts"
 	]

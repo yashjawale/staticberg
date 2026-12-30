@@ -27,6 +27,9 @@ final class Plugin {
 	 */
 	public function init(): void {
 		Admin::get_instance()->init();
+		Alerts::get_instance()->init();
+		CodeBlocks::get_instance()->init();
+		Editor::get_instance()->init();
 		CLI::get_instance()->init();
 		BuildRestApi::get_instance()->init();
 		SourceRestApi::get_instance()->init();

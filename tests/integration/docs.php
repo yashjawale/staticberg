@@ -95,7 +95,7 @@ try {
 	$code = $read_page( 'references/configuration/index.html' );
 	staticberg_source_test_assert( str_contains( $code, '<table>' ), 'Tables must be rendered.' );
 	staticberg_source_test_assert( ! str_contains( $code, '<iframe' ) && ! str_contains( $code, 'wp-embedded-content' ), 'A URL in a code block must not become an embed.' );
-	staticberg_source_test_assert( str_contains( html_entity_decode( $code ), "[section]\nurl=https://example.com/\nhttps://example.com/on-its-own-line" ), 'Code blocks must keep their text.' );
+	staticberg_source_test_assert( str_contains( html_entity_decode( wp_strip_all_tags( $code ) ), "[section]\nurl=https://example.com/\nhttps://example.com/on-its-own-line" ), 'Code blocks must keep their text.' );
 	staticberg_source_test_assert( ! str_contains( $code, 'Tools may leave comments' ), 'Markdown comments must not be published.' );
 	staticberg_source_test_assert( str_contains( $read_page( 'contributing/development/index.html' ), 'Run the checks' ), 'Nested pages must be published.' );
 
@@ -254,7 +254,7 @@ try {
 	$blocks_page = SourceFilesystem::read_file( $scratch . '/blocks/references/blocks/index.html' );
 	// WordPress loads a block's styles only when the block is on the page, here inside a list item.
 	staticberg_source_test_assert( str_contains( $blocks_page, '.wp-block-code{' ) || str_contains( $blocks_page, '.wp-block-code {' ), 'The styles of the code block must be loaded.' );
-	staticberg_source_test_assert( 1 === preg_match( '#<pre class="wp-block-code[^"]*"><code class="language-bash">#', $blocks_page ), 'Code in a list must be a code block.' );
+	staticberg_source_test_assert( 1 === preg_match( '#<pre[^>]* class="wp-block-code[^"]*"[^>]*><code class="language-bash">#', $blocks_page ), 'Code in a list must be a code block.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '<figure class="wp-block-image' ), 'An image on its own must be an image block.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, 'type="checkbox"' ), 'Task lists must keep their checkboxes.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '<li class="task-list-item">' ) && str_contains( $blocks_page, '.task-list-item{list-style-type:none}' ), 'A task must show its checkbox instead of a bullet.' );
@@ -263,9 +263,16 @@ try {
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<iframe' ), 'A URL alone on a line of HTML must not become an embed.' );
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<script>alert(1)' ) && str_contains( $blocks_page, '&lt;script' ), 'Script tags must show as text.' );
 
-	staticberg_source_test_assert( str_contains( $blocks_page, 'markdown-alert-warning' ) && str_contains( $blocks_page, '<strong>Warning</strong>' ), 'An alert must be a titled quote.' );
-	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert:var(--wp--custom--staticberg--alert--warning,' ), 'The alert colors must be on a page with a quote.' );
-	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), '--staticberg-alert' ), 'A page without a quote must not carry the alert colors.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, 'markdown-alert-warning' ) && str_contains( $blocks_page, '<strong>Warning</strong>' ), 'An alert must be a titled group.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert:var(--wp--custom--staticberg--alert--warning,' ), 'The alert colors must be on a page with an alert.' );
+	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), '--staticberg-alert' ), 'A page without an alert must not carry the alert colors.' );
+
+	// A code block with a language is highlighted and offers to copy, and only such a page loads the script.
+	staticberg_source_test_assert( str_contains( $blocks_page, 'class="wp-block-code staticberg-code"' ) && str_contains( $blocks_page, 'data-copy="Copy"' ), 'A code block with a language must be marked for copying.' );
+	staticberg_source_test_assert( str_contains( $read_page( 'references/configuration/index.html' ), '<span class="hl-' ), 'Code must be highlighted.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '--wp--custom--staticberg--code--keyword' ) && str_contains( $blocks_page, 'src/frontend/code.js' ), 'The code styles and script must be on a page with code.' );
+	staticberg_source_test_assert( is_file( $scratch . '/blocks/wp-content/plugins/staticberg/src/frontend/code.js' ), 'The copy script must be published.' );
+	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), 'src/frontend/code.js' ), 'A page without code must not load the script.' );
 
 	// The properties the alert styles read are the ones WordPress makes from a theme's `theme.json`.
 	$set_alert_color = static fn( $data ) => $data->update_with(

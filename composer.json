@@ -8,7 +8,8 @@
     "ext-dom": "*",
     "ext-zip": "*",
     "league/commonmark": "^2.7",
-    "symfony/yaml": "^7.4"
+    "symfony/yaml": "^7.4",
+    "tempest/highlight": "^2.30"
   },
   "require-dev": {
     "dealerdirect/phpcodesniffer-composer-installer": "^1.0",

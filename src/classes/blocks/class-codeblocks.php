@@ -1,0 +1,139 @@
+<?php
+/**
+ * Highlighting and a copy button for code blocks that name a language.
+ *
+ * @package Staticberg
+ */
+
+namespace Staticberg;
+
+use Staticberg\Traits\Singleton;
+
+/**
+ * Enhances core's code block as it is shown; the saved block stays an ordinary one.
+ *
+ * The language is the `language-*` class Markdown import puts on the `code` element and the editor control
+ * puts on the block.
+ */
+final class CodeBlocks {
+	use Singleton;
+
+	/**
+	 * Handle of the script and styles.
+	 *
+	 * @var string
+	 */
+	private const HANDLE = 'staticberg-code';
+
+	/**
+	 * Kinds of token, their default color, and the highlighter's classes for them.
+	 *
+	 * Mixing in the text color keeps the colors readable on light and dark themes.
+	 *
+	 * @var array<string, array{string, string[]}>
+	 */
+	private const COLORS = array(
+		'keyword'  => array( 'color-mix(in srgb,#cf222e 70%,currentColor)', array( 'hl-keyword' ) ),
+		'string'   => array( 'color-mix(in srgb,#0969da 70%,currentColor)', array( 'hl-value' ) ),
+		'number'   => array( 'color-mix(in srgb,#8250df 70%,currentColor)', array( 'hl-number', 'hl-literal' ) ),
+		'type'     => array( 'color-mix(in srgb,#9a6700 70%,currentColor)', array( 'hl-type', 'hl-generic', 'hl-attribute' ) ),
+		'property' => array( 'color-mix(in srgb,#1a7f37 70%,currentColor)', array( 'hl-property', 'hl-variable' ) ),
+		'comment'  => array( 'color-mix(in srgb,currentColor 65%,transparent)', array( 'hl-comment' ) ),
+		'addition' => array( 'color-mix(in srgb,#1a7f37 70%,currentColor)', array( 'hl-addition' ) ),
+		'deletion' => array( 'color-mix(in srgb,#cf222e 70%,currentColor)', array( 'hl-deletion' ) ),
+	);
+
+	/**
+	 * Registers the hooks.
+	 */
+	public function init(): void {
+		add_action( 'init', array( $this, 'register_assets' ) );
+		add_filter( 'render_block_core/code', array( $this, 'render' ) );
+	}
+
+	/**
+	 * Registers the script and styles, which are loaded only where a code block with a language is shown.
+	 */
+	public function register_assets(): void {
+		$file = dirname( __DIR__, 2 ) . '/frontend/code.js';
+		wp_register_script(
+			self::HANDLE,
+			plugins_url( 'src/frontend/code.js', dirname( __DIR__, 3 ) . '/staticberg.php' ),
+			array(),
+			// From the contents, so two builds of one plugin write the same address.
+			(string) hash_file( 'crc32b', $file ),
+			array(
+				'strategy'  => 'defer',
+				'in_footer' => true,
+			)
+		);
+		wp_register_style( self::HANDLE, false, array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- The styles are inline, so there is no file to version.
+		wp_add_inline_style( self::HANDLE, self::css() );
+	}
+
+	/**
+	 * Highlights a code block that names a language, and marks it for the copy button.
+	 *
+	 * @param string $content Rendered block.
+	 * @return string The block, unchanged when it names no language or in a feed.
+	 */
+	public function render( string $content ): string {
+		if ( is_feed() ) {
+			return $content;
+		}
+
+		$tags = new \WP_HTML_Tag_Processor( $content );
+		if ( ! $tags->next_tag( 'PRE' ) ) {
+			return $content;
+		}
+		$classes = (string) $tags->get_attribute( 'class' );
+		if ( $tags->next_tag( 'CODE' ) ) {
+			$classes .= ' ' . $tags->get_attribute( 'class' );
+		}
+		if ( ! preg_match( '/(?:^|\s)language-(\S+)/', $classes, $language ) ) {
+			return $content;
+		}
+
+		// The tag processor cannot replace what is inside an element, so the text is cut out by position.
+		if ( preg_match( '#\A(.*?<code[^>]*>)(.*)(</code>\s*</pre>.*)\z#s', $content, $parts ) ) {
+			$highlighted = CodeHighlighter::highlight( $parts[2], strtolower( $language[1] ) );
+			if ( null !== $highlighted ) {
+				$content = $parts[1] . $highlighted . $parts[3];
+			}
+		}
+
+		$tags = new \WP_HTML_Tag_Processor( $content );
+		$tags->next_tag( 'PRE' );
+		$tags->add_class( 'staticberg-code' );
+		// The script has no translations of its own.
+		$tags->set_attribute( 'data-copy', __( 'Copy', 'staticberg' ) );
+		$tags->set_attribute( 'data-copied', __( 'Copied', 'staticberg' ) );
+		$tags->set_attribute( 'data-copy-failed', __( 'Copy failed', 'staticberg' ) );
+
+		wp_enqueue_script( self::HANDLE );
+		wp_enqueue_style( self::HANDLE );
+
+		return $tags->get_updated_html();
+	}
+
+	/**
+	 * Gets the styles of the colors and the copy button.
+	 *
+	 * A theme sets `settings.custom.staticberg.code` in `theme.json` to change a color.
+	 *
+	 * @return string CSS.
+	 */
+	private static function css(): string {
+		$css = 'pre.staticberg-code{position:relative}'
+			// Room for the button, added only once the script has put one there.
+			. 'pre.staticberg-code.has-copy-button>code{padding-block-start:1.5em}'
+			. '.staticberg-code__copy{position:absolute;inset-block-start:.5em;inset-inline-end:.5em;padding:.25em .75em;font:inherit;font-size:.8em;line-height:1.5;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:4px;cursor:pointer}'
+			. '.staticberg-code__copy:hover{background:color-mix(in srgb,currentColor 10%,transparent)}';
+		foreach ( self::COLORS as $kind => list( $color, $classes ) ) {
+			// No specificity, so any theme rule overrides these colors.
+			$css .= ':where(.staticberg-code .' . implode( ',.staticberg-code .', $classes ) . "){color:var(--wp--custom--staticberg--code--{$kind},{$color})}";
+		}
+
+		return $css;
+	}
+}

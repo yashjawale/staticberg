@@ -48,10 +48,12 @@ content (`core/post-content`) is native blocks, so a theme styles them as it sty
 
 - `core/heading` (with `id` attributes), `core/paragraph`, `core/list` and `core/list-item`, `core/quote`,
   `core/separator`, and `core/table` in its usual `figure`.
-- A GitHub alert is a `core/quote` with the classes `markdown-alert` and `markdown-alert-<kind>` (`note`, `tip`,
-  `important`, `warning`, or `caution`), and a `p.markdown-alert-title`. The plugin colors it on the start border
-  and title with GitHub's colors; set `--staticberg-alert` on those classes to change one.
-- `core/code`, as `pre > code`, with a `language-*` class when the fence names one. There is no syntax highlighting.
+- A GitHub alert is a `core/group` with the classes `markdown-alert` and `markdown-alert-<kind>` (`note`, `tip`,
+  `important`, `warning`, or `caution`), and a `p.markdown-alert-title`. The plugin pads it and colors its start
+  border and title with GitHub's colors; set `--staticberg-alert` on those classes to change one.
+- `core/code`, as `pre > code`, with a `language-*` class on the `code` when the fence names one. The `pre` then
+  also has the class `staticberg-code`, the copy button is `.staticberg-code__copy`, and highlighted tokens are
+  `span.hl-*`.
 - `core/image` for an image on its own line. An image inside a sentence, list item, or table cell stays a plain
   `img`, limited to the width of what holds it.
 - `core/html` for HTML written as a block in Markdown, kept as written apart from GitHub's tag filter.

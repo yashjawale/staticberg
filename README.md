@@ -220,19 +220,29 @@ List the sections in `.staticberg/site.json`, in the order they appear in naviga
 - **Documents:** each starts with YAML frontmatter. `title` is required, except for a section's `index.md`, which defaults to the section's title. `order` (an integer) positions a page among its siblings; pages without it follow, by filename. `navLabel` is a shorter label for the navigation menu. `visibility: hidden` publishes the page but leaves it, and any pages below it, out of the menu. No other keys are accepted. A first `#` heading that repeats the title is not shown twice.
 - **Names:** file and folder names become the address, so use lowercase letters, numbers, hyphens, and underscores (`README.md` inside a section is refused). Numbers alone, `feed`, `embed`, and `page` are reserved.
 - **Markdown:** GitHub Flavored Markdown with heading anchors. `javascript:` and `data:` addresses fail the build.
-- **Alerts:** as on GitHub, a quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]` is shown with that title and color. Alerts inside lists or other quotes stay ordinary quotes. A theme can change the colors and border width in `theme.json` (`settings.custom.staticberg.alert`), or style the `markdown-alert-*` classes in CSS:
+- **Alerts:** as on GitHub, a quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]` is shown with that title and color, as a group block. Alerts inside lists or other quotes stay ordinary quotes. In the editor, the block inserter offers the same five alerts for your own pages and posts. A theme can change the colors and border width in `theme.json` (`settings.custom.staticberg.alert`), or style the `markdown-alert-*` classes in CSS:
 
   ```json
   { "settings": { "custom": { "staticberg": { "alert": { "note": "var(--wp--preset--color--accent-1)", "warning": "#b45309", "width": "2px" } } } } }
   ```
+- **Code:** a fenced block that names a language, such as ` ```js `, is highlighted and has a copy button; see [Code and alerts](#code-and-alerts).
 - **HTML:** allowed, with GitHub's tag filter: `script`, `iframe`, `style`, `textarea`, `title`, `xmp`, `noembed`, `noframes`, and `plaintext` show as text, and comments are not published. This is not a sanitizer (an attribute such as `onerror` still runs), so review Markdown changes as you would code. Links in `<a href>` and images in `<img src>` are resolved and checked like Markdown ones; other attributes, such as `srcset`, are left as written.
 - **Links and images:** link to other documents by their `.md` file, relative to the document or starting with `/` for the repository root, as GitHub does. A `/` path that is not a file is a link to a page of the site. Images must be PNG, JPEG, GIF, WebP, or AVIF files in `public/images/` or a section folder. A link or image that cannot be resolved fails before anything is imported.
 
 Importing creates one navigation menu holding the whole tree and one item per document in a **Documentation** post type of its own, so the site's Pages list and Page List blocks show only your own pages. These items and the menu record where they came from and are **read-only** in WordPress: change the Markdown file and import again. Export skips them and keeps the `docs` configuration, but does **not** write your Markdown files or `public/images/`; keep those folders from your repository when you replace the owned paths with a new snapshot.
 
-Each paragraph, heading, list, quote, code block, table, separator, and standalone image becomes the matching WordPress block, so the theme's block styles apply; code is not syntax highlighted. Documentation uses the theme's page template, or a `single-staticberg_doc` template if the theme or `.staticberg/templates/` has one. A site with no menu of its own shows the documentation menu wherever the theme shows navigation without a chosen menu, such as Twenty Twenty-Five's header; your own pages are not in that menu, so make your own menu if a mixed site needs them. For a sidebar layout, use a theme that follows the [documentation theme contract](docs/documentation-themes.md).
+Each paragraph, heading, list, quote, code block, table, separator, and standalone image becomes the matching WordPress block, so the theme's block styles apply. Documentation uses the theme's page template, or a `single-staticberg_doc` template if the theme or `.staticberg/templates/` has one. A site with no menu of its own shows the documentation menu wherever the theme shows navigation without a chosen menu, such as Twenty Twenty-Five's header; your own pages are not in that menu, so make your own menu if a mixed site needs them. For a sidebar layout, use a theme that follows the [documentation theme contract](docs/documentation-themes.md).
 
 If the home page is a documentation page, do not save **Settings → Reading** in WordPress: that screen only offers ordinary pages and would replace the choice.
+
+## Code and alerts
+
+These work on any page or post, not only Markdown documentation, and keep their content if Staticberg is removed.
+
+- **Code:** in the editor, choose **Highlighting → Language** in a Code block's settings; in Markdown, name the language after the opening fence. The published block is highlighted and, over HTTPS or on localhost, has a copy button. A block with its own formatting, such as bold text, or in a language the highlighter does not know, keeps its text uncolored. A theme can change the colors in `theme.json` (`settings.custom.staticberg.code`: `keyword`, `string`, `number`, `type`, `property`, `comment`, `addition`, `deletion`).
+- **Alerts:** insert **Note alert**, **Tip alert**, **Important alert**, **Warning alert**, or **Caution alert** from the block inserter. Each is an ordinary group block with a title you can edit. To change a kind, insert the other one and move the text.
+
+A source checkout needs `npm run build:editor` for the editor controls; the built plugin includes them.
 
 ## Search
 
