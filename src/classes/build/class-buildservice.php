@@ -380,7 +380,7 @@ final class BuildService {
 	private function inspect_html( BuildState $state, string &$html, string $route_path ): array {
 		$warnings = array();
 		// Removed first, so what goes with these controls is not also reported as a broken or unsupported link.
-		foreach ( ( new ServerControlRemover() )->remove( $html, home_url( '/' ) ) as $code ) {
+		foreach ( ( new ServerControlRemover() )->remove( $html, home_url( '/' ), rest_get_url_prefix() ) as $code ) {
 			$warnings[] = array(
 				'code'  => $code,
 				'route' => $route_path,

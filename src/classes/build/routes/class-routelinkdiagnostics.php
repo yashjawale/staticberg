@@ -243,7 +243,9 @@ final class RouteLinkDiagnostics {
 		$author_base = is_object( $wp_rewrite )
 			? trim( rtrim( $wp_rewrite->front ?? '', '/' ) . '/' . $wp_rewrite->author_base, '/' )
 			: 'author';
-		if ( 'wp-json' === $path || str_starts_with( $path, 'wp-json/' ) ) {
+		// A site can move the REST API to another address.
+		$rest_prefix = trim( rest_get_url_prefix(), '/' );
+		if ( $path === $rest_prefix || str_starts_with( $path, $rest_prefix . '/' ) ) {
 			return 'unsupported_rest_link';
 		}
 		if ( 'wp-admin' === $path || str_starts_with( $path, 'wp-admin/' ) || 'wp-login.php' === $path ) {

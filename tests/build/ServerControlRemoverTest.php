@@ -93,6 +93,16 @@ final class ServerControlRemoverTest extends TestCase {
 	}
 
 	/**
+	 * Finds REST links at the address a site moved the REST API to.
+	 */
+	public function test_removes_discovery_links_under_a_changed_rest_prefix(): void {
+		$html = '<html><head><link rel="alternate" type="application/json" href="https://example.test/api/wp/v2/pages/1"></head><body></body></html>';
+
+		$this->assertSame( array(), ( new ServerControlRemover() )->remove( $html, 'https://example.test/', 'api' ) );
+		$this->assertStringNotContainsString( '<link', $html );
+	}
+
+	/**
 	 * Leaves forms that post elsewhere, and pages without any of these controls, exactly as they were.
 	 */
 	public function test_keeps_other_forms(): void {

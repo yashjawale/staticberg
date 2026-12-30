@@ -205,28 +205,26 @@ final class ProblemLocator {
 	 */
 	private function templates_for( string $route ): array {
 		$source = $this->sources[ $route ] ?? null;
+		$post   = null === $source || 'term' === $source['type'] ? null : get_post( $source['id'] );
+		$chosen = '';
+		$prefix = '';
 		if ( '404.html' === $route ) {
-			$hierarchy = array( '404' );
+			$slug = '404';
 		} elseif ( null !== $source && 'term' === $source['type'] ) {
-			$hierarchy = array( 'post_tag' === ( $source['taxonomy'] ?? '' ) ? 'tag' : 'category', 'archive' );
+			$slug = 'post_tag' === ( $source['taxonomy'] ?? '' ) ? 'tag' : 'category';
 		} elseif ( 'index.html' === $route ) {
-			$hierarchy = array( 'front-page', 'home' );
+			$slug = 'front-page';
+		} elseif ( null === $post || (int) get_option( 'page_for_posts' ) === $post->ID ) {
+			$slug = 'home';
 		} else {
-			$post      = null === $source ? null : get_post( $source['id'] );
-			$hierarchy = array();
-			if ( null === $post ) {
-				$hierarchy = array( 'home' );
-			} elseif ( 'page' === $post->post_type ) {
-				$hierarchy = array_filter( array( (string) get_page_template_slug( $post ), 'page-' . $post->post_name, 'page', 'singular' ) );
-			} elseif ( (int) get_option( 'page_for_posts' ) === $post->ID ) {
-				$hierarchy = array( 'home' );
-			} else {
-				$hierarchy = array_filter( array( (string) get_page_template_slug( $post ), 'single-' . $post->post_type . '-' . $post->post_name, 'single-' . $post->post_type, 'single', 'singular' ) );
-			}
+			$prefix = 'page' === $post->post_type ? 'page' : 'single-' . $post->post_type;
+			$slug   = $prefix . '-' . $post->post_name;
+			$chosen = (string) get_page_template_slug( $post );
 		}
-		$hierarchy[] = 'index';
-		$found       = get_block_templates( array( 'slug__in' => $hierarchy ) );
-		$position    = array_flip( $hierarchy );
+		// WordPress's own order does not know the template chosen for one post, which comes before all others.
+		$hierarchy = array_values( array_filter( array( $chosen, ...get_template_hierarchy( $slug, false, $prefix ) ) ) );
+		$found     = get_block_templates( array( 'slug__in' => $hierarchy ) );
+		$position  = array_flip( $hierarchy );
 		usort( $found, static fn( \WP_Block_Template $a, \WP_Block_Template $b ): int => ( $position[ $a->slug ] ?? PHP_INT_MAX ) <=> ( $position[ $b->slug ] ?? PHP_INT_MAX ) );
 
 		return $found;
