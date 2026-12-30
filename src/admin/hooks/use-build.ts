@@ -1,10 +1,11 @@
 /**
  * Loads the build state and keeps a running build moving while the screen is open.
  */
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useReducer, useRef } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __ } from '@wordpress/i18n';
 import { api, errorMessage } from '../lib/api';
+import { buildReducer, INITIAL_BUILD } from '../reducers/build';
 import type { BuildState, Job } from '../types';
 
 const wait = ( milliseconds: number ) =>
@@ -42,9 +43,10 @@ function announcement( job: Job ): string {
  * @return State, the last error, and the actions.
  */
 export function useBuild() {
-	const [ state, setState ] = useState< BuildState | null >( null );
-	const [ error, setError ] = useState( '' );
-	const [ isStarting, setIsStarting ] = useState( false );
+	const [ { state, error, isStarting }, dispatch ] = useReducer(
+		buildReducer,
+		INITIAL_BUILD
+	);
 	// React state updates after a handler returns; the ref blocks a rapid second start.
 	const isStartingRef = useRef( false );
 	const announced = useRef( '' );
@@ -52,19 +54,23 @@ export function useBuild() {
 
 	// A failed refresh keeps what is on screen.
 	const refresh = useCallback( () => {
-		api.status().then( setState, () => {} );
+		api.status().then(
+			( next ) => dispatch( { type: 'received', state: next } ),
+			() => {}
+		);
 	}, [] );
 
 	useEffect( () => {
 		api.status()
-			.then( setState )
+			.then( ( next ) => dispatch( { type: 'received', state: next } ) )
 			.catch( () =>
-				setError(
-					__(
+				dispatch( {
+					type: 'failed',
+					error: __(
 						'The build status could not be loaded. Reload the page.',
 						'staticberg'
-					)
-				)
+					),
+				} )
 			);
 	}, [] );
 
@@ -81,8 +87,7 @@ export function useBuild() {
 					if ( ! isOpen ) {
 						break;
 					}
-					setState( next );
-					setError( '' );
+					dispatch( { type: 'advanced', state: next } );
 					if ( next.job?.status !== 'running' ) {
 						break;
 					}
@@ -92,12 +97,13 @@ export function useBuild() {
 					if ( ! isOpen ) {
 						break;
 					}
-					setError(
-						__(
+					dispatch( {
+						type: 'failed',
+						error: __(
 							'The server did not answer. The build is saved and is tried again in a few seconds.',
 							'staticberg'
-						)
-					);
+						),
+					} );
 					await wait( 5000 );
 				}
 			}
@@ -136,18 +142,20 @@ export function useBuild() {
 	async function saveSettings(
 		settings: Partial< BuildState[ 'settings' ] >
 	): Promise< boolean > {
-		setError( '' );
+		dispatch( { type: 'errorCleared' } );
 		try {
-			setState( await api.saveSettings( settings ) );
+			const next = await api.saveSettings( settings );
+			dispatch( { type: 'received', state: next } );
 			speak( __( 'Settings saved.', 'staticberg' ) );
 			return true;
 		} catch ( caught ) {
-			setError(
-				errorMessage(
+			dispatch( {
+				type: 'failed',
+				error: errorMessage(
 					caught,
 					__( 'The settings could not be saved.', 'staticberg' )
-				)
-			);
+				),
+			} );
 			return false;
 		}
 	}
@@ -157,35 +165,42 @@ export function useBuild() {
 			return;
 		}
 		isStartingRef.current = true;
-		setIsStarting( true );
-		setError( '' );
+		dispatch( { type: 'startRequested' } );
 		try {
-			setState( await api.start( destinationUrl ) );
+			const next = await api.start( destinationUrl );
+			dispatch( { type: 'started', state: next } );
 		} catch ( caught ) {
-			setError(
-				errorMessage(
+			dispatch( {
+				type: 'startFailed',
+				error: errorMessage(
 					caught,
 					__(
 						'The build could not be started. Reload the page and try again.',
 						'staticberg'
 					)
-				)
-			);
+				),
+			} );
 		} finally {
 			isStartingRef.current = false;
-			setIsStarting( false );
 		}
 	}
 
 	async function cancel(): Promise< void > {
 		try {
-			setState( await api.cancel() );
+			const next = await api.cancel();
+			dispatch( { type: 'received', state: next } );
 		} catch {
-			setError( __( 'The build could not be cancelled.', 'staticberg' ) );
+			dispatch( {
+				type: 'failed',
+				error: __( 'The build could not be cancelled.', 'staticberg' ),
+			} );
 		}
 	}
 
-	const clearError = useCallback( () => setError( '' ), [] );
+	const clearError = useCallback(
+		() => dispatch( { type: 'errorCleared' } ),
+		[]
+	);
 
 	return {
 		state,

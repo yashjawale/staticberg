@@ -2,11 +2,10 @@
  * Lists the plugins a rebuild will install, and installs one from a GitHub release.
  */
 import { Button, CheckboxControl } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
-import { speak } from '@wordpress/a11y';
+import { useEffect, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
-import { api, errorMessage } from '../../lib/api';
+import { usePluginInstall } from '../../hooks/use-plugin-install';
 import type { PluginState } from '../../types';
 import { GitHubReleaseFields } from './github-release-fields';
 import { Message } from '../shared/message';
@@ -18,15 +17,20 @@ type Props = {
 	onInstalled: () => void;
 };
 
-const NO_RELEASE = { repository: '', release: '', asset: '' };
-
 export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
-	const [ isAdding, setIsAdding ] = useState( false );
-	const [ fields, setFields ] = useState( NO_RELEASE );
-	const [ isTrusted, setIsTrusted ] = useState( false );
-	const [ isInstalling, setIsInstalling ] = useState( false );
-	const [ error, setError ] = useState( '' );
-	const [ installed, setInstalled ] = useState( '' );
+	const {
+		isAdding,
+		fields,
+		isTrusted,
+		isInstalling,
+		error,
+		installed,
+		install,
+		open,
+		close,
+		changeFields,
+		changeTrust,
+	} = usePluginInstall( onInstalled );
 	const success = useRef< HTMLDivElement >( null );
 
 	// The pressed button is gone after an install; put focus on what took its place.
@@ -35,41 +39,6 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 			success.current?.focus();
 		}
 	}, [ installed ] );
-
-	async function install(): Promise< void > {
-		setIsInstalling( true );
-		setError( '' );
-		setInstalled( '' );
-		try {
-			const result = await api.installPlugin( {
-				...fields,
-				confirm: isTrusted,
-			} );
-			const message = sprintf(
-				/* translators: %s: plugin directory name. */
-				__( 'The plugin "%s" is installed and active.', 'staticberg' ),
-				result.slug
-			);
-			setInstalled( message );
-			speak( message );
-			setIsAdding( false );
-			setFields( NO_RELEASE );
-			setIsTrusted( false );
-			onInstalled();
-		} catch ( caught ) {
-			const reason = errorMessage(
-				caught,
-				__(
-					'The server did not answer, so the plugin may or may not have been installed. Reload the page to check.',
-					'staticberg'
-				)
-			);
-			setError( reason );
-			speak( reason, 'assertive' );
-		} finally {
-			setIsInstalling( false );
-		}
-	}
 
 	return (
 		<Card.Root>
@@ -118,10 +87,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 					{ canInstall && ! isAdding && (
 						<Button
 							variant="secondary"
-							onClick={ () => {
-								setIsAdding( true );
-								setInstalled( '' );
-							} }
+							onClick={ open }
 							__next40pxDefaultSize
 						>
 							{ __( 'Add a plugin from GitHub', 'staticberg' ) }
@@ -152,9 +118,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 										'The tag of the release, such as v1.2.0.',
 										'staticberg'
 									) }
-									onChange={ ( change ) =>
-										setFields( { ...fields, ...change } )
-									}
+									onChange={ changeFields }
 								/>
 								<CheckboxControl
 									label={ __(
@@ -162,7 +126,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 										'staticberg'
 									) }
 									checked={ isTrusted }
-									onChange={ setIsTrusted }
+									onChange={ changeTrust }
 								/>
 								{ error && (
 									<Message intent="error">{ error }</Message>
@@ -188,10 +152,7 @@ export function Plugins( { plugins, canInstall, onInstalled }: Props ) {
 									</Button>
 									<Button
 										variant="tertiary"
-										onClick={ () => {
-											setIsAdding( false );
-											setError( '' );
-										} }
+										onClick={ close }
 										disabled={ isInstalling }
 										accessibleWhenDisabled
 										__next40pxDefaultSize

@@ -1,24 +1,17 @@
 /**
  * Downloads the site's portable source and explains how to publish it with GitHub Pages.
  */
-import { Button, RadioControl, Spinner } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
-import { speak } from '@wordpress/a11y';
+import { Button, Spinner } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
-import { api, errorMessage } from '../../lib/api';
-import type { ImportState, SourceState, ThemeRequest } from '../../types';
+import { useSource } from '../../hooks/use-source';
+import type { ImportState, ThemeRequest } from '../../types';
 import { GitHubPages } from './github-pages';
-import { GitHubReleaseFields } from './github-release-fields';
 import { ImportCard } from '../shared/import-card';
 import { Message } from '../shared/message';
 import { Plugins } from './plugins';
 import { SourceSummary } from './source-summary';
-
-// An answer to where the theme comes from, before one is chosen.
-type ThemeDraft = Omit< ThemeRequest, 'source' > & {
-	source?: ThemeRequest[ 'source' ];
-};
+import { ThemeFields } from './theme-fields';
 
 type Props = {
 	destinationUrl: string;
@@ -34,61 +27,19 @@ export function Source( {
 	importState,
 	onImport,
 }: Props ) {
-	const [ state, setState ] = useState< SourceState | null >( null );
-	const [ error, setError ] = useState( '' );
-	const [ isExporting, setIsExporting ] = useState( false );
-	// Nothing is preselected: a wrong guess only shows when a rebuild installs other code.
-	const [ theme, setTheme ] = useState< ThemeDraft >( {} );
-	const [ isChanging, setIsChanging ] = useState( false );
-	const isAsking = !! state && ( state.theme.needed || isChanging );
-
-	useEffect( () => {
-		api.source()
-			.then( setState )
-			.catch( () =>
-				setError(
-					__(
-						'The source settings could not be loaded. Reload the page.',
-						'staticberg'
-					)
-				)
-			);
-	}, [] );
-
-	async function create(): Promise< void > {
-		setIsExporting( true );
-		setError( '' );
-		try {
-			const next = await api.createSource(
-				isAsking && theme.source
-					? { ...theme, source: theme.source }
-					: undefined
-			);
-			setState( next );
-			setIsChanging( false );
-			speak(
-				__( 'The site source is ready to download.', 'staticberg' )
-			);
-		} catch ( caught ) {
-			setError(
-				errorMessage(
-					caught,
-					__(
-						'The source could not be created. A large site may take longer than the server allows; use "wp staticberg export" instead.',
-						'staticberg'
-					)
-				)
-			);
-		} finally {
-			setIsExporting( false );
-		}
-	}
-
-	// Starts from the recorded answer, so only what differs has to be retyped.
-	function change(): void {
-		setTheme( state?.theme.recorded ?? {} );
-		setIsChanging( true );
-	}
+	const {
+		source,
+		error,
+		isExporting,
+		theme,
+		isChanging,
+		isAsking,
+		create,
+		reload,
+		answerTheme,
+		changeTheme,
+		keepTheme,
+	} = useSource();
 
 	return (
 		<>
@@ -118,19 +69,19 @@ export function Source( {
 								) }
 							</dd>
 						</dl>
-						{ ! state && ! error && <Spinner /> }
-						{ state?.theme.message && (
+						{ ! source && ! error && <Spinner /> }
+						{ source?.theme.message && (
 							<Message intent="warning">
-								{ state.theme.message }
+								{ source.theme.message }
 							</Message>
 						) }
-						{ state?.theme.recorded && ! isChanging && (
+						{ source?.theme.recorded && ! isChanging && (
 							<p>
 								{ describeTheme(
-									state.theme.name,
-									state.theme.recorded
+									source.theme.name,
+									source.theme.recorded
 								) }{ ' ' }
-								<Button variant="link" onClick={ change }>
+								<Button variant="link" onClick={ changeTheme }>
 									{ __(
 										'Change where the theme comes from',
 										'staticberg'
@@ -138,25 +89,22 @@ export function Source( {
 								</Button>
 							</p>
 						) }
-						{ state && isAsking && (
+						{ source && isAsking && (
 							<ThemeFields
-								name={ state.theme.name }
+								name={ source.theme.name }
 								theme={ theme }
-								onChange={ setTheme }
+								onChange={ answerTheme }
 							/>
 						) }
 						{ isChanging && (
-							<Button
-								variant="link"
-								onClick={ () => setIsChanging( false ) }
-							>
+							<Button variant="link" onClick={ keepTheme }>
 								{ __(
 									'Keep the recorded answer',
 									'staticberg'
 								) }
 							</Button>
 						) }
-						{ state && ! destinationUrl && (
+						{ source && ! destinationUrl && (
 							<Message intent="warning">
 								{ __(
 									'Save the website address under Settings first. The source records where the site is published, and GitHub builds the site for that address.',
@@ -165,7 +113,7 @@ export function Source( {
 							</Message>
 						) }
 						{ error && <Message intent="error">{ error }</Message> }
-						{ state && (
+						{ source && (
 							<Button
 								variant="primary"
 								onClick={ create }
@@ -181,28 +129,26 @@ export function Source( {
 								{ __( 'Create source download', 'staticberg' ) }
 							</Button>
 						) }
-						{ state?.download && (
+						{ source?.download && (
 							<SourceSummary
-								download={ state.download }
-								summary={ state.summary }
+								download={ source.download }
+								summary={ source.summary }
 							/>
 						) }
 					</Stack>
 				</Card.Content>
 			</Card.Root>
-			{ state && (
+			{ source && (
 				<Plugins
-					plugins={ state.plugins }
-					canInstall={ state.canInstallPlugins }
-					onInstalled={ () =>
-						api.source().then( setState, () => {} )
-					}
+					plugins={ source.plugins }
+					canInstall={ source.canInstallPlugins }
+					onInstalled={ reload }
 				/>
 			) }
-			{ state && (
+			{ source && (
 				<GitHubPages
 					destinationUrl={ destinationUrl }
-					workflow={ state.workflow }
+					workflow={ source.workflow }
 					defaultOpen={ isGuideOpen }
 				/>
 			) }
@@ -266,80 +212,5 @@ function describeTheme( name: string, recorded: ThemeRequest ): string {
 			'staticberg'
 		),
 		name
-	);
-}
-
-/**
- * Asks where the active theme comes from, so a rebuild can install it.
- *
- * @param props          Component properties.
- * @param props.name     Active theme's name.
- * @param props.theme    Current answer.
- * @param props.onChange Receives a changed answer.
- */
-function ThemeFields( {
-	name,
-	theme,
-	onChange,
-}: {
-	name: string;
-	theme: ThemeDraft;
-	onChange: ( theme: ThemeDraft ) => void;
-} ) {
-	return (
-		<div className="staticberg-theme">
-			<RadioControl
-				label={ sprintf(
-					/* translators: %s: theme name. */
-					__( 'Where does the theme "%s" come from?', 'staticberg' ),
-					name
-				) }
-				help={ __(
-					'A rebuild installs the theme from here. Your answer is remembered.',
-					'staticberg'
-				) }
-				selected={ theme.source }
-				options={ [
-					{
-						label: __(
-							'The WordPress.org theme directory',
-							'staticberg'
-						),
-						value: 'wordpress.org',
-					},
-					{
-						label: __( 'A GitHub release', 'staticberg' ),
-						value: 'github',
-					},
-					{
-						label: __(
-							'Neither: include its files in the source',
-							'staticberg'
-						),
-						value: 'local',
-					},
-				] }
-				onChange={ ( source ) =>
-					onChange( {
-						...theme,
-						source: source as ThemeRequest[ 'source' ],
-					} )
-				}
-			/>
-			{ theme.source === 'github' && (
-				<Stack direction="column" gap="md">
-					<GitHubReleaseFields
-						value={ theme }
-						releaseHelp={ __(
-							'The tag of the installed release, such as v1.2.0.',
-							'staticberg'
-						) }
-						onChange={ ( change ) =>
-							onChange( { ...theme, ...change } )
-						}
-					/>
-				</Stack>
-			) }
-		</div>
 	);
 }

@@ -2,7 +2,6 @@
  * The Staticberg admin screen.
  */
 import { Spinner } from '@wordpress/components';
-import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Stack, Tabs } from '@wordpress/ui';
 import { FirstRun } from './components/setup/first-run';
@@ -13,6 +12,8 @@ import { Settings } from './components/setup/settings';
 import { Source } from './components/source/source';
 import { useBuild } from './hooks/use-build';
 import { useImportState } from './hooks/use-import-state';
+import { useNavigation } from './hooks/use-navigation';
+import { useViewFocus } from './hooks/use-view-focus';
 import type { BuildState } from './types';
 
 /**
@@ -42,37 +43,19 @@ export function App() {
 		cancel,
 		saveSettings,
 	} = useBuild();
-	const container = useRef< HTMLDivElement >( null );
 	const view = viewOf( state );
-	const [ tab, setTab ] = useState( 'overview' );
-	const [ isGuideOpen, setIsGuideOpen ] = useState( false );
-	const [ isImporting, setIsImporting ] = useState( false );
+	const container = useViewFocus( view );
+	const {
+		tab,
+		isGuideOpen,
+		isImporting,
+		// An error answers what was done on one tab, so it does not follow to another.
+		openTab,
+		openGuide,
+		openImport,
+		closeImport,
+	} = useNavigation( clearError );
 	const { importState, isImportNews } = useImportState( view, isImporting );
-	const previousView = useRef( view );
-
-	// Replacing a screen removes the button that was pressed; put focus on what took its place.
-	useEffect( () => {
-		const changed = previousView.current !== view;
-		const wasLoading = previousView.current === 'loading';
-		previousView.current = view;
-		const { activeElement, body } = document;
-		if (
-			changed &&
-			! wasLoading &&
-			( ! activeElement || activeElement === body )
-		) {
-			const heading = container.current?.querySelector( 'h2' );
-			heading?.setAttribute( 'tabindex', '-1' );
-			heading?.focus();
-		}
-	}, [ view ] );
-
-	// An error answers what was done on one tab, so it does not follow to another.
-	function openTab( value: string ): void {
-		clearError();
-		setIsGuideOpen( false );
-		setTab( value );
-	}
 
 	function content() {
 		if ( ! state ) {
@@ -80,10 +63,7 @@ export function App() {
 		}
 		if ( isImporting && importState ) {
 			return (
-				<ImportSource
-					state={ importState }
-					onClose={ () => setIsImporting( false ) }
-				/>
+				<ImportSource state={ importState } onClose={ closeImport } />
 			);
 		}
 		const destinationUrl = state.settings.destinationUrl;
@@ -98,15 +78,8 @@ export function App() {
 					isStarting={ isStarting }
 					onBuild={ start }
 					onEdit={ clearError }
-					onOpenSource={ () => {
-						openTab( 'source' );
-						setIsGuideOpen( true );
-					} }
-					onImport={
-						importState?.available
-							? () => setIsImporting( true )
-							: undefined
-					}
+					onOpenSource={ openGuide }
+					onImport={ importState?.available ? openImport : undefined }
 					importNotice={
 						isImportNews ? importState?.reason : undefined
 					}
@@ -144,7 +117,7 @@ export function App() {
 						destinationUrl={ destinationUrl }
 						isGuideOpen={ isGuideOpen }
 						importState={ importState }
-						onImport={ () => setIsImporting( true ) }
+						onImport={ openImport }
 					/>
 				</Tabs.Panel>
 				<Tabs.Panel value="settings" className="staticberg-panel">
