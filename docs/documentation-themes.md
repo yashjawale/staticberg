@@ -50,7 +50,9 @@ content (`core/post-content`) is native blocks, so a theme styles them as it sty
   `core/separator`, and `core/table` in its usual `figure`.
 - A GitHub alert is a `core/group` with the classes `markdown-alert` and `markdown-alert-<kind>` (`note`, `tip`,
   `important`, `warning`, or `caution`), and a `p.markdown-alert-title`. The plugin pads it and colors its start
-  border and title with GitHub's colors; set `--staticberg-alert` on those classes to change one.
+  border and title with GitHub's colors; set `--staticberg-alert` on those classes to change one. An icon is drawn
+  before the title; set `--staticberg-alert-icon` to another `url()` to change it, or `content: none` on
+  `.markdown-alert-title::before` to remove it.
 - `core/code`, as `pre > code`, with a `language-*` class on the `code` when the fence names one. The `pre` then
   also has the class `staticberg-code`, the copy button is `.staticberg-code__copy`, and highlighted tokens are
   `span.hl-*`.

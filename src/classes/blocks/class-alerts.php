@@ -31,6 +31,21 @@ final class Alerts {
 	);
 
 	/**
+	 * The shapes of each kind's icon, drawn with a line on a 24 by 24 grid.
+	 *
+	 * The kinds differ in shape as well as color, so they can be told apart without seeing color.
+	 *
+	 * @var array<string, string>
+	 */
+	private const ICONS = array(
+		'note'      => '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+		'tip'       => '<path d="M9 18h6M10 21h4M9 15c0-2-3-3-3-6a6 6 0 0 1 12 0c0 3-3 4-3 6z"/>',
+		'important' => '<path d="M4 4h16v12h-9l-5 4v-4H4zM12 7v3.5M12 13v.01"/>',
+		'warning'   => '<path d="M12 3 2.5 20h19zM12 10v4M12 17v.01"/>',
+		'caution'   => '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 7.5v6M12 16.5v.01"/>',
+	);
+
+	/**
 	 * Handle of the styles.
 	 *
 	 * @var string
@@ -82,18 +97,24 @@ final class Alerts {
 	/**
 	 * Gets the styles that tell the kinds apart.
 	 *
+	 * The icon is a mask before the title, so it takes the title's color and adds nothing to the content.
+	 *
 	 * A theme sets `settings.custom.staticberg.alert` in `theme.json` to change a kind's color or the border's
 	 * `width`; WordPress turns those into the properties read here, so style variations can change them too.
 	 *
 	 * @return string CSS.
 	 */
 	private static function css(): string {
-		$css = '.wp-block-group.markdown-alert{padding-block:.5em;padding-inline:1em;border-inline-start:var(--wp--custom--staticberg--alert--width,4px) solid var(--staticberg-alert)}.markdown-alert-title{color:var(--staticberg-alert)}';
+		$css = '.wp-block-group.markdown-alert{padding-block:.5em;padding-inline:1em;border-inline-start:var(--wp--custom--staticberg--alert--width,4px) solid var(--staticberg-alert)}.markdown-alert-title{color:var(--staticberg-alert)}'
+			. '.markdown-alert .markdown-alert-title::before{content:"";display:inline-block;inline-size:1em;block-size:1em;margin-inline-end:.5em;vertical-align:-.125em;background-color:currentColor;mask:var(--staticberg-alert-icon) center/contain no-repeat}'
+			// Forced colors would otherwise paint the shape in the page's background.
+			. '@media (forced-colors:active){.markdown-alert .markdown-alert-title::before{background-color:CanvasText}}';
 		foreach ( self::COLORS as $type => $color ) {
 			// Mixing in the text color keeps the default readable on light and dark themes.
 			$default = "color-mix(in srgb,{$color} 70%,currentColor)";
-			// No specificity, so any theme rule overrides these colors.
-			$css .= ":where(.markdown-alert-{$type}){--staticberg-alert:var(--wp--custom--staticberg--alert--{$type},{$default})}";
+			$icon    = rawurlencode( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . self::ICONS[ $type ] . '</svg>' );
+			// No specificity, so any theme rule overrides these colors and icons.
+			$css .= ":where(.markdown-alert-{$type}){--staticberg-alert:var(--wp--custom--staticberg--alert--{$type},{$default});--staticberg-alert-icon:url(\"data:image/svg+xml,{$icon}\")}";
 		}
 
 		return $css;
