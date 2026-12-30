@@ -127,8 +127,17 @@ final class CodeBlocks {
 		$css = 'pre.staticberg-code{position:relative}'
 			// Room for the button, added only once the script has put one there.
 			. 'pre.staticberg-code.has-copy-button>code{padding-block-start:1.5em}'
-			. '.staticberg-code__copy{position:absolute;inset-block-start:.5em;inset-inline-end:.5em;padding:.25em .75em;font:inherit;font-size:.8em;line-height:1.5;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:4px;cursor:pointer}'
-			. '.staticberg-code__copy:hover{background:color-mix(in srgb,currentColor 10%,transparent)}';
+			. '.staticberg-code__copy{position:absolute;inset-block-start:.5em;inset-inline-end:.5em;display:grid;place-items:center;inline-size:2em;block-size:2em;padding:0;font:inherit;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:4px;cursor:pointer}'
+			. '.staticberg-code__copy:hover{background:color-mix(in srgb,currentColor 10%,transparent)}'
+			// The icons share one place, and the state picks the one that shows.
+			. '.staticberg-code__icon{grid-area:1/1;inline-size:1.25em;block-size:1.25em}'
+			. '.staticberg-code__icon--check,.staticberg-code__icon--failed,.is-copied .staticberg-code__icon--copy,.is-failed .staticberg-code__icon--copy{opacity:0;transform:scale(.5)}'
+			. '.is-copied .staticberg-code__icon--check,.is-failed .staticberg-code__icon--failed{opacity:1;transform:none}'
+			// A dash as long as the path, moved out of view and then drawn in.
+			. '.staticberg-code__icon--check path{stroke-dasharray:1;stroke-dashoffset:1}'
+			. '.is-copied .staticberg-code__icon--check path{stroke-dashoffset:0}'
+			. '@media (prefers-reduced-motion:no-preference){.staticberg-code__icon{transition:opacity .2s,transform .2s}.is-copied .staticberg-code__icon--check path{transition:stroke-dashoffset .3s ease .1s}}'
+			. '.staticberg-code__status{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}';
 		foreach ( self::COLORS as $kind => list( $color, $classes ) ) {
 			// No specificity, so any theme rule overrides these colors.
 			$css .= ':where(.staticberg-code .' . implode( ',.staticberg-code .', $classes ) . "){color:var(--wp--custom--staticberg--code--{$kind},{$color})}";

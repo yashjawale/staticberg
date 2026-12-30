@@ -54,8 +54,8 @@ content (`core/post-content`) is native blocks, so a theme styles them as it sty
   before the title; set `--staticberg-alert-icon` to another `url()` to change it, or `content: none` on
   `.markdown-alert-title::before` to remove it.
 - `core/code`, as `pre > code`, with a `language-*` class on the `code` when the fence names one. The `pre` then
-  also has the class `staticberg-code`, the copy button is `.staticberg-code__copy`, and highlighted tokens are
-  `span.hl-*`.
+  also has the class `staticberg-code`, the copy button is `.staticberg-code__copy` (with `is-copied` or
+  `is-failed` for two seconds after a click), and highlighted tokens are `span.hl-*`.
 - `core/image` for an image on its own line. An image inside a sentence, list item, or table cell stays a plain
   `img`, limited to the width of what holds it.
 - `core/html` for HTML written as a block in Markdown, kept as written apart from GitHub's tag filter.

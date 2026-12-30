@@ -18,6 +18,7 @@
 	<exclude-pattern>src/search/*</exclude-pattern>
 	<exclude-pattern>src/frontend/*</exclude-pattern>
 	<exclude-pattern>src/editor/*</exclude-pattern>
+	<exclude-pattern>tests/frontend/*</exclude-pattern>
 	<file>staticberg.php</file>
 	<file>src</file>
 	<file>tests</file>
