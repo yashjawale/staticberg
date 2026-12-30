@@ -3,7 +3,7 @@
  */
 import { __, sprintf } from '@wordpress/i18n';
 import { CollapsibleCard } from '@wordpress/ui';
-import type { Job, LastBuild, Problem } from '../types';
+import type { Job, LastBuild, Problem } from '../../types';
 
 type Props = {
 	job: Job | null;

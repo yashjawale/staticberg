@@ -3,8 +3,8 @@
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Badge, Card, Link, Stack } from '@wordpress/ui';
-import { formatTime } from '../format';
-import type { Job, LastBuild } from '../types';
+import { formatTime } from '../../lib/format';
+import type { Job, LastBuild } from '../../types';
 import { BuildButton } from './build-button';
 
 type Props = {

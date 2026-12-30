@@ -4,8 +4,8 @@
 import { Button } from '@wordpress/components';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Badge, Card, Stack } from '@wordpress/ui';
-import { formatSize, formatTime } from '../format';
-import type { LastBuild } from '../types';
+import { formatSize, formatTime } from '../../lib/format';
+import type { LastBuild } from '../../types';
 import { BuildButton } from './build-button';
 
 type Props = {

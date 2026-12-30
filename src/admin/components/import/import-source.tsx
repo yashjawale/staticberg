@@ -11,12 +11,12 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
-import { api, errorMessage } from '../api';
-import { describeCounts } from '../describe-counts';
-import { formatSize } from '../format';
-import { followImport } from '../follow-import';
-import type { ImportState, ImportUpload } from '../types';
-import { Message } from './message';
+import { api, errorMessage } from '../../lib/api';
+import { describeCounts } from '../../lib/describe-counts';
+import { formatSize } from '../../lib/format';
+import { followImport } from '../../lib/follow-import';
+import type { ImportState, ImportUpload } from '../../types';
+import { Message } from '../shared/message';
 
 type Props = {
 	state: ImportState;

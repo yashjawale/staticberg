@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __ } from '@wordpress/i18n';
-import { api, errorMessage } from './api';
-import type { BuildState, Job } from './types';
+import { api, errorMessage } from '../lib/api';
+import type { BuildState, Job } from '../types';
 
 const wait = ( milliseconds: number ) =>
 	new Promise( ( resolve ) => window.setTimeout( resolve, milliseconds ) );

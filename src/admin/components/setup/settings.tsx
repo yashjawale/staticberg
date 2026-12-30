@@ -5,9 +5,9 @@ import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
 import { DestinationForm } from './destination-form';
-import { Message } from './message';
+import { Message } from '../shared/message';
 import { SearchSetting } from './search-setting';
-import type { BuildState } from '../types';
+import type { BuildState } from '../../types';
 
 type Props = {
 	destinationUrl: string;

@@ -3,9 +3,9 @@
  */
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { api } from './api';
-import { IMPORT_CHECK_MS } from './follow-import';
-import type { ImportState } from './types';
+import { api } from '../lib/api';
+import { IMPORT_CHECK_MS } from '../lib/follow-import';
+import type { ImportState } from '../types';
 
 /**
  * Loads the import state and refreshes it when it may have changed.

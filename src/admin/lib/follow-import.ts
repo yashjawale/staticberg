@@ -3,7 +3,7 @@
  */
 import { __ } from '@wordpress/i18n';
 import { api } from './api';
-import type { ImportRun } from './types';
+import type { ImportRun } from '../types';
 
 export const IMPORT_CHECK_MS = 3000;
 // Checks without a record of the import before deciding that the request never arrived.

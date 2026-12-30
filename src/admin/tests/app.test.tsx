@@ -10,12 +10,12 @@ import {
 } from '@testing-library/react';
 import { speak } from '@wordpress/a11y';
 import { describe, expect, it, vi } from 'vitest';
-import { api } from './api';
-import { App } from './app';
+import { api } from '../lib/api';
+import { App } from '../app';
 import { job, lastBuild, setUpScreen, state } from './test-helpers';
 
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
-vi.mock( './api' );
+vi.mock( '../lib/api' );
 setUpScreen();
 
 describe( 'Building', () => {

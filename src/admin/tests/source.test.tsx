@@ -3,8 +3,8 @@
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { api } from './api';
-import { App } from './app';
+import { api } from '../lib/api';
+import { App } from '../app';
 import {
 	lastBuild,
 	setUpScreen,
@@ -14,7 +14,7 @@ import {
 } from './test-helpers';
 
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
-vi.mock( './api' );
+vi.mock( '../lib/api' );
 setUpScreen();
 
 describe( 'Source', () => {

@@ -6,12 +6,12 @@ import { useEffect, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
-import { api, errorMessage } from '../api';
-import type { ImportState, SourceState, ThemeRequest } from '../types';
+import { api, errorMessage } from '../../lib/api';
+import type { ImportState, SourceState, ThemeRequest } from '../../types';
 import { GitHubPages } from './github-pages';
 import { GitHubReleaseFields } from './github-release-fields';
-import { ImportCard } from './import-card';
-import { Message } from './message';
+import { ImportCard } from '../shared/import-card';
+import { Message } from '../shared/message';
 import { Plugins } from './plugins';
 import { SourceSummary } from './source-summary';
 

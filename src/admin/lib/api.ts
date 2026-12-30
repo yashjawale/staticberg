@@ -9,7 +9,7 @@ import type {
 	PluginRequest,
 	SourceState,
 	ThemeRequest,
-} from './types';
+} from '../types';
 
 const PREFIX = '/staticberg/v1';
 

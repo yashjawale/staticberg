@@ -4,9 +4,9 @@
 import { Button } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice, Stack } from '@wordpress/ui';
-import { describeCounts } from '../describe-counts';
-import { formatTime } from '../format';
-import type { SourceState } from '../types';
+import { describeCounts } from '../../lib/describe-counts';
+import { formatTime } from '../../lib/format';
+import type { SourceState } from '../../types';
 
 type Props = {
 	download: NonNullable< SourceState[ 'download' ] >;

@@ -3,7 +3,7 @@
  */
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { api } from './api';
+import { api } from '../lib/api';
 import type {
 	BuildState,
 	ImportState,
@@ -11,7 +11,7 @@ import type {
 	Job,
 	LastBuild,
 	SourceState,
-} from './types';
+} from '../types';
 
 export const job: Job = {
 	id: 'a',

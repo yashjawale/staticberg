@@ -4,11 +4,11 @@
 import { Button } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { Card, Link } from '@wordpress/ui';
-import { formatTime } from '../format';
-import type { BuildState } from '../types';
+import { formatTime } from '../../lib/format';
+import type { BuildState } from '../../types';
 import { Building } from './building';
 import { KeepInGit } from './keep-in-git';
-import { Message } from './message';
+import { Message } from '../shared/message';
 import { NotReady } from './not-ready';
 import { ProblemSections } from './problem-sections';
 import { Ready } from './ready';

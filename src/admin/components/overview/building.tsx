@@ -4,7 +4,7 @@
 import { Button, ProgressBar } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { Badge, Card, Stack } from '@wordpress/ui';
-import type { Job } from '../types';
+import type { Job } from '../../types';
 
 type Props = {
 	job: Job;

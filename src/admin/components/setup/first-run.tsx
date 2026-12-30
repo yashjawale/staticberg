@@ -6,10 +6,10 @@ import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
 import { DestinationForm } from './destination-form';
-import { ImportCard } from './import-card';
-import { Message } from './message';
+import { ImportCard } from '../shared/import-card';
+import { Message } from '../shared/message';
 import { SearchSetting } from './search-setting';
-import type { BuildState } from '../types';
+import type { BuildState } from '../../types';
 
 type Props = {
 	initialUrl: string;

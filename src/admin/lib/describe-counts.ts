@@ -2,7 +2,7 @@
  * Words what a portable source holds.
  */
 import { _n, sprintf } from '@wordpress/i18n';
-import type { SourceCounts } from './types';
+import type { SourceCounts } from '../types';
 
 /**
  * Words the counts of a source.

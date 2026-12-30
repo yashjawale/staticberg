@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
 import { Card, Stack } from '@wordpress/ui';
-import { api, errorMessage } from '../api';
-import type { PluginState } from '../types';
+import { api, errorMessage } from '../../lib/api';
+import type { PluginState } from '../../types';
 import { GitHubReleaseFields } from './github-release-fields';
-import { Message } from './message';
+import { Message } from '../shared/message';
 
 type Props = {
 	plugins: PluginState[];

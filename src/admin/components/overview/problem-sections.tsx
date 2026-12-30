@@ -3,7 +3,7 @@
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Card, CollapsibleCard, Link } from '@wordpress/ui';
-import type { Problem } from '../types';
+import type { Problem } from '../../types';
 
 /**
  * Lists problems with where to fix them.

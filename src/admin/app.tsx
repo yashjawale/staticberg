@@ -5,14 +5,14 @@ import { Spinner } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Stack, Tabs } from '@wordpress/ui';
-import { FirstRun } from './components/first-run';
-import { ImportSource } from './components/import-source';
-import { Message } from './components/message';
-import { Overview } from './components/overview';
-import { Settings } from './components/settings';
-import { Source } from './components/source';
-import { useBuild } from './use-build';
-import { useImportState } from './use-import-state';
+import { FirstRun } from './components/setup/first-run';
+import { ImportSource } from './components/import/import-source';
+import { Message } from './components/shared/message';
+import { Overview } from './components/overview/overview';
+import { Settings } from './components/setup/settings';
+import { Source } from './components/source/source';
+import { useBuild } from './hooks/use-build';
+import { useImportState } from './hooks/use-import-state';
 import type { BuildState } from './types';
 
 /**

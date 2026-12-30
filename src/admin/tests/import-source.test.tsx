@@ -3,9 +3,9 @@
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { api } from './api';
-import { App } from './app';
-import { IMPORT_CHECK_MS } from './follow-import';
+import { api } from '../lib/api';
+import { App } from '../app';
+import { IMPORT_CHECK_MS } from '../lib/follow-import';
 import {
 	importState,
 	lastBuild,
@@ -14,10 +14,10 @@ import {
 	state,
 	upload,
 } from './test-helpers';
-import type { ImportRun } from './types';
+import type { ImportRun } from '../types';
 
 vi.mock( '@wordpress/a11y', () => ( { speak: vi.fn() } ) );
-vi.mock( './api' );
+vi.mock( '../lib/api' );
 setUpScreen();
 
 /**
