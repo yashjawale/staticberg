@@ -11,8 +11,6 @@ import { Message } from './components/message';
 import { Overview } from './components/overview';
 import { Settings } from './components/settings';
 import { Source } from './components/source';
-import { PluginUpdates } from './components/plugin-updates';
-import { ThemeUpdate } from './components/theme-update';
 import { useBuild } from './use-build';
 import { useImportState } from './use-import-state';
 import type { BuildState } from './types';
@@ -43,7 +41,6 @@ export function App() {
 		start,
 		cancel,
 		saveSettings,
-		refresh,
 	} = useBuild();
 	const container = useRef< HTMLDivElement >( null );
 	const view = viewOf( state );
@@ -172,18 +169,6 @@ export function App() {
 		>
 			<h1>{ __( 'Staticberg', 'staticberg' ) }</h1>
 			{ error && <Message intent="error">{ error }</Message> }
-			{ state && tab === 'overview' && ! isImporting && (
-				<>
-					<ThemeUpdate
-						isBuilding={ state.job?.status === 'running' }
-						onUpdated={ refresh }
-					/>
-					<PluginUpdates
-						isBuilding={ state.job?.status === 'running' }
-						onUpdated={ refresh }
-					/>
-				</>
-			) }
 			{ content() }
 		</Stack>
 	);

@@ -202,7 +202,27 @@ final class SitePlugins {
 	 * @param string $key Plugin file.
 	 * @return string Directory name.
 	 */
-	private function directory_of( string $key ): string {
+	public function directory_of( string $key ): string {
 		return dirname( $key );
+	}
+
+	/**
+	 * Gets the key WordPress uses for an installed directory.
+	 *
+	 * @param string $slug Directory name.
+	 * @return string Plugin file, or an empty string when it is not installed.
+	 */
+	public function key_of( string $slug ): string {
+		return $this->main_file( $slug );
+	}
+
+	/**
+	 * Reads a record.
+	 *
+	 * @param array<string, string> $record Declaration in its source form.
+	 * @return PluginDeclaration Declaration.
+	 */
+	private function declaration( array $record ): PluginDeclaration {
+		return PluginDeclaration::from_array( $record, '' );
 	}
 }

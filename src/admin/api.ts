@@ -7,10 +7,8 @@ import type {
 	ImportState,
 	ImportUpload,
 	PluginRequest,
-	PluginUpdatesState,
 	SourceState,
 	ThemeRequest,
-	ThemeUpdateState,
 } from './types';
 
 const PREFIX = '/staticberg/v1';
@@ -83,24 +81,6 @@ export const api = {
 			path: `${ PREFIX }/import`,
 			method: 'POST',
 			data: { id, removeSampleContent },
-		} ),
-	themeUpdate: () =>
-		apiFetch< ThemeUpdateState >( { path: `${ PREFIX }/theme-update` } ),
-	updateTheme: ( release: string, assetId: number ) =>
-		apiFetch( {
-			path: `${ PREFIX }/theme-update`,
-			method: 'POST',
-			data: { release, assetId },
-		} ),
-	pluginUpdates: () =>
-		apiFetch< PluginUpdatesState >( {
-			path: `${ PREFIX }/plugin-updates`,
-		} ),
-	updatePlugin: ( slug: string, release: string, assetId: number ) =>
-		apiFetch( {
-			path: `${ PREFIX }/plugin-updates`,
-			method: 'POST',
-			data: { slug, release, assetId },
 		} ),
 };
 

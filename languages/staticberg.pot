@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T02:49:09+00:00\n"
+"POT-Creation-Date: 2026-12-30T04:09:18+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -17,7 +17,7 @@ msgstr ""
 #: staticberg.php:3
 #: src/classes/class-admin.php:31
 #: src/classes/class-admin.php:32
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Staticberg"
 msgstr ""
 
@@ -806,20 +806,12 @@ msgstr ""
 msgid "This site already has content, so a source cannot be imported into it. Import needs a new or reset WordPress site."
 msgstr ""
 
-#: src/classes/rest/class-pluginrestapi.php:124
-msgid "The plugin was not updated, because its folder holds files that updating would delete, such as a Git checkout."
-msgstr ""
-
 #: src/classes/rest/class-sourcerestapi.php:97
 msgid "A private location for the download could not be created. Check that the uploads folder is writable."
 msgstr ""
 
 #: src/classes/rest/class-sourcerestapi.php:111
 msgid "There is no source to download yet."
-msgstr ""
-
-#: src/classes/rest/class-themerestapi.php:100
-msgid "The theme was not updated, because its folder holds files that updating would delete, such as a Git checkout."
 msgstr ""
 
 #. translators: 1: block name, 2: attribute name.
@@ -1366,11 +1358,11 @@ msgstr ""
 msgid "The downloaded file is not the one that was recorded: its SHA-256 differs. It was probably replaced on GitHub."
 msgstr ""
 
-#: src/classes/source/format/class-sourcepackage.php:107
+#: src/classes/source/format/class-sourcepackage.php:103
 msgid "WordPress could not write the files. Check that it can write to the folder."
 msgstr ""
 
-#: src/classes/source/format/class-sourcepackage.php:158
+#: src/classes/source/format/class-sourcepackage.php:175
 msgid "The unpacked folder could not be renamed."
 msgstr ""
 
@@ -1471,20 +1463,34 @@ msgstr ""
 msgid "The release must be a plain tag name such as \"v1.2.0\"."
 msgstr ""
 
-#: src/classes/source/github/class-githubreleases.php:165
-msgid "The release’s file is no longer the one that was shown. Reload the page and check it again."
-msgstr ""
-
-#: src/classes/source/github/class-githubreleases.php:259
+#: src/classes/source/github/class-githubreleases.php:207
 msgid "The repository must be a GitHub URL such as \"https://github.com/owner/name\"."
 msgstr ""
 
-#: src/classes/source/github/class-githubreleases.php:274
+#: src/classes/source/github/class-githubreleases.php:222
 msgid "GitHub has no such release in a public repository."
 msgstr ""
 
-#: src/classes/source/github/class-githubreleases.php:291
+#: src/classes/source/github/class-githubreleases.php:239
 msgid "GitHub could not be reached, or allows no more requests for now. Try again later."
+msgstr ""
+
+#. translators: 1: ZIP file name, 2: GitHub repository URL.
+#: src/classes/source/github/class-githubupdates.php:183
+#, php-format
+msgid "The update installs %1$s from %2$s. Its code runs on this site, so update only if you trust it. Afterwards, build the site again, and download the site source again if you keep it in Git."
+msgstr ""
+
+#: src/classes/source/github/class-githubupdates.php:188
+msgid "See the release notes on GitHub"
+msgstr ""
+
+#: src/classes/source/github/class-githubupdates.php:212
+msgid "A build of the static site is using these files. Update again when it has finished."
+msgstr ""
+
+#: src/classes/source/github/class-githubupdates.php:216
+msgid "Nothing was updated, because the folder is a symlink or holds files that updating would delete, such as a Git checkout."
 msgstr ""
 
 #: src/classes/source/import/class-importguard.php:45
@@ -1705,30 +1711,26 @@ msgstr ""
 msgid "This installs and activates these plugins: %s. Plugin code runs on this site, so confirm only if you trust it."
 msgstr ""
 
-#: src/classes/source/plugins/class-plugininstaller.php:212
+#: src/classes/source/plugins/class-plugininstaller.php:210
 msgid "The new version has another main file. Delete the plugin and install it again."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/source/plugins/class-plugininstaller.php:229
+#: src/classes/source/plugins/class-plugininstaller.php:225
 #, php-format
 msgid "The plugin \"%s\" was not replaced: only a plugin that Staticberg installed from GitHub, with no Git checkout, hidden files, node_modules, or symlink, can be. Delete it under Plugins and try again."
 msgstr ""
 
 #. translators: 1: declared version, 2: version found.
-#: src/classes/source/plugins/class-plugininstaller.php:262
+#: src/classes/source/plugins/class-plugininstaller.php:258
 #, php-format
 msgid "The downloaded plugin is version \"%2$s\", not the declared \"%1$s\"."
 msgstr ""
 
 #. translators: %s: plugin slug.
-#: src/classes/source/plugins/class-plugininstaller.php:338
+#: src/classes/source/plugins/class-plugininstaller.php:334
 #, php-format
 msgid "A different plugin, or another version of it, is already installed as \"%s\". Delete it under Plugins and try again."
-msgstr ""
-
-#: src/classes/source/plugins/class-pluginupdate.php:61
-msgid "The plugin has no such update. Reload the page."
 msgstr ""
 
 #. translators: %s: plugin slug.
@@ -1876,10 +1878,6 @@ msgstr ""
 
 #: src/classes/source/theme/class-themeinstaller.php:272
 msgid "WordPress did not activate the theme."
-msgstr ""
-
-#: src/classes/source/theme/class-themeupdate.php:39
-msgid "The active theme has no such update. Reload the page."
 msgstr ""
 
 #: src/traits/trait-restendpoints.php:96
@@ -2156,7 +2154,6 @@ msgstr ""
 
 #: build/admin/index.js:15
 #: build/admin/index.js:39
-#: build/admin/index.js:47
 msgid "Cancel"
 msgstr ""
 
@@ -2456,7 +2453,7 @@ msgid "Download website files from %s"
 msgstr ""
 
 #: build/admin/index.js:38
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "The build was cancelled."
 msgstr ""
 
@@ -2469,12 +2466,12 @@ msgid "Save"
 msgstr ""
 
 #: build/admin/index.js:38
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Settings"
 msgstr ""
 
 #: build/admin/index.js:38
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Settings saved."
 msgstr ""
 
@@ -2715,144 +2712,53 @@ msgid "The tag of the installed release, such as v1.2.0."
 msgstr ""
 
 #: build/admin/index.js:46
-msgid "See the release notes on GitHub"
-msgstr ""
-
-#. translators: 1: what is replaced and by which release, 2: ZIP file name, 3: GitHub repository URL.
-#: build/admin/index.js:47
-#, js-format
-msgid "%1$s (%2$s) from %3$s. Its code runs on this site, so continue only if you trust it."
-msgstr ""
-
-#. translators: %s: reason.
-#: build/admin/index.js:48
-#, js-format
-msgid "Could not check for plugin updates. %s"
-msgstr ""
-
-#. translators: 1: plugin name, 2: installed tag, 3: newer tag.
-#: build/admin/index.js:49
-#, js-format
-msgid "Plugin update available for \"%1$s\": %2$s → %3$s."
-msgstr ""
-
-#: build/admin/index.js:49
-msgid "Update plugin"
-msgstr ""
-
-#. translators: %s: plugin name.
-#: build/admin/index.js:50
-#, js-format
-msgid "Update plugin \"%s\""
-msgstr ""
-
-#: build/admin/index.js:50
-msgid "Your account cannot install plugins on this site, so it cannot be updated here."
-msgstr ""
-
-#: build/admin/index.js:50
-msgid "Update the plugin?"
-msgstr ""
-
-#. translators: 1: theme or plugin name, 2: newer tag.
-#: build/admin/index.js:51
-#: build/admin/index.js:55
-#, js-format
-msgid "This replaces \"%1$s\" with %2$s"
-msgstr ""
-
-#. translators: 1: plugin name, 2: tag such as v1.3.0.
-#: build/admin/index.js:52
-#, js-format
-msgid "The plugin \"%1$s\" is now at %2$s. Build the site again, and download the site source again if you keep it in Git."
-msgstr ""
-
-#: build/admin/index.js:52
-msgid "The server did not answer, so the plugin may or may not have been updated. Reload the page to check."
-msgstr ""
-
-#. translators: %s: reason.
-#: build/admin/index.js:53
-#, js-format
-msgid "Could not check for a theme update. %s"
-msgstr ""
-
-#. translators: 1: theme name, 2: installed release tag, 3: newer release tag.
-#: build/admin/index.js:54
-#, js-format
-msgid "Theme update available for \"%1$s\": %2$s → %3$s."
-msgstr ""
-
-#: build/admin/index.js:54
-msgid "Update theme"
-msgstr ""
-
-#: build/admin/index.js:54
-msgid "Your account cannot install themes on this site, so it cannot be updated here."
-msgstr ""
-
-#: build/admin/index.js:54
-msgid "Update the theme?"
-msgstr ""
-
-#. translators: 1: theme name, 2: tag such as v1.3.0.
-#: build/admin/index.js:56
-#, js-format
-msgid "The theme \"%1$s\" is now at %2$s. Build the site again, and download the site source again if you keep it in Git."
-msgstr ""
-
-#: build/admin/index.js:56
-msgid "The server did not answer, so the theme may or may not have been updated. Reload the page to check."
-msgstr ""
-
-#: build/admin/index.js:56
 msgid "The build status could not be loaded. Reload the page."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "The server did not answer. The build is saved and is tried again in a few seconds."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "The site is built and ready to download."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Finding published pages."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Rendering pages."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Checking links and files."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Creating the ZIP."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "The build could not be started. Reload the page and try again."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "The build could not be cancelled."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "The settings could not be saved."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Whether this site can take an import could not be checked. Reload the page."
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Overview"
 msgstr ""
 
-#: build/admin/index.js:56
+#: build/admin/index.js:46
 msgid "Source"
 msgstr ""

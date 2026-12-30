@@ -230,7 +230,7 @@ final class ThemeInstaller {
 	 * @param string           $directory   Directory holding the files, not yet installed.
 	 * @throws SourceException With code `unsupported_feature` or `theme_install_failed`.
 	 */
-	private function check( ThemeDeclaration $declaration, string $directory ): void {
+	public function check( ThemeDeclaration $declaration, string $directory ): void {
 		PackageFiles::assert_block_theme( PackageFiles::list( $directory ), $this->origin( $declaration ) );
 		if ( ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
 			$version = PackageFiles::header( SourceFilesystem::read_file( $directory . '/style.css' ), 'Version' );

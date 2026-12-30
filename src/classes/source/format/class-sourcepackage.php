@@ -72,11 +72,7 @@ final class SourcePackage {
 				return $source;
 			}
 			try {
-				$source = self::name_folder( $source, $remote_source, $slug );
-				self::drop_excluded( $source );
-				global $wp_filesystem;
-				// The same translation WordPress uses, for hosts where its filesystem sees other paths.
-				$check( untrailingslashit( str_replace( $wp_filesystem->wp_content_dir(), trailingslashit( WP_CONTENT_DIR ), $source ) ) );
+				$source = self::prepare( $source, $remote_source, $slug, $check );
 			} catch ( SourceException $exception ) {
 				$refusal = $exception;
 
@@ -106,6 +102,27 @@ final class SourcePackage {
 
 			throw SourceException::create( $error_code, '' === $message ? __( 'WordPress could not write the files. Check that it can write to the folder.', 'staticberg' ) : wp_strip_all_tags( $message ), $slug );
 		}
+	}
+
+	/**
+	 * Makes an unpacked package ready to be moved into place, or refuses it.
+	 *
+	 * @param string   $source        Unpacked folder, as WordPress's filesystem sees it.
+	 * @param string   $remote_source Directory the package was unpacked into.
+	 * @param string   $slug          Directory it will be installed into.
+	 * @param \Closure $check         `fn( string $directory ): void` that sees the files and throws to refuse them.
+	 * @return string The folder under its new name.
+	 * @throws SourceException With code `io_error`, or whatever the check throws.
+	 */
+	public static function prepare( string $source, string $remote_source, string $slug, \Closure $check ): string {
+		global $wp_filesystem;
+
+		$source = self::name_folder( $source, $remote_source, $slug );
+		self::drop_excluded( $source );
+		// The same translation WordPress uses, for hosts where its filesystem sees other paths.
+		$check( untrailingslashit( str_replace( $wp_filesystem->wp_content_dir(), trailingslashit( WP_CONTENT_DIR ), $source ) ) );
+
+		return $source;
 	}
 
 	/**

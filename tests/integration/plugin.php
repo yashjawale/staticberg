@@ -12,6 +12,7 @@
 
 use Staticberg\Build\BuildStore;
 use Staticberg\Build\SiteSnapshot;
+use Staticberg\Source\GitHubUpdates;
 use Staticberg\Source\PluginInstaller;
 use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SourceArchive;
@@ -21,6 +22,7 @@ use Staticberg\Source\SourceFilesystem;
 
 require_once __DIR__ . '/helpers.php';
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
+require_once ABSPATH . 'wp-admin/includes/update.php';
 
 const STATICBERG_TEST_BLOCKS = 'staticberg-test-blocks';
 const STATICBERG_TEST_ADDON  = 'staticberg-test-addon';
@@ -265,8 +267,12 @@ try {
 	staticberg_source_test_assert( array( false, false ) === array_column( $outcome, 'activated' ), 'Installing again must change nothing and need no confirmation.' );
 
 	// WordPress must not offer to replace a GitHub plugin with its own plugin of that name.
-	set_site_transient( 'update_plugins', (object) array( 'response' => array( $addon_file => (object) array( 'new_version' => '9' ) ) ) );
-	staticberg_source_test_assert( array() === get_site_transient( 'update_plugins' )->response, 'An update offer for a GitHub plugin was not hidden.' );
+	$other = (object) array(
+		'response'  => array( $addon_file => (object) array( 'new_version' => '9' ) ),
+		'no_update' => array( $addon_file => (object) array( 'id' => 'w.org/plugins/' . STATICBERG_TEST_ADDON ) ),
+	);
+	$left  = ( new GitHubUpdates( 'plugin' ) )->hide_other_offers( $other );
+	staticberg_source_test_assert( array() === $left->response && array() === $left->no_update, 'Another plugin of the same name was not hidden.' );
 	delete_site_transient( 'update_plugins' );
 
 	// ci-build installs the declared plugins in a new site and builds with them.
@@ -344,38 +350,56 @@ try {
 	staticberg_source_test_assert( 200 === $response->get_status() && STATICBERG_TEST_ADDON === $response->get_data()['slug'], 'The endpoint did not install: ' . wp_json_encode( $response->get_data() ) );
 	$record = get_option( SitePlugins::OPTION )[ STATICBERG_TEST_ADDON ];
 	staticberg_source_test_assert( $record === $addon_declaration, 'The release was not recorded: ' . wp_json_encode( $record ) );
-	// A newer release is offered, installed after confirmation, and marks the last build out of date.
+	// WordPress's update check finds the newer release, which its Plugins screen describes and installs.
 	delete_transient( 'staticberg_plugin_update_' . STATICBERG_TEST_ADDON );
-	$response = rest_do_request( new WP_REST_Request( 'GET', '/staticberg/v1/plugin-updates' ) );
-	$offered  = $response->get_data()['updates'];
-	staticberg_source_test_assert( array( 'v2.1' ) === array_column( $offered, 'latest' ) && array( 2 ) === array_column( $offered, 'assetId' ), 'The newer release was not offered: ' . wp_json_encode( $response->get_data() ) );
-	$snapshot                  = ( new SiteSnapshot() )->take()['plugins']['hash'];
-	$update                    = static function ( int $asset_id ): array {
-		$request = new WP_REST_Request( 'POST', '/staticberg/v1/plugin-updates' );
-		$request->set_body_params(
-			array(
-				'slug'    => STATICBERG_TEST_ADDON,
-				'release' => 'v2.1',
-				'assetId' => $asset_id,
-			)
-		);
-		$response = rest_do_request( $request );
+	delete_site_transient( 'update_plugins' );
+	wp_update_plugins();
+	$offer = get_site_transient( 'update_plugins' )->response[ $addon_file ] ?? null;
+	staticberg_source_test_assert( '2.1' === ( $offer->new_version ?? '' ), 'The newer release was not offered: ' . wp_json_encode( $offer ) );
+	require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+	$details = plugins_api( 'plugin_information', array( 'slug' => STATICBERG_TEST_ADDON ) );
+	staticberg_source_test_assert( ! is_wp_error( $details ) && '2.1' === $details->version && 'Staticberg Test Addon' === $details->name && str_contains( $details->sections['changelog'], $repo_url . '/releases/tag/v2.1' ), 'The details do not name the plugin or link to the release: ' . wp_json_encode( $details ) );
+	staticberg_source_test_assert( is_wp_error( plugins_api( 'plugin_information', array( 'slug' => STATICBERG_TEST_BLOCKS ) ) ), 'Another plugin must still be looked up on WordPress.org.' );
 
-		return array( $response->get_status(), (array) $response->get_data() );
+	// Nothing updates it without being asked, even on a site that updates everything else automatically.
+	add_filter( 'auto_update_plugin', '__return_true' );
+	$automatic = static fn( string $file ): bool => (bool) wp_is_auto_update_forced_for_item( 'plugin', null, (object) array( 'plugin' => $file ) );
+	staticberg_source_test_assert( ! $automatic( $addon_file ) && $automatic( $blocks_file ), 'Only the GitHub plugin must be kept from updating automatically.' );
+	remove_filter( 'auto_update_plugin', '__return_true' );
+	$listed = get_site_option( 'auto_update_plugins', array() );
+	update_site_option( 'auto_update_plugins', array( $addon_file, $blocks_file ) );
+	staticberg_source_test_assert( array( $blocks_file ) === get_site_option( 'auto_update_plugins' ), 'The Plugins screen would announce an automatic update of the GitHub plugin.' );
+	update_site_option( 'auto_update_plugins', $listed );
+
+	$snapshot  = ( new SiteSnapshot() )->take()['plugins']['hash'];
+	$installed = WP_PLUGIN_DIR . '/' . STATICBERG_TEST_ADDON;
+	// What the Plugins screen's "Update now" link and the Updates screen run.
+	$update = static function () use ( $addon_file ): mixed {
+		$result = ( new Plugin_Upgrader( new WP_Ajax_Upgrader_Skin() ) )->bulk_upgrade( array( $addon_file ) );
+
+		return $result[ $addon_file ] ?? null;
 	};
-	$installed                 = WP_PLUGIN_DIR . '/' . STATICBERG_TEST_ADDON;
-	list( $answered, $result ) = $update( 99 );
-	staticberg_source_test_assert( 422 === $answered && 'staticberg_release_changed' === $result['code'], 'Only the file that was shown may be installed: ' . wp_json_encode( $result ) );
 	SourceFilesystem::write_file( $installed . '/.git/HEAD', 'ref: refs/heads/main' );
-	list( $answered, $result ) = $update( 2 );
-	staticberg_source_test_assert( 422 === $answered && 'staticberg_plugin_conflict' === $result['code'] && file_exists( $installed . '/.git/HEAD' ), 'A Git checkout was not protected: ' . wp_json_encode( $result ) );
+	$result = $update();
+	staticberg_source_test_assert( is_wp_error( $result ) && 'staticberg_conflict' === $result->get_error_code() && file_exists( $installed . '/.git/HEAD' ), 'A Git checkout was not protected: ' . wp_json_encode( $result ) );
 	SourceFilesystem::remove_tree( $installed . '/.git' );
-	list( $answered, $result ) = $update( 2 );
-	staticberg_source_test_assert( 200 === $answered && file_exists( $installed . '/extra.php' ) && is_plugin_active( $addon_file ), 'The update was not installed: ' . wp_json_encode( $result ) );
+	wp_update_plugins();
+	// The link without JavaScript deactivates the plugin first, which a release that cannot run must not leave so.
+	copy( $staticberg_tmp . '/v2.1.zip', $staticberg_tmp . '/good.zip' );
+	copy( $staticberg_tmp . '/v3.0.zip', $staticberg_tmp . '/v2.1.zip' );
+	$skin = new WP_Ajax_Upgrader_Skin();
+	( new Plugin_Upgrader( $skin ) )->upgrade( $addon_file );
+	copy( $staticberg_tmp . '/good.zip', $staticberg_tmp . '/v2.1.zip' );
+	staticberg_source_test_assert( 'incompatible_php_required_version' === $skin->get_errors()->get_error_code() && ! file_exists( $installed . '/extra.php' ), 'A release that cannot run was not refused: ' . wp_json_encode( $skin->get_errors() ) );
+	staticberg_source_test_assert( is_plugin_active( $addon_file ) && 'v2.0' === get_option( SitePlugins::OPTION )[ STATICBERG_TEST_ADDON ]['release'], 'A refused update deactivated the plugin or was recorded.' );
+	wp_update_plugins();
+	$result = $update();
+	staticberg_source_test_assert( is_array( $result ) && file_exists( $installed . '/extra.php' ) && is_plugin_active( $addon_file ), 'The update was not installed: ' . wp_json_encode( $result ) );
 	$record = get_option( SitePlugins::OPTION )[ STATICBERG_TEST_ADDON ];
-	staticberg_source_test_assert( 'v2.1' === $record['release'], 'The update was not recorded.' );
+	staticberg_source_test_assert( 'v2.1' === $record['release'] && hash_file( 'sha256', $staticberg_tmp . '/v2.1.zip' ) === $record['sha256'], 'The update was not recorded: ' . wp_json_encode( $record ) );
 	staticberg_source_test_assert( ( new SiteSnapshot() )->take()['plugins']['hash'] !== $snapshot, 'The same version from another release must count as a change.' );
-	staticberg_source_test_assert( array() === rest_do_request( new WP_REST_Request( 'GET', '/staticberg/v1/plugin-updates' ) )->get_data()['updates'], 'An update was still offered afterwards.' );
+	wp_update_plugins();
+	staticberg_source_test_assert( ! isset( get_site_transient( 'update_plugins' )->response[ $addon_file ] ), 'An update was still offered afterwards.' );
 
 	// A release that cannot run here is rolled back.
 	$result = staticberg_plugin_test_code( static fn() => $installer->install_repository( $repo_url, 'v3.0', '', STATICBERG_TEST_ADDON, true, true ) );
@@ -395,6 +419,8 @@ try {
 	$failures[] = $failure->getMessage();
 } finally {
 	wp_delete_file( $staticberg_mock );
+	// A refused update has WordPress put its backup back at the end of the request, here of the later update.
+	remove_all_actions( 'shutdown', 10 );
 	staticberg_plugin_test_remove();
 	SourceFilesystem::remove_tree( $staticberg_tmp );
 	staticberg_source_test_wipe();

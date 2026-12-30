@@ -21,7 +21,23 @@ trait InstallRecords {
 	 * @param string $key Theme directory, or plugin file.
 	 * @return string Directory name.
 	 */
-	abstract private function directory_of( string $key ): string;
+	abstract public function directory_of( string $key ): string;
+
+	/**
+	 * Gets the key WordPress uses for an installed directory.
+	 *
+	 * @param string $slug Directory name.
+	 * @return string Theme directory or plugin file, or an empty string when it is not installed.
+	 */
+	abstract public function key_of( string $slug ): string;
+
+	/**
+	 * Reads a record.
+	 *
+	 * @param array<string, string> $record Declaration in its source form.
+	 * @return ThemeDeclaration|PluginDeclaration Declared theme or plugin.
+	 */
+	abstract private function declaration( array $record ): ThemeDeclaration|PluginDeclaration;
 
 	/**
 	 * Records where an installed directory came from, replacing any earlier record for it.
@@ -50,25 +66,20 @@ trait InstallRecords {
 	}
 
 	/**
-	 * Takes WordPress's own update offers away from what was installed from GitHub.
+	 * Lists what is installed from GitHub.
 	 *
-	 * WordPress matches by directory name, so it can offer wordpress.org's theme or plugin of the same name.
-	 * Applying that, by hand or automatically, would replace the pinned code.
-	 *
-	 * @param mixed $updates Value of the `update_themes` or `update_plugins` site transient.
-	 * @return mixed The same value, without offers for those.
+	 * @return array<string, ThemeDeclaration|PluginDeclaration> Declarations by the key WordPress uses.
 	 */
-	public function hide_other_offers( mixed $updates ): mixed {
-		if ( ! is_object( $updates ) || empty( $updates->response ) ) {
-			return $updates;
-		}
-		foreach ( array_keys( $updates->response ) as $key ) {
-			if ( $this->is_from_github( $this->directory_of( (string) $key ) ) ) {
-				unset( $updates->response[ $key ] );
+	public function from_github(): array {
+		$installed = array();
+		foreach ( (array) get_option( self::OPTION, array() ) as $slug => $record ) {
+			$key = $this->is_from_github( (string) $slug ) ? $this->key_of( (string) $slug ) : '';
+			if ( '' !== $key ) {
+				$installed[ $key ] = $this->declaration( $record );
 			}
 		}
 
-		return $updates;
+		return $installed;
 	}
 
 	/**

@@ -26,7 +26,7 @@ final class GitHubReleases {
 	 * @throws SourceException With code `invalid_file`, `release_not_found`, `release_asset`, `github_unreachable`, or the given code.
 	 */
 	public function pin( string $repository, string $release, string $asset, string $slug, string $error_code ): array {
-		$names = array_keys( $this->assets( $repository, $release ) );
+		$names = $this->assets( $repository, $release );
 		$name  = (string) preg_replace( '/\.git$/', '', basename( $repository ) );
 		if ( '' === $asset ) {
 			$asset = self::choose_asset( $names, array( $slug . '.zip', $name . '.zip' ) );
@@ -71,10 +71,10 @@ final class GitHubReleases {
 	 *
 	 * @param string $repository GitHub repository URL.
 	 * @param string $release    Tag of the release.
-	 * @return array<string, int> Asset ID by file name.
+	 * @return list<string> File names.
 	 * @throws SourceException With code `invalid_file`, `release_not_found`, or `github_unreachable`.
 	 */
-	public function assets( string $repository, string $release ): array {
+	private function assets( string $repository, string $release ): array {
 		if ( ! GitHubPin::is_tag_name( $release ) ) {
 			throw SourceException::create( 'invalid_file', __( 'The release must be a plain tag name such as "v1.2.0".', 'staticberg' ) );
 		}
@@ -90,7 +90,7 @@ final class GitHubReleases {
 	 * @param string $release    Tag in use.
 	 * @param string $asset      ZIP file in use.
 	 * @param string $slug       Directory it is installed in.
-	 * @return array{release: string, asset: string, id: int}|null The update, or null when there is none.
+	 * @return array{release: string, asset: string}|null The update, or null when there is none.
 	 * @throws SourceException With code `invalid_file`, `release_not_found`, or `github_unreachable`.
 	 */
 	public function newer( string $repository, string $release, string $asset, string $slug ): ?array {
@@ -104,68 +104,16 @@ final class GitHubReleases {
 			$assets = self::zips( $data );
 			// Built files are often named after their version, so that name is tried first.
 			$versioned = str_replace( ltrim( $release, 'v' ), ltrim( $tag, 'v' ), $asset );
-			$chosen    = self::choose_asset( array_keys( $assets ), array( $versioned, $asset, $slug . '.zip' ) );
+			$chosen    = self::choose_asset( $assets, array( $versioned, $asset, $slug . '.zip' ) );
 			if ( '' !== $chosen ) {
 				$found[ $tag ] = array(
 					'release' => $tag,
 					'asset'   => $chosen,
-					'id'      => $assets[ $chosen ],
 				);
 			}
 		}
 
 		return $found[ self::newest_after( $release, array_map( 'strval', array_keys( $found ) ) ) ] ?? null;
-	}
-
-	/**
-	 * Finds the update to offer for an installed release, asking GitHub at most twice a day.
-	 *
-	 * @param string                             $cache     Transient holding the last answer.
-	 * @param ThemeDeclaration|PluginDeclaration $installed GitHub declaration of what is installed.
-	 * @return array{current: string, latest: string, asset: string, assetId: int, repository: string}|null The update, or null when there is none.
-	 * @throws SourceException As for {@see self::newer()}.
-	 */
-	public function offer( string $cache, ThemeDeclaration|PluginDeclaration $installed ): ?array {
-		// Keyed by what is installed, so an answer about an earlier release or another theme is not reused.
-		$key    = $installed->repository . ' ' . $installed->release . ' ' . $installed->asset;
-		$cached = get_transient( $cache );
-		if ( ! is_array( $cached ) || $cached['key'] !== $key ) {
-			$cached = array(
-				'key'   => $key,
-				'newer' => $this->newer( $installed->repository, $installed->release, $installed->asset, $installed->slug ),
-			);
-			set_transient( $cache, $cached, 12 * HOUR_IN_SECONDS );
-		}
-		$newer = $cached['newer'];
-
-		return null === $newer ? null : array(
-			'current'    => $installed->release,
-			'latest'     => $newer['release'],
-			'asset'      => $newer['asset'],
-			'assetId'    => $newer['id'],
-			'repository' => $installed->repository,
-		);
-	}
-
-	/**
-	 * Gets the name of the ZIP file the user confirmed, refusing one that replaced it since.
-	 *
-	 * @param string                             $cache     Transient of the offer, dropped on refusal.
-	 * @param ThemeDeclaration|PluginDeclaration $installed GitHub declaration of what is installed.
-	 * @param string                             $release   Tag shown to the user.
-	 * @param int                                $asset_id  GitHub's ID of the file shown to the user.
-	 * @return string File name.
-	 * @throws SourceException With code `release_changed`, or as for {@see self::assets()}.
-	 */
-	public function confirmed_asset( string $cache, ThemeDeclaration|PluginDeclaration $installed, string $release, int $asset_id ): string {
-		// A file uploaded again gets a new ID.
-		$asset = array_search( $asset_id, $this->assets( $installed->repository, $release ), true );
-		if ( false === $asset ) {
-			delete_transient( $cache );
-			throw SourceException::create( 'release_changed', __( 'The release’s file is no longer the one that was shown. Reload the page and check it again.', 'staticberg' ) );
-		}
-
-		return (string) $asset;
 	}
 
 	/**
@@ -230,7 +178,7 @@ final class GitHubReleases {
 	 * Reads the ZIP files from GitHub's description of a release.
 	 *
 	 * @param array<mixed> $release Decoded release.
-	 * @return array<string, int> Asset ID by file name.
+	 * @return list<string> File names.
 	 */
 	private static function zips( array $release ): array {
 		$zips = array();
@@ -238,7 +186,7 @@ final class GitHubReleases {
 			$name = (string) ( $asset['name'] ?? '' );
 			// An asset whose upload did not finish has another state and cannot be downloaded.
 			if ( 'uploaded' === ( $asset['state'] ?? '' ) && GitHubPin::is_asset_name( $name ) ) {
-				$zips[ $name ] = (int) ( $asset['id'] ?? 0 );
+				$zips[] = $name;
 			}
 		}
 
