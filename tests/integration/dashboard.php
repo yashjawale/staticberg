@@ -216,6 +216,11 @@ try {
 	BuildLock::get_instance()->acquire();
 	staticberg_source_test_assert( $builds->advance( 0.0 ) === $before, 'A locked build must not move.' );
 	staticberg_source_test_assert( 'build_running' === staticberg_dashboard_test_start_code(), 'A locked build must not be replaced.' );
+	$asked = microtime( true );
+	do_action( BuildScheduler::HOOK, $before['id'] );
+	staticberg_source_test_assert( microtime( true ) - $asked >= BuildScheduler::LOCKED_PAUSE, 'A cron step that finds the build locked must pause before asking for the next.' );
+	staticberg_source_test_assert( $store->job() === $before && false !== wp_next_scheduled( BuildScheduler::HOOK, array( $before['id'] ) ), 'A locked cron step must leave the build as it is and ask again.' );
+	BuildScheduler::get_instance()->unschedule();
 	BuildLock::get_instance()->release();
 	list( $job, $calls ) = staticberg_dashboard_test_run();
 	staticberg_source_test_assert( 'succeeded' === $job['status'], 'A default Twenty Twenty-Five site with posts must pass validation: ' . wp_json_encode( $job ) );
