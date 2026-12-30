@@ -140,6 +140,9 @@ $block_spawn = static function ( $response, array $args, string $url ) use ( &$s
 	return staticberg_test_http_response( 200 );
 };
 add_filter( 'pre_http_request', $block_spawn, 10, 3 );
+// The filter covers this process only. The web server also runs due events when the renderer requests a page, and a
+// step it starts takes the build lock. Core starts none while its cron lock is held, so hold it, dated ahead to last.
+set_transient( 'doing_cron', sprintf( '%.22F', microtime( true ) + 9 * MINUTE_IN_SECONDS ) );
 
 try {
 	staticberg_source_test_wipe();
@@ -432,6 +435,7 @@ try {
 	staticberg_source_test_assert( ! is_dir( $directory ) && false === get_option( BuildStore::LAST_OPTION ) && false === get_option( BuildStore::JOB_OPTION ), 'Uninstall must remove the stored builds.' );
 } finally {
 	remove_filter( 'pre_http_request', $block_spawn, 10 );
+	delete_transient( 'doing_cron' );
 	BuildLock::get_instance()->release();
 	BuildScheduler::get_instance()->unschedule();
 	$store->remove_all();
