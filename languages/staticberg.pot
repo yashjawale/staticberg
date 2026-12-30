@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-29T18:00:16+00:00\n"
+"POT-Creation-Date: 2026-12-30T02:49:09+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -40,599 +40,417 @@ msgstr ""
 msgid "A build with search on fails here, because Playground cannot run the search indexer. The static preview includes search."
 msgstr ""
 
-#. translators: %1$s: output file.
-#: src/classes/build/results/class-builddiagnostics.php:23
-#, php-format
-msgid "The build did not produce the required file %1$s."
-msgstr ""
-
-#. translators: %1$s: output file.
-#: src/classes/build/results/class-builddiagnostics.php:25
-#, php-format
-msgid "%1$s could not be read as HTML."
-msgstr ""
-
-#. translators: %1$s: output file.
-#: src/classes/build/results/class-builddiagnostics.php:27
-#, php-format
-msgid "%1$s is not well-formed XML."
-msgstr ""
-
-#. translators: 1: output file, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:29
-#, php-format
-msgid "%1$s links to %2$s, which is not in the exported site."
-msgstr ""
-
-#. translators: 1: output file, 2: asset URL.
-#: src/classes/build/results/class-builddiagnostics.php:31
-#, php-format
-msgid "%1$s refers to %2$s, which is not in the exported site."
-msgstr ""
-
-#. translators: 1: output file, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:33
-#, php-format
-msgid "%1$s links to %2$s, which points outside the project path the site is published under."
-msgstr ""
-
-#. translators: 1: output file, 2: authoring site URL.
-#: src/classes/build/results/class-builddiagnostics.php:35
-#, php-format
-msgid "%1$s still contains the authoring site URL %2$s."
-msgstr ""
-
-#. translators: 1: output file, 2: offending value, 3: finding code.
-#: src/classes/build/results/class-builddiagnostics.php:39
-#, php-format
-msgid "%1$s failed validation (%3$s)."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:54
-#, php-format
-msgid "The optional route %s does not exist on this site and was skipped."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:56
-#, php-format
-msgid "Feed entries that are not exported were removed from %s."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:58
-#, php-format
-msgid "Sitemap URLs that are not exported were removed from %s."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:60
-#, php-format
-msgid "%s has a Query Loop with its own pagination, which is not supported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:62
-#, php-format
-msgid "%s has multipage content, which is not supported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:64
-#, php-format
-msgid "%s links to content that is not exported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:66
-#, php-format
-msgid "%1$s links to %2$s, a route type that is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:68
-#, php-format
-msgid "%1$s links to %2$s, a REST API or oEmbed endpoint, which the static site does not have."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:70
-#, php-format
-msgid "%1$s links to %2$s in the WordPress admin, which the static site does not have."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:72
-#, php-format
-msgid "%s links to search, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:74
-#, php-format
-msgid "%1$s links to %2$s, a preview, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:76
-#, php-format
-msgid "%1$s links to %2$s, an author archive, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:78
-#, php-format
-msgid "%1$s links to %2$s, a date archive, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:80
-#, php-format
-msgid "%1$s links to %2$s, a custom taxonomy archive, which is not supported."
-msgstr ""
-
-#. translators: 1: output path, 2: link.
-#: src/classes/build/results/class-builddiagnostics.php:82
-#, php-format
-msgid "%1$s links to %2$s, a custom post type, which is not supported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:84
-#, php-format
-msgid "Author links in %s were replaced by the author names, because author pages are not exported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:86
-#, php-format
-msgid "The comment form in %s was removed, because a static site cannot receive comments."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:88
-#, php-format
-msgid "The login form in %s was removed, because visitors cannot sign in to a static site."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:90
-#, php-format
-msgid "The archives dropdown in %s was removed, because date archives are not exported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:92
-#, php-format
-msgid "The categories dropdown in %s was removed, because it needs WordPress to open the chosen page."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:94
-#, php-format
-msgid "Date archive links in %s were replaced by their text, because date archives are not exported."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:96
-#, php-format
-msgid "Links to the WordPress admin in %s were replaced by their text."
-msgstr ""
-
-#. translators: 1: output path, 2: path of the missing file.
-#: src/classes/build/results/class-builddiagnostics.php:98
-#, php-format
-msgid "A script or style in %1$s names %2$s, which could not be copied."
-msgstr ""
-
-#. translators: %s: output path.
-#: src/classes/build/results/class-builddiagnostics.php:103
-#, php-format
-msgid "%s has an unsupported feature (see the code in the manifest)."
-msgstr ""
-
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:139
+#: src/classes/build/results/class-builddiagnostics.php:67
 #, php-format
 msgid "%s links to a missing page"
 msgstr ""
 
 #. translators: %s: address of the link.
-#: src/classes/build/results/class-builddiagnostics.php:141
+#: src/classes/build/results/class-builddiagnostics.php:69
 #, php-format
 msgid "%s is not part of the static site. Publish that page, or change the link."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:145
+#: src/classes/build/results/class-builddiagnostics.php:73
 #, php-format
 msgid "%s links outside the published site"
 msgstr ""
 
 #. translators: %s: address of the link.
-#: src/classes/build/results/class-builddiagnostics.php:147
+#: src/classes/build/results/class-builddiagnostics.php:75
 #, php-format
 msgid "%s does not start with the address the site is published under."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:152
+#: src/classes/build/results/class-builddiagnostics.php:80
 #, php-format
 msgid "%s uses a file that could not be found"
 msgstr ""
 
 #. translators: %s: file name.
-#: src/classes/build/results/class-builddiagnostics.php:154
+#: src/classes/build/results/class-builddiagnostics.php:82
 #, php-format
 msgid "%s could not be downloaded. Choose another file, or remove the block that uses it."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:158
+#: src/classes/build/results/class-builddiagnostics.php:86
 #, php-format
 msgid "%s uses a file that is too large"
 msgstr ""
 
 #. translators: %s: file name.
-#: src/classes/build/results/class-builddiagnostics.php:160
+#: src/classes/build/results/class-builddiagnostics.php:88
 #, php-format
 msgid "%s is larger than 100 MB. Use a smaller file."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:164
+#: src/classes/build/results/class-builddiagnostics.php:92
 #, php-format
 msgid "%s uses a file at an unsafe address"
 msgstr ""
 
 #. translators: %s: address of the file.
-#: src/classes/build/results/class-builddiagnostics.php:166
+#: src/classes/build/results/class-builddiagnostics.php:94
 #, php-format
 msgid "Correct the address %s."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:170
+#: src/classes/build/results/class-builddiagnostics.php:98
 #, php-format
 msgid "%s still contains this WordPress site’s address"
 msgstr ""
 
 #. translators: %s: address.
-#: src/classes/build/results/class-builddiagnostics.php:172
+#: src/classes/build/results/class-builddiagnostics.php:100
 #, php-format
 msgid "%s would not work on the published site. Remove it or write it as a link."
 msgstr ""
 
 #. translators: %s: page address.
-#: src/classes/build/results/class-builddiagnostics.php:176
-#: src/classes/build/results/class-builddiagnostics.php:182
-#: src/classes/build/results/class-builddiagnostics.php:195
+#: src/classes/build/results/class-builddiagnostics.php:104
+#: src/classes/build/results/class-builddiagnostics.php:110
+#: src/classes/build/results/class-builddiagnostics.php:123
 #, php-format
 msgid "%s could not be built"
 msgstr ""
 
 #. translators: %d: HTTP status code.
-#: src/classes/build/results/class-builddiagnostics.php:178
+#: src/classes/build/results/class-builddiagnostics.php:106
 #, php-format
 msgid "It returned HTTP status %d. Check that it loads without signing in or redirecting."
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:183
+#: src/classes/build/results/class-builddiagnostics.php:111
 msgid "The site did not answer the request for it. Check that the page loads."
 msgstr ""
 
 #. translators: %s: page address.
-#: src/classes/build/results/class-builddiagnostics.php:187
+#: src/classes/build/results/class-builddiagnostics.php:115
 #, php-format
 msgid "%s is too large"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:188
+#: src/classes/build/results/class-builddiagnostics.php:116
 msgid "A page may be at most 10 MB."
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:196
+#: src/classes/build/results/class-builddiagnostics.php:124
 msgid "It did not return a readable page. Check that it loads."
 msgstr ""
 
 #. translators: %s: file name.
-#: src/classes/build/results/class-builddiagnostics.php:200
+#: src/classes/build/results/class-builddiagnostics.php:128
 #, php-format
 msgid "%s is missing"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:201
+#: src/classes/build/results/class-builddiagnostics.php:129
 msgid "A static site needs this page."
 msgstr ""
 
+#. translators: %s: file name.
+#: src/classes/build/results/class-builddiagnostics.php:133
+#, php-format
+msgid "%s was skipped"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:134
+msgid "This site does not have it, and a static site can do without it."
+msgstr ""
+
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:205
+#: src/classes/build/results/class-builddiagnostics.php:138
 #, php-format
 msgid "%s has a search box"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:206
+#: src/classes/build/results/class-builddiagnostics.php:139
 msgid "Visitors will see it, but it will not find anything. To make search work, use the Search block and turn on search under Settings."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:210
+#: src/classes/build/results/class-builddiagnostics.php:143
 #, php-format
 msgid "%s had a comment form, which was removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:211
+#: src/classes/build/results/class-builddiagnostics.php:144
 msgid "Visitors cannot comment on a static site. Existing comments are still shown."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:215
+#: src/classes/build/results/class-builddiagnostics.php:148
 #, php-format
 msgid "%s had a login form, which was removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:216
-#: src/classes/build/results/class-builddiagnostics.php:257
+#: src/classes/build/results/class-builddiagnostics.php:149
+#: src/classes/build/results/class-builddiagnostics.php:190
 msgid "Visitors cannot sign in to a static site."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:220
+#: src/classes/build/results/class-builddiagnostics.php:153
 #, php-format
 msgid "%s had an archives dropdown, which was removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:221
-#: src/classes/build/results/class-builddiagnostics.php:252
+#: src/classes/build/results/class-builddiagnostics.php:154
+#: src/classes/build/results/class-builddiagnostics.php:185
 msgid "Archives by day, month, or year are not part of a static site."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:225
+#: src/classes/build/results/class-builddiagnostics.php:158
 #, php-format
 msgid "%s had a categories dropdown, which was removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:226
+#: src/classes/build/results/class-builddiagnostics.php:159
 msgid "The dropdown needs WordPress. A list of categories with links works on a static site."
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:230
+#: src/classes/build/results/class-builddiagnostics.php:163
 #, php-format
 msgid "%s has a list of posts with its own page numbers"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:231
+#: src/classes/build/results/class-builddiagnostics.php:164
 msgid "Only the first page of that list is exported."
 msgstr ""
 
 #. translators: %s: page or post.
-#: src/classes/build/results/class-builddiagnostics.php:235
+#: src/classes/build/results/class-builddiagnostics.php:168
 #, php-format
 msgid "%s is split into several pages"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:236
+#: src/classes/build/results/class-builddiagnostics.php:169
 msgid "Only its first page is exported. Remove the page breaks to publish all of it."
 msgstr ""
 
 #. translators: %s: page address.
-#: src/classes/build/results/class-builddiagnostics.php:240
+#: src/classes/build/results/class-builddiagnostics.php:173
 #, php-format
 msgid "A script or style on %s names a missing file"
 msgstr ""
 
 #. translators: %s: address of the file.
-#: src/classes/build/results/class-builddiagnostics.php:242
+#: src/classes/build/results/class-builddiagnostics.php:175
 #, php-format
 msgid "%s could not be copied. Something on the page may not work."
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:246
+#: src/classes/build/results/class-builddiagnostics.php:179
 msgid "Author names are shown as plain text"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:247
+#: src/classes/build/results/class-builddiagnostics.php:180
 msgid "Author pages are not part of a static site."
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:251
+#: src/classes/build/results/class-builddiagnostics.php:184
 msgid "Links to date archives are shown as plain text"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:256
+#: src/classes/build/results/class-builddiagnostics.php:189
 msgid "Links to the WordPress dashboard are shown as plain text"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:261
+#: src/classes/build/results/class-builddiagnostics.php:194
 msgid "Links to unpublished content were removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:262
+#: src/classes/build/results/class-builddiagnostics.php:195
 msgid "Their text stays on the page."
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:266
+#: src/classes/build/results/class-builddiagnostics.php:199
 msgid "Some entries were left out of feeds"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:267
-#: src/classes/build/results/class-builddiagnostics.php:272
+#: src/classes/build/results/class-builddiagnostics.php:200
+#: src/classes/build/results/class-builddiagnostics.php:205
 msgid "They point at content that is not exported."
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:271
+#: src/classes/build/results/class-builddiagnostics.php:204
 msgid "Some addresses were left out of the sitemap"
 msgstr ""
 
 #. translators: %s: page or template part.
-#: src/classes/build/results/class-builddiagnostics.php:276
+#: src/classes/build/results/class-builddiagnostics.php:209
 #, php-format
 msgid "%s has a link that will not work"
 msgstr ""
 
 #. translators: %s: address of the link.
-#: src/classes/build/results/class-builddiagnostics.php:278
+#: src/classes/build/results/class-builddiagnostics.php:211
 #, php-format
 msgid "%s points to a part of WordPress that a static site does not have."
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:279
+#: src/classes/build/results/class-builddiagnostics.php:212
 msgid "It points to a part of WordPress that a static site does not have."
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:299
+#: src/classes/build/results/class-builddiagnostics.php:232
 msgid "Site styles"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:300
+#: src/classes/build/results/class-builddiagnostics.php:233
 msgid "Affects every page"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:305
+#: src/classes/build/results/class-builddiagnostics.php:238
 msgid "Theme changed or updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:309
+#: src/classes/build/results/class-builddiagnostics.php:242
 msgid "Site settings"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:310
-#: src/classes/build/results/class-builddiagnostics.php:343
+#: src/classes/build/results/class-builddiagnostics.php:243
+#: src/classes/build/results/class-builddiagnostics.php:276
 msgid "Changed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:314
+#: src/classes/build/results/class-builddiagnostics.php:247
 #: build/admin/index.js:15
 #: build/admin/index.js:38
 msgid "Plugins"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:315
+#: src/classes/build/results/class-builddiagnostics.php:248
 msgid "Activated, deactivated, or updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:319
+#: src/classes/build/results/class-builddiagnostics.php:252
 #: build/admin/index.js:15
 #: build/admin/index.js:38
 msgid "Website address"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:320
+#: src/classes/build/results/class-builddiagnostics.php:253
 msgid "Changed in settings"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:325
+#: src/classes/build/results/class-builddiagnostics.php:258
 msgid "New post"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:325
+#: src/classes/build/results/class-builddiagnostics.php:258
 msgid "Post updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:325
+#: src/classes/build/results/class-builddiagnostics.php:258
 msgid "Post removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:326
+#: src/classes/build/results/class-builddiagnostics.php:259
 msgid "New page"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:326
+#: src/classes/build/results/class-builddiagnostics.php:259
 msgid "Page updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:326
+#: src/classes/build/results/class-builddiagnostics.php:259
 msgid "Page removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:327
+#: src/classes/build/results/class-builddiagnostics.php:260
 msgid "New document"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:327
+#: src/classes/build/results/class-builddiagnostics.php:260
 msgid "Document updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:327
+#: src/classes/build/results/class-builddiagnostics.php:260
 msgid "Document removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:328
+#: src/classes/build/results/class-builddiagnostics.php:261
 msgid "New menu"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:328
+#: src/classes/build/results/class-builddiagnostics.php:261
 msgid "Menu updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:328
+#: src/classes/build/results/class-builddiagnostics.php:261
 msgid "Menu removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:329
+#: src/classes/build/results/class-builddiagnostics.php:262
 msgid "New pattern"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:329
+#: src/classes/build/results/class-builddiagnostics.php:262
 msgid "Pattern updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:329
+#: src/classes/build/results/class-builddiagnostics.php:262
 msgid "Pattern removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:330
+#: src/classes/build/results/class-builddiagnostics.php:263
 msgid "New template"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:330
+#: src/classes/build/results/class-builddiagnostics.php:263
 msgid "Template updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:330
+#: src/classes/build/results/class-builddiagnostics.php:263
 msgid "Template removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:331
+#: src/classes/build/results/class-builddiagnostics.php:264
 msgid "New template part"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:331
+#: src/classes/build/results/class-builddiagnostics.php:264
 msgid "Template part updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:331
+#: src/classes/build/results/class-builddiagnostics.php:264
 msgid "Template part removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:332
+#: src/classes/build/results/class-builddiagnostics.php:265
 msgid "New category"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:332
+#: src/classes/build/results/class-builddiagnostics.php:265
 msgid "Category updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:332
+#: src/classes/build/results/class-builddiagnostics.php:265
 msgid "Category removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:333
+#: src/classes/build/results/class-builddiagnostics.php:266
 msgid "New tag"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:333
+#: src/classes/build/results/class-builddiagnostics.php:266
 msgid "Tag updated"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:333
+#: src/classes/build/results/class-builddiagnostics.php:266
 msgid "Tag removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:342
+#: src/classes/build/results/class-builddiagnostics.php:275
 msgid "(no title)"
 msgstr ""
 

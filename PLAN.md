@@ -259,7 +259,7 @@ Status: 5A to 5D are implemented (see section 16).
 
 Goal: someone comfortable with WordPress but not Git can build a static site, see whether it is ready to publish, and fix what is not, without WP-CLI.
 
-Building the site is the main action; saving source is secondary. This is about emphasis in the UI only: the repository stays the authoritative source for sites that use one (section 2). The [Overview mockup](docs/mockups/dashboard-overview.html) shows the intended states and wording; it is a design reference, not plugin code.
+Building the site is the main action; saving source is secondary. This is about emphasis in the UI only: the repository stays the authoritative source for sites that use one (section 2).
 
 Delivered in slices: **5A**, then **5B**, **5C**, and **5D**.
 
@@ -783,7 +783,7 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 
 ### Codebase cleanup (on `refactor/codebase-cleanup`)
 
-- Shipped: no change in features. REST controllers moved to `src/classes/rest/` and share the `RestEndpoints` trait; the build and import locks share `ProcessLock`; theme and plugin declarations share `PinnedDeclaration`; the published-post queries share `PublishedPosts`. `BuildService` gave its route discovery to `RouteDiscovery` and search output to `SearchOutput`; `BuildStore` gave source and import files to `SourceStore`; the CLI's fresh processes are in `FreshProcess`. Methods that only tests called are gone. In the admin app, notices, build buttons, GitHub release fields, the import card, and the import state are shared.
+- Shipped: no change in features; the text of command-line findings and warnings changed. REST controllers moved to `src/classes/rest/` and share the `RestEndpoints` trait; the build and import locks share `ProcessLock`; theme and plugin declarations share `PinnedDeclaration`; the published-post queries share `PublishedPosts`. `BuildService` gave its route discovery to `RouteDiscovery` and search output to `SearchOutput`; `BuildStore` gave source and import files to `SourceStore`; the CLI's fresh processes are in `FreshProcess`. Methods that only tests called are gone. The command line now words findings and warnings as the dashboard does, followed by the code, instead of keeping a second set of messages; the overview mockup is deleted. In the admin app, notices, build buttons, GitHub release fields, the import card, and the import state are shared.
 - Tests: the wp-env scripts moved to `tests/integration/` and share their helpers; the admin tests are split by feature. Removed tests covered only a trait, an exception's getter, or the refusal to overwrite an archive, which belonged to the removed `create_zip()`. `PluginDeclaration` and `RoutePlanner::address()` gained unit tests.
 - Decisions: `ThemeInstaller` and `PluginInstaller` stay separate, since they differ in what they protect; `UrlRewriter` was left alone.
 - Validation: PHPCS, 468 PHP unit tests, type check, 59 JavaScript tests, the package build, `tests/build-environment.sh`, and all eight wp-env scripts pass; the wp-env scripts also passed on `main` just before. The regenerated `.pot` has the same strings.

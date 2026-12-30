@@ -12,98 +12,26 @@ namespace Staticberg\Build;
  */
 final class BuildDiagnostics {
 	/**
-	 * Describes a validation finding.
+	 * Words one validation finding or build warning as a line of command output.
 	 *
-	 * @param array{code: string, path: string, target: string} $finding Finding from {@see OutputValidator}.
-	 * @return string Translated, actionable message that names the file.
+	 * @param string $code   Finding or warning code.
+	 * @param string $path   Output file it was found in.
+	 * @param string $target Address it is about, or an empty string.
+	 * @return string Translated message ending in the code, and in the file and address when the wording leaves them out.
 	 */
-	public static function describe_finding( array $finding ): string {
-		$messages = array(
-			/* translators: %1$s: output file. */
-			'missing_page'          => __( 'The build did not produce the required file %1$s.', 'staticberg' ),
-			/* translators: %1$s: output file. */
-			'invalid_html'          => __( '%1$s could not be read as HTML.', 'staticberg' ),
-			/* translators: %1$s: output file. */
-			'invalid_xml'           => __( '%1$s is not well-formed XML.', 'staticberg' ),
-			/* translators: 1: output file, 2: link. */
-			'broken_link'           => __( '%1$s links to %2$s, which is not in the exported site.', 'staticberg' ),
-			/* translators: 1: output file, 2: asset URL. */
-			'missing_asset'         => __( '%1$s refers to %2$s, which is not in the exported site.', 'staticberg' ),
-			/* translators: 1: output file, 2: link. */
-			'outside_base_path'     => __( '%1$s links to %2$s, which points outside the project path the site is published under.', 'staticberg' ),
-			/* translators: 1: output file, 2: authoring site URL. */
-			'authoring_url_present' => __( '%1$s still contains the authoring site URL %2$s.', 'staticberg' ),
+	public static function describe_line( string $code, string $path, string $target = '' ): string {
+		$problem = self::describe_problem(
+			array(
+				'code'   => $code,
+				'target' => $target,
+				'status' => 0,
+			),
+			$path
 		);
+		$message = $problem['title'] . '. ' . $problem['detail'];
+		$omitted = array_filter( array( $path, $target ), static fn( string $value ): bool => '' !== $value && ! str_contains( $message, $value ) );
 
-		/* translators: 1: output file, 2: offending value, 3: finding code. */
-		$fallback = __( '%1$s failed validation (%3$s).', 'staticberg' );
-		$message  = $messages[ $finding['code'] ] ?? $fallback;
-
-		return sprintf( $message, $finding['path'], $finding['target'], $finding['code'] );
-	}
-
-	/**
-	 * Describes a build warning from the manifest.
-	 *
-	 * @param array{code: string, route: string, target?: string} $warning Warning from {@see BuildService::build()}.
-	 * @return string Translated message that names the route.
-	 */
-	public static function describe_warning( array $warning ): string {
-		$messages = array(
-			/* translators: %s: output path. */
-			'optional_route_not_found'           => __( 'The optional route %s does not exist on this site and was skipped.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_feed_entries_filtered'  => __( 'Feed entries that are not exported were removed from %s.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_sitemap_urls_filtered'  => __( 'Sitemap URLs that are not exported were removed from %s.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_independent_pagination' => __( '%s has a Query Loop with its own pagination, which is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_multipage_content'      => __( '%s has multipage content, which is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unexported_internal_route_link'     => __( '%s links to content that is not exported.', 'staticberg' ),
-			/* translators: 1: output path, 2: link. */
-			'unsupported_internal_route_link'    => __( '%1$s links to %2$s, a route type that is not supported.', 'staticberg' ),
-			/* translators: 1: output path, 2: link. */
-			'unsupported_rest_link'              => __( '%1$s links to %2$s, a REST API or oEmbed endpoint, which the static site does not have.', 'staticberg' ),
-			/* translators: 1: output path, 2: link. */
-			'unsupported_admin_link'             => __( '%1$s links to %2$s in the WordPress admin, which the static site does not have.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'unsupported_search_link'            => __( '%s links to search, which is not supported.', 'staticberg' ),
-			/* translators: 1: output path, 2: link. */
-			'unsupported_preview_link'           => __( '%1$s links to %2$s, a preview, which is not supported.', 'staticberg' ),
-			/* translators: 1: output path, 2: link. */
-			'unsupported_author_archive_link'    => __( '%1$s links to %2$s, an author archive, which is not supported.', 'staticberg' ),
-			/* translators: 1: output path, 2: link. */
-			'unsupported_date_archive_link'      => __( '%1$s links to %2$s, a date archive, which is not supported.', 'staticberg' ),
-			/* translators: 1: output path, 2: link. */
-			'unsupported_taxonomy_archive_link'  => __( '%1$s links to %2$s, a custom taxonomy archive, which is not supported.', 'staticberg' ),
-			/* translators: 1: output path, 2: link. */
-			'unsupported_post_type_link'         => __( '%1$s links to %2$s, a custom post type, which is not supported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'author_archive_link_removed'        => __( 'Author links in %s were replaced by the author names, because author pages are not exported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'comment_form_removed'               => __( 'The comment form in %s was removed, because a static site cannot receive comments.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'login_form_removed'                 => __( 'The login form in %s was removed, because visitors cannot sign in to a static site.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'archive_dropdown_removed'           => __( 'The archives dropdown in %s was removed, because date archives are not exported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'category_dropdown_removed'          => __( 'The categories dropdown in %s was removed, because it needs WordPress to open the chosen page.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'date_archive_link_removed'          => __( 'Date archive links in %s were replaced by their text, because date archives are not exported.', 'staticberg' ),
-			/* translators: %s: output path. */
-			'admin_link_removed'                 => __( 'Links to the WordPress admin in %s were replaced by their text.', 'staticberg' ),
-			/* translators: 1: output path, 2: path of the missing file. */
-			'unavailable_script_asset'           => __( 'A script or style in %1$s names %2$s, which could not be copied.', 'staticberg' ),
-		);
-
-		// Link diagnostics share one shape; an unlisted code still names its route and code so nothing is hidden.
-		/* translators: %s: output path. */
-		$fallback = __( '%s has an unsupported feature (see the code in the manifest).', 'staticberg' );
-		$message  = $messages[ $warning['code'] ] ?? $fallback;
-
-		return sprintf( $message, $warning['route'], $warning['target'] ?? '' ) . ' [' . $warning['code'] . ']';
+		return $message . ' [' . implode( ', ', array( $code, ...$omitted ) ) . ']';
 	}
 
 	/**
@@ -124,10 +52,10 @@ final class BuildDiagnostics {
 	}
 
 	/**
-	 * Words one grouped problem for the dashboard.
+	 * Words one problem, for the dashboard and for command output.
 	 *
-	 * @param array{category: string, code: string, target: string, status: int, count: int, routes: list<string>} $group Problem from {@see BuildResults::group()}.
-	 * @param string                                                                                               $place What the problem is in, such as a template part's name or a page's address.
+	 * @param array{code: string, target: string, status: int} $group Problem from {@see BuildResults::group()}, or a single finding or warning.
+	 * @param string                                           $place What the problem is in, such as a template part's name or a page's address.
 	 * @return array{title: string, detail: string} Translated, plain-text wording.
 	 */
 	public static function describe_problem( array $group, string $place ): array {
@@ -199,6 +127,11 @@ final class BuildDiagnostics {
 				/* translators: %s: file name. */
 				$title  = __( '%s is missing', 'staticberg' );
 				$detail = __( 'A static site needs this page.', 'staticberg' );
+				break;
+			case 'optional_route_not_found':
+				/* translators: %s: file name. */
+				$title  = __( '%s was skipped', 'staticberg' );
+				$detail = __( 'This site does not have it, and a static site can do without it.', 'staticberg' );
 				break;
 			case 'unsupported_search_link':
 				/* translators: %s: page or template part. */

@@ -434,7 +434,7 @@ final class CLI {
 		}
 
 		foreach ( $result['build']['warnings'] as $warning ) {
-			$this->log_line( 'warning', BuildDiagnostics::describe_warning( $warning ) );
+			$this->log_line( 'warning', BuildDiagnostics::describe_line( $warning['code'], $warning['route'], $warning['target'] ?? '' ) );
 		}
 		if ( array() !== $result['findings'] ) {
 			$this->halt_on_findings( $result['findings'], $output );
@@ -545,7 +545,7 @@ final class CLI {
 	 */
 	private function halt_on_findings( array $findings, string $output_dir ): void {
 		foreach ( $findings as $finding ) {
-			$this->log_line( 'error', BuildDiagnostics::describe_finding( $finding ), $finding['path'] );
+			$this->log_line( 'error', BuildDiagnostics::describe_line( $finding['code'], $finding['path'], $finding['target'] ), $finding['path'] );
 		}
 		$this->log_line(
 			'error',

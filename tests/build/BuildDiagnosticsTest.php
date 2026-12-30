@@ -15,65 +15,37 @@ use Staticberg\Build\BuildDiagnostics;
  */
 final class BuildDiagnosticsTest extends TestCase {
 	/**
-	 * Names the file and target in a finding message.
+	 * Names the file, the address, and the stable code.
 	 */
-	public function test_describes_a_finding_with_its_file_and_target(): void {
-		$message = BuildDiagnostics::describe_finding(
-			array(
-				'code'   => 'broken_link',
-				'path'   => 'about/index.html',
-				'target' => '/missing/',
-			)
+	public function test_describes_a_line_with_its_file_target_and_code(): void {
+		$this->assertSame(
+			'about/index.html links to a missing page. /missing/ is not part of the static site. Publish that page, or change the link. [broken_link]',
+			BuildDiagnostics::describe_line( 'broken_link', 'about/index.html', '/missing/' )
 		);
-
-		$this->assertStringContainsString( 'about/index.html', $message );
-		$this->assertStringContainsString( '/missing/', $message );
 	}
 
 	/**
-	 * Never hides a finding whose code has no dedicated message.
+	 * Adds the file when the wording speaks of the whole site.
 	 */
-	public function test_describes_an_unknown_finding_by_code(): void {
-		$message = BuildDiagnostics::describe_finding(
-			array(
-				'code'   => 'something_new',
-				'path'   => 'a.html',
-				'target' => '',
-			)
-		);
+	public function test_adds_what_the_wording_leaves_out(): void {
+		$this->assertStringEndsWith( '[admin_link_removed, index.html]', BuildDiagnostics::describe_line( 'admin_link_removed', 'index.html' ) );
+	}
+
+	/**
+	 * Does not report a skipped optional file as a broken link.
+	 */
+	public function test_describes_a_skipped_optional_route(): void {
+		$this->assertStringStartsWith( 'wp-sitemap.xml was skipped.', BuildDiagnostics::describe_line( 'optional_route_not_found', 'wp-sitemap.xml' ) );
+	}
+
+	/**
+	 * Never hides a code that has no dedicated wording.
+	 */
+	public function test_describes_an_unknown_code(): void {
+		$message = BuildDiagnostics::describe_line( 'something_new', 'a.html' );
 
 		$this->assertStringContainsString( 'a.html', $message );
-		$this->assertStringContainsString( 'something_new', $message );
-	}
-
-	/**
-	 * Keeps the stable code next to a warning's translated text.
-	 */
-	public function test_describes_a_warning_with_its_code(): void {
-		$message = BuildDiagnostics::describe_warning(
-			array(
-				'code'  => 'unsupported_search_link',
-				'route' => 'index.html',
-			)
-		);
-
-		$this->assertStringContainsString( 'index.html', $message );
-		$this->assertStringEndsWith( '[unsupported_search_link]', $message );
-	}
-
-	/**
-	 * Names the link a warning is about.
-	 */
-	public function test_names_the_link_in_a_warning(): void {
-		$message = BuildDiagnostics::describe_warning(
-			array(
-				'code'   => 'unsupported_rest_link',
-				'route'  => 'index.html',
-				'target' => '/wp-json/',
-			)
-		);
-
-		$this->assertStringContainsString( 'index.html links to /wp-json/', $message );
+		$this->assertStringEndsWith( '[something_new]', $message );
 	}
 
 	/**
