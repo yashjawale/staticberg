@@ -168,8 +168,10 @@ final class GitHubUpdates {
 			return $result;
 		}
 
+		$name = 'theme' === $this->type ? wp_get_theme( $slug )->get( 'Name' ) : get_plugin_data( WP_PLUGIN_DIR . '/' . $key, false )['Name'];
+
 		return (object) array(
-			'name'     => esc_html( $slug ),
+			'name'     => esc_html( $name ),
 			'slug'     => $asked,
 			'version'  => $offer['new_version'],
 			'external' => true,

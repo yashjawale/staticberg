@@ -358,7 +358,7 @@ try {
 	staticberg_source_test_assert( '2.1' === ( $offer->new_version ?? '' ), 'The newer release was not offered: ' . wp_json_encode( $offer ) );
 	require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 	$details = plugins_api( 'plugin_information', array( 'slug' => STATICBERG_TEST_ADDON ) );
-	staticberg_source_test_assert( ! is_wp_error( $details ) && '2.1' === $details->version && str_contains( $details->sections['changelog'], $repo_url . '/releases/tag/v2.1' ), 'The details do not link to the release.' );
+	staticberg_source_test_assert( ! is_wp_error( $details ) && '2.1' === $details->version && 'Staticberg Test Addon' === $details->name && str_contains( $details->sections['changelog'], $repo_url . '/releases/tag/v2.1' ), 'The details do not name the plugin or link to the release: ' . wp_json_encode( $details ) );
 	staticberg_source_test_assert( is_wp_error( plugins_api( 'plugin_information', array( 'slug' => STATICBERG_TEST_BLOCKS ) ) ), 'Another plugin must still be looked up on WordPress.org.' );
 
 	// Nothing updates it without being asked, even on a site that updates everything else automatically.

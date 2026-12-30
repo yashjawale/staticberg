@@ -1476,20 +1476,20 @@ msgid "GitHub could not be reached, or allows no more requests for now. Try agai
 msgstr ""
 
 #. translators: 1: ZIP file name, 2: GitHub repository URL.
-#: src/classes/source/github/class-githubupdates.php:181
+#: src/classes/source/github/class-githubupdates.php:183
 #, php-format
 msgid "The update installs %1$s from %2$s. Its code runs on this site, so update only if you trust it. Afterwards, build the site again, and download the site source again if you keep it in Git."
 msgstr ""
 
-#: src/classes/source/github/class-githubupdates.php:186
+#: src/classes/source/github/class-githubupdates.php:188
 msgid "See the release notes on GitHub"
 msgstr ""
 
-#: src/classes/source/github/class-githubupdates.php:210
+#: src/classes/source/github/class-githubupdates.php:212
 msgid "A build of the static site is using these files. Update again when it has finished."
 msgstr ""
 
-#: src/classes/source/github/class-githubupdates.php:214
+#: src/classes/source/github/class-githubupdates.php:216
 msgid "Nothing was updated, because the folder is a symlink or holds files that updating would delete, such as a Git checkout."
 msgstr ""
 

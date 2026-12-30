@@ -478,7 +478,7 @@ try {
 	$offers = get_site_transient( 'update_themes' )->response;
 	staticberg_source_test_assert( '1.1.0' === ( $offers[ STATICBERG_TEST_THEME ]['new_version'] ?? '' ) && '9.0.0' === $offers['twentytwentyfour']['new_version'], 'WordPress does not offer the newer release: ' . wp_json_encode( $offers ) );
 	$details = plugins_api( 'plugin_information', array( 'slug' => 'staticberg-theme-' . STATICBERG_TEST_THEME ) );
-	staticberg_source_test_assert( ! is_wp_error( $details ) && str_contains( $details->sections['changelog'], STATICBERG_TEST_REPO . '/releases/tag/v1.1.0' ), 'The details do not link to the release.' );
+	staticberg_source_test_assert( ! is_wp_error( $details ) && 'Staticberg Test Theme' === $details->name && str_contains( $details->sections['changelog'], STATICBERG_TEST_REPO . '/releases/tag/v1.1.0' ), 'The details do not name the theme or link to the release: ' . wp_json_encode( $details ) );
 
 	// Nothing updates it without being asked, even on a site that updates everything else automatically.
 	add_filter( 'auto_update_theme', '__return_true' );
