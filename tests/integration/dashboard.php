@@ -210,6 +210,27 @@ try {
 	staticberg_source_test_assert( ! is_dir( $store->job_directory( $job['id'] ) ), 'A cancelled build must leave no output.' );
 	staticberg_source_test_assert( null === $store->last_build(), 'A cancelled build must not become downloadable.' );
 
+	// Core caches a released lock as missing. Taken again, it must still read as held.
+	$lock = BuildLock::get_instance();
+	$lock->acquire();
+	$lock->release();
+	$lock->acquire();
+	staticberg_source_test_assert( $lock->is_active(), 'A lock taken again after a release must read as held.' );
+	$lock->release();
+
+	// Another process takes the lock and is killed, leaving only its database row behind.
+	global $wpdb;
+	$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plants the row another process leaves; no API writes it alone.
+		$wpdb->options,
+		array(
+			'option_name'  => 'staticberg_build.lock',
+			'option_value' => time() - DAY_IN_SECONDS,
+			'autoload'     => 'off',
+		)
+	);
+	staticberg_source_test_assert( $lock->acquire(), 'An expired lock must be taken over, though this process last saw it released.' );
+	$lock->release();
+
 	// A step held by another process is left alone, then the build resumes one unit per call.
 	staticberg_source_test_assert( '' === staticberg_dashboard_test_start_code(), 'A new build must start after a cancelled one.' );
 	$before = $store->job();

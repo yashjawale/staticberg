@@ -46,7 +46,11 @@ abstract class ProcessLock {
 	public function acquire(): bool {
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
-		if ( $this->held || ! \WP_Upgrader::create_lock( static::NAME, static::EXPIRY ) ) {
+		if ( $this->held ) {
+			return false;
+		}
+		$this->forget_cached();
+		if ( ! \WP_Upgrader::create_lock( static::NAME, static::EXPIRY ) ) {
 			return false;
 		}
 		$this->held = true;
@@ -78,6 +82,25 @@ abstract class ProcessLock {
 	 * @return bool False also for a lock that has expired.
 	 */
 	public function is_active(): bool {
+		$this->forget_cached();
+
 		return (int) get_option( static::NAME . '.lock' ) > time() - static::EXPIRY;
+	}
+
+	/**
+	 * Drops what the object cache holds for the lock's option, so the next read comes from the database.
+	 *
+	 * Core writes a new lock straight to the database. After an earlier release, the cache still lists the option as
+	 * missing, and core leaves it listed when the value it then saves is unchanged. The lock would read as free, for
+	 * every later request with a persistent object cache, and one left by a killed process could not be taken over.
+	 */
+	private function forget_cached(): void {
+		$option  = static::NAME . '.lock';
+		$missing = wp_cache_get( 'notoptions', 'options' );
+		if ( is_array( $missing ) && isset( $missing[ $option ] ) ) {
+			unset( $missing[ $option ] );
+			wp_cache_set( 'notoptions', $missing, 'options' );
+		}
+		wp_cache_delete( $option, 'options' );
 	}
 }
