@@ -106,9 +106,10 @@ final class Alerts {
 	 */
 	private static function css(): string {
 		$css = '.wp-block-group.markdown-alert{padding-block:.5em;padding-inline:1em;border-inline-start:var(--wp--custom--staticberg--alert--width,4px) solid var(--staticberg-alert)}.markdown-alert-title{color:var(--staticberg-alert)}'
-			. '.markdown-alert .markdown-alert-title::before{content:"";display:inline-block;inline-size:1em;block-size:1em;margin-inline-end:.5em;vertical-align:-.125em;background-color:currentColor;mask:var(--staticberg-alert-icon) center/contain no-repeat}'
+			// Only the pseudo-element counts toward specificity, so a theme's `.markdown-alert-title::before` wins.
+			. ':where(.markdown-alert .markdown-alert-title)::before{content:"";display:inline-block;inline-size:1em;block-size:1em;margin-inline-end:.5em;vertical-align:-.125em;background-color:currentColor;mask:var(--staticberg-alert-icon) center/contain no-repeat}'
 			// Forced colors would otherwise paint the shape in the page's background.
-			. '@media (forced-colors:active){.markdown-alert .markdown-alert-title::before{background-color:CanvasText}}';
+			. '@media (forced-colors:active){:where(.markdown-alert .markdown-alert-title)::before{background-color:CanvasText}}';
 		foreach ( self::COLORS as $type => $color ) {
 			// Mixing in the text color keeps the default readable on light and dark themes.
 			$default = "color-mix(in srgb,{$color} 70%,currentColor)";

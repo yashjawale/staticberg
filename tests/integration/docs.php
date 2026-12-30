@@ -274,7 +274,7 @@ try {
 	staticberg_source_test_assert( is_file( $scratch . '/blocks/wp-content/plugins/staticberg/src/frontend/code.js' ), 'The copy script must be published.' );
 	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), 'src/frontend/code.js' ), 'A page without code must not load the script.' );
 
-	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert-icon:url("data:image/svg+xml,' ) && str_contains( $blocks_page, '.markdown-alert-title::before' ), 'An alert must have an icon.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert-icon:url("data:image/svg+xml,' ) && str_contains( $blocks_page, ':where(.markdown-alert .markdown-alert-title)::before{' ), 'An alert must have an icon that a theme can easily replace.' );
 
 	// The properties the alert styles read are the ones WordPress makes from a theme's `theme.json`.
 	$set_alert_color = static fn( $data ) => $data->update_with(
