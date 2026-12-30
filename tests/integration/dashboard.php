@@ -140,6 +140,9 @@ $block_spawn = static function ( $response, array $args, string $url ) use ( &$s
 	return staticberg_test_http_response( 200 );
 };
 add_filter( 'pre_http_request', $block_spawn, 10, 3 );
+// The filter covers this process only. The web server also runs due events when the renderer requests a page, and a
+// step it starts takes the build lock. Core starts none while its cron lock is held, so hold it, dated ahead to last.
+set_transient( 'doing_cron', sprintf( '%.22F', microtime( true ) + 9 * MINUTE_IN_SECONDS ) );
 
 try {
 	staticberg_source_test_wipe();
@@ -207,12 +210,38 @@ try {
 	staticberg_source_test_assert( ! is_dir( $store->job_directory( $job['id'] ) ), 'A cancelled build must leave no output.' );
 	staticberg_source_test_assert( null === $store->last_build(), 'A cancelled build must not become downloadable.' );
 
+	// Core caches a released lock as missing. Taken again, it must still read as held.
+	$lock = BuildLock::get_instance();
+	$lock->acquire();
+	$lock->release();
+	$lock->acquire();
+	staticberg_source_test_assert( $lock->is_active(), 'A lock taken again after a release must read as held.' );
+	$lock->release();
+
+	// Another process takes the lock and is killed, leaving only its database row behind.
+	global $wpdb;
+	$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plants the row another process leaves; no API writes it alone.
+		$wpdb->options,
+		array(
+			'option_name'  => 'staticberg_build.lock',
+			'option_value' => time() - DAY_IN_SECONDS,
+			'autoload'     => 'off',
+		)
+	);
+	staticberg_source_test_assert( $lock->acquire(), 'An expired lock must be taken over, though this process last saw it released.' );
+	$lock->release();
+
 	// A step held by another process is left alone, then the build resumes one unit per call.
 	staticberg_source_test_assert( '' === staticberg_dashboard_test_start_code(), 'A new build must start after a cancelled one.' );
 	$before = $store->job();
 	BuildLock::get_instance()->acquire();
 	staticberg_source_test_assert( $builds->advance( 0.0 ) === $before, 'A locked build must not move.' );
 	staticberg_source_test_assert( 'build_running' === staticberg_dashboard_test_start_code(), 'A locked build must not be replaced.' );
+	$asked = microtime( true );
+	do_action( BuildScheduler::HOOK, $before['id'] );
+	staticberg_source_test_assert( microtime( true ) - $asked >= BuildScheduler::LOCKED_PAUSE, 'A cron step that finds the build locked must pause before asking for the next.' );
+	staticberg_source_test_assert( $store->job() === $before && false !== wp_next_scheduled( BuildScheduler::HOOK, array( $before['id'] ) ), 'A locked cron step must leave the build as it is and ask again.' );
+	BuildScheduler::get_instance()->unschedule();
 	BuildLock::get_instance()->release();
 	list( $job, $calls ) = staticberg_dashboard_test_run();
 	staticberg_source_test_assert( 'succeeded' === $job['status'], 'A default Twenty Twenty-Five site with posts must pass validation: ' . wp_json_encode( $job ) );
@@ -432,6 +461,7 @@ try {
 	staticberg_source_test_assert( ! is_dir( $directory ) && false === get_option( BuildStore::LAST_OPTION ) && false === get_option( BuildStore::JOB_OPTION ), 'Uninstall must remove the stored builds.' );
 } finally {
 	remove_filter( 'pre_http_request', $block_spawn, 10 );
+	delete_transient( 'doing_cron' );
 	BuildLock::get_instance()->release();
 	BuildScheduler::get_instance()->unschedule();
 	$store->remove_all();
