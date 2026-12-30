@@ -2,16 +2,24 @@
  * The search opt-in, offered before the first build and on the Settings tab.
  */
 import { ToggleControl } from '@wordpress/components';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Notice, Stack } from '@wordpress/ui';
+import { Stack } from '@wordpress/ui';
+import type { BuildState } from '../types';
+import { Message } from './message';
 
 type Props = {
 	search: boolean;
 	searchAvailable: boolean;
-	isSaving: boolean;
 	// Says what turning it on does, in words that fit the screen.
 	help: string;
-	onChange: ( checked: boolean ) => void;
+	onSave: (
+		settings: Partial< BuildState[ 'settings' ] >
+	) => Promise< boolean >;
+	// Called when the choice is changed, before it is saved.
+	onEdit: () => void;
+	// For a screen that must wait for the choice to be saved.
+	onSavingChange?: ( isSaving: boolean ) => void;
 };
 
 /**
@@ -20,18 +28,31 @@ type Props = {
  * @param props                 Component props.
  * @param props.search          Whether search is on.
  * @param props.searchAvailable Whether this server can index.
- * @param props.isSaving        Whether the choice is being saved.
  * @param props.help            What turning it on does.
- * @param props.onChange        Called with the new choice.
+ * @param props.onSave          Saves the choice.
+ * @param props.onEdit          Called before saving.
+ * @param props.onSavingChange  Called when saving starts and ends.
  * @return The control.
  */
 export function SearchSetting( {
 	search,
 	searchAvailable,
-	isSaving,
 	help,
-	onChange,
+	onSave,
+	onEdit,
+	onSavingChange,
 }: Props ) {
+	const [ isSaving, setIsSaving ] = useState( false );
+
+	async function change( checked: boolean ): Promise< void > {
+		setIsSaving( true );
+		onSavingChange?.( true );
+		onEdit();
+		await onSave( { search: checked } );
+		setIsSaving( false );
+		onSavingChange?.( false );
+	}
+
 	return (
 		<Stack direction="column" gap="md">
 			<ToggleControl
@@ -39,20 +60,15 @@ export function SearchSetting( {
 				help={ help }
 				checked={ search }
 				disabled={ isSaving }
-				onChange={ onChange }
+				onChange={ change }
 			/>
 			{ ! searchAvailable && (
-				<Notice.Root
-					intent={ search ? 'warning' : 'info' }
-					className="staticberg-notice"
-				>
-					<Notice.Description>
-						{ __(
-							'Pagefind was not found on this server, so a build here with search on fails. Install Pagefind, and if it is not on the server’s PATH, set STATICBERG_PAGEFIND in wp-config.php. GitHub Actions builds include it.',
-							'staticberg'
-						) }
-					</Notice.Description>
-				</Notice.Root>
+				<Message intent={ search ? 'warning' : 'info' }>
+					{ __(
+						'Pagefind was not found on this server, so a build here with search on fails. Install Pagefind, and if it is not on the server’s PATH, set STATICBERG_PAGEFIND in wp-config.php. GitHub Actions builds include it.',
+						'staticberg'
+					) }
+				</Message>
 			) }
 		</Stack>
 	);

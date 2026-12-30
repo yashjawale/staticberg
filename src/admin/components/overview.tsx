@@ -3,11 +3,12 @@
  */
 import { Button } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
-import { Card, Link, Notice } from '@wordpress/ui';
+import { Card, Link } from '@wordpress/ui';
 import { formatTime } from '../format';
 import type { BuildState } from '../types';
 import { Building } from './building';
 import { KeepInGit } from './keep-in-git';
+import { Message } from './message';
 import { NotReady } from './not-ready';
 import { ProblemSections } from './problem-sections';
 import { Ready } from './ready';
@@ -70,11 +71,9 @@ export function Overview( {
 	return (
 		<>
 			{ job?.status === 'cancelled' && (
-				<Notice.Root intent="info">
-					<Notice.Description>
-						{ __( 'The build was cancelled.', 'staticberg' ) }
-					</Notice.Description>
-				</Notice.Root>
+				<Message intent="info">
+					{ __( 'The build was cancelled.', 'staticberg' ) }
+				</Message>
 			) }
 			{ job?.status === 'failed' && (
 				<>

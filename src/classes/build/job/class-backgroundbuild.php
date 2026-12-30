@@ -59,7 +59,7 @@ final class BackgroundBuild {
 		}
 		try {
 			$job = $store->job();
-			if ( null !== $job && 'running' === $job['status'] ) {
+			if ( $this->is_active( $job ) ) {
 				throw new RenderException( 'build_running', 'A build is already running.' );
 			}
 			$store->remove_job_files();
@@ -150,14 +150,14 @@ final class BackgroundBuild {
 		$store  = BuildStore::get_instance();
 		$lock   = BuildLock::get_instance();
 		$job    = $store->job();
-		if ( null === $job || 'running' !== $job['status'] || ! $lock->acquire() ) {
+		if ( ! $this->is_active( $job ) || ! $lock->acquire() ) {
 			return $job;
 		}
 
 		try {
 			// Read again: the previous holder of the lock may have finished or cancelled it.
 			$job = $store->job();
-			if ( null === $job || 'running' !== $job['status'] ) {
+			if ( ! $this->is_active( $job ) ) {
 				return $job;
 			}
 			$worked = true;
@@ -178,7 +178,7 @@ final class BackgroundBuild {
 		$store = BuildStore::get_instance();
 		$lock  = BuildLock::get_instance();
 		$job   = $store->job();
-		if ( null === $job || 'running' !== $job['status'] ) {
+		if ( ! $this->is_active( $job ) ) {
 			return $job;
 		}
 		$store->request_cancel( (string) $job['id'] );
@@ -186,7 +186,7 @@ final class BackgroundBuild {
 		if ( $lock->acquire() ) {
 			try {
 				$job = $store->job();
-				if ( null !== $job && 'running' === $job['status'] ) {
+				if ( $this->is_active( $job ) ) {
 					$this->finish( $job, 'cancelled' );
 				}
 			} finally {
@@ -206,11 +206,30 @@ final class BackgroundBuild {
 		$this->expire();
 		$store = BuildStore::get_instance();
 		$job   = $store->job();
-		if ( null !== $job && 'running' === $job['status'] ) {
+		if ( $this->is_active( $job ) ) {
 			$job['cancelRequested'] = $store->is_cancel_requested( (string) $job['id'] );
 		}
 
 		return $job;
+	}
+
+	/**
+	 * Tells whether a build is running, during which the site must not change.
+	 *
+	 * @return bool True while one runs.
+	 */
+	public function is_running(): bool {
+		return $this->is_active( $this->status() );
+	}
+
+	/**
+	 * Tells whether a record is of a build that has not ended.
+	 *
+	 * @param array<string, mixed>|null $job Record, or null when nothing has been built.
+	 * @return bool True for a running build.
+	 */
+	private function is_active( ?array $job ): bool {
+		return 'running' === ( $job['status'] ?? '' );
 	}
 
 	/**
@@ -220,7 +239,7 @@ final class BackgroundBuild {
 		$store = BuildStore::get_instance();
 		$lock  = BuildLock::get_instance();
 		$job   = $store->job();
-		if ( null === $job || 'running' !== $job['status'] || time() - (int) $job['updatedAt'] < self::ABANDONED_AFTER || ! $lock->acquire() ) {
+		if ( ! $this->is_active( $job ) || time() - (int) $job['updatedAt'] < self::ABANDONED_AFTER || ! $lock->acquire() ) {
 			return;
 		}
 		try {
@@ -279,7 +298,7 @@ final class BackgroundBuild {
 	}
 
 	/**
-	 * Does one unit of work.
+	 * Does one unit of work of the current stage.
 	 *
 	 * @param array<string, mixed> $job   Running build's record.
 	 * @param array<string, mixed> $state Working state, updated.
@@ -288,40 +307,75 @@ final class BackgroundBuild {
 	 * @throws RenderException When the build cannot continue.
 	 */
 	private function run_unit( array $job, array &$state, BuildState $build ): bool {
-		if ( 'build' === $state['stage'] ) {
-			BuildService::get_instance()->advance( $build );
-			if ( $build->is_done() ) {
-				$state['stage'] = 'validate';
-			}
-			return false;
+		return match ( $state['stage'] ) {
+			'build'    => $this->run_build_unit( $state, $build ),
+			'validate' => $this->run_validate_unit( $job, $state, $build ),
+			default    => $this->run_package_unit( $job, $state, $build ),
+		};
+	}
+
+	/**
+	 * Discovers or renders one part of the site.
+	 *
+	 * @param array<string, mixed> $state Working state, updated.
+	 * @param BuildState           $build Render state, updated.
+	 * @return bool Always false, because checking the output comes next.
+	 * @throws RenderException When the build cannot continue.
+	 */
+	private function run_build_unit( array &$state, BuildState $build ): bool {
+		BuildService::get_instance()->advance( $build );
+		if ( $build->is_done() ) {
+			$state['stage'] = 'validate';
 		}
 
-		if ( 'validate' === $state['stage'] ) {
-			$validator = new OutputValidator();
-			$authoring = OutputValidator::origins( array( home_url( '/' ), $build->request_url ) );
-			$paths     = $validator->prepare( $build->output_dir, $build->destination_url, $authoring );
-			if ( 0 === $state['cursor'] ) {
-				array_push( $state['findings'], ...$validator->find_missing_pages() );
-			}
-			foreach ( array_slice( $paths, $state['cursor'], self::VALIDATE_BATCH ) as $path ) {
-				array_push( $state['findings'], ...$validator->validate_file( $path ) );
-				++$state['cursor'];
-			}
-			$state['total'] = count( $paths );
-			if ( $state['cursor'] < count( $paths ) ) {
-				return false;
-			}
-			// A build with problems is reported and thrown away; only a clean one is packaged.
-			$groups = ( new BuildResults() )->group( $build->warnings, $build->link_details, $build->failures, $state['findings'], $build->destination_url );
-			if ( BuildResults::has_problems( $groups ) ) {
-				$this->finish( $job, 'failed', 'problems', $this->locate( $groups, $build ) );
-				return true;
-			}
-			$state['stage']  = 'package';
-			$state['cursor'] = 0;
+		return false;
+	}
+
+	/**
+	 * Checks one batch of output files, and ends a build that has problems.
+	 *
+	 * @param array<string, mixed> $job   Running build's record.
+	 * @param array<string, mixed> $state Working state, updated.
+	 * @param BuildState           $build Finished render state.
+	 * @return bool True when problems ended the build.
+	 * @throws RenderException When the output cannot be checked.
+	 */
+	private function run_validate_unit( array $job, array &$state, BuildState $build ): bool {
+		$validator = new OutputValidator();
+		$authoring = OutputValidator::origins( array( home_url( '/' ), $build->request_url ) );
+		$paths     = $validator->prepare( $build->output_dir, $build->destination_url, $authoring );
+		if ( 0 === $state['cursor'] ) {
+			array_push( $state['findings'], ...$validator->find_missing_pages() );
+		}
+		foreach ( array_slice( $paths, $state['cursor'], self::VALIDATE_BATCH ) as $path ) {
+			array_push( $state['findings'], ...$validator->validate_file( $path ) );
+			++$state['cursor'];
+		}
+		$state['total'] = count( $paths );
+		if ( $state['cursor'] < count( $paths ) ) {
 			return false;
 		}
+		// A build with problems is reported and thrown away; only a clean one is packaged.
+		$groups = ( new BuildResults() )->group( $build->warnings, $build->link_details, $build->failures, $state['findings'], $build->destination_url );
+		if ( BuildResults::has_problems( $groups ) ) {
+			$this->finish( $job, 'failed', 'problems', $this->locate( $groups, $build ) );
+			return true;
+		}
+		$state['stage']  = 'package';
+		$state['cursor'] = 0;
+		return false;
+	}
 
+	/**
+	 * Packages one batch of files, and finishes the build with the last one.
+	 *
+	 * @param array<string, mixed> $job   Running build's record.
+	 * @param array<string, mixed> $state Working state, updated.
+	 * @param BuildState           $build Finished render state.
+	 * @return bool True when the build ended.
+	 * @throws RenderException When the ZIP cannot be written.
+	 */
+	private function run_package_unit( array $job, array &$state, BuildState $build ): bool {
 		$store   = BuildStore::get_instance();
 		$archive = $store->job_directory( (string) $job['id'] ) . '/site.zip';
 		$next    = OutputPackager::get_instance()->add_to_zip( $build->output_dir, $archive, $state['cursor'] );
@@ -383,7 +437,7 @@ final class BackgroundBuild {
 		$stage   = 'build' !== $state['stage'] ? $state['stage'] : ( 'render' === $build->phase ? 'render' : 'discover' );
 		$current = '';
 		if ( 'render' === $stage && isset( $build->queue[ $build->next ] ) ) {
-			$current = '/' . preg_replace( '#(^|/)index\.html$#', '$1', (string) $build->queue[ $build->next ]['path'] );
+			$current = RoutePlanner::address( (string) $build->queue[ $build->next ]['path'] );
 		}
 
 		return array(

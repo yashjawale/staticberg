@@ -7,11 +7,10 @@
 
 namespace Staticberg\Build;
 
-use Staticberg\Source\SitePlugins;
-use Staticberg\Source\SiteTheme;
-
 use Staticberg\Source\DesignRecords;
 use Staticberg\Source\DocsPostType;
+use Staticberg\Source\SitePlugins;
+use Staticberg\Source\SiteTheme;
 
 /**
  * Fingerprints the public content, design, and settings of the site.

@@ -15,6 +15,8 @@ use Staticberg\Source\SourceException;
  * Runs a change only while no build uses the site, and answers with its result.
  */
 trait RunsWhileIdle {
+	use RestEndpoints;
+
 	/**
 	 * Words a failure for the dashboard.
 	 *
@@ -33,30 +35,21 @@ trait RunsWhileIdle {
 		// A build renders with the theme's and plugins' files, so none changes while one runs or takes a step.
 		$lock = BuildLock::get_instance();
 		if ( ! $lock->acquire() ) {
-			return $this->busy();
+			return $this->refuse_while_building();
 		}
 		try {
-			if ( 'running' === ( BackgroundBuild::get_instance()->status()['status'] ?? '' ) ) {
-				return $this->busy();
+			if ( BackgroundBuild::get_instance()->is_running() ) {
+				return $this->refuse_while_building();
 			}
 			// A closed page must not stop an install or a swap of files halfway.
 			ignore_user_abort( true );
 			$data = $change();
 		} catch ( SourceException $exception ) {
-			return new \WP_Error( 'staticberg_' . $exception->get_error_code(), $this->describe_failure( $exception ), array( 'status' => 422 ) );
+			return $this->refuse( $exception->get_error_code(), $this->describe_failure( $exception ), 422 );
 		} finally {
 			$lock->release();
 		}
 
-		return new \WP_REST_Response( $data, 200, array( 'Cache-Control' => 'no-store' ) );
-	}
-
-	/**
-	 * Words the refusal while a build uses the site.
-	 *
-	 * @return \WP_Error Conflict.
-	 */
-	private function busy(): \WP_Error {
-		return new \WP_Error( 'staticberg_build_running', __( 'A build is running. Try again once it has finished.', 'staticberg' ), array( 'status' => 409 ) );
+		return $this->respond_with( $data );
 	}
 }

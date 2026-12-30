@@ -5,9 +5,10 @@ import { Button, Modal } from '@wordpress/components';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
-import { Link, Notice, Stack } from '@wordpress/ui';
+import { Link, Stack } from '@wordpress/ui';
 import { errorMessage } from '../api';
 import type { Release } from '../types';
+import { Message } from './message';
 
 type Props = {
 	update: Release;
@@ -73,9 +74,7 @@ export function UpdateNotice( {
 	if ( updated ) {
 		return (
 			<div ref={ success } tabIndex={ -1 }>
-				<Notice.Root intent="success">
-					<Notice.Description>{ updated }</Notice.Description>
-				</Notice.Root>
+				<Message intent="success">{ updated }</Message>
 			</div>
 		);
 	}
@@ -86,39 +85,33 @@ export function UpdateNotice( {
 
 	return (
 		<>
-			<Notice.Root intent="info">
-				<Notice.Description>
-					<Stack direction="column" gap="sm" align="flex-start">
-						<span>{ text.available }</span>
-						<Link href={ notes } openInNewTab>
-							{ __(
-								'See the release notes on GitHub',
-								'staticberg'
-							) }
-						</Link>
-						{ canUpdate ? (
-							<Button
-								variant="secondary"
-								onClick={ () => setIsConfirming( true ) }
-								isBusy={ isUpdating }
-								disabled={ isUpdating || isBlocked }
-								accessibleWhenDisabled
-								aria-label={ text.buttonLabel }
-								__next40pxDefaultSize
-							>
-								{ text.button }
-							</Button>
-						) : (
-							<span>{ text.forbidden }</span>
+			<Message intent="info">
+				<Stack direction="column" gap="sm" align="flex-start">
+					<span>{ text.available }</span>
+					<Link href={ notes } openInNewTab>
+						{ __(
+							'See the release notes on GitHub',
+							'staticberg'
 						) }
-					</Stack>
-				</Notice.Description>
-			</Notice.Root>
-			{ error && (
-				<Notice.Root intent="error">
-					<Notice.Description>{ error }</Notice.Description>
-				</Notice.Root>
-			) }
+					</Link>
+					{ canUpdate ? (
+						<Button
+							variant="secondary"
+							onClick={ () => setIsConfirming( true ) }
+							isBusy={ isUpdating }
+							disabled={ isUpdating || isBlocked }
+							accessibleWhenDisabled
+							aria-label={ text.buttonLabel }
+							__next40pxDefaultSize
+						>
+							{ text.button }
+						</Button>
+					) : (
+						<span>{ text.forbidden }</span>
+					) }
+				</Stack>
+			</Message>
+			{ error && <Message intent="error">{ error }</Message> }
 			{ isConfirming && (
 				<Modal
 					title={ text.confirmTitle }

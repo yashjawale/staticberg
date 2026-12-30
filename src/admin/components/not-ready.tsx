@@ -1,11 +1,11 @@
 /**
  * A build that did not produce a downloadable site.
  */
-import { Button } from '@wordpress/components';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Badge, Card, Link, Stack } from '@wordpress/ui';
 import { formatTime } from '../format';
 import type { Job, LastBuild } from '../types';
+import { BuildButton } from './build-button';
 
 type Props = {
 	job: Job;
@@ -42,16 +42,11 @@ export function NotReady( { job, lastBuild, isStarting, onBuild }: Props ) {
 					</h2>
 					<p>{ job.message }</p>
 					<Stack direction="row" gap="md" align="center" wrap="wrap">
-						<Button
-							variant="primary"
-							onClick={ onBuild }
-							isBusy={ isStarting }
-							disabled={ isStarting }
-							accessibleWhenDisabled
-							__next40pxDefaultSize
-						>
-							{ __( 'Build again', 'staticberg' ) }
-						</Button>
+						<BuildButton
+							label={ __( 'Build again', 'staticberg' ) }
+							isStarting={ isStarting }
+							onBuild={ onBuild }
+						/>
 						{ lastBuild && (
 							<Link href={ lastBuild.downloadUrl }>
 								{ sprintf(

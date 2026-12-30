@@ -13,61 +13,60 @@ import type {
 	ThemeUpdateState,
 } from './types';
 
-const PATH = '/staticberg/v1/build';
-const SETTINGS_PATH = '/staticberg/v1/settings';
-const SOURCE_PATH = '/staticberg/v1/source';
-const IMPORT_PATH = '/staticberg/v1/import';
-const THEME_UPDATE_PATH = '/staticberg/v1/theme-update';
-const PLUGINS_PATH = '/staticberg/v1/plugins';
-const PLUGIN_UPDATES_PATH = '/staticberg/v1/plugin-updates';
+const PREFIX = '/staticberg/v1';
 
 export const api = {
-	status: () => apiFetch< BuildState >( { path: PATH } ),
+	status: () => apiFetch< BuildState >( { path: `${ PREFIX }/build` } ),
 	// Without a URL the server builds for the saved one.
 	start: ( destinationUrl?: string ) =>
 		apiFetch< BuildState >( {
-			path: PATH,
+			path: `${ PREFIX }/build`,
 			method: 'POST',
 			data: destinationUrl ? { destinationUrl } : {},
 		} ),
 	saveSettings: ( settings: Partial< BuildState[ 'settings' ] > ) =>
 		apiFetch< BuildState >( {
-			path: SETTINGS_PATH,
+			path: `${ PREFIX }/settings`,
 			method: 'POST',
 			data: settings,
 		} ),
 	advance: () =>
 		apiFetch< BuildState >( {
-			path: `${ PATH }/advance`,
+			path: `${ PREFIX }/build/advance`,
 			method: 'POST',
 		} ),
-	source: () => apiFetch< SourceState >( { path: SOURCE_PATH } ),
+	source: () => apiFetch< SourceState >( { path: `${ PREFIX }/source` } ),
 	createSource: ( theme?: ThemeRequest ) =>
 		apiFetch< SourceState >( {
-			path: SOURCE_PATH,
+			path: `${ PREFIX }/source`,
 			method: 'POST',
 			data: theme ? { theme } : {},
 		} ),
 	installPlugin: ( data: PluginRequest ) =>
 		apiFetch< { slug: string } >( {
-			path: PLUGINS_PATH,
+			path: `${ PREFIX }/plugins`,
 			method: 'POST',
 			data,
 		} ),
-	cancel: () => apiFetch< BuildState >( { path: PATH, method: 'DELETE' } ),
-	importState: () => apiFetch< ImportState >( { path: IMPORT_PATH } ),
+	cancel: () =>
+		apiFetch< BuildState >( {
+			path: `${ PREFIX }/build`,
+			method: 'DELETE',
+		} ),
+	importState: () =>
+		apiFetch< ImportState >( { path: `${ PREFIX }/import` } ),
 	uploadSource: ( file: File ) => {
 		const body = new FormData();
 		body.append( 'file', file );
 
 		return apiFetch< ImportUpload >( {
-			path: `${ IMPORT_PATH }/upload`,
+			path: `${ PREFIX }/import/upload`,
 			method: 'POST',
 			body,
 		} );
 	},
 	discardUpload: () =>
-		apiFetch( { path: `${ IMPORT_PATH }/upload`, method: 'DELETE' } ),
+		apiFetch( { path: `${ PREFIX }/import/upload`, method: 'DELETE' } ),
 	installTheme: (
 		id: string,
 		confirmTheme: boolean,
@@ -75,29 +74,31 @@ export const api = {
 		removeSampleContent: boolean
 	) =>
 		apiFetch( {
-			path: `${ IMPORT_PATH }/theme`,
+			path: `${ PREFIX }/import/theme`,
 			method: 'POST',
 			data: { id, confirmTheme, confirmPlugins, removeSampleContent },
 		} ),
 	importSource: ( id: string, removeSampleContent: boolean ) =>
 		apiFetch( {
-			path: IMPORT_PATH,
+			path: `${ PREFIX }/import`,
 			method: 'POST',
 			data: { id, removeSampleContent },
 		} ),
 	themeUpdate: () =>
-		apiFetch< ThemeUpdateState >( { path: THEME_UPDATE_PATH } ),
+		apiFetch< ThemeUpdateState >( { path: `${ PREFIX }/theme-update` } ),
 	updateTheme: ( release: string, assetId: number ) =>
 		apiFetch( {
-			path: THEME_UPDATE_PATH,
+			path: `${ PREFIX }/theme-update`,
 			method: 'POST',
 			data: { release, assetId },
 		} ),
 	pluginUpdates: () =>
-		apiFetch< PluginUpdatesState >( { path: PLUGIN_UPDATES_PATH } ),
+		apiFetch< PluginUpdatesState >( {
+			path: `${ PREFIX }/plugin-updates`,
+		} ),
 	updatePlugin: ( slug: string, release: string, assetId: number ) =>
 		apiFetch( {
-			path: PLUGIN_UPDATES_PATH,
+			path: `${ PREFIX }/plugin-updates`,
 			method: 'POST',
 			data: { slug, release, assetId },
 		} ),

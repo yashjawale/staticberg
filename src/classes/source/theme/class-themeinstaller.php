@@ -168,7 +168,7 @@ final class ThemeInstaller {
 		} elseif ( ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
 			$matches = (string) $theme->get( 'Version' ) === $declaration->version;
 		} elseif ( ThemeDeclaration::LOCAL === $declaration->source ) {
-			$matches = ThemeFiles::digests( $local_files ) === ThemeFiles::hashes( $theme->get_stylesheet_directory() );
+			$matches = PackageFiles::digests( $local_files ) === PackageFiles::hashes( $theme->get_stylesheet_directory() );
 		} else {
 			$matches = ( new SiteTheme() )->holds( $declaration );
 		}
@@ -231,9 +231,9 @@ final class ThemeInstaller {
 	 * @throws SourceException With code `unsupported_feature` or `theme_install_failed`.
 	 */
 	private function check( ThemeDeclaration $declaration, string $directory ): void {
-		ThemeFiles::assert_block_theme( ThemeFiles::list( $directory ), $this->origin( $declaration ) );
+		PackageFiles::assert_block_theme( PackageFiles::list( $directory ), $this->origin( $declaration ) );
 		if ( ThemeDeclaration::WORDPRESS_ORG === $declaration->source ) {
-			$version = ThemeFiles::header( SourceFilesystem::read_file( $directory . '/style.css' ), 'Version' );
+			$version = PackageFiles::header( SourceFilesystem::read_file( $directory . '/style.css' ), 'Version' );
 			if ( $version !== $declaration->version ) {
 				throw SourceException::create(
 					'theme_install_failed',

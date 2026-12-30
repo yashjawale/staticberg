@@ -59,12 +59,7 @@ final class SourceJson {
 	 * @throws SourceException With code `invalid_file` when the data cannot be encoded.
 	 */
 	public static function encode( array $data ): string {
-		try {
-			// Plain json_encode keeps this class usable (and testable) without WordPress; the flags keep paths and text readable.
-			return json_encode( array( 'formatVersion' => self::FORMAT_VERSION ) + $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR ) . "\n"; // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Source files need exact, deterministic flags and must be encodable without loading WordPress.
-		} catch ( \JsonException $exception ) {
-			throw SourceException::create( 'invalid_file', __( 'The data could not be encoded as JSON.', 'staticberg' ), '', $exception );
-		}
+		return self::encode_native( array( 'formatVersion' => self::FORMAT_VERSION ) + $data );
 	}
 
 	/**
@@ -76,6 +71,7 @@ final class SourceJson {
 	 */
 	public static function encode_native( mixed $data ): string {
 		try {
+			// Plain json_encode keeps this class usable (and testable) without WordPress; the flags keep paths and text readable.
 			return json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR ) . "\n"; // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Source files need exact, deterministic flags and must be encodable without loading WordPress.
 		} catch ( \JsonException $exception ) {
 			throw SourceException::create( 'invalid_file', __( 'The data could not be encoded as JSON.', 'staticberg' ), '', $exception );

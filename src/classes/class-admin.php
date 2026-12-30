@@ -10,7 +10,7 @@ namespace Staticberg;
 use Staticberg\Traits\Singleton;
 
 /**
- * Adds the admin screen, whose app talks to {@see RestApi}.
+ * Adds the admin screen, whose app talks to {@see BuildRestApi}.
  */
 final class Admin {
 	use Singleton;

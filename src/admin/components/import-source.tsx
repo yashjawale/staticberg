@@ -10,12 +10,13 @@ import {
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Card, Notice, Stack } from '@wordpress/ui';
+import { Card, Stack } from '@wordpress/ui';
 import { api, errorMessage } from '../api';
 import { describeCounts } from '../describe-counts';
 import { formatSize } from '../format';
 import { followImport } from '../follow-import';
 import type { ImportState, ImportUpload } from '../types';
+import { Message } from './message';
 
 type Props = {
 	state: ImportState;
@@ -216,14 +217,7 @@ export function ImportSource( { state, onClose }: Props ) {
 						{ step === 'done' &&
 							__( 'Your site was imported', 'staticberg' ) }
 					</h2>
-					{ error && (
-						<Notice.Root
-							intent="error"
-							className="staticberg-notice"
-						>
-							<Notice.Description>{ error }</Notice.Description>
-						</Notice.Root>
-					) }
+					{ error && <Message intent="error">{ error }</Message> }
 					{ step === 'choose' && (
 						<>
 							<p>
@@ -408,14 +402,12 @@ function Review( {
 					</>
 				) }
 			</dl>
-			<Notice.Root intent="warning" className="staticberg-notice">
-				<Notice.Description>
-					{ __(
-						'An import cannot be undone. If it fails partway, this WordPress site has to be reset before trying again.',
-						'staticberg'
-					) }
-				</Notice.Description>
-			</Notice.Root>
+			<Message intent="warning">
+				{ __(
+					'An import cannot be undone. If it fails partway, this WordPress site has to be reset before trying again.',
+					'staticberg'
+				) }
+			</Message>
 			{ sampleContent && (
 				<CheckboxControl
 					label={ __(

@@ -7,7 +7,6 @@
 
 namespace Staticberg\Build;
 
-use Staticberg\Source\DocsPostType;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceFilesystem;
 use Staticberg\Traits\Singleton;
@@ -17,9 +16,6 @@ use Staticberg\Traits\Singleton;
  */
 final class BuildService {
 	use Singleton;
-
-	/** Number of published objects fetched per route-discovery query. */
-	private const ROUTE_BATCH_SIZE = 100;
 
 	/**
 	 * Failure codes that concern one page, so the build carries on to report every such page together.
@@ -131,7 +127,7 @@ final class BuildService {
 		wp_set_current_user( 0 );
 		try {
 			match ( $state->phase ) {
-				'discover' => $this->discover_next( $state ),
+				'discover' => ( new RouteDiscovery() )->advance( $state ),
 				'feeds'    => $this->check_next_feed( $state ),
 				'render'   => $this->render_next( $state ),
 				default    => null,
@@ -157,7 +153,7 @@ final class BuildService {
 	 * @param BuildState $state Finished state.
 	 * @return array{output_directory: string, asset_count: int, route_count: int, routes: list<string>, warnings: list<array{code: string, route: string, target?: string}>} Build summary.
 	 */
-	public function summarize( BuildState $state ): array {
+	private function summarize( BuildState $state ): array {
 		return array(
 			'output_directory' => $state->output_dir,
 			'asset_count'      => count( $state->assets->copied ),
@@ -254,7 +250,7 @@ final class BuildService {
 		}
 
 		if ( $state->search && ! $state->indexed ) {
-			$this->write_search_index( $state );
+			( new SearchOutput() )->write_index( $state );
 			return;
 		}
 
@@ -268,66 +264,6 @@ final class BuildService {
 		);
 		SourceFilesystem::write_file( trailingslashit( $state->output_dir ) . 'staticberg-manifest.json', (string) wp_json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
 		$state->phase = 'done';
-	}
-
-	/**
-	 * Indexes the finished pages and adds the files the results page needs.
-	 *
-	 * @param BuildState $state Build whose routes are all written.
-	 * @throws RenderException When a file cannot be written or Pagefind fails.
-	 */
-	private function write_search_index( BuildState $state ): void {
-		$output  = trailingslashit( $state->output_dir );
-		$indexer = new SearchIndexer();
-		foreach ( SiteSearch::ASSET_FILES as $file ) {
-			$path = SiteSearch::ASSET_DIRECTORY . '/' . $file;
-			SourceFilesystem::write_file( $output . $path, SourceFilesystem::read_file( dirname( __DIR__, 2 ) . '/search/' . $file ) );
-			$state->assets->copied[ $path ] = true;
-		}
-		// Removed first, so repeating a step that was interrupted does not leave parts of two indexes.
-		SourceFilesystem::remove_tree( $output . SiteSearch::INDEX_DIRECTORY );
-		$indexer->index( $state->output_dir, $indexer->binary() );
-		foreach ( array_keys( SourceFilesystem::list_files( $output . SiteSearch::INDEX_DIRECTORY ) ) as $file ) {
-			$state->assets->copied[ SiteSearch::INDEX_DIRECTORY . '/' . $file ] = true;
-		}
-		$state->indexed = true;
-	}
-
-	/**
-	 * Adds search to one rewritten page: the results page gets its files, content gets indexed.
-	 *
-	 * @param BuildState           $state Current build.
-	 * @param array<string, mixed> $route Route the page is written to.
-	 * @param string               $html  Rewritten page, updated.
-	 * @throws RenderException When the results page cannot be parsed.
-	 */
-	private function add_search( BuildState $state, array $route, string &$html ): void {
-		$markup = new SearchMarkup();
-		if ( ! empty( $route['search_page'] ) ) {
-			// Translated for the visitors of the site, not for whoever happens to run the build.
-			$switched  = switch_to_locale( get_locale() );
-			$container = SearchPage::get_instance()->container();
-			if ( $switched ) {
-				restore_previous_locale();
-			}
-			$markup->complete_results_page( $html, $container, rtrim( $state->destination_url, '/' ) . '/' . SiteSearch::ASSET_DIRECTORY, SiteSearch::asset_version() );
-			return;
-		}
-		if ( ! empty( $route['expected_404'] ) ) {
-			$markup->exclude( $html );
-			return;
-		}
-		$source = $state->sources[ $route['path'] ] ?? null;
-		// Only posts, pages, and documentation: listings and archives repeat their text. The posts page is a listing too.
-		if ( 'post' !== ( $source['type'] ?? '' ) || ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $source['id'] ) ) {
-			return;
-		}
-		$markup->mark_content(
-			$html,
-			trim( html_entity_decode( wp_strip_all_tags( get_the_title( $source['id'] ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ),
-			(string) get_post_type( $source['id'] ),
-			'' === trim( (string) get_post_field( 'post_content', $source['id'] ) )
-		);
 	}
 
 	/**
@@ -403,7 +339,7 @@ final class BuildService {
 			AssetCollector::get_instance()->enqueue_html( $state->assets, $html, $route['url'], $route['path'] );
 			$html = UrlRewriter::get_instance()->rewrite_html( $html, home_url( '/' ), $destination_url, $route['url'], $state->feed_aliases );
 			if ( $state->search ) {
-				$this->add_search( $state, $route, $html );
+				( new SearchOutput() )->add_to_page( $state, $route, $html );
 			}
 		} else {
 			if ( $is_xml ) {
@@ -434,22 +370,6 @@ final class BuildService {
 	}
 
 	/**
-	 * Creates the route that renders WordPress's 404 template into `404.html`.
-	 *
-	 * @return array{url: string, path: string, expected_404: true} Route for a URL that cannot exist.
-	 */
-	private function get_not_found_route(): array {
-		// Without rewrite rules any path renders the front page, so ask for a missing post by name to get WordPress's real 404.
-		$missing_slug = 'staticberg-static-export-404-' . wp_generate_uuid4();
-
-		return array(
-			'url'          => '' === (string) get_option( 'permalink_structure' ) ? home_url( '/?name=' . $missing_slug ) : home_url( '/' . $missing_slug . '/' ),
-			'path'         => '404.html',
-			'expected_404' => true,
-		);
-	}
-
-	/**
 	 * Reports unsupported features in a rendered page and removes links that cannot work.
 	 *
 	 * @param BuildState $state      Current build.
@@ -460,7 +380,7 @@ final class BuildService {
 	private function inspect_html( BuildState $state, string &$html, string $route_path ): array {
 		$warnings = array();
 		// Removed first, so what goes with these controls is not also reported as a broken or unsupported link.
-		foreach ( ( new ServerControlRemover() )->remove( $html, home_url( '/' ) ) as $code ) {
+		foreach ( ( new ServerControlRemover() )->remove( $html, home_url( '/' ), rest_get_url_prefix() ) as $code ) {
 			$warnings[] = array(
 				'code'  => $code,
 				'route' => $route_path,
@@ -520,294 +440,6 @@ final class BuildService {
 			'warnings'     => $warnings,
 			'child_routes' => $child_routes,
 		);
-	}
-
-	/**
-	 * Runs the next part of route discovery: one batch of content or terms, or the final route plan.
-	 *
-	 * @param BuildState $state Build in the `discover` phase.
-	 * @throws RenderException When routes collide or cannot be mapped safely.
-	 */
-	private function discover_next( BuildState $state ): void {
-		match ( $state->discovery_stage ) {
-			'content'              => $this->discover_content( $state ),
-			'listings'             => $this->discover_listings( $state ),
-			'category', 'post_tag' => $this->add_term_archive_routes( $state, $state->discovery_stage ),
-			default                => $this->plan_routes( $state ),
-		};
-	}
-
-	/**
-	 * Adds one batch of published page, post, and documentation permalinks.
-	 *
-	 * @param BuildState $state Current build.
-	 * @throws RenderException With `protected_front_page` when the static front page has a password.
-	 */
-	private function discover_content( BuildState $state ): void {
-		if ( 0 === $state->discovery_cursor ) {
-			$state->urls[] = home_url( '/' );
-			$front_page    = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
-			if ( $front_page > 0 ) {
-				// Protected pages are not exported, and a static site cannot do without its front page.
-				if ( '' !== (string) get_post_field( 'post_password', $front_page ) ) {
-					throw new RenderException( 'protected_front_page', 'The front page is password protected, so the site has no home page to publish. Remove its password or choose another front page.' );
-				}
-				$this->remember_source( $state, home_url( '/' ), 'post', $front_page );
-			}
-		}
-		// Bound each query and retain only permalinks, avoiding one unbounded posts query for large sites.
-		$objects = get_posts(
-			array(
-				'post_type'        => array( 'page', 'post', DocsPostType::NAME ),
-				'post_status'      => 'publish',
-				'posts_per_page'   => self::ROUTE_BATCH_SIZE,
-				'paged'            => $state->discovery_cursor + 1,
-				'orderby'          => 'ID',
-				'order'            => 'ASC',
-				'has_password'     => false,
-				'suppress_filters' => false,
-			)
-		);
-		foreach ( $objects as $object ) {
-			$url           = get_permalink( $object );
-			$state->urls[] = $url;
-			$this->remember_source( $state, $url, 'post', $object->ID );
-		}
-		++$state->discovery_cursor;
-		if ( count( $objects ) < self::ROUTE_BATCH_SIZE ) {
-			$state->discovery_stage  = 'listings';
-			$state->discovery_cursor = 0;
-		}
-	}
-
-	/**
-	 * Adds the posts page and the pagination of the main posts listing.
-	 *
-	 * @param BuildState $state Current build.
-	 */
-	private function discover_listings( BuildState $state ): void {
-		$posts_page = (int) get_option( 'page_for_posts' );
-		if ( $posts_page > 0 ) {
-			$state->urls[] = get_permalink( $posts_page );
-			$this->add_listing_routes( $state, get_permalink( $posts_page ), array() );
-		} elseif ( 'posts' === get_option( 'show_on_front' ) ) {
-			$this->add_listing_routes( $state, home_url( '/' ), array() );
-		}
-		$state->discovery_stage = 'category';
-	}
-
-	/**
-	 * Turns the discovered URLs into the render queue.
-	 *
-	 * @param BuildState $state Current build.
-	 * @throws RenderException When routes collide or cannot be mapped safely.
-	 */
-	private function plan_routes( BuildState $state ): void {
-		$site_url = home_url( '/' );
-		$urls     = $state->urls;
-		if ( 1 === (int) get_option( 'blog_public' ) && wp_sitemaps_get_server()->sitemaps_enabled() ) {
-			$urls[] = home_url( '/wp-sitemap.xml' );
-		}
-		$urls[] = home_url( '/robots.txt' );
-
-		$routes      = ( new RoutePlanner() )->plan( $site_url, $urls );
-		$sitemap_url = home_url( '/wp-sitemap.xml' );
-		$robots_url  = home_url( '/robots.txt' );
-		foreach ( $routes as &$route ) {
-			if ( $route['url'] === $sitemap_url ) {
-				$route['optional'] = true;
-			}
-			// Without its rewrite rule WordPress does not serve /robots.txt, so fetch the query form of the same document.
-			if ( $route['url'] === $robots_url && RoutePlanner::needs_robots_query( $site_url, (string) get_option( 'permalink_structure' ) ) ) {
-				$route['fetch_url'] = home_url( '/?robots=1' );
-			}
-		}
-		unset( $route );
-		$routes = array_merge( $routes, $this->get_feed_routes() );
-		if ( $state->search ) {
-			foreach ( $routes as $route ) {
-				if ( SiteSearch::is_reserved( $route['path'] ) ) {
-					// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic; the admin never renders exception text.
-					throw new RenderException( 'search_route_collision', sprintf( 'The page written to %s uses an address that search needs. Change its address, or turn search off.', $route['path'] ) );
-				}
-			}
-			// An empty search renders the theme's search template without naming a term.
-			$routes[] = array(
-				'url'         => SiteSearch::url(),
-				'fetch_url'   => home_url( '/?s=' ),
-				'path'        => SiteSearch::ROUTE,
-				'search_page' => true,
-			);
-		}
-		$paths = array();
-		foreach ( $routes as $route ) {
-			if ( isset( $paths[ $route['path'] ] ) ) {
-				throw new RenderException( 'route_collision', 'A feed route collides with another static output path.' );
-			}
-			$paths[ $route['path'] ] = true;
-			if ( isset( $route['feed_alias'] ) ) {
-				if ( isset( $paths[ $route['feed_alias'] ] ) ) {
-					throw new RenderException( 'route_collision', 'A feed XML alias collides with another static output path.' );
-				}
-				$paths[ $route['feed_alias'] ] = true;
-			}
-		}
-
-		$sources = array();
-		foreach ( $routes as $route ) {
-			if ( isset( $state->sources[ $route['url'] ] ) ) {
-				$sources[ $route['path'] ] = $state->sources[ $route['url'] ];
-			}
-		}
-		$routes[]       = $this->get_not_found_route();
-		$state->sources = $sources;
-		$state->queue   = $routes;
-		$state->urls    = array();
-		$state->phase   = 'feeds';
-		$state->next    = 0;
-	}
-
-	/**
-	 * Remembers what a URL shows, so a problem on its page can point at something to edit.
-	 *
-	 * @param BuildState $state    Current build.
-	 * @param string     $url      Route URL.
-	 * @param string     $type     `post` or `term`.
-	 * @param int        $id       Post or term ID.
-	 * @param string     $taxonomy Taxonomy of a term.
-	 */
-	private function remember_source( BuildState $state, string $url, string $type, int $id, string $taxonomy = '' ): void {
-		$state->sources[ $url ] = array(
-			'type' => $type,
-			'id'   => $id,
-		) + ( '' === $taxonomy ? array() : array( 'taxonomy' => $taxonomy ) );
-	}
-
-	/**
-	 * Adds valid pagination URLs for a supported posts listing.
-	 *
-	 * @param BuildState           $state       Current build, whose URLs are added to.
-	 * @param string               $archive_url Listing URL.
-	 * @param array<string, mixed> $query_args Additional query arguments for the listing query.
-	 */
-	private function add_listing_routes( BuildState $state, string $archive_url, array $query_args ): void {
-		$per_page = (int) get_option( 'posts_per_page', 10 );
-		if ( $per_page <= 0 ) {
-			return;
-		}
-		$query = new \WP_Query(
-			array_merge(
-				$query_args,
-				array(
-					'post_type'           => 'post',
-					'post_status'         => 'publish',
-					'posts_per_page'      => $per_page,
-					'fields'              => 'ids',
-					'no_found_rows'       => false,
-					'ignore_sticky_posts' => true,
-					// Protected posts are not listed, so they must not add pages of pagination.
-					'has_password'        => false,
-				)
-			)
-		);
-		for ( $page = 2; $page <= (int) $query->max_num_pages; ++$page ) {
-			$state->urls[] = $this->get_pagination_url( $archive_url, $page );
-		}
-	}
-
-	/**
-	 * Discovers one batch of category or tag archives and their in-range pagination.
-	 *
-	 * @param BuildState $state    Current build.
-	 * @param string     $taxonomy Supported taxonomy: category or post_tag.
-	 */
-	private function add_term_archive_routes( BuildState $state, string $taxonomy ): void {
-		$terms = get_terms(
-			array(
-				'taxonomy'   => $taxonomy,
-				'hide_empty' => false,
-				'number'     => self::ROUTE_BATCH_SIZE,
-				'offset'     => $state->discovery_cursor,
-				'orderby'    => 'term_id',
-				'order'      => 'ASC',
-			)
-		);
-		$terms = is_wp_error( $terms ) ? array() : $terms;
-
-		foreach ( $terms as $term ) {
-			$archive_url = get_term_link( $term );
-			if ( is_wp_error( $archive_url ) ) {
-				continue;
-			}
-			$this->add_listing_routes(
-				$state,
-				$archive_url,
-				array(
-					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Taxonomy filters are needed to count valid archive pagination routes.
-					'tax_query' => array(
-						array(
-							'taxonomy'         => $taxonomy,
-							'field'            => 'term_id',
-							'terms'            => (int) $term->term_id,
-							'include_children' => 'category' === $taxonomy,
-							'operator'         => 'IN',
-						),
-					),
-				)
-			);
-			$state->urls[] = $archive_url;
-			$this->remember_source( $state, $archive_url, 'term', (int) $term->term_id, $taxonomy );
-		}
-
-		// Keep memory bounded while still discovering empty terms and every later batch.
-		$state->discovery_cursor += count( $terms );
-		if ( count( $terms ) < self::ROUTE_BATCH_SIZE ) {
-			$state->discovery_stage  = 'category' === $taxonomy ? 'post_tag' : 'plan';
-			$state->discovery_cursor = 0;
-		}
-	}
-
-	/**
-	 * Builds a pagination URL using the site's configured permalink style.
-	 *
-	 * @param string $archive_url Listing base URL.
-	 * @param int    $page        One-based page number.
-	 * @return string Pagination route URL.
-	 */
-	private function get_pagination_url( string $archive_url, int $page ): string {
-		if ( '' === (string) get_option( 'permalink_structure' ) ) {
-			return add_query_arg( 'paged', $page, $archive_url );
-		}
-
-		global $wp_rewrite;
-		$pagination_base = is_object( $wp_rewrite ) ? $wp_rewrite->pagination_base : 'page';
-
-		return trailingslashit( untrailingslashit( $archive_url ) . '/' . $pagination_base . '/' . $page );
-	}
-
-	/**
-	 * Creates routes for WordPress's public post feed formats.
-	 *
-	 * @return list<array{url: string, path: string, feed_alias: string}> WordPress feed routes and static XML aliases.
-	 */
-	private function get_feed_routes(): array {
-		$routes = array();
-		$seen   = array();
-		foreach ( RoutePlanner::FEED_ALIASES as $format => $alias ) {
-			$url = '' === $format ? get_feed_link() : get_feed_link( $format );
-			if ( isset( $seen[ $url ] ) ) {
-				continue;
-			}
-			$seen[ $url ] = true;
-			$routes[]     = array(
-				'url'        => $url,
-				'path'       => '' === $format ? 'feed/index.html' : 'feed/' . $format . '/index.html',
-				'feed_alias' => $alias,
-				'optional'   => true,
-			);
-		}
-
-		return $routes;
 	}
 
 	/**

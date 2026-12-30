@@ -135,13 +135,7 @@ final class QueryRouteMapper {
 			return null;
 		}
 
-		$path      = rawurldecode( $parts['path'] ?? '/' );
-		$home_path = rtrim( $home['path'] ?? '', '/' );
-		if ( '' !== $home_path && ( $path === $home_path || str_starts_with( $path, $home_path . '/' ) ) ) {
-			$path = substr( $path, strlen( $home_path ) );
-		}
-
-		return trim( $path, '/' );
+		return trim( UrlParser::strip_base_path( rawurldecode( $parts['path'] ?? '/' ), $home['path'] ?? '' ), '/' );
 	}
 
 	/**
@@ -151,17 +145,16 @@ final class QueryRouteMapper {
 	 * @return string Relative static route path.
 	 */
 	private function get_category_path( \WP_Term $term ): string {
-		$ancestor_ids = array_reverse( get_ancestors( $term->term_id, 'category', 'taxonomy' ) );
-		$slugs        = array();
-		foreach ( $ancestor_ids as $ancestor_id ) {
-			$ancestor = get_term( $ancestor_id, 'category' );
-			if ( $ancestor instanceof \WP_Term ) {
-				$slugs[] = $ancestor->slug;
-			}
-		}
-		$slugs[] = $term->slug;
+		$slugs = (string) get_term_parents_list(
+			$term->term_id,
+			'category',
+			array(
+				'format' => 'slug',
+				'link'   => false,
+			)
+		);
 
-		return $this->get_term_base_path( 'category_base', 'category', implode( '/', $slugs ) );
+		return $this->get_term_base_path( 'category_base', 'category', $slugs );
 	}
 
 	/**

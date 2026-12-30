@@ -208,7 +208,7 @@ final class PluginInstaller {
 			$this->check( $declaration, $directory );
 			// WordPress keeps the main file's path in its list of active plugins, so a renamed one would go inactive.
 			$main = $directory . '/' . basename( $file );
-			if ( ! is_file( $main ) || '' === ThemeFiles::header( SourceFilesystem::read_file( $main ), 'Plugin Name' ) ) {
+			if ( ! is_file( $main ) || '' === PackageFiles::header( SourceFilesystem::read_file( $main ), 'Plugin Name' ) ) {
 				throw SourceException::create( 'plugin_install_failed', __( 'The new version has another main file. Delete the plugin and install it again.', 'staticberg' ), $declaration->slug );
 			}
 		};
@@ -246,11 +246,11 @@ final class PluginInstaller {
 			return;
 		}
 		$versions = array();
-		foreach ( ThemeFiles::list( $directory ) as $relative => $absolute ) {
+		foreach ( PackageFiles::list( $directory ) as $relative => $absolute ) {
 			if ( ! str_contains( $relative, '/' ) && str_ends_with( $relative, '.php' ) ) {
 				$contents = SourceFilesystem::read_file( $absolute );
-				if ( '' !== ThemeFiles::header( $contents, 'Plugin Name' ) ) {
-					$versions[] = ThemeFiles::header( $contents, 'Version' );
+				if ( '' !== PackageFiles::header( $contents, 'Plugin Name' ) ) {
+					$versions[] = PackageFiles::header( $contents, 'Version' );
 				}
 			}
 		}

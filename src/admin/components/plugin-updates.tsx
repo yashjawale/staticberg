@@ -3,9 +3,9 @@
  */
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { Notice } from '@wordpress/ui';
 import { api } from '../api';
 import type { PluginUpdatesState } from '../types';
+import { Message } from './message';
 import { UpdateNotice } from './update-notice';
 
 type Props = {
@@ -32,18 +32,16 @@ export function PluginUpdates( { isBuilding, onUpdated }: Props ) {
 	return (
 		<>
 			{ state.error && (
-				<Notice.Root intent="warning">
-					<Notice.Description>
-						{ sprintf(
-							/* translators: %s: reason. */
-							__(
-								'Could not check for plugin updates. %s',
-								'staticberg'
-							),
-							state.error
-						) }
-					</Notice.Description>
-				</Notice.Root>
+				<Message intent="warning">
+					{ sprintf(
+						/* translators: %s: reason. */
+						__(
+							'Could not check for plugin updates. %s',
+							'staticberg'
+						),
+						state.error
+					) }
+				</Message>
 			) }
 			{ state.updates.map( ( update ) => (
 				<UpdateNotice

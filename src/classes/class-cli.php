@@ -10,12 +10,14 @@ namespace Staticberg;
 use Staticberg\Build\BuildDiagnostics;
 use Staticberg\Build\BuildService;
 use Staticberg\Build\BuildStore;
+use Staticberg\Build\FreshProcess;
 use Staticberg\Build\RepositoryBuilder;
 use Staticberg\Build\RenderException;
 use Staticberg\Source\PluginInstaller;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceImporter;
+use Staticberg\Source\SourceReader;
 use Staticberg\Source\ThemeInstaller;
 use Staticberg\Traits\Singleton;
 
@@ -164,416 +166,12 @@ final class CLI {
 			\WP_CLI::warning( $warning );
 		}
 		\WP_CLI::success(
-			sprintf(
+			vsprintf(
 				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: output path. */
 				__( 'Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts to %11$s.', 'staticberg' ),
-				$summary['posts'],
-				$summary['pages'],
-				$summary['categories'],
-				$summary['tags'],
-				$summary['media'],
-				$summary['templates'],
-				$summary['parts'],
-				$summary['patterns'],
-				$summary['menus'],
-				$summary['fonts'],
-				$output
+				array( ...$this->count_arguments( $summary ), $output )
 			)
 		);
-	}
-
-	/**
-	 * Installs and activates the theme a source declares, or one from a GitHub release.
-	 *
-	 * This is the only command, besides ci-build, that adds theme code to the site. An installed theme is replaced
-	 * only with --replace. Run it as an administrator. Pass either --source or --repository; later exports
-	 * declare the installed theme.
-	 *
-	 * ## OPTIONS
-	 *
-	 * [--source=<path>]
-	 * : Source directory or ZIP file whose declared theme to install.
-	 *
-	 * [--repository=<url>]
-	 * : Public GitHub repository to install from, such as https://github.com/owner/name.
-	 *
-	 * [--release=<tag>]
-	 * : Tag of the release to install, such as v1.2.0. Required with --repository. The release needs a ZIP file
-	 * of the theme attached to it.
-	 *
-	 * [--asset=<name>]
-	 * : ZIP file of the release. Needed only when it has several and none is named after the repository or slug.
-	 *
-	 * [--slug=<name>]
-	 * : Theme directory to install into. Defaults to the folder inside the ZIP, or the repository name.
-	 *
-	 * [--replace]
-	 * : Update a GitHub theme to another release. Refused if Staticberg did not install it, or its folder holds
-	 * a Git checkout or other hidden files.
-	 *
-	 * [--yes]
-	 * : Confirm installing, replacing, and activating the theme.
-	 *
-	 * ## EXAMPLES
-	 *
-	 *     wp --user=admin staticberg install-theme --source=/tmp/site-source --yes
-	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --release=v1.2.0 --yes
-	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --release=v1.3.0 --replace --yes
-	 *
-	 * @subcommand install-theme
-	 *
-	 * @param string[]              $args Positional arguments (unused).
-	 * @param array<string, string> $assoc_args Named command arguments.
-	 */
-	public function install_theme( array $args, array $assoc_args ): void {
-		list( $source, $repository ) = $this->install_target( $assoc_args );
-
-		try {
-			$installer = new ThemeInstaller();
-			$confirmed = isset( $assoc_args['yes'] );
-			$replace   = isset( $assoc_args['replace'] );
-			$result    = '' !== $source
-				? $installer->install( $source, $confirmed, $replace )
-				: $installer->install_repository( $repository, $assoc_args['release'], $assoc_args['asset'] ?? '', $assoc_args['slug'] ?? '', $confirmed, $replace );
-		} catch ( SourceException $exception ) {
-			// Like import, declining exits nonzero instead of prompting; see import_confirming_sample_removal().
-			$hint = 'confirmation_required' === $exception->get_error_code() ? ' ' . __( 'Re-run with --yes to continue.', 'staticberg' ) : '';
-			\WP_CLI::error( $exception->getMessage() . $hint );
-			return;
-		}
-
-		if ( $result['installed'] ) {
-			/* translators: %s: theme slug. */
-			$message = __( 'Installed and activated the theme "%s".', 'staticberg' );
-		} elseif ( $result['replaced'] ) {
-			/* translators: %s: theme slug. */
-			$message = __( 'Replaced the theme "%s" with the new release; it is active.', 'staticberg' );
-		} elseif ( $result['activated'] ) {
-			/* translators: %s: theme slug. */
-			$message = __( 'Activated the already installed theme "%s".', 'staticberg' );
-		} else {
-			/* translators: %s: theme slug. */
-			$message = __( 'The theme "%s" is already installed and active.', 'staticberg' );
-		}
-		\WP_CLI::success( sprintf( $message, $result['slug'] ) );
-	}
-
-	/**
-	 * Installs and activates the plugins a source declares, or one from a GitHub release.
-	 *
-	 * An installed plugin that differs is replaced only with --replace. Run it as an administrator. Pass either
-	 * --source or --repository; later exports declare the installed plugins.
-	 *
-	 * ## OPTIONS
-	 *
-	 * [--source=<path>]
-	 * : Source directory or ZIP file whose declared plugins to install.
-	 *
-	 * [--repository=<url>]
-	 * : Public GitHub repository to install from, such as https://github.com/owner/name.
-	 *
-	 * [--release=<tag>]
-	 * : Tag of the release to install, such as v1.2.0. Required with --repository. The release needs a ZIP file
-	 * of the plugin attached to it, ready to run.
-	 *
-	 * [--asset=<name>]
-	 * : ZIP file of the release. Needed only when it has several and none is named after the repository or slug.
-	 *
-	 * [--slug=<name>]
-	 * : Plugin directory to install into. Defaults to the folder inside the ZIP, or the repository name.
-	 *
-	 * [--replace]
-	 * : Update a GitHub plugin to another release. Refused if Staticberg did not install it, or its folder holds
-	 * a Git checkout or other hidden files.
-	 *
-	 * [--yes]
-	 * : Confirm installing, activating, and replacing plugin code.
-	 *
-	 * ## EXAMPLES
-	 *
-	 *     wp --user=admin staticberg install-plugin --source=/tmp/site-source --yes
-	 *     wp --user=admin staticberg install-plugin --repository=https://github.com/owner/name --release=v1.3.0 --yes
-	 *     wp --user=admin staticberg install-plugin --repository=https://github.com/owner/name --release=v1.4.0 --replace --yes
-	 *
-	 * @subcommand install-plugin
-	 *
-	 * @param string[]              $args Positional arguments (unused).
-	 * @param array<string, string> $assoc_args Named command arguments.
-	 */
-	public function install_plugin( array $args, array $assoc_args ): void {
-		list( $source, $repository ) = $this->install_target( $assoc_args );
-
-		try {
-			$installer = new PluginInstaller();
-			$confirmed = isset( $assoc_args['yes'] );
-			$replace   = isset( $assoc_args['replace'] );
-			$results   = '' !== $source
-				? $installer->install_source( $source, $confirmed, $replace )
-				: array( $installer->install_repository( $repository, $assoc_args['release'], $assoc_args['asset'] ?? '', $assoc_args['slug'] ?? '', $confirmed, $replace ) );
-		} catch ( SourceException $exception ) {
-			// Like import, declining exits nonzero instead of prompting; see import_confirming_sample_removal().
-			$hint = 'confirmation_required' === $exception->get_error_code() ? ' ' . __( 'Re-run with --yes to continue.', 'staticberg' ) : '';
-			if ( 'plugin_conflict' === $exception->get_error_code() && ! isset( $assoc_args['replace'] ) ) {
-				$hint = ' ' . __( 'Pass --replace to update a GitHub plugin.', 'staticberg' );
-			}
-			\WP_CLI::error( $exception->getMessage() . $hint );
-			return;
-		}
-
-		if ( array() === $results ) {
-			\WP_CLI::success( __( 'The source declares no plugins.', 'staticberg' ) );
-			return;
-		}
-		foreach ( $results as $result ) {
-			if ( $result['installed'] ) {
-				/* translators: %s: plugin slug. */
-				$message = __( 'Installed and activated the plugin "%s".', 'staticberg' );
-			} elseif ( $result['replaced'] ) {
-				/* translators: %s: plugin slug. */
-				$message = __( 'Replaced the plugin "%s" with the new release; it is active.', 'staticberg' );
-			} elseif ( $result['activated'] ) {
-				/* translators: %s: plugin slug. */
-				$message = __( 'Activated the already installed plugin "%s".', 'staticberg' );
-			} else {
-				/* translators: %s: plugin slug. */
-				$message = __( 'The plugin "%s" is already installed and active.', 'staticberg' );
-			}
-			\WP_CLI::success( sprintf( $message, $result['slug'] ) );
-		}
-	}
-
-	/**
-	 * Builds and validates a static site from source in a fresh WordPress, for CI.
-	 *
-	 * Installs and activates the theme and plugins the source declares, imports the source, builds the site,
-	 * and checks the output for broken links and assets, a missing 404 page, and leftover authoring URLs.
-	 * It needs a new WordPress site, because import refuses one that already has content.
-	 * Run it as an administrator. It exits nonzero when anything fails, and then the output must not
-	 * be published; a build that fails validation keeps its output directory for inspection.
-	 *
-	 * ## OPTIONS
-	 *
-	 * --source=<path>
-	 * : Source directory or ZIP file.
-	 *
-	 * --output=<directory>
-	 * : New output directory. It must not already exist.
-	 *
-	 * [--destination=<url>]
-	 * : Public URL the site is published at, with the project path for a GitHub project site. Defaults to the "destination" in the source's .staticberg/site.json; a value given here overrides it.
-	 *
-	 * [--request-url=<url>]
-	 * : Optional reachable WordPress endpoint for HTTP rendering.
-	 *
-	 * [--yes]
-	 * : Required. Confirms that theme and plugin code from the source's declarations is installed and activated, and that WordPress's sample content is deleted.
-	 *
-	 * ## EXAMPLES
-	 *
-	 *     wp --user=admin staticberg ci-build --source=/source --output=/output --yes
-	 *     wp --user=admin staticberg ci-build --source=/source --destination=https://preview.example.org/ --output=/output --yes
-	 *
-	 * @subcommand ci-build
-	 *
-	 * @param string[]              $args Positional arguments (unused).
-	 * @param array<string, string> $assoc_args Named command arguments.
-	 */
-	public function ci_build( array $args, array $assoc_args ): void {
-		$source = $assoc_args['source'] ?? '';
-		$output = $assoc_args['output'] ?? '';
-		if ( '' === $source || '' === $output ) {
-			\WP_CLI::error( __( '--source and --output are required.', 'staticberg' ) );
-		}
-		if ( ! isset( $assoc_args['yes'] ) ) {
-			// Like import, declining exits nonzero instead of prompting, so an unattended job cannot proceed unconfirmed.
-			\WP_CLI::error( __( 'This installs the theme and plugins the source declares, deletes WordPress\'s sample content, and builds the site. Their code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue.', 'staticberg' ) );
-		}
-
-		$builder = new RepositoryBuilder();
-		// Before anything is installed, so a source with no address changes nothing.
-		try {
-			$destination = $builder->resolve_destination( $source, $assoc_args['destination'] ?? '' );
-		} catch ( SourceException $exception ) {
-			$this->log_line( 'error', $exception->getMessage() );
-			\WP_CLI::halt( 1 );
-			return;
-		}
-		$environment = $builder->get_environment();
-		$this->log_line(
-			'notice',
-			sprintf(
-				/* translators: %s: software versions. */
-				__( 'Build environment: %s.', 'staticberg' ),
-				implode( ', ', array_map( static fn( string $name, string $version ): string => $name . ' ' . $version, array_keys( $environment ), $environment ) )
-			)
-		);
-
-		try {
-			$result = $builder->build( $source, $destination, $output, $this->get_fresh_process_import_runner(), $this->get_fresh_process_build_runner( $builder ), $assoc_args['request-url'] ?? null );
-		} catch ( SourceException | RenderException $exception ) {
-			$this->log_line( 'error', $exception->getMessage() );
-			\WP_CLI::halt( 1 );
-			return;
-		}
-
-		foreach ( $result['build']['warnings'] as $warning ) {
-			$this->log_line( 'warning', BuildDiagnostics::describe_warning( $warning ) );
-		}
-		if ( array() !== $result['findings'] ) {
-			$this->halt_on_findings( $result['findings'], $output );
-			return;
-		}
-
-		\WP_CLI::success(
-			sprintf(
-				/* translators: 1: number of routes, 2: number of assets, 3: output directory. */
-				__( 'Built and validated %1$d routes and %2$d assets in %3$s.', 'staticberg' ),
-				$result['build']['route_count'],
-				$result['build']['asset_count'],
-				$output
-			)
-		);
-	}
-
-	/**
-	 * Reads what an install command was asked to install, and exits on a mix of the two ways to say it.
-	 *
-	 * @param array<string, string> $assoc_args Named command arguments.
-	 * @return array{0: string, 1: string} Source path and repository URL, of which one is empty.
-	 */
-	private function install_target( array $assoc_args ): array {
-		$source = $assoc_args['source'] ?? '';
-		// Addresses copied from a browser can end in a slash.
-		$repository = rtrim( $assoc_args['repository'] ?? '', '/' );
-		if ( ( '' === $source ) === ( '' === $repository ) ) {
-			\WP_CLI::error( __( 'Pass either --source or --repository.', 'staticberg' ) );
-		}
-		if ( '' !== $source && array() !== array_intersect_key( $assoc_args, array_flip( array( 'release', 'asset', 'slug' ) ) ) ) {
-			\WP_CLI::error( __( '--release, --asset, and --slug apply only with --repository.', 'staticberg' ) );
-		}
-		if ( '' !== $repository && ! isset( $assoc_args['release'] ) ) {
-			\WP_CLI::error( __( '--repository needs --release.', 'staticberg' ) );
-		}
-
-		return array( $source, $repository );
-	}
-
-	/**
-	 * Creates an import step that runs `wp staticberg import` in a new process.
-	 *
-	 * The theme was just installed and activated in this process, which still holds WordPress's earlier cached
-	 * "theme not found" for it; importing here would reject the theme's page templates. A new process starts from the
-	 * stored state, like any later request.
-	 *
-	 * @return \Closure `fn( string $source_path ): void` that throws {@see SourceException} when the import fails.
-	 */
-	private function get_fresh_process_import_runner(): \Closure {
-		return function ( string $source_path ): void {
-			$process = $this->run_in_new_process( 'staticberg import --yes --source=' . escapeshellarg( $source_path ) );
-			if ( 0 !== $process->return_code ) {
-				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic from the import command's error stream; never rendered as HTML.
-				throw SourceException::create( 'import_failed', $this->describe_process_error( $process ) );
-			}
-		};
-	}
-
-	/**
-	 * Creates a build step that runs `wp staticberg build` in a new process.
-	 *
-	 * Import changes the permalink structure and the category and tag bases. The importing process had already
-	 * registered its taxonomies, so a build in it would plan archive routes with the old bases and miss the ones
-	 * the site's own links use. A new process starts from the stored state, like any later request.
-	 *
-	 * @param RepositoryBuilder $builder Reads the finished build's summary back from its manifest.
-	 * @return \Closure `fn( string $destination_url, string $output_dir, ?string $request_url ): array` that returns the build summary.
-	 */
-	private function get_fresh_process_build_runner( RepositoryBuilder $builder ): \Closure {
-		return function ( string $destination_url, string $output_dir, ?string $request_url ) use ( $builder ): array {
-			// ci-build validates the finished output itself, so that it can report every finding.
-			$command = 'staticberg build --skip-validation --destination=' . escapeshellarg( $destination_url ) . ' --output=' . escapeshellarg( $output_dir );
-			if ( null !== $request_url ) {
-				$command .= ' --request-url=' . escapeshellarg( $request_url );
-			}
-			$process = $this->run_in_new_process( $command );
-			if ( 0 !== $process->return_code ) {
-				// The build command already removed its partial output and printed why on its error stream.
-				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic from the build command's error stream; never rendered as HTML.
-				throw new RenderException( 'build_failed', $this->describe_process_error( $process ) );
-			}
-
-			return $builder->read_build_summary( $output_dir );
-		};
-	}
-
-	/**
-	 * Runs a WP-CLI command in a new PHP process and captures its result without exiting.
-	 *
-	 * @param string $command Command line without the leading `wp`.
-	 * @return object{return_code: int, stdout: string, stderr: string} The finished process.
-	 */
-	private function run_in_new_process( string $command ): object {
-		return \WP_CLI::runcommand(
-			$command,
-			array(
-				'launch'     => true,
-				'return'     => 'all',
-				'exit_error' => false,
-			)
-		);
-	}
-
-	/**
-	 * Extracts the message of a failed process from its error stream.
-	 *
-	 * @param object $process The finished process, which has a `stderr` string.
-	 * @return string The message without WP-CLI's `Error:` prefix.
-	 */
-	private function describe_process_error( object $process ): string {
-		return (string) preg_replace( '/^Error:\s*/', '', trim( $process->stderr ) );
-	}
-
-	/**
-	 * Reports every validation finding and exits nonzero.
-	 *
-	 * @param list<array{code: string, path: string, target: string}> $findings Problems found; at least one.
-	 * @param string                                                  $output_dir Output directory, which is kept.
-	 */
-	private function halt_on_findings( array $findings, string $output_dir ): void {
-		foreach ( $findings as $finding ) {
-			$this->log_line( 'error', BuildDiagnostics::describe_finding( $finding ), $finding['path'] );
-		}
-		$this->log_line(
-			'error',
-			sprintf(
-				/* translators: 1: number of problems, 2: output directory. */
-				_n( 'The build has %1$d problem and must not be published. The output was kept at %2$s for inspection.', 'The build has %1$d problems and must not be published. The output was kept at %2$s for inspection.', count( $findings ), 'staticberg' ),
-				count( $findings ),
-				$output_dir
-			)
-		);
-		\WP_CLI::halt( 1 );
-	}
-
-	/**
-	 * Writes one diagnostic line, as a GitHub Actions annotation when running there.
-	 *
-	 * @param string $level   `notice`, `warning`, or `error`.
-	 * @param string $message Message text.
-	 * @param string $file    Optional output file the message is about.
-	 */
-	private function log_line( string $level, string $message, string $file = '' ): void {
-		if ( 'true' === getenv( 'GITHUB_ACTIONS' ) ) {
-			\WP_CLI::line( BuildDiagnostics::annotation( $level, $message, $file ) );
-			return;
-		}
-		if ( 'error' === $level ) {
-			// Printed rather than raised so every problem is listed; the caller exits nonzero afterwards.
-			\WP_CLI::line( 'Error: ' . $message );
-		} elseif ( 'warning' === $level ) {
-			\WP_CLI::warning( $message );
-		} else {
-			\WP_CLI::log( $message );
-		}
 	}
 
 	/**
@@ -626,22 +224,361 @@ final class CLI {
 			);
 		}
 		\WP_CLI::success(
-			sprintf(
+			vsprintf(
 				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: Markdown documents. */
 				__( 'Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, %10$d fonts, and %11$d Markdown documents.', 'staticberg' ),
-				$summary['posts'],
-				$summary['pages'],
-				$summary['categories'],
-				$summary['tags'],
-				$summary['media'],
-				$summary['templates'],
-				$summary['parts'],
-				$summary['patterns'],
-				$summary['menus'],
-				$summary['fonts'],
-				$summary['documents']
+				array( ...$this->count_arguments( $summary ), $summary['documents'] )
 			)
 		);
+	}
+
+	/**
+	 * Installs and activates the theme a source declares, or one from a GitHub release.
+	 *
+	 * This is the only command, besides ci-build, that adds theme code to the site. An installed theme is replaced
+	 * only with --replace. Run it as an administrator. Pass either --source or --repository; later exports
+	 * declare the installed theme.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--source=<path>]
+	 * : Source directory or ZIP file whose declared theme to install.
+	 *
+	 * [--repository=<url>]
+	 * : Public GitHub repository to install from, such as https://github.com/owner/name.
+	 *
+	 * [--release=<tag>]
+	 * : Tag of the release to install, such as v1.2.0. Required with --repository. The release needs a ZIP file
+	 * of the theme attached to it.
+	 *
+	 * [--asset=<name>]
+	 * : ZIP file of the release. Needed only when it has several and none is named after the repository or slug.
+	 *
+	 * [--slug=<name>]
+	 * : Theme directory to install into. Defaults to the folder inside the ZIP, or the repository name.
+	 *
+	 * [--replace]
+	 * : Update a GitHub theme to another release. Refused if Staticberg did not install it, or its folder holds
+	 * a Git checkout or other hidden files.
+	 *
+	 * [--yes]
+	 * : Confirm installing, replacing, and activating the theme.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp --user=admin staticberg install-theme --source=/tmp/site-source --yes
+	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --release=v1.2.0 --yes
+	 *     wp --user=admin staticberg install-theme --repository=https://github.com/owner/name --release=v1.3.0 --replace --yes
+	 *
+	 * @subcommand install-theme
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function install_theme( array $args, array $assoc_args ): void {
+		$result = $this->run_install( new ThemeInstaller(), $assoc_args );
+
+		$this->report_install(
+			$result,
+			array(
+				/* translators: %s: theme slug. */
+				'installed' => __( 'Installed and activated the theme "%s".', 'staticberg' ),
+				/* translators: %s: theme slug. */
+				'replaced'  => __( 'Replaced the theme "%s" with the new release; it is active.', 'staticberg' ),
+				/* translators: %s: theme slug. */
+				'activated' => __( 'Activated the already installed theme "%s".', 'staticberg' ),
+				/* translators: %s: theme slug. */
+				'unchanged' => __( 'The theme "%s" is already installed and active.', 'staticberg' ),
+			)
+		);
+	}
+
+	/**
+	 * Installs and activates the plugins a source declares, or one from a GitHub release.
+	 *
+	 * An installed plugin that differs is replaced only with --replace. Run it as an administrator. Pass either
+	 * --source or --repository; later exports declare the installed plugins.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--source=<path>]
+	 * : Source directory or ZIP file whose declared plugins to install.
+	 *
+	 * [--repository=<url>]
+	 * : Public GitHub repository to install from, such as https://github.com/owner/name.
+	 *
+	 * [--release=<tag>]
+	 * : Tag of the release to install, such as v1.2.0. Required with --repository. The release needs a ZIP file
+	 * of the plugin attached to it, ready to run.
+	 *
+	 * [--asset=<name>]
+	 * : ZIP file of the release. Needed only when it has several and none is named after the repository or slug.
+	 *
+	 * [--slug=<name>]
+	 * : Plugin directory to install into. Defaults to the folder inside the ZIP, or the repository name.
+	 *
+	 * [--replace]
+	 * : Update a GitHub plugin to another release. Refused if Staticberg did not install it, or its folder holds
+	 * a Git checkout or other hidden files.
+	 *
+	 * [--yes]
+	 * : Confirm installing, activating, and replacing plugin code.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp --user=admin staticberg install-plugin --source=/tmp/site-source --yes
+	 *     wp --user=admin staticberg install-plugin --repository=https://github.com/owner/name --release=v1.3.0 --yes
+	 *     wp --user=admin staticberg install-plugin --repository=https://github.com/owner/name --release=v1.4.0 --replace --yes
+	 *
+	 * @subcommand install-plugin
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function install_plugin( array $args, array $assoc_args ): void {
+		$result = $this->run_install( new PluginInstaller(), $assoc_args );
+		if ( array() === $result ) {
+			\WP_CLI::success( __( 'The source declares no plugins.', 'staticberg' ) );
+			return;
+		}
+
+		$messages = array(
+			/* translators: %s: plugin slug. */
+			'installed' => __( 'Installed and activated the plugin "%s".', 'staticberg' ),
+			/* translators: %s: plugin slug. */
+			'replaced'  => __( 'Replaced the plugin "%s" with the new release; it is active.', 'staticberg' ),
+			/* translators: %s: plugin slug. */
+			'activated' => __( 'Activated the already installed plugin "%s".', 'staticberg' ),
+			/* translators: %s: plugin slug. */
+			'unchanged' => __( 'The plugin "%s" is already installed and active.', 'staticberg' ),
+		);
+		// A source can declare several plugins; a repository gives one result.
+		foreach ( array_is_list( $result ) ? $result : array( $result ) as $plugin ) {
+			$this->report_install( $plugin, $messages );
+		}
+	}
+
+	/**
+	 * Builds and validates a static site from source in a fresh WordPress, for CI.
+	 *
+	 * Installs and activates the theme and plugins the source declares, imports the source, builds the site,
+	 * and checks the output for broken links and assets, a missing 404 page, and leftover authoring URLs.
+	 * It needs a new WordPress site, because import refuses one that already has content.
+	 * Run it as an administrator. It exits nonzero when anything fails, and then the output must not
+	 * be published; a build that fails validation keeps its output directory for inspection.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --source=<path>
+	 * : Source directory or ZIP file.
+	 *
+	 * --output=<directory>
+	 * : New output directory. It must not already exist.
+	 *
+	 * [--destination=<url>]
+	 * : Public URL the site is published at, with the project path for a GitHub project site. Defaults to the "destination" in the source's .staticberg/site.json; a value given here overrides it.
+	 *
+	 * [--request-url=<url>]
+	 * : Optional reachable WordPress endpoint for HTTP rendering.
+	 *
+	 * [--yes]
+	 * : Required. Confirms that theme and plugin code from the source's declarations is installed and activated, and that WordPress's sample content is deleted.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp --user=admin staticberg ci-build --source=/source --output=/output --yes
+	 *     wp --user=admin staticberg ci-build --source=/source --destination=https://preview.example.org/ --output=/output --yes
+	 *
+	 * @subcommand ci-build
+	 *
+	 * @param string[]              $args Positional arguments (unused).
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 */
+	public function ci_build( array $args, array $assoc_args ): void {
+		$source = $assoc_args['source'] ?? '';
+		$output = $assoc_args['output'] ?? '';
+		if ( '' === $source || '' === $output ) {
+			\WP_CLI::error( __( '--source and --output are required.', 'staticberg' ) );
+		}
+		if ( ! isset( $assoc_args['yes'] ) ) {
+			// Like import, declining exits nonzero instead of prompting, so an unattended job cannot proceed unconfirmed.
+			\WP_CLI::error( __( 'This installs the theme and plugins the source declares, deletes WordPress\'s sample content, and builds the site. Their code runs on this site, so confirm only if you trust the source. Re-run with --yes to continue.', 'staticberg' ) );
+		}
+
+		$builder = new RepositoryBuilder();
+		$process = new FreshProcess();
+		// Before anything is installed, so a source with no address changes nothing.
+		try {
+			$destination = ( new SourceReader() )->resolve_destination( $source, $assoc_args['destination'] ?? '' );
+		} catch ( SourceException $exception ) {
+			$this->log_line( 'error', $exception->getMessage() );
+			\WP_CLI::halt( 1 );
+			return;
+		}
+		$environment = $builder->get_environment();
+		$this->log_line(
+			'notice',
+			sprintf(
+				/* translators: %s: software versions. */
+				__( 'Build environment: %s.', 'staticberg' ),
+				implode( ', ', array_map( static fn( string $name, string $version ): string => $name . ' ' . $version, array_keys( $environment ), $environment ) )
+			)
+		);
+
+		try {
+			$result = $builder->build( $source, $destination, $output, $process->import( ... ), $process->build( ... ), $assoc_args['request-url'] ?? null );
+		} catch ( SourceException | RenderException $exception ) {
+			$this->log_line( 'error', $exception->getMessage() );
+			\WP_CLI::halt( 1 );
+			return;
+		}
+
+		foreach ( $result['build']['warnings'] as $warning ) {
+			$this->log_line( 'warning', BuildDiagnostics::describe_line( $warning['code'], $warning['route'], $warning['target'] ?? '' ) );
+		}
+		if ( array() !== $result['findings'] ) {
+			$this->halt_on_findings( $result['findings'], $output );
+			return;
+		}
+
+		\WP_CLI::success(
+			sprintf(
+				/* translators: 1: number of routes, 2: number of assets, 3: output directory. */
+				__( 'Built and validated %1$d routes and %2$d assets in %3$s.', 'staticberg' ),
+				$result['build']['route_count'],
+				$result['build']['asset_count'],
+				$output
+			)
+		);
+	}
+
+	/**
+	 * Reads what an install command was asked to install, and exits on a mix of the two ways to say it.
+	 *
+	 * @param array<string, string> $assoc_args Named command arguments.
+	 * @return array{0: string, 1: string} Source path and repository URL, of which one is empty.
+	 */
+	private function install_target( array $assoc_args ): array {
+		$source = $assoc_args['source'] ?? '';
+		// Addresses copied from a browser can end in a slash.
+		$repository = rtrim( $assoc_args['repository'] ?? '', '/' );
+		if ( ( '' === $source ) === ( '' === $repository ) ) {
+			\WP_CLI::error( __( 'Pass either --source or --repository.', 'staticberg' ) );
+		}
+		if ( '' !== $source && array() !== array_intersect_key( $assoc_args, array_flip( array( 'release', 'asset', 'slug' ) ) ) ) {
+			\WP_CLI::error( __( '--release, --asset, and --slug apply only with --repository.', 'staticberg' ) );
+		}
+		if ( '' !== $repository && ! isset( $assoc_args['release'] ) ) {
+			\WP_CLI::error( __( '--repository needs --release.', 'staticberg' ) );
+		}
+
+		return array( $source, $repository );
+	}
+
+	/**
+	 * Runs an install command, and exits with the reason when it is refused.
+	 *
+	 * @param ThemeInstaller|PluginInstaller $installer  Installer of what the command is about.
+	 * @param array<string, string>          $assoc_args Named command arguments.
+	 * @return array{slug: string, installed: bool, replaced: bool, activated: bool}|list<array{slug: string, installed: bool, replaced: bool, activated: bool}> What changed; a list for the plugins of a source.
+	 */
+	private function run_install( ThemeInstaller|PluginInstaller $installer, array $assoc_args ): array {
+		list( $source, $repository ) = $this->install_target( $assoc_args );
+
+		$confirmed = isset( $assoc_args['yes'] );
+		$replace   = isset( $assoc_args['replace'] );
+		try {
+			if ( '' === $source ) {
+				return $installer->install_repository( $repository, $assoc_args['release'], $assoc_args['asset'] ?? '', $assoc_args['slug'] ?? '', $confirmed, $replace );
+			}
+
+			return $installer instanceof ThemeInstaller ? $installer->install( $source, $confirmed, $replace ) : $installer->install_source( $source, $confirmed, $replace );
+		} catch ( SourceException $exception ) {
+			// Like import, declining exits nonzero instead of prompting; see import_confirming_sample_removal().
+			$hint = 'confirmation_required' === $exception->get_error_code() ? ' ' . __( 'Re-run with --yes to continue.', 'staticberg' ) : '';
+			if ( 'plugin_conflict' === $exception->get_error_code() && ! $replace ) {
+				$hint = ' ' . __( 'Pass --replace to update a GitHub plugin.', 'staticberg' );
+			}
+			\WP_CLI::error( $exception->getMessage() . $hint );
+		}
+
+		// WP_CLI::error() has exited.
+		return array();
+	}
+
+	/**
+	 * Says what installing one theme or plugin changed.
+	 *
+	 * @param array{slug: string, installed: bool, replaced: bool, activated: bool}            $result   What changed.
+	 * @param array{installed: string, replaced: string, activated: string, unchanged: string} $messages Translated message for each outcome, with a placeholder for the slug.
+	 */
+	private function report_install( array $result, array $messages ): void {
+		$outcome = 'unchanged';
+		// The most telling change comes first, since installing and replacing activate too.
+		foreach ( array( 'installed', 'replaced', 'activated' ) as $change ) {
+			if ( $result[ $change ] ) {
+				$outcome = $change;
+				break;
+			}
+		}
+		\WP_CLI::success( sprintf( $messages[ $outcome ], $result['slug'] ) );
+	}
+
+	/**
+	 * Orders the counts of an export or import as their messages name them.
+	 *
+	 * @param array<string, mixed> $summary Summary holding the counts.
+	 * @return list<int> Posts, pages, categories, tags, media, templates, parts, patterns, menus, and fonts.
+	 */
+	private function count_arguments( array $summary ): array {
+		return array_map(
+			static fn( string $kind ): int => $summary[ $kind ],
+			array( 'posts', 'pages', 'categories', 'tags', 'media', 'templates', 'parts', 'patterns', 'menus', 'fonts' )
+		);
+	}
+
+	/**
+	 * Reports every validation finding and exits nonzero.
+	 *
+	 * @param list<array{code: string, path: string, target: string}> $findings Problems found; at least one.
+	 * @param string                                                  $output_dir Output directory, which is kept.
+	 */
+	private function halt_on_findings( array $findings, string $output_dir ): void {
+		foreach ( $findings as $finding ) {
+			$this->log_line( 'error', BuildDiagnostics::describe_line( $finding['code'], $finding['path'], $finding['target'] ), $finding['path'] );
+		}
+		$this->log_line(
+			'error',
+			sprintf(
+				/* translators: 1: number of problems, 2: output directory. */
+				_n( 'The build has %1$d problem and must not be published. The output was kept at %2$s for inspection.', 'The build has %1$d problems and must not be published. The output was kept at %2$s for inspection.', count( $findings ), 'staticberg' ),
+				count( $findings ),
+				$output_dir
+			)
+		);
+		\WP_CLI::halt( 1 );
+	}
+
+	/**
+	 * Writes one diagnostic line, as a GitHub Actions annotation when running there.
+	 *
+	 * @param string $level   `notice`, `warning`, or `error`.
+	 * @param string $message Message text.
+	 * @param string $file    Optional output file the message is about.
+	 */
+	private function log_line( string $level, string $message, string $file = '' ): void {
+		if ( 'true' === getenv( 'GITHUB_ACTIONS' ) ) {
+			\WP_CLI::line( BuildDiagnostics::annotation( $level, $message, $file ) );
+			return;
+		}
+		if ( 'error' === $level ) {
+			// Printed rather than raised so every problem is listed; the caller exits nonzero afterwards.
+			\WP_CLI::line( 'Error: ' . $message );
+		} elseif ( 'warning' === $level ) {
+			\WP_CLI::warning( $message );
+		} else {
+			\WP_CLI::log( $message );
+		}
 	}
 
 	/**

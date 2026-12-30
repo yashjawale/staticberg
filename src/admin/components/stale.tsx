@@ -1,11 +1,11 @@
 /**
  * The site changed after the last successful build.
  */
-import { Button } from '@wordpress/components';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Badge, Card, Link, Stack } from '@wordpress/ui';
 import { formatTime } from '../format';
 import type { LastBuild } from '../types';
+import { BuildButton } from './build-button';
 
 type Props = {
 	build: LastBuild;
@@ -63,16 +63,11 @@ export function Stale( { build, isStarting, onBuild }: Props ) {
 						</p>
 					) }
 					<Stack direction="row" gap="md" align="center" wrap="wrap">
-						<Button
-							variant="primary"
-							onClick={ onBuild }
-							isBusy={ isStarting }
-							disabled={ isStarting }
-							accessibleWhenDisabled
-							__next40pxDefaultSize
-						>
-							{ __( 'Build site', 'staticberg' ) }
-						</Button>
+						<BuildButton
+							label={ __( 'Build site', 'staticberg' ) }
+							isStarting={ isStarting }
+							onBuild={ onBuild }
+						/>
 						<Link href={ build.downloadUrl }>
 							{ sprintf(
 								/* translators: %s: date and time. */

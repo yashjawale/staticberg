@@ -169,4 +169,14 @@ final class RoutePlannerTest extends TestCase {
 			'unsafe'   => array( 'https://author.test/a/../b/' ),
 		);
 	}
+
+	/**
+	 * Turns output paths back into the addresses that links use.
+	 */
+	public function test_names_the_address_of_an_output_path(): void {
+		$this->assertSame( '/', RoutePlanner::address( 'index.html' ) );
+		$this->assertSame( '/about/', RoutePlanner::address( 'about/index.html' ) );
+		$this->assertSame( '/404.html', RoutePlanner::address( '404.html' ) );
+		$this->assertSame( '/my-index.html', RoutePlanner::address( 'my-index.html' ) );
+	}
 }

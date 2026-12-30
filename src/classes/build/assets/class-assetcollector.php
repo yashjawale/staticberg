@@ -20,25 +20,6 @@ final class AssetCollector {
 	private const MAX_ASSET_BYTES = 100 * 1024 * 1024;
 
 	/**
-	 * Copies HTML-referenced same-site resources into the output directory.
-	 *
-	 * @param string      $html           Rendered homepage markup.
-	 * @param string      $source_url     WordPress site URL.
-	 * @param string      $output_dir     Existing output directory.
-	 * @param string|null $request_url    Optional reachable HTTP endpoint for the WordPress site.
-	 * @param string|null $reference_base Optional URL used to resolve relative asset references.
-	 * @param string|null $destination_url Published URL used to rewrite copied stylesheet URLs.
-	 * @return array<int, string> Relative output paths of copied assets.
-	 * @throws RenderException When the HTML cannot be parsed, or a required local asset cannot be retrieved or has an unsafe path; staged-file failures surface as SourceException.
-	 */
-	public function collect( string $html, string $source_url, string $output_dir, ?string $request_url = null, ?string $reference_base = null, ?string $destination_url = null ): array {
-		$queue = new AssetQueue();
-		$this->enqueue_html( $queue, $html, $reference_base ?? $source_url, '' );
-
-		return $this->copy_all( $queue, $source_url, $output_dir, $request_url, $destination_url );
-	}
-
-	/**
 	 * Queues the resources a rendered page references.
 	 *
 	 * @param AssetQueue $queue          Queue to add to.
@@ -144,49 +125,6 @@ final class AssetCollector {
 		$queue->copied[ $relative_path ] = true;
 
 		return null;
-	}
-
-	/**
-	 * Copies same-site assets referenced in XML feed content fields.
-	 *
-	 * @param string      $xml         Rendered XML feed.
-	 * @param string      $source_url  WordPress site URL.
-	 * @param string      $output_dir  Existing output directory.
-	 * @param string|null $request_url Optional reachable HTTP endpoint for the WordPress site.
-	 * @param string|null $reference_base Optional URL used to resolve relative asset references.
-	 * @param string|null $destination_url Published URL used to rewrite copied stylesheet URLs.
-	 * @return string[] Relative output paths of copied assets.
-	 * @throws RenderException When a required local asset cannot be retrieved or has an unsafe path.
-	 * @throws \Staticberg\Source\SourceException When the staged output cannot be read or written.
-	 */
-	public function collect_xml( string $xml, string $source_url, string $output_dir, ?string $request_url = null, ?string $reference_base = null, ?string $destination_url = null ): array {
-		$queue = new AssetQueue();
-		$this->enqueue_xml( $queue, $xml, $reference_base ?? $source_url, '' );
-
-		return $this->copy_all( $queue, $source_url, $output_dir, $request_url, $destination_url );
-	}
-
-	/**
-	 * Copies everything a queue holds, stopping at the first required asset that fails.
-	 *
-	 * @param AssetQueue  $queue           Queue to drain.
-	 * @param string      $source_url      WordPress site URL.
-	 * @param string      $output_dir      Existing output directory.
-	 * @param string|null $request_url     Optional reachable HTTP endpoint for the WordPress site.
-	 * @param string|null $destination_url Published URL used to rewrite copied stylesheet URLs.
-	 * @return string[] Relative output paths of copied assets.
-	 * @throws RenderException When a required local asset cannot be retrieved or has an unsafe path.
-	 */
-	private function copy_all( AssetQueue $queue, string $source_url, string $output_dir, ?string $request_url, ?string $destination_url ): array {
-		while ( $queue->has_pending() ) {
-			$failure = $this->copy_next( $queue, $source_url, $output_dir, $request_url, $destination_url );
-			if ( null !== $failure && ! $failure['optional'] ) {
-				// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Plain-text CLI diagnostic built from a stable code and a local path.
-				throw new RenderException( $failure['code'], 'A required local asset could not be copied: ' . $failure['target'] );
-			}
-		}
-
-		return array_keys( $queue->copied );
 	}
 
 	/**

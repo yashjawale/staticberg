@@ -17,13 +17,14 @@ final class ServerControlRemover {
 	/**
 	 * Removes the controls from one page.
 	 *
-	 * @param string $html     Rendered page, updated when something is removed.
-	 * @param string $site_url The WordPress home URL; forms that post to another site keep working and stay.
+	 * @param string $html        Rendered page, updated when something is removed.
+	 * @param string $site_url    The WordPress home URL; forms that post to another site keep working and stay.
+	 * @param string $rest_prefix First part of REST API addresses, which a site can change.
 	 * @return list<string> Warning codes for what was removed, each once. Discovery links are removed without one.
 	 */
-	public function remove( string &$html, string $site_url ): array {
+	public function remove( string &$html, string $site_url, string $rest_prefix = 'wp-json' ): array {
 		// A page with none of these is left byte for byte as WordPress rendered it.
-		if ( 1 !== preg_match( '/wp-comments-post\.php|wp-login\.php|comment-reply|archive-dropdown|wp-block-categories-dropdown|name=["\']cat["\']|api\.w\.org|EditURI|pingback|wlwmanifest|oembed|wp-json|rest_route/', $html ) ) {
+		if ( ! str_contains( $html, $rest_prefix ) && 1 !== preg_match( '/wp-comments-post\.php|wp-login\.php|comment-reply|archive-dropdown|wp-block-categories-dropdown|name=["\']cat["\']|api\.w\.org|EditURI|pingback|wlwmanifest|oembed|rest_route/', $html ) ) {
 			return array();
 		}
 		$document = Markup::load_html( $html );
@@ -37,7 +38,7 @@ final class ServerControlRemover {
 		$modified = false;
 		foreach ( $xpath->query( '//link[@rel and @href]' ) as $link ) {
 			// Nobody sees these and nothing on a static host answers them, so there is nothing to warn about.
-			if ( $this->is_discovery_link( $link, $site ) ) {
+			if ( $this->is_discovery_link( $link, $site, $rest_prefix ) ) {
 				$this->remove_with_wrapper( $xpath, $link );
 				$modified = true;
 			}
@@ -98,11 +99,12 @@ final class ServerControlRemover {
 	/**
 	 * Tells whether a `<link>` advertises the REST API, oEmbed, or XML-RPC of this site.
 	 *
-	 * @param \DOMElement          $link A `<link>` element.
-	 * @param array<string, mixed> $site Parsed WordPress home URL.
+	 * @param \DOMElement          $link        A `<link>` element.
+	 * @param array<string, mixed> $site        Parsed WordPress home URL.
+	 * @param string               $rest_prefix First part of REST API addresses.
 	 * @return bool Whether it only makes sense with WordPress running.
 	 */
-	private function is_discovery_link( \DOMElement $link, array $site ): bool {
+	private function is_discovery_link( \DOMElement $link, array $site, string $rest_prefix ): bool {
 		$url = UrlParser::parse( $link->getAttribute( 'href' ) );
 		if ( false === $url || ! UrlParser::is_same_site( $url, $site ) ) {
 			return false;
@@ -116,7 +118,7 @@ final class ServerControlRemover {
 		}
 		$type = strtolower( $link->getAttribute( 'type' ) );
 		// A JSON alternate can also be a feed file that is exported, so only a REST address counts.
-		$is_rest = str_contains( (string) ( $url['path'] ?? '' ), '/wp-json/' ) || str_contains( (string) ( $url['query'] ?? '' ), 'rest_route=' );
+		$is_rest = str_contains( (string) ( $url['path'] ?? '' ), '/' . trim( $rest_prefix, '/' ) . '/' ) || str_contains( (string) ( $url['query'] ?? '' ), 'rest_route=' );
 
 		return str_contains( $type, 'oembed' ) || ( 'application/json' === $type && $is_rest );
 	}

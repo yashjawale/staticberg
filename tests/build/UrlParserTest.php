@@ -69,4 +69,36 @@ final class UrlParserTest extends TestCase {
 		$this->assertFalse( UrlParser::is_file_path( '/notes.pdf' ) );
 		$this->assertFalse( UrlParser::is_file_path( '/about/' ) );
 	}
+
+	/**
+	 * Accepts only addresses a site can be published at.
+	 *
+	 * @param string $url      Address.
+	 * @param bool   $expected Whether it is accepted.
+	 */
+	#[DataProvider( 'destinations' )]
+	public function test_destination( string $url, bool $expected ): void {
+		$this->assertSame( $expected, UrlParser::is_destination( $url ) );
+	}
+
+	/**
+	 * Lists addresses and whether each is accepted.
+	 *
+	 * @return array<string, array{string, bool}> Address cases.
+	 */
+	public static function destinations(): array {
+		return array(
+			'folder'       => array( 'https://example.com/blog/', true ),
+			'at sign path' => array( 'https://example.com/a@b/', true ),
+			'space'        => array( 'https://example.com/a b', false ),
+			'other scheme' => array( 'ftp://example.com', false ),
+			'no slashes'   => array( 'https:example.com', false ),
+			'no host'      => array( 'https://', false ),
+			'credentials'  => array( 'https://user:pass@example.com/', false ),
+			'empty user'   => array( 'https://@example.com/', false ),
+			'query'        => array( 'https://example.com/blog/?a=1', false ),
+			'empty query'  => array( 'https://example.com/blog/?', false ),
+			'fragment'     => array( 'https://example.com/blog/#top', false ),
+		);
+	}
 }

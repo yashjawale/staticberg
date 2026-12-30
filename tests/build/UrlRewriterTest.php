@@ -93,20 +93,6 @@ final class UrlRewriterTest extends TestCase {
 		$this->assertStringContainsString( 'https://pages.test/project/wp-content/uploads/image.png', $rewritten );
 	}
 
-	/**
-	 * Maps native WordPress feed discovery links to static XML aliases.
-	 */
-	public function test_rewrites_pretty_and_query_feed_discovery_links(): void {
-		$html = '<link rel="alternate" type="application/rss+xml" href="http://author.test/feed/"><link rel="alternate" type="application/atom+xml" href="http://author.test/feed/atom/"><link rel="alternate" type="application/rss+xml" href="http://author.test/?feed=rss"><link rel="alternate" type="application/rdf+xml" href="http://author.test/feed/rdf/"><link rel="alternate" type="application/rss+xml" href="http://author.test/feed/rss2/">';
-
-		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://pages.test/project/' );
-
-		$this->assertStringContainsString( 'href="https://pages.test/project/feed.xml"', $rewritten );
-		$this->assertStringContainsString( 'href="https://pages.test/project/feed-atom.xml"', $rewritten );
-		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rss.xml"', $rewritten );
-		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rdf.xml"', $rewritten );
-		$this->assertStringContainsString( 'href="https://pages.test/project/feed-rss2.xml"', $rewritten );
-	}
 
 	/**
 	 * Pins how a feed discovery URL's path and `feed` query argument choose a static alias.
@@ -135,6 +121,13 @@ final class UrlRewriterTest extends TestCase {
 	 */
 	public static function feed_discovery_provider(): array {
 		return array(
+			'default feed'              => array( 'http://author.test/', 'http://author.test/feed/', 'feed.xml' ),
+			'pretty atom'               => array( 'http://author.test/', 'http://author.test/feed/atom/', 'feed-atom.xml' ),
+			'pretty rdf'                => array( 'http://author.test/', 'http://author.test/feed/rdf/', 'feed-rdf.xml' ),
+			'pretty rss2'               => array( 'http://author.test/', 'http://author.test/feed/rss2/', 'feed-rss2.xml' ),
+			'query rss on home'         => array( 'http://author.test/', 'http://author.test/?feed=rss', 'feed-rss.xml' ),
+			'comments feed'             => array( 'http://author.test/', 'http://author.test/post/comments/feed/', null ),
+			'feed of a post'            => array( 'http://author.test/', 'http://author.test/blog/hello-world/feed/', null ),
 			'query rss2 on home'        => array( 'http://author.test/', 'http://author.test/?feed=rss2', 'feed.xml' ),
 			'query atom on home'        => array( 'http://author.test/', 'http://author.test/?feed=atom', 'feed-atom.xml' ),
 			'query rss2 on feed path'   => array( 'http://author.test/', 'http://author.test/feed/?feed=rss2', 'feed.xml' ),
@@ -148,17 +141,6 @@ final class UrlRewriterTest extends TestCase {
 		);
 	}
 
-	/**
-	 * Removes feed discovery URLs for comments and per-post feeds that are not exported.
-	 */
-	public function test_removes_unsupported_feed_discovery_links(): void {
-		$html = '<link rel="alternate" type="application/rss+xml" href="http://author.test/post/comments/feed/"><link rel="alternate" type="application/rss+xml" href="http://author.test/blog/hello-world/feed/">';
-
-		$rewritten = UrlRewriter::get_instance()->rewrite_html( $html, 'http://author.test/', 'https://static.test/project/' );
-
-		$this->assertStringNotContainsString( 'comments/feed', $rewritten );
-		$this->assertStringNotContainsString( 'hello-world/feed', $rewritten );
-	}
 
 	/**
 	 * Rewrites sitemap locations in plain-text robots directives.

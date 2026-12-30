@@ -1,19 +1,17 @@
 /**
  * Downloads the site's portable source and explains how to publish it with GitHub Pages.
  */
-import {
-	Button,
-	RadioControl,
-	Spinner,
-	TextControl,
-} from '@wordpress/components';
+import { Button, RadioControl, Spinner } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
 import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
-import { Card, Notice, Stack } from '@wordpress/ui';
+import { Card, Stack } from '@wordpress/ui';
 import { api, errorMessage } from '../api';
 import type { ImportState, SourceState, ThemeRequest } from '../types';
 import { GitHubPages } from './github-pages';
+import { GitHubReleaseFields } from './github-release-fields';
+import { ImportCard } from './import-card';
+import { Message } from './message';
 import { Plugins } from './plugins';
 import { SourceSummary } from './source-summary';
 
@@ -122,14 +120,9 @@ export function Source( {
 						</dl>
 						{ ! state && ! error && <Spinner /> }
 						{ state?.theme.message && (
-							<Notice.Root
-								intent="warning"
-								className="staticberg-notice"
-							>
-								<Notice.Description>
-									{ state.theme.message }
-								</Notice.Description>
-							</Notice.Root>
+							<Message intent="warning">
+								{ state.theme.message }
+							</Message>
 						) }
 						{ state?.theme.recorded && ! isChanging && (
 							<p>
@@ -164,28 +157,14 @@ export function Source( {
 							</Button>
 						) }
 						{ state && ! destinationUrl && (
-							<Notice.Root
-								intent="warning"
-								className="staticberg-notice"
-							>
-								<Notice.Description>
-									{ __(
-										'Save the website address under Settings first. The source records where the site is published, and GitHub builds the site for that address.',
-										'staticberg'
-									) }
-								</Notice.Description>
-							</Notice.Root>
+							<Message intent="warning">
+								{ __(
+									'Save the website address under Settings first. The source records where the site is published, and GitHub builds the site for that address.',
+									'staticberg'
+								) }
+							</Message>
 						) }
-						{ error && (
-							<Notice.Root
-								intent="error"
-								className="staticberg-notice"
-							>
-								<Notice.Description>
-									{ error }
-								</Notice.Description>
-							</Notice.Root>
-						) }
+						{ error && <Message intent="error">{ error }</Message> }
 						{ state && (
 							<Button
 								variant="primary"
@@ -228,40 +207,22 @@ export function Source( {
 				/>
 			) }
 			{ importState && (
-				<Card.Root>
-					<Card.Content>
-						<Stack direction="column" gap="md" align="flex-start">
-							<h2>
-								{ __(
-									'Load a site from source',
+				<ImportCard
+					heading={
+						<h2>
+							{ __( 'Load a site from source', 'staticberg' ) }
+						</h2>
+					}
+					text={
+						importState.available
+							? __(
+									'This WordPress site is empty, so you can load an existing site into it.',
 									'staticberg'
-								) }
-							</h2>
-							{ importState.available ? (
-								<>
-									<p>
-										{ __(
-											'This WordPress site is empty, so you can load an existing site into it.',
-											'staticberg'
-										) }
-									</p>
-									<Button
-										variant="secondary"
-										onClick={ onImport }
-										__next40pxDefaultSize
-									>
-										{ __(
-											'Start from existing source',
-											'staticberg'
-										) }
-									</Button>
-								</>
-							) : (
-								<p>{ importState.reason }</p>
-							) }
-						</Stack>
-					</Card.Content>
-				</Card.Root>
+								)
+							: importState.reason
+					}
+					onImport={ importState.available ? onImport : undefined }
+				/>
 			) }
 		</>
 	);
@@ -367,38 +328,15 @@ function ThemeFields( {
 			/>
 			{ theme.source === 'github' && (
 				<Stack direction="column" gap="md">
-					<TextControl
-						label={ __( 'Repository URL', 'staticberg' ) }
-						placeholder="https://github.com/owner/name"
-						value={ theme.repository ?? '' }
-						onChange={ ( repository ) =>
-							onChange( { ...theme, repository } )
-						}
-						__next40pxDefaultSize
-					/>
-					<TextControl
-						label={ __( 'Release', 'staticberg' ) }
-						help={ __(
+					<GitHubReleaseFields
+						value={ theme }
+						releaseHelp={ __(
 							'The tag of the installed release, such as v1.2.0.',
 							'staticberg'
 						) }
-						value={ theme.release ?? '' }
-						onChange={ ( release ) =>
-							onChange( { ...theme, release } )
+						onChange={ ( change ) =>
+							onChange( { ...theme, ...change } )
 						}
-						__next40pxDefaultSize
-					/>
-					<TextControl
-						label={ __( 'ZIP file name (optional)', 'staticberg' ) }
-						help={ __(
-							'Needed only when the release has several.',
-							'staticberg'
-						) }
-						value={ theme.asset ?? '' }
-						onChange={ ( asset ) =>
-							onChange( { ...theme, asset } )
-						}
-						__next40pxDefaultSize
 					/>
 				</Stack>
 			) }

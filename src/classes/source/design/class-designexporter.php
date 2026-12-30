@@ -43,7 +43,7 @@ final class DesignExporter {
 			'pattern'    => 'wp_block',
 			'navigation' => 'wp_navigation',
 		) as $kind => $post_type ) {
-			foreach ( self::published( $post_type ) as $post ) {
+			foreach ( PublishedPosts::find( $post_type ) as $post ) {
 				$maps[ $kind ][ $post->ID ] = rawurldecode( $post->post_name );
 			}
 		}
@@ -138,7 +138,7 @@ final class DesignExporter {
 			'wp_global_styles' => __( 'global styles', 'staticberg' ),
 		) as $post_type => $label ) {
 			$themes = array();
-			foreach ( self::published( $post_type ) as $post ) {
+			foreach ( PublishedPosts::find( $post_type ) as $post ) {
 				foreach ( (array) wp_get_object_terms( $post->ID, 'wp_theme', array( 'fields' => 'names' ) ) as $theme ) {
 					if ( $theme !== $active && ! ( 'wp_global_styles' === $post_type && DesignRecords::is_automatic( $post ) ) ) {
 						$themes[ $theme ] = true;
@@ -159,24 +159,6 @@ final class DesignExporter {
 	}
 
 	/**
-	 * Lists the published records of a design post type.
-	 *
-	 * @param string $post_type Post type.
-	 * @return \WP_Post[] Records in ID order.
-	 */
-	private static function published( string $post_type ): array {
-		return get_posts(
-			array(
-				'post_type'   => $post_type,
-				'post_status' => 'publish',
-				'numberposts' => -1,
-				'orderby'     => 'ID',
-				'order'       => 'ASC',
-			)
-		);
-	}
-
-	/**
 	 * Writes the customized templates or parts of the active theme as files.
 	 *
 	 * @param SourceWriter $writer    Snapshot writer.
@@ -187,14 +169,10 @@ final class DesignExporter {
 	 */
 	private function write_templates( SourceWriter $writer, string $post_type, string $kind ): array {
 		$details = array();
-		$posts   = get_posts(
+		$posts   = PublishedPosts::find(
+			$post_type,
 			array(
-				'post_type'   => $post_type,
-				'post_status' => 'publish',
-				'numberposts' => -1,
-				'orderby'     => 'ID',
-				'order'       => 'ASC',
-				'tax_query'   => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Needed to find the active theme's records; there are few.
+				'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Needed to find the active theme's records; there are few.
 					array(
 						'taxonomy' => 'wp_theme',
 						'field'    => 'name',
@@ -289,7 +267,7 @@ final class DesignExporter {
 	 */
 	private function patterns(): array {
 		$patterns = array();
-		foreach ( self::published( 'wp_block' ) as $post ) {
+		foreach ( PublishedPosts::find( 'wp_block' ) as $post ) {
 			$slug       = rawurldecode( $post->post_name );
 			$categories = array_map( 'rawurldecode', (array) wp_get_object_terms( $post->ID, 'wp_pattern_category', array( 'fields' => 'slugs' ) ) );
 			$patterns[] = array(
@@ -317,7 +295,7 @@ final class DesignExporter {
 	 */
 	private function menus(): array {
 		$menus = array();
-		foreach ( self::published( 'wp_navigation' ) as $post ) {
+		foreach ( PublishedPosts::find( 'wp_navigation' ) as $post ) {
 			// Import generates the documentation menu again; markup may still point at it by slug.
 			if ( '' !== GeneratedPages::get_instance()->source_file( $post->ID ) ) {
 				continue;
