@@ -66,6 +66,10 @@ final class RouteLinkDiagnostics {
 			if ( '' !== $search_url && strtok( $href, '?#' ) === $search_url ) {
 				continue;
 			}
+			// The URL rewriter points a feed declaration at a static feed or removes it, so it is never left broken.
+			if ( 'link' === $tag && preg_match( '#(?:rss|atom|rdf)\+xml#i', $element->getAttribute( 'type' ) ) ) {
+				continue;
+			}
 			$lookup_url = str_starts_with( $href, '?' ) ? home_url( '/' . $href ) : $href;
 			$url        = UrlParser::parse( $lookup_url );
 			if ( false === $url || 0 !== strcasecmp( $site_host, (string) ( $url['host'] ?? $site_host ) ) ) {

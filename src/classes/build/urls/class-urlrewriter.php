@@ -505,6 +505,10 @@ final class UrlRewriter {
 			parse_str( $parts['query'], $query );
 			$feed_parameter = (string) ( $query['feed'] ?? '' );
 		}
+		// Any other argument asks for a narrower feed, such as one post type's or category's, which is not exported.
+		if ( array() !== array_diff( array_keys( $query ), array( 'feed' ) ) ) {
+			return null;
+		}
 		// A query-style feed on the home page (`/?feed=atom`) is the same feed as `/feed/`.
 		if ( '' === $trimmed_path && '' !== $feed_parameter ) {
 			$trimmed_path = 'feed';

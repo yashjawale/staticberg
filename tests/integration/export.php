@@ -248,9 +248,16 @@ try {
 		)
 	);
 	staticberg_source_test_assert( ! is_wp_error( $taxonomy_registration ) && ! is_wp_error( $post_type_registration ), 'Custom route diagnostic fixtures could not be registered.' );
-	staticberg_export_test_write_file( $test_post_type_plugin, "<?php add_action( 'init', static function () { register_post_type( 'staticberg_book', array( 'public' => true, 'has_archive' => true, 'rewrite' => array( 'slug' => 'staticberg-books', 'with_front' => true ) ) ); } );\n" );
+	staticberg_export_test_write_file(
+		$test_post_type_plugin,
+		"<?php add_action( 'init', static function () { register_post_type( 'staticberg_book', array( 'public' => true, 'has_archive' => true, 'rewrite' => array( 'slug' => 'staticberg-books', 'with_front' => true ) ) ); } );\n"
+		// A plugin's own archive page size, one below the site's setting.
+		. "add_action( 'pre_get_posts', static function ( \$query ) { if ( \$query->is_main_query() && is_post_type_archive( 'staticberg_book' ) ) { \$query->set( 'posts_per_page', 1 ); } } );\n"
+	);
+	// This process discovers the pages, so it needs the hook too.
+	require_once $test_post_type_plugin;
 	flush_rewrite_rules( false );
-	// Three items make a second archive page at two per page; the draft must not be exported.
+	// Three items make three archive pages at one per page; the draft must not be exported.
 	foreach ( array( 'publish', 'publish', 'publish', 'draft' ) as $number => $book_status ) {
 		$book_id = wp_insert_post(
 			array(
@@ -504,7 +511,7 @@ try {
 		staticberg_source_test_assert( empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_internal_route_link' === $warning['code'] && preg_match( '/[?&](?:ver|query-42-page)=/', (string) ( $warning['target'] ?? '' ) ) ) ), 'A versioned file or a Query Loop page number was reported as an unsupported route.' );
 		staticberg_source_test_assert( 1 === count( array_filter( $result['warnings'], static fn( array $warning ): bool => in_array( $warning['code'], array( 'unsupported_rest_link', 'unsupported_internal_route_link' ), true ) && $page_path === $warning['route'] && str_contains( (string) ( $warning['target'] ?? '' ), 'wp-json' ) ) ), 'Discovery links still produce warnings.' );
 		staticberg_source_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_taxonomy_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A custom taxonomy link with with_front enabled did not produce a build warning.' );
-		foreach ( array( 'staticberg-book-0', 'staticberg-book-2', '', 'page/2' ) as $book_path ) {
+		foreach ( array( 'staticberg-book-0', 'staticberg-book-2', '', 'page/2', 'page/3' ) as $book_path ) {
 			$book_route = ltrim( 'blog/staticberg-books/' . $book_path, '/' );
 			staticberg_source_test_assert( in_array( rtrim( $book_route, '/' ) . '/index.html', $result['routes'], true ), 'A custom post type item or archive page was not exported: ' . $book_route );
 		}

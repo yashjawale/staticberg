@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T18:01:12+00:00\n"
+"POT-Creation-Date: 2026-12-31T18:13:50+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -1972,7 +1972,7 @@ msgid "Turn this site into static files"
 msgstr ""
 
 #: build/admin/index.js:2
-msgid "Staticberg builds your published pages and posts into files you can put on any web host. Drafts and private content stay out."
+msgid "Staticberg builds your published content into files you can put on any web host. Drafts and private content stay out."
 msgstr ""
 
 #: build/admin/index.js:2

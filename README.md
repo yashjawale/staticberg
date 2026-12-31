@@ -115,7 +115,7 @@ A build shows the custom post types that plugins and themes register; Staticberg
 - Its archive and that archive's pagination, when the type is registered with `has_archive`.
 - Its sitemap, links from other pages, [search](#search) results, and a place in the dashboard's list of changes since the last build.
 
-The number of archive pages is worked out from the **Blog pages show at most** setting, so a plugin that shows another number on its archive (with `pre_get_posts`) makes the build fail on a missing page or link. Not exported: custom taxonomy archives, post type feeds, and, in the [portable source](#export-and-import-portable-source), the items themselves. A site rebuilt from source, including by the [GitHub Pages workflow](#publish-to-github-pages), has no custom post type items.
+An archive has as many pages as it does on the WordPress site, including when a plugin changes how many items it shows with `pre_get_posts`. Not exported: custom taxonomy archives, post type feeds, and, in the [portable source](#export-and-import-portable-source), the items themselves. A site rebuilt from source, including by the [GitHub Pages workflow](#publish-to-github-pages), has no custom post type items.
 
 ## Export and import portable source
 

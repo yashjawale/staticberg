@@ -58,7 +58,7 @@ export function FirstRun( {
 						</h2>
 						<p>
 							{ __(
-								'Staticberg builds your published pages and posts into files you can put on any web host. Drafts and private content stay out.',
+								'Staticberg builds your published content into files you can put on any web host. Drafts and private content stay out.',
 								'staticberg'
 							) }
 						</p>

@@ -100,7 +100,7 @@ final class RouteDiscovery {
 				'id'        => 0,
 				'post_type' => $post_type,
 			);
-			$this->add_listing_routes( $state, $archive_url, array( 'post_type' => $post_type ) );
+			$this->add_pagination_routes( $state, $archive_url, $this->count_archive_pages( $post_type ) );
 		}
 		$state->discovery_stage = 'category';
 	}
@@ -193,7 +193,7 @@ final class RouteDiscovery {
 	}
 
 	/**
-	 * Adds valid pagination URLs for a supported listing.
+	 * Adds valid pagination URLs for a supported posts listing.
 	 *
 	 * @param BuildState           $state       Current build, whose URLs are added to.
 	 * @param string               $archive_url Listing URL.
@@ -206,10 +206,9 @@ final class RouteDiscovery {
 		}
 		$query = new \WP_Query(
 			array_merge(
-				// Posts, unless the listing is another type's archive.
-				array( 'post_type' => 'post' ),
 				$query_args,
 				array(
+					'post_type'           => 'post',
 					'post_status'         => 'publish',
 					'posts_per_page'      => $per_page,
 					'fields'              => 'ids',
@@ -220,9 +219,56 @@ final class RouteDiscovery {
 				)
 			)
 		);
-		for ( $page = 2; $page <= (int) $query->max_num_pages; ++$page ) {
+		$this->add_pagination_routes( $state, $archive_url, (int) $query->max_num_pages );
+	}
+
+	/**
+	 * Adds the address of every page of a listing after the first.
+	 *
+	 * @param BuildState $state       Current build, whose URLs are added to.
+	 * @param string     $archive_url Listing URL.
+	 * @param int        $pages       Number of pages the listing has.
+	 */
+	private function add_pagination_routes( BuildState $state, string $archive_url, int $pages ): void {
+		for ( $page = 2; $page <= $pages; ++$page ) {
 			$state->urls[] = $this->get_pagination_url( $archive_url, $page );
 		}
+	}
+
+	/**
+	 * Counts a post type archive's pages the way WordPress does when it serves the archive.
+	 *
+	 * Plugins often set how many items their archive shows in `pre_get_posts`, for the main query of that archive
+	 * only, so the count runs as that query. A wrong count asks for a page that does not exist, or misses one.
+	 *
+	 * @param string $post_type Post type with an archive.
+	 * @return int Number of pages.
+	 */
+	private function count_archive_pages( string $post_type ): int {
+		// Both globals: `$query->is_main_query()` reads one, and `is_post_type_archive()` the other.
+		global $wp_query, $wp_the_query;
+		$previous = array( $wp_query, $wp_the_query );
+		$query    = new \WP_Query();
+		try {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below; hooks must see this as the main query.
+			$wp_query = $query;
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below; hooks must see this as the main query.
+			$wp_the_query = $query;
+			// No page size: the site's setting applies unless a plugin changes it.
+			$query->query(
+				array(
+					'post_type'    => $post_type,
+					'post_status'  => 'publish',
+					'fields'       => 'ids',
+					'has_password' => false,
+				)
+			);
+		} finally {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Puts the globals back.
+			list( $wp_query, $wp_the_query ) = $previous;
+		}
+
+		return (int) $query->max_num_pages;
 	}
 
 	/**

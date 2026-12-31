@@ -12,7 +12,7 @@ use Staticberg\Source\SourceFilesystem;
 use Staticberg\Traits\Singleton;
 
 /**
- * Renders published pages and posts, copies required local assets, and writes static output.
+ * Renders published content, copies required local assets, and writes static output.
  */
 final class BuildService {
 	use Singleton;
