@@ -18,7 +18,9 @@ const stagingOutput = path.join( buildRoot, `.staticberg-staging-${ process.pid 
  * Prepares Composer's production autoloader and runtime files for packaging.
  */
 function buildPlugin() {
-	execFileSync( 'npm', [ 'run', 'build:admin' ], { cwd: projectRoot, stdio: 'inherit' } );
+	for ( const script of [ 'build:admin', 'build:editor' ] ) {
+		execFileSync( 'npm', [ 'run', script ], { cwd: projectRoot, stdio: 'inherit' } );
+	}
 	fs.mkdirSync( buildRoot, { recursive: true } );
 	fs.rmSync( stagingOutput, { recursive: true, force: true } );
 	fs.mkdirSync( stagingOutput, { recursive: true } );
@@ -40,7 +42,7 @@ function buildPlugin() {
 		);
 
 		fs.mkdirSync( path.join( stagingOutput, 'src' ), { recursive: true } );
-		for ( const directory of [ 'classes', 'traits', 'search' ] ) {
+		for ( const directory of [ 'classes', 'traits', 'search', 'frontend' ] ) {
 			fs.cpSync(
 				path.join( projectRoot, 'src', directory ),
 				path.join( stagingOutput, 'src', directory ),
@@ -49,9 +51,11 @@ function buildPlugin() {
 				}
 			);
 		}
-		fs.cpSync( path.join( buildRoot, 'admin' ), path.join( stagingOutput, 'assets', 'admin' ), {
-			recursive: true,
-		} );
+		for ( const app of [ 'admin', 'editor' ] ) {
+			fs.cpSync( path.join( buildRoot, app ), path.join( stagingOutput, 'assets', app ), {
+				recursive: true,
+			} );
+		}
 		execFileSync(
 			'composer',
 			[ 'install', '--no-dev', '--optimize-autoloader', '--working-dir', stagingOutput ],

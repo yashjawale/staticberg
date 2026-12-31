@@ -43,7 +43,6 @@ final class GeneratedPages {
 	 * Adds styles to block stylesheets, which WordPress prints only where the block is shown.
 	 */
 	public function add_markdown_styles(): void {
-		wp_add_inline_style( 'wp-block-quote', MarkdownAlerts::css() );
 		// As on GitHub, a task's checkbox takes the place of the bullet. It is inside a paragraph in a loose list.
 		wp_add_inline_style( 'wp-block-list', '.task-list-item{list-style-type:none}.task-list-item>input,.task-list-item>p:first-child>input{margin-block:0 .25em;margin-inline:-1.4em .2em;vertical-align:middle}' );
 	}

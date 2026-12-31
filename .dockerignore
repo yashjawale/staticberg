@@ -8,11 +8,13 @@
 !src/classes
 !src/traits
 !src/search
+!src/frontend
 !languages
 !build-environment
-# Only for the preview's "playground-plugin" target, which compiles the dashboard.
+# Only for the preview's "playground-plugin" target, which compiles the dashboard and editor script.
 !package.json
 !package-lock.json
 !tsconfig.json
 !src/admin
+!src/editor
 !examples/github-pages

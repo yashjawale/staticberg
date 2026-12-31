@@ -135,12 +135,23 @@ final class MarkdownRendererTest extends TestCase {
 		$output = $this->render( "3. Run:\n   ```bash\n   ls\n   ```\n4. Done\n\n> Quote\n\n| a |\n| -: |\n| b |\n" );
 
 		$this->assertStringContainsString( "<!-- wp:list {\"ordered\":true,\"start\":3} -->\n<ol class=\"wp-block-list\" start=\"3\">", $output );
-		$this->assertStringContainsString( "<!-- wp:code -->\n<pre class=\"wp-block-code\"><code class=\"language-bash\">ls\n</code></pre>\n<!-- /wp:code -->", $output );
+		$this->assertStringContainsString( "<!-- wp:code {\"className\":\"language-bash\"} -->\n<pre class=\"wp-block-code language-bash\"><code>ls</code></pre>\n<!-- /wp:code -->", $output );
 		// The paragraphs of a tight list stay text of their items.
 		$this->assertStringNotContainsString( '<p>Done', $output );
 		$this->assertStringContainsString( "<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\">\n<!-- wp:paragraph -->", $output );
 		$this->assertStringContainsString( '<figure class="wp-block-table"><table>', $output );
 		$this->assertStringContainsString( '<th class="has-text-align-right" data-align="right">a</th>', $output );
+	}
+
+	/**
+	 * Code that names no language is plain text, fenced or indented, so that it gets the copy button.
+	 */
+	public function test_names_code_without_a_language_plain_text(): void {
+		$output = $this->render( "```\nfenced\n```\n\n    indented\n" );
+
+		foreach ( array( 'fenced', 'indented' ) as $code ) {
+			$this->assertStringContainsString( "<!-- wp:code {\"className\":\"language-text\"} -->\n<pre class=\"wp-block-code language-text\"><code>{$code}</code></pre>\n<!-- /wp:code -->", $output );
+		}
 	}
 
 	/**
@@ -180,7 +191,7 @@ final class MarkdownRendererTest extends TestCase {
 	}
 
 	/**
-	 * A marker alone on the first line of a top-level quote makes a titled quote of its kind.
+	 * A marker alone on the first line of a top-level quote makes a titled group of its kind.
 	 *
 	 * @param string $markdown Markdown holding one alert.
 	 * @param string $type     Kind of alert.
@@ -190,7 +201,8 @@ final class MarkdownRendererTest extends TestCase {
 	public function test_converts_alerts( string $markdown, string $type, string $title ): void {
 		$output = $this->render( $markdown );
 
-		$this->assertStringContainsString( "<blockquote class=\"wp-block-quote markdown-alert markdown-alert-{$type}\">\n<!-- wp:paragraph -->\n<p class=\"markdown-alert-title\"><strong>{$title}</strong></p>", $output );
+		$this->assertStringContainsString( "<!-- wp:group {\"className\":\"markdown-alert markdown-alert-{$type}\"} -->\n<div class=\"wp-block-group markdown-alert markdown-alert-{$type}\">\n<!-- wp:paragraph {\"className\":\"markdown-alert-title\"} -->\n<p class=\"markdown-alert-title\"><strong>{$title}</strong></p>", $output );
+		$this->assertStringNotContainsString( '<blockquote', $output );
 		$this->assertStringContainsString( 'Body', $output );
 		$this->assertStringNotContainsString( '&#91;!', $output );
 	}

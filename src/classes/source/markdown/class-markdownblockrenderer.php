@@ -79,6 +79,7 @@ final class MarkdownBlockRenderer implements NodeRendererInterface, Configuratio
 			// The priority only has to be above the library's own renderers.
 			$environment->addRenderer( $node, new self( $renderer, $block ), 100 );
 		}
+		$environment->addRenderer( AlertBlock::class, new self( new AlertRenderer(), 'core/group' ), 100 );
 	}
 
 	/**
@@ -108,7 +109,12 @@ final class MarkdownBlockRenderer implements NodeRendererInterface, Configuratio
 
 		$block      = $this->block;
 		$attributes = array();
-		if ( $node instanceof Heading && 2 !== $node->getLevel() ) {
+		if ( $node instanceof AlertBlock ) {
+			$attributes['className'] = $node->class_name();
+		} elseif ( $node instanceof Paragraph && $node->data->has( 'attributes/class' ) ) {
+			// The editor drops a class the block's attributes do not name. Only an alert's title has one.
+			$attributes['className'] = $node->data->get( 'attributes/class' );
+		} elseif ( $node instanceof Heading && 2 !== $node->getLevel() ) {
 			$attributes['level'] = $node->getLevel();
 		} elseif ( $node instanceof ListBlock && ListBlock::TYPE_ORDERED === $node->getListData()->type ) {
 			$attributes['ordered'] = true;
@@ -117,7 +123,18 @@ final class MarkdownBlockRenderer implements NodeRendererInterface, Configuratio
 			}
 		} elseif ( $node instanceof FencedCode || $node instanceof IndentedCode ) {
 			// The library's attribute settings reach the inner `code`, but themes style the `pre`.
-			$output->setAttribute( 'class', 'wp-block-code' );
+			$classes = 'wp-block-code';
+			$code    = $output->getContents( false );
+			if ( $code instanceof HtmlElement ) {
+				// Core's code block keeps a class only on `pre`; a language left on `code` makes the block invalid in the editor.
+				// Code with no language is plain text, so it gets the copy button too.
+				$language                = preg_match( '/(?:^|\s)(language-\S+)/', (string) $code->getAttribute( 'class' ), $named ) ? $named[1] : 'language-text';
+				$attributes['className'] = $language;
+				$classes                .= ' ' . $language;
+				// The final newline is the fence's, and the editor shows it as an empty line.
+				$output->setContents( new HtmlElement( 'code', array(), (string) preg_replace( '/\n\z/', '', $code->getContents() ) ) );
+			}
+			$output->setAttribute( 'class', $classes );
 		} elseif ( $node instanceof Table ) {
 			$attributes['hasFixedLayout'] = false;
 			$output                       = new HtmlElement( 'figure', array( 'class' => 'wp-block-table' ), $output );

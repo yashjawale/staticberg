@@ -16,6 +16,9 @@
 	</rule>
 	<!-- The results page's script and style are not PHP; PHPCS's JavaScript and CSS sniffs predate modules. -->
 	<exclude-pattern>src/search/*</exclude-pattern>
+	<exclude-pattern>src/frontend/*</exclude-pattern>
+	<exclude-pattern>src/editor/*</exclude-pattern>
+	<exclude-pattern>tests/frontend/*</exclude-pattern>
 	<file>staticberg.php</file>
 	<file>src</file>
 	<file>tests</file>

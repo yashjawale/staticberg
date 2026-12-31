@@ -60,12 +60,13 @@ COPY composer.json composer.lock staticberg.php uninstall.php README.md ./
 COPY src/classes ./src/classes
 COPY src/traits ./src/traits
 COPY src/search ./src/search
+COPY src/frontend ./src/frontend
 COPY languages ./languages
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress \
 	&& rm composer.json composer.lock
 
 # The two stages below are used only by the pull request preview (preview/action.yml), which builds the
-# "playground-plugin" target: the plugin with its dashboard, as scripts/build.mjs assembles it, to install in
+# "playground-plugin" target: the plugin with its dashboard and editor script, as scripts/build.mjs assembles it, to install in
 # WordPress Playground. A plain build of this file does not reach them, so it never downloads Node.
 # Keep the version in step with .nvmrc.
 FROM node:24.18.0-bookworm-slim AS admin
@@ -76,11 +77,13 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json ./
 COPY src/admin ./src/admin
-RUN npm run build:admin
+COPY src/editor ./src/editor
+RUN npm run build:admin && npm run build:editor
 
 FROM scratch AS playground-plugin
 COPY --from=plugin /plugin /staticberg
 COPY --from=admin /admin/build/admin /staticberg/assets/admin
+COPY --from=admin /admin/build/editor /staticberg/assets/editor
 COPY examples/github-pages /staticberg/examples/github-pages
 
 FROM base
