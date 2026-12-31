@@ -26,6 +26,20 @@ final class CodeBlocks {
 	private const HANDLE = 'staticberg-code';
 
 	/**
+	 * The copy button's icon in each state: the name of a file in `src/frontend/icons/`.
+	 *
+	 * These are unchanged files of `@wordpress/icons`. WordPress's icon registry, which PHP could ask instead, has
+	 * neither the copy icon nor the small cross.
+	 *
+	 * @var array<string, string>
+	 */
+	private const ICONS = array(
+		'copy'   => 'copy',
+		'check'  => 'check',
+		'failed' => 'close-small',
+	);
+
+	/**
 	 * Registers the hooks.
 	 */
 	public function init(): void {
@@ -49,6 +63,7 @@ final class CodeBlocks {
 				'in_footer' => true,
 			)
 		);
+		wp_add_inline_script( self::HANDLE, 'window.staticbergCodeIcons = ' . wp_json_encode( self::icons(), JSON_HEX_TAG ) . ';', 'before' );
 		$styles = dirname( __DIR__, 2 ) . '/frontend/code.css';
 		wp_register_style(
 			self::HANDLE,
@@ -103,5 +118,17 @@ final class CodeBlocks {
 		wp_enqueue_style( self::HANDLE );
 
 		return $tags->get_updated_html();
+	}
+
+	/**
+	 * Reads the copy button's icons.
+	 *
+	 * @return array<string, string> SVG markup by state.
+	 */
+	private static function icons(): array {
+		return array_map(
+			static fn( string $name ): string => (string) file_get_contents( dirname( __DIR__, 2 ) . "/frontend/icons/{$name}.svg" ), // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local file of the plugin.
+			self::ICONS
+		);
 	}
 }

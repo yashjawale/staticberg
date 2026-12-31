@@ -55,6 +55,12 @@ pre.staticberg-code.has-copy-button > code {
 	block-size: 1.25em;
 }
 
+/* Thinner, because their tighter view boxes enlarge them. */
+.staticberg-code__icon--check,
+.staticberg-code__icon--failed {
+	stroke-width: 0.94;
+}
+
 .staticberg-code__icon--check,
 .staticberg-code__icon--failed,
 .is-copied .staticberg-code__icon--copy,

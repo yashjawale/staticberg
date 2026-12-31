@@ -1,7 +1,18 @@
 /**
  * The published copy button. The script runs when imported, so each test builds its page first.
  */
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const ICONS = 'src/frontend/icons';
+
+/**
+ * Reads one of the files PHP passes to the script.
+ *
+ * @param {string} name File name without its extension.
+ * @return {string} SVG markup.
+ */
+const icon = ( name ) => readFileSync( `${ ICONS }/${ name }.svg`, 'utf8' );
 
 /**
  * Builds a page with one code block and runs the script on it.
@@ -19,6 +30,11 @@ async function load(
 		configurable: true,
 		value: { writeText },
 	} );
+	window.staticbergCodeIcons = {
+		copy: icon( 'copy' ),
+		check: icon( 'check' ),
+		failed: icon( 'close-small' ),
+	};
 	vi.resetModules();
 	await import( '../../src/frontend/code.js' );
 	return document.querySelector( 'button' );
@@ -57,7 +73,39 @@ describe( 'Copy button', () => {
 		expect( button.title ).toBe( 'Copy failed' );
 	} );
 
+	it( 'draws an icon for each state, with paths the styles can animate', async () => {
+		const button = await load( vi.fn() );
+		const icons = [ ...button.querySelectorAll( 'svg' ) ];
+
+		expect( icons.map( ( svg ) => svg.classList[ 1 ] ) ).toEqual( [
+			'staticberg-code__icon--copy',
+			'staticberg-code__icon--check',
+			'staticberg-code__icon--failed',
+		] );
+		expect( button.querySelectorAll( 'path[vector-effect]' ) ).toHaveLength(
+			0
+		);
+		expect(
+			button.querySelectorAll( 'path:not([pathLength="1"])' )
+		).toHaveLength( 0 );
+	} );
+
 	it( 'adds no button to an empty block', async () => {
 		expect( await load( vi.fn(), '\n' ) ).toBeNull();
 	} );
+} );
+
+describe( 'Icons', () => {
+	// The files are copies, so this fails when an update of the package redraws one.
+	it.each( readdirSync( ICONS ) )(
+		'%s is that of @wordpress/icons',
+		( file ) => {
+			expect( readFileSync( `${ ICONS }/${ file }`, 'utf8' ) ).toBe(
+				readFileSync(
+					`node_modules/@wordpress/icons/src/library/${ file }`,
+					'utf8'
+				)
+			);
+		}
+	);
 } );
