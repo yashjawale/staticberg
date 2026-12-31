@@ -150,7 +150,7 @@ final class CodeBlocks {
 			// A dash as long as the path, moved out of view and then drawn in.
 			. '.staticberg-code__icon--check path{stroke-dasharray:1;stroke-dashoffset:1}'
 			. '.is-copied .staticberg-code__icon--check path{stroke-dashoffset:0}'
-			. '@media (prefers-reduced-motion:no-preference){.staticberg-code__icon{transition:opacity .2s,transform .2s}.is-copied .staticberg-code__icon--check path{transition:stroke-dashoffset .3s ease .1s}}'
+			. '@media (prefers-reduced-motion:no-preference){.staticberg-code__icon{transition:opacity .12s,transform .12s}.is-copied .staticberg-code__icon--check path{transition:stroke-dashoffset .18s ease .05s}}'
 			. '.staticberg-code__status{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}';
 		foreach ( self::COLORS as $kind => list( $color, $classes ) ) {
 			// No specificity, so any theme rule overrides these colors.
