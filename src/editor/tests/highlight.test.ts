@@ -35,19 +35,33 @@ describe( 'readText', () => {
 		const read = readText(
 			editable( 'a<br data-rich-text-line-break="true">bc' )
 		);
-		expect( read?.text ).toBe( 'a\nbc' );
-		expect( read?.nodes.map( ( [ , start ] ) => start ) ).toEqual( [
-			0, 2,
-		] );
+		expect( read.text ).toBe( 'a\nbc' );
+		expect( read.parts.map( ( { start } ) => start ) ).toEqual( [ 0, 2 ] );
 	} );
 
 	it( 'leaves out a break added only for the caret', () => {
 		expect(
-			readText( editable( 'a<br data-rich-text-padding="true">' ) )?.text
+			readText( editable( 'a<br data-rich-text-padding="true">' ) ).text
 		).toBe( 'a' );
 	} );
 
-	it( 'gives up on text with formatting', () => {
-		expect( readText( editable( 'a <strong>b</strong>' ) ) ).toBeNull();
+	it( 'reads through formatting', () => {
+		const read = readText(
+			editable( 'a <strong>b <em>c</em></strong> d' )
+		);
+		expect( read.text ).toBe( 'a b c d' );
+		expect( read.parts.map( ( { start } ) => start ) ).toEqual( [
+			0, 2, 4, 5,
+		] );
+	} );
+
+	it( 'leaves out what the editor adds for itself', () => {
+		const read = readText(
+			editable(
+				'\uFEFFa\uFEFFb<span data-rich-text-comment="x"><span>x</span></span>'
+			)
+		);
+		expect( read.text ).toBe( 'ab' );
+		expect( read.parts.map( ( { from } ) => from ) ).toEqual( [ 1, 3 ] );
 	} );
 } );

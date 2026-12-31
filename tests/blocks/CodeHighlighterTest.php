@@ -79,10 +79,47 @@ final class CodeHighlighterTest extends TestCase {
 	}
 
 	/**
-	 * An unknown language and a sample with formatting of its own are left as they are.
+	 * The author's formatting stays where it was, with the tokens colored inside and around it.
+	 *
+	 * @param string $inner Contents of the element, with formatting.
+	 */
+	#[DataProvider( 'formatting' )]
+	public function test_keeps_formatting( string $inner ): void {
+		$output = (string) CodeHighlighter::highlight( $inner, 'js' );
+
+		$this->assertStringContainsString( 'hl-keyword', $output );
+		$this->assertSame( $this->text( $inner ), $this->text( $output ) );
+		// Without the highlighter's spans, what is left is the author's markup, unchanged.
+		$this->assertSame(
+			html_entity_decode( $inner, ENT_QUOTES | ENT_HTML5 ),
+			html_entity_decode( (string) preg_replace( '#</?span[^>]*>#', '', $output ), ENT_QUOTES | ENT_HTML5 )
+		);
+		// Every tag closes in the order it opened.
+		$this->assertTrue( ( new \DOMDocument() )->loadXML( '<code>' . $output . '</code>' ) );
+	}
+
+	/**
+	 * Lists formatting around, inside and across tokens.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function formatting(): array {
+		return array(
+			'a whole token'   => array( '<strong>const</strong> a = 1;' ),
+			'part of a token' => array( 'const a = &quot;he<em>ll</em>o&quot;;' ),
+			'across tokens'   => array( 'const <strong>a = 1; // no</strong>te' ),
+			'the whole code'  => array( '<strong>const a = 1;</strong>' ),
+			'nested'          => array( 'const <strong><em>a</em></strong> = é &lt; 2;' ),
+			'a link'          => array( 'const a = <a href="https://example.com/?a=1&amp;b=2" title="x &gt; y">b</a>;' ),
+			'a comment'       => array( 'const a<!-- x > y --> = 1;' ),
+		);
+	}
+
+	/**
+	 * An unknown language and a sample holding something other than code are left as they are.
 	 */
 	public function test_leaves_what_it_cannot_highlight(): void {
 		$this->assertNull( CodeHighlighter::highlight( 'x', 'brainfuck' ) );
-		$this->assertNull( CodeHighlighter::highlight( 'const <strong>a</strong> = 1', 'js' ) );
+		$this->assertNull( CodeHighlighter::highlight( 'const a = 1<script>a()</script>', 'js' ) );
 	}
 }

@@ -12,9 +12,19 @@ import apiFetch from '@wordpress/api-fetch';
 export type Token = { start: number; end: number; name: string };
 
 /**
- * The text of an editable element, and where in it each node starts.
+ * A stretch of one text node, and where it is in the code.
  */
-type Text = { text: string; nodes: [ globalThis.Text, number ][] };
+type Part = {
+	node: globalThis.Text;
+	from: number;
+	start: number;
+	length: number;
+};
+
+/**
+ * The text of an editable element, and the nodes that hold it.
+ */
+type Text = { text: string; parts: Part[] };
 
 /**
  * Reads the tokens out of highlighted HTML.
@@ -43,26 +53,51 @@ export function getTokens( html: string ): Token[] {
 }
 
 /**
- * Reads the code in an editable element, where a line break may be an element.
+ * Reads the code in an editable element, through any formatting, where a line break may be an element.
  *
  * @param element Editable element.
- * @return The text, or null when it has formatting of its own, which is published without highlighting.
+ * @return The text, and where it is.
  */
-export function readText( element: Element ): Text | null {
-	const read: Text = { text: '', nodes: [] };
-	for ( const node of element.childNodes ) {
-		if ( node.nodeType === 3 ) {
-			read.nodes.push( [ node as globalThis.Text, read.text.length ] );
-			read.text += node.textContent;
-		} else if ( node.nodeName === 'BR' ) {
-			// The editor adds some breaks only so that the caret has somewhere to go.
-			if ( ! ( node as Element ).hasAttribute( 'data-rich-text-padding' ) ) {
-				read.text += '\n';
+export function readText( element: Element ): Text {
+	const read: Text = { text: '', parts: [] };
+	const walk = ( parent: Node ) => {
+		for ( const node of parent.childNodes ) {
+			if ( node.nodeType === 3 ) {
+				// The editor adds zero-width characters of its own, around formatting and for the caret.
+				let from = 0;
+				for ( const piece of ( node.textContent ?? '' ).split(
+					'\uFEFF'
+				) ) {
+					if ( piece ) {
+						read.parts.push( {
+							node: node as globalThis.Text,
+							from,
+							start: read.text.length,
+							length: piece.length,
+						} );
+						read.text += piece;
+					}
+					from += piece.length + 1;
+				}
+			} else if ( node.nodeName === 'BR' ) {
+				// Some breaks are only there so that the caret has somewhere to go.
+				if (
+					! ( node as Element ).hasAttribute(
+						'data-rich-text-padding'
+					)
+				) {
+					read.text += '\n';
+				}
+			} else if (
+				node.nodeType === 1 &&
+				// A comment is shown in the editor but is not part of the code.
+				! ( node as Element ).hasAttribute( 'data-rich-text-comment' )
+			) {
+				walk( node );
 			}
-		} else if ( node.nodeType === 1 ) {
-			return null;
 		}
-	}
+	};
+	walk( element );
 	return read;
 }
 
@@ -107,11 +142,11 @@ export function highlightBlock(
 
 	const paint = () => {
 		const code = block.querySelector< HTMLElement >( 'code' );
-		const read = code && readText( code );
-		if ( ! code || ! read ) {
+		if ( ! code ) {
 			clear();
 			return;
 		}
+		const read = readText( code );
 
 		if ( known?.text !== read.text ) {
 			// The old colors stay until the new ones arrive, so that typing does not flicker.
@@ -137,25 +172,25 @@ export function highlightBlock(
 				highlight = new view.Highlight();
 				highlights.set( `staticberg-${ name }`, highlight );
 			}
-			// A token may run over several nodes, such as a comment of several lines.
+			// A token may run over several nodes: a comment of several lines, or partly bold.
 			while (
-				first < read.nodes.length &&
-				read.nodes[ first ][ 1 ] + read.nodes[ first ][ 0 ].length <= start
+				first < read.parts.length &&
+				read.parts[ first ].start + read.parts[ first ].length <= start
 			) {
 				first++;
 			}
 			for (
 				let index = first;
-				index < read.nodes.length && read.nodes[ index ][ 1 ] < end;
+				index < read.parts.length && read.parts[ index ].start < end;
 				index++
 			) {
-				const [ node, offset ] = read.nodes[ index ];
-				const from = Math.max( start - offset, 0 );
-				const to = Math.min( end - offset, node.length );
+				const part = read.parts[ index ];
+				const from = Math.max( start - part.start, 0 );
+				const to = Math.min( end - part.start, part.length );
 				if ( from < to ) {
 					const range = block.ownerDocument.createRange();
-					range.setStart( node, from );
-					range.setEnd( node, to );
+					range.setStart( part.node, part.from + from );
+					range.setEnd( part.node, part.from + to );
 					highlight.add( range );
 					painted.push( [ highlight, range ] );
 				}
