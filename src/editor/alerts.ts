@@ -3,37 +3,38 @@
  */
 import { registerBlockVariation } from '@wordpress/blocks';
 import { __ } from '@wordpress/i18n';
+import { comment, error, info, shield, tip } from '@wordpress/icons';
 import { getKindLabel, type Kind } from './alert-kind';
 
 /**
  * Registers one variation for each kind of alert. Their classes are the ones Markdown alerts have.
  */
 export function registerAlerts(): void {
-	const alerts: { type: Kind; name: string; icon: string }[] = [
+	const alerts: { type: Kind; name: string; icon: typeof info }[] = [
 		{
 			type: 'note',
 			name: __( 'Note alert', 'staticberg' ),
-			icon: 'info',
+			icon: info,
 		},
 		{
 			type: 'tip',
 			name: __( 'Tip alert', 'staticberg' ),
-			icon: 'lightbulb',
+			icon: tip,
 		},
 		{
 			type: 'important',
 			name: __( 'Important alert', 'staticberg' ),
-			icon: 'megaphone',
+			icon: comment,
 		},
 		{
 			type: 'warning',
 			name: __( 'Warning alert', 'staticberg' ),
-			icon: 'warning',
+			icon: error,
 		},
 		{
 			type: 'caution',
 			name: __( 'Caution alert', 'staticberg' ),
-			icon: 'dismiss',
+			icon: shield,
 		},
 	];
 
