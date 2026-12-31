@@ -119,8 +119,14 @@ final class Alerts {
 		foreach ( self::COLORS as $type => $color ) {
 			// Mixing in the text color keeps the default readable on light and dark themes.
 			$default = "color-mix(in srgb,{$color} 70%,currentColor)";
-			// WordPress's sanitizer lowercases `viewBox`, which an SVG outside of HTML does not recognize.
-			$icon = rawurlencode( str_replace( ' viewbox=', ' viewBox=', wp_get_icon( self::ICONS[ $type ] ) ) );
+			// The icons' lines are thinner than the title's letters, so an outline thickens them. WordPress's sanitizer
+			// also lowercases `viewBox`, which an SVG outside of HTML does not recognize.
+			$icon = str_replace(
+				array( '<svg ', ' viewbox=' ),
+				array( '<svg stroke="black" stroke-width=".55" stroke-linejoin="round" ', ' viewBox=' ),
+				wp_get_icon( self::ICONS[ $type ] )
+			);
+			$icon = rawurlencode( $icon );
 			// No specificity, so any theme rule overrides these colors and icons.
 			$css .= ":where(.markdown-alert-{$type}){--staticberg-alert:var(--wp--custom--staticberg--alert--{$type},{$default});--staticberg-alert-icon:url(\"data:image/svg+xml,{$icon}\")}";
 		}
