@@ -1,0 +1,44 @@
+/**
+ * Token colors in the block editor, which marks ranges of the editable text
+ * rather than adding spans to it.
+ *
+ * The colors are those of src/frontend/code.css. `currentcolor` in a highlight
+ * is not the block's text color, so the editor script passes that on as
+ * `--staticberg-code-text`.
+ */
+
+::highlight(staticberg-hl-keyword) {
+	color: var(--wp--custom--staticberg--code--keyword, color-mix(in srgb, #cf222e 70%, var(--staticberg-code-text, currentcolor)));
+}
+
+::highlight(staticberg-hl-value) {
+	color: var(--wp--custom--staticberg--code--string, color-mix(in srgb, #0969da 70%, var(--staticberg-code-text, currentcolor)));
+}
+
+::highlight(staticberg-hl-number),
+::highlight(staticberg-hl-literal) {
+	color: var(--wp--custom--staticberg--code--number, color-mix(in srgb, #8250df 70%, var(--staticberg-code-text, currentcolor)));
+}
+
+::highlight(staticberg-hl-type),
+::highlight(staticberg-hl-generic),
+::highlight(staticberg-hl-attribute) {
+	color: var(--wp--custom--staticberg--code--type, color-mix(in srgb, #9a6700 70%, var(--staticberg-code-text, currentcolor)));
+}
+
+::highlight(staticberg-hl-property),
+::highlight(staticberg-hl-variable) {
+	color: var(--wp--custom--staticberg--code--property, color-mix(in srgb, #1a7f37 70%, var(--staticberg-code-text, currentcolor)));
+}
+
+::highlight(staticberg-hl-comment) {
+	color: var(--wp--custom--staticberg--code--comment, color-mix(in srgb, var(--staticberg-code-text, currentcolor) 65%, transparent));
+}
+
+::highlight(staticberg-hl-addition) {
+	color: var(--wp--custom--staticberg--code--addition, color-mix(in srgb, #1a7f37 70%, var(--staticberg-code-text, currentcolor)));
+}
+
+::highlight(staticberg-hl-deletion) {
+	color: var(--wp--custom--staticberg--code--deletion, color-mix(in srgb, #cf222e 70%, var(--staticberg-code-text, currentcolor)));
+}

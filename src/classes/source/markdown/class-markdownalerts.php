@@ -35,7 +35,7 @@ final class MarkdownAlerts {
 				continue;
 			}
 			// The source line is checked, because an escaped `\[!NOTE]` parses to the same text.
-			if ( ! preg_match( '/\A {0,3}> ?\[!(' . implode( '|', array_keys( Alerts::COLORS ) ) . ')\]\s*\z/i', $lines[ $quote->getStartLine() - 1 ] ?? '', $matches ) ) {
+			if ( ! preg_match( '/\A {0,3}> ?\[!(' . implode( '|', array_keys( Alerts::ICONS ) ) . ')\]\s*\z/i', $lines[ $quote->getStartLine() - 1 ] ?? '', $matches ) ) {
 				continue;
 			}
 			$paragraph = $quote->firstChild();

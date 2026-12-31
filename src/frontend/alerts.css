@@ -1,0 +1,86 @@
+/**
+ * Alerts: group blocks with a class for their kind, from Markdown or from the
+ * editor.
+ *
+ * A theme sets `settings.custom.staticberg.alert` in `theme.json` to change a
+ * kind's color or the border's `width`; WordPress turns those into the
+ * properties read here, so style variations can change them too. PHP adds
+ * `--staticberg-alert-icon` for each kind, from WordPress's icons.
+ */
+
+.wp-block-group.markdown-alert {
+	padding-block: 0.5em;
+	padding-inline: 1em;
+	border-inline-start: var(--wp--custom--staticberg--alert--width, 4px) solid var(--staticberg-alert);
+}
+
+.markdown-alert-title {
+	color: var(--staticberg-alert);
+}
+
+/*
+ * A title belongs to the text under it, so they sit closer than two blocks
+ * do.
+ */
+.markdown-alert > .markdown-alert-title {
+	margin-block-end: 0;
+}
+
+.markdown-alert > .markdown-alert-title + * {
+	margin-block-start: 0.5em;
+}
+
+/* Lighter than bold, to sit evenly beside the icon's lines. */
+:where(.markdown-alert-title) strong {
+	font-weight: 600;
+}
+
+/*
+ * The icon is a mask before the title, so it takes the title's color and adds
+ * nothing to the content. WordPress's icons have space around the shape, which
+ * the negative margin keeps from indenting it. Only the pseudo-element counts
+ * toward specificity, so a theme's `.markdown-alert-title::before` wins.
+ */
+:where(.markdown-alert .markdown-alert-title)::before {
+	content: "";
+	display: inline-block;
+	inline-size: 1.4em;
+	block-size: 1.4em;
+	margin-inline: -0.22em 0.2em;
+	vertical-align: -0.34em;
+	background-color: currentcolor;
+	mask: var(--staticberg-alert-icon) center / contain no-repeat;
+}
+
+/* Forced colors would otherwise paint the shape in the page's background. */
+@media (forced-colors: active) {
+
+	:where(.markdown-alert .markdown-alert-title)::before {
+		background-color: CanvasText;
+	}
+}
+
+/*
+ * GitHub's color for each kind, mixed with the text color to stay readable on
+ * light and dark themes. No specificity, so any theme rule overrides these.
+ */
+
+:where(.markdown-alert-note) {
+	--staticberg-alert: var(--wp--custom--staticberg--alert--note, color-mix(in srgb, #0969da 70%, currentcolor));
+}
+
+:where(.markdown-alert-tip) {
+	--staticberg-alert: var(--wp--custom--staticberg--alert--tip, color-mix(in srgb, #1a7f37 70%, currentcolor));
+}
+
+:where(.markdown-alert-important) {
+	--staticberg-alert: var(--wp--custom--staticberg--alert--important, color-mix(in srgb, #8250df 70%, currentcolor));
+}
+
+:where(.markdown-alert-warning) {
+	--staticberg-alert: var(--wp--custom--staticberg--alert--warning, color-mix(in srgb, #9a6700 70%, currentcolor));
+}
+
+:where(.markdown-alert-caution) {
+	--staticberg-alert: var(--wp--custom--staticberg--alert--caution, color-mix(in srgb, #cf222e 70%, currentcolor));
+}

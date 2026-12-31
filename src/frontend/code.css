@@ -1,0 +1,139 @@
+/**
+ * Highlighted code blocks and their copy button. Token colors are repeated in
+ * src/editor/style.scss.
+ *
+ * A theme sets `settings.custom.staticberg.code` in `theme.json` to change a
+ * color.
+ */
+
+pre.staticberg-code {
+	position: relative;
+}
+
+/*
+ * Room beside the code for the button, added only once the script has put one
+ * there. The code, not the block, scrolls where a theme does not wrap lines,
+ * so the button stays in its corner.
+ */
+pre.staticberg-code.has-copy-button {
+	min-block-size: 3em;
+}
+
+pre.staticberg-code.has-copy-button > code {
+	display: block;
+	overflow-x: auto;
+	margin-inline-end: 2em;
+}
+
+/* Copy button */
+
+.staticberg-code__copy {
+	position: absolute;
+	inset-block-start: 0.5em;
+	inset-inline-end: 0.5em;
+	display: grid;
+	place-items: center;
+	inline-size: 2em;
+	block-size: 2em;
+	padding: 0;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 1px solid color-mix(in srgb, currentcolor 40%, transparent);
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.staticberg-code__copy:hover {
+	background: color-mix(in srgb, currentcolor 10%, transparent);
+}
+
+/* The icons share one place, and the state picks the one that shows. */
+.staticberg-code__icon {
+	grid-area: 1 / 1;
+	inline-size: 1.25em;
+	block-size: 1.25em;
+}
+
+.staticberg-code__icon--check,
+.staticberg-code__icon--failed,
+.is-copied .staticberg-code__icon--copy,
+.is-failed .staticberg-code__icon--copy {
+	opacity: 0;
+	transform: scale(0.5);
+}
+
+.is-copied .staticberg-code__icon--check,
+.is-failed .staticberg-code__icon--failed {
+	opacity: 1;
+	transform: none;
+}
+
+/* A dash as long as the path, moved out of view and then drawn in. */
+.staticberg-code__icon--check path {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+}
+
+.is-copied .staticberg-code__icon--check path {
+	stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+	.staticberg-code__icon {
+		transition: opacity 0.12s, transform 0.12s;
+	}
+
+	.is-copied .staticberg-code__icon--check path {
+		transition: stroke-dashoffset 0.18s ease 0.05s;
+	}
+}
+
+/* Read by screen readers only. */
+.staticberg-code__status {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/*
+ * Token colors. Mixing in the text color keeps them readable on light and dark
+ * themes, and `:where()` gives the rules no specificity, so any theme rule
+ * overrides them.
+ */
+
+:where(.staticberg-code .hl-keyword) {
+	color: var(--wp--custom--staticberg--code--keyword, color-mix(in srgb, #cf222e 70%, currentcolor));
+}
+
+:where(.staticberg-code .hl-value) {
+	color: var(--wp--custom--staticberg--code--string, color-mix(in srgb, #0969da 70%, currentcolor));
+}
+
+:where(.staticberg-code .hl-number, .staticberg-code .hl-literal) {
+	color: var(--wp--custom--staticberg--code--number, color-mix(in srgb, #8250df 70%, currentcolor));
+}
+
+:where(.staticberg-code .hl-type, .staticberg-code .hl-generic, .staticberg-code .hl-attribute) {
+	color: var(--wp--custom--staticberg--code--type, color-mix(in srgb, #9a6700 70%, currentcolor));
+}
+
+:where(.staticberg-code .hl-property, .staticberg-code .hl-variable) {
+	color: var(--wp--custom--staticberg--code--property, color-mix(in srgb, #1a7f37 70%, currentcolor));
+}
+
+:where(.staticberg-code .hl-comment) {
+	color: var(--wp--custom--staticberg--code--comment, color-mix(in srgb, currentcolor 65%, transparent));
+}
+
+:where(.staticberg-code .hl-addition) {
+	color: var(--wp--custom--staticberg--code--addition, color-mix(in srgb, #1a7f37 70%, currentcolor));
+}
+
+:where(.staticberg-code .hl-deletion) {
+	color: var(--wp--custom--staticberg--code--deletion, color-mix(in srgb, #cf222e 70%, currentcolor));
+}

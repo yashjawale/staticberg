@@ -264,7 +264,7 @@ try {
 	staticberg_source_test_assert( ! str_contains( $blocks_page, '<script>alert(1)' ) && str_contains( $blocks_page, '&lt;script' ), 'Script tags must show as text.' );
 
 	staticberg_source_test_assert( str_contains( $blocks_page, 'markdown-alert-warning' ) && str_contains( $blocks_page, '<strong>Warning</strong>' ), 'An alert must be a titled group.' );
-	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert:var(--wp--custom--staticberg--alert--warning,' ), 'The alert colors must be on a page with an alert.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '--wp--custom--staticberg--alert--warning,' ), 'The alert colors must be on a page with an alert.' );
 	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), '--staticberg-alert' ), 'A page without an alert must not carry the alert colors.' );
 
 	// A code block with a language is highlighted and offers to copy, and only such a page loads the script.
@@ -274,7 +274,7 @@ try {
 	staticberg_source_test_assert( is_file( $scratch . '/blocks/wp-content/plugins/staticberg/src/frontend/code.js' ), 'The copy script must be published.' );
 	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), 'src/frontend/code.js' ), 'A page without code must not load the script.' );
 
-	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert-icon:url("data:image/svg+xml,' ) && str_contains( $blocks_page, ':where(.markdown-alert .markdown-alert-title)::before{' ), 'An alert must have an icon that a theme can easily replace.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, '--staticberg-alert-icon:url("data:image/svg+xml,' ) && str_contains( $blocks_page, ':where(.markdown-alert .markdown-alert-title)::before {' ), 'An alert must have an icon that a theme can easily replace.' );
 
 	// The properties the alert styles read are the ones WordPress makes from a theme's `theme.json`.
 	$set_alert_color = static fn( $data ) => $data->update_with(
