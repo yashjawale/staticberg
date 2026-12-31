@@ -96,6 +96,34 @@ final class Alerts {
 	}
 
 	/**
+	 * Gets an icon ready to be a mask: a line as heavy as the title's letters, in an SVG that stands on its own.
+	 *
+	 * WordPress 7.1 draws these icons as filled shapes, which an outline thickens. 7.2 draws them as outlines, so
+	 * theirs is widened: a second `stroke` attribute would make the SVG invalid and show nothing.
+	 *
+	 * @param string $svg Icon from WordPress.
+	 * @return string The SVG.
+	 */
+	public static function mask_icon( string $svg ): string {
+		return (string) preg_replace_callback(
+			'/<svg\b[^>]*>/',
+			static function ( array $root ): string {
+				$width = preg_match( '/\sstroke-width="([\d.]+)"/', $root[0], $drawn ) ? (float) $drawn[1] + 0.55 : 0.55;
+				$tag   = (string) preg_replace( '/\sstroke(?:-width|-linejoin)?="[^"]*"/', '', $root[0] );
+
+				// WordPress's sanitizer can lowercase `viewBox`, which an SVG outside of HTML does not recognize.
+				return str_replace(
+					array( '<svg', ' viewbox=' ),
+					array( '<svg stroke="black" stroke-width="' . $width . '" stroke-linejoin="round"', ' viewBox=' ),
+					$tag
+				);
+			},
+			$svg,
+			1
+		);
+	}
+
+	/**
 	 * Gets the styles that tell the kinds apart.
 	 *
 	 * The icon is a mask before the title, so it takes the title's color and adds nothing to the content.
@@ -119,14 +147,7 @@ final class Alerts {
 		foreach ( self::COLORS as $type => $color ) {
 			// Mixing in the text color keeps the default readable on light and dark themes.
 			$default = "color-mix(in srgb,{$color} 70%,currentColor)";
-			// The icons' lines are thinner than the title's letters, so an outline thickens them. WordPress's sanitizer
-			// also lowercases `viewBox`, which an SVG outside of HTML does not recognize.
-			$icon = str_replace(
-				array( '<svg ', ' viewbox=' ),
-				array( '<svg stroke="black" stroke-width=".55" stroke-linejoin="round" ', ' viewBox=' ),
-				wp_get_icon( self::ICONS[ $type ] )
-			);
-			$icon = rawurlencode( $icon );
+			$icon    = rawurlencode( self::mask_icon( wp_get_icon( self::ICONS[ $type ] ) ) );
 			// No specificity, so any theme rule overrides these colors and icons.
 			$css .= ":where(.markdown-alert-{$type}){--staticberg-alert:var(--wp--custom--staticberg--alert--{$type},{$default});--staticberg-alert-icon:url(\"data:image/svg+xml,{$icon}\")}";
 		}
