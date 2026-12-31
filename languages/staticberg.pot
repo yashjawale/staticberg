@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T14:50:30+00:00\n"
+"POT-Creation-Date: 2026-12-31T06:52:08+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -40,15 +40,15 @@ msgstr ""
 msgid "A build with search on fails here, because Playground cannot run the search indexer. The static preview includes search."
 msgstr ""
 
-#: src/classes/blocks/class-codeblocks.php:109
+#: src/classes/blocks/class-codeblocks.php:122
 msgid "Copy"
 msgstr ""
 
-#: src/classes/blocks/class-codeblocks.php:110
+#: src/classes/blocks/class-codeblocks.php:123
 msgid "Copied"
 msgstr ""
 
-#: src/classes/blocks/class-codeblocks.php:111
+#: src/classes/blocks/class-codeblocks.php:124
 msgid "Copy failed"
 msgstr ""
 
@@ -2778,6 +2778,18 @@ msgstr ""
 
 #: build/admin/index.js:46
 msgid "Source"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Alert"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "Kind"
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "A title you have not rewritten changes with it."
 msgstr ""
 
 #: build/editor/index.js:1
