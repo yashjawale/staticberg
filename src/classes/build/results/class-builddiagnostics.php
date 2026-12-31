@@ -271,9 +271,12 @@ final class BuildDiagnostics {
 			'removed' => 2,
 		);
 
+		// Any other kind is a custom post type's item.
+		$names = $details[ $change['kind'] ] ?? array( __( 'New item', 'staticberg' ), __( 'Item updated', 'staticberg' ), __( 'Item removed', 'staticberg' ) );
+
 		return array(
 			'title'  => '' === $title ? __( '(no title)', 'staticberg' ) : $title,
-			'detail' => $details[ $change['kind'] ][ $index[ $change['change'] ] ] ?? __( 'Changed', 'staticberg' ),
+			'detail' => $names[ $index[ $change['change'] ] ] ?? __( 'Changed', 'staticberg' ),
 		);
 	}
 }

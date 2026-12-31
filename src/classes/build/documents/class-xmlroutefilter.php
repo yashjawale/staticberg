@@ -7,14 +7,12 @@
 
 namespace Staticberg\Build;
 
-use Staticberg\Source\DocsPostType;
-
 /**
  * Removes feed entries and sitemap locations that point at private, unsupported, or otherwise unexported content.
  */
 final class XmlRouteFilter {
-	/** Matches the URL or path of a post, page, or documentation sitemap, the only child sitemaps with exported routes. */
-	public const POST_SITEMAP_PATTERN = '#/wp-sitemap-posts-(?:post|page|' . DocsPostType::NAME . ')-[0-9]+\.xml$#';
+	/** Matches the URL or path of a post type's sitemap, the only child sitemaps with exported routes. */
+	public const POST_SITEMAP_PATTERN = '#/wp-sitemap-posts-[a-z0-9_-]+-[0-9]+\.xml$#';
 
 	/** Namespace of RDF attributes such as `rdf:about` and `rdf:resource`. */
 	private const RDF_NAMESPACE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
@@ -113,7 +111,7 @@ final class XmlRouteFilter {
 			}
 			$url  = $location->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
 			$path = (string) UrlParser::parse( $url, PHP_URL_PATH );
-			// Only page, post, and documentation sitemaps have routes in this exporter; archive maps would point to missing output.
+			// Only post type sitemaps are kept; taxonomy and author maps would list pages that may not be exported.
 			if ( preg_match( self::POST_SITEMAP_PATTERN, $path ) ) {
 				$urls[] = $url;
 				continue;

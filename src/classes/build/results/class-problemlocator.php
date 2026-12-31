@@ -22,14 +22,14 @@ final class ProblemLocator {
 	/**
 	 * What each page shows, by output path.
 	 *
-	 * @var array<string, array{type: string, id: int, taxonomy?: string}>
+	 * @var array<string, array{type: string, id: int, taxonomy?: string, post_type?: string}>
 	 */
 	private array $sources;
 
 	/**
 	 * Creates a locator for one build.
 	 *
-	 * @param array<string, array{type: string, id: int, taxonomy?: string}> $sources What each page shows, by output path.
+	 * @param array<string, array{type: string, id: int, taxonomy?: string, post_type?: string}> $sources What each page shows, by output path.
 	 */
 	public function __construct( array $sources ) {
 		$this->sources = $sources;
@@ -205,13 +205,16 @@ final class ProblemLocator {
 	 */
 	private function templates_for( string $route ): array {
 		$source = $this->sources[ $route ] ?? null;
-		$post   = null === $source || 'term' === $source['type'] ? null : get_post( $source['id'] );
+		$post   = null === $source || 'post' !== $source['type'] ? null : get_post( $source['id'] );
 		$chosen = '';
 		$prefix = '';
 		if ( '404.html' === $route ) {
 			$slug = '404';
 		} elseif ( null !== $source && 'term' === $source['type'] ) {
 			$slug = 'post_tag' === ( $source['taxonomy'] ?? '' ) ? 'tag' : 'category';
+		} elseif ( null !== $source && 'archive' === $source['type'] ) {
+			$prefix = 'archive';
+			$slug   = 'archive-' . ( $source['post_type'] ?? '' );
 		} elseif ( 'index.html' === $route ) {
 			$slug = 'front-page';
 		} elseif ( null === $post || (int) get_option( 'page_for_posts' ) === $post->ID ) {

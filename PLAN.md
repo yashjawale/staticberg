@@ -387,7 +387,7 @@ Rules:
 | Design | Customized templates, parts, global styles, navigation, patterns, logo/icon, and used design assets. |
 | Authors | Not exported initially; imported content belongs to the importing user and export warns that attribution is not preserved. |
 | Plugins | Declared by WordPress.org version or GitHub release ZIP; their code is not copied into the source. Settings and stored data are not exported. |
-| Custom post types and taxonomies, arbitrary metadata, block bindings | Unsupported; detect relevant use and report it. |
+| Custom post types and taxonomies, arbitrary metadata, block bindings | Not part of source; detect relevant use and report it. Static builds show public custom post types. |
 | Comments, accounts, credentials, sessions, analytics, caches, logs, revision history | Excluded. |
 
 ### Markdown documentation site
@@ -551,7 +551,7 @@ Keep an example source repository/fixture alongside the implementation early. It
 - Markdown/Gutenberg round-trip editing.
 - Authentication, commerce, native WordPress comments, and backend-dependent forms/search.
 - Multiple publishing-provider integrations and Studio orchestration.
-- Custom post types, arbitrary custom fields, multilingual plugins, and advanced block data bindings until explicitly supported.
+- Custom post types in the portable source, arbitrary custom fields, multilingual plugins, and advanced block data bindings until explicitly supported.
 
 Wiki-like initially means documentation structure and navigation, not collaborative editing on the published static site.
 
@@ -807,3 +807,9 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, `composer test`, `npm run check:types`, `npm run test:admin`, `npm run build`, the source, theme, plugin, ci-build, docs, dashboard, import, and export suites, and `tests/build-environment.sh` pass. In headless Chrome: the copy button, highlighting, the five alert colors, the language control, and inserting an alert, in Twenty Twenty-Five. After the editor highlighting: typing, pasting, formatting, undo, a dark block, a phone-wide page, and an author's account in headless Chrome; duplicating, deleting, the code editor, the mobile preview, and saving in Chrome.
 - Known gaps: pages imported before this change keep quote alerts without colors until the source is imported again. Code is not highlighted in feeds. The editor shows no color for code over 100,000 characters, in browsers without the Highlight API, or from theme CSS aimed at `.hl-*`; a 2,000-line block typed about 40 ms slower per key than without a language (262 and 221 ms).
 
+
+### Custom post types in static builds (on `feature/custom-post-types`)
+
+- Shipped: a build renders each published, unprotected item of every public and publicly queryable post type that plugins and themes register, the archives of those with `has_archive` and their pagination, and their sitemaps, with pretty or plain permalinks. Links to them are rewritten, search indexes their items, the dashboard lists their changes, and a problem on an archive points at its template. Staticberg does not define post types.
+- Decisions: the same test as core's sitemaps chooses the types, so there is no setting. An item without a pretty address is written under `<post type>/<slug>/`, apart from pages of the same name.
+- Known gaps: custom taxonomy archives (still reported) and post type feeds are not exported. Archive pagination follows the site's posts-per-page setting, not a plugin's own. The portable source does not carry custom post type items, so a CI rebuild from source lacks them, and export still fails on a menu link or Query Loop filter that names one.

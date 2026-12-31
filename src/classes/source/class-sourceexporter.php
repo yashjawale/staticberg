@@ -377,7 +377,7 @@ final class SourceExporter {
 			if ( $count > 0 ) {
 				$warnings[] = sprintf(
 					/* translators: 1: number of items, 2: post type name. */
-					_n( '%1$d published "%2$s" item is not exported because custom post types are not supported.', '%1$d published "%2$s" items are not exported because custom post types are not supported.', $count, 'staticberg' ),
+					_n( '%1$d published "%2$s" item is not part of the source, so a site rebuilt from it will not have it.', '%1$d published "%2$s" items are not part of the source, so a site rebuilt from it will not have them.', $count, 'staticberg' ),
 					$count,
 					$post_type->name
 				);

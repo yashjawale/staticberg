@@ -47,10 +47,10 @@ final class XmlRouteFilterTest extends TestCase {
 	}
 
 	/**
-	 * Retains page, post, and documentation sitemaps and excludes unsupported taxonomy and author sitemaps.
+	 * Retains post type sitemaps and excludes unsupported taxonomy and author sitemaps.
 	 */
 	public function test_filters_unsupported_sitemap_providers(): void {
-		$xml = '<sitemapindex><sitemap><loc>https://author.test/wp-sitemap-posts-post-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-page-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-staticberg_doc-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-taxonomies-category-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-users-1.xml</loc></sitemap></sitemapindex>';
+		$xml = '<sitemapindex><sitemap><loc>https://author.test/wp-sitemap-posts-post-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-page-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-staticberg_doc-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-book-review-2.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-taxonomies-category-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-users-1.xml</loc></sitemap></sitemapindex>';
 
 		$result = ( new XmlRouteFilter() )->filter_sitemap_index( $xml );
 
@@ -59,6 +59,7 @@ final class XmlRouteFilterTest extends TestCase {
 				'https://author.test/wp-sitemap-posts-post-1.xml',
 				'https://author.test/wp-sitemap-posts-page-1.xml',
 				'https://author.test/wp-sitemap-posts-staticberg_doc-1.xml',
+				'https://author.test/wp-sitemap-posts-book-review-2.xml',
 			),
 			$result['urls']
 		);

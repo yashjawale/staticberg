@@ -43,7 +43,14 @@ final class QueryRouteMapper {
 	 * @return string|null Static route path, or null when the query is unsupported.
 	 */
 	public function map( array $query ): ?string {
-		if ( 1 !== count( $query ) || ! function_exists( 'get_option' ) ) {
+		if ( ! function_exists( 'get_option' ) ) {
+			return null;
+		}
+		// The address of a custom post type item that has no query variable of its own: `?post_type=book&p=12`.
+		if ( 2 === count( $query ) && isset( $query['post_type'], $query['p'] ) && get_post_type( absint( $query['p'] ) ) === $query['post_type'] ) {
+			unset( $query['post_type'] );
+		}
+		if ( 1 !== count( $query ) ) {
 			return null;
 		}
 
@@ -60,20 +67,23 @@ final class QueryRouteMapper {
 		}
 
 		if ( isset( $query['p'] ) ) {
-			$post = get_post( absint( $query['p'] ) );
-			if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, array( 'post', 'page', DocsPostType::NAME ), true ) || 'publish' !== $post->post_status || '' !== $post->post_password ) {
-				return null;
-			}
-			if ( 'page' === $post->post_type && 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
-				return '';
-			}
-			return $this->get_pretty_permalink_path( get_permalink( $post ) ) ?? $this->decode_slug_path( 'post' === $post->post_type ? $post->post_name : (string) get_page_uri( $post ) );
+			return $this->get_item_path( get_post( absint( $query['p'] ) ) );
 		}
 
-		// The form of a documentation page's address without pretty permalinks.
-		if ( isset( $query[ DocsPostType::NAME ] ) && is_string( $query[ DocsPostType::NAME ] ) ) {
-			$doc = get_page_by_path( $query[ DocsPostType::NAME ], OBJECT, DocsPostType::NAME );
-			return $doc instanceof \WP_Post && 'publish' === $doc->post_status && '' === $doc->post_password ? $this->decode_slug_path( (string) get_page_uri( $doc ) ) : null;
+		// A custom post type item's address without pretty permalinks, such as `?book=dune`.
+		foreach ( PublicPostTypes::custom() as $post_type ) {
+			$query_var = get_post_type_object( $post_type )->query_var;
+			if ( $query_var && isset( $query[ $query_var ] ) && is_string( $query[ $query_var ] ) ) {
+				$item = get_page_by_path( $query[ $query_var ], OBJECT, $post_type );
+				// The lookup also finds attachments of that name.
+				return $item instanceof \WP_Post && $item->post_type === $post_type ? $this->get_item_path( $item ) : null;
+			}
+		}
+
+		// A post type archive's address without pretty permalinks.
+		if ( isset( $query['post_type'] ) && in_array( $query['post_type'], PublicPostTypes::custom(), true ) ) {
+			$archive_url = get_post_type_archive_link( $query['post_type'] );
+			return false === $archive_url ? null : $this->get_pretty_permalink_path( $archive_url ) ?? $query['post_type'];
 		}
 
 		if ( isset( $query['cat'] ) ) {
@@ -89,6 +99,33 @@ final class QueryRouteMapper {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Maps the lookup result for a single post, page, or custom post type item to its path.
+	 *
+	 * @param mixed $post Result of a post lookup, which is not a post when nothing was found.
+	 * @return string|null Relative static route path, or null when the item has no exported page.
+	 */
+	private function get_item_path( mixed $post ): ?string {
+		if ( ! $post instanceof \WP_Post || ! in_array( $post->post_type, PublicPostTypes::all(), true ) || 'publish' !== $post->post_status || '' !== $post->post_password ) {
+			return null;
+		}
+		if ( 'page' === $post->post_type && 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === (int) $post->ID ) {
+			return '';
+		}
+		$pretty = $this->get_pretty_permalink_path( get_permalink( $post ) );
+		if ( null !== $pretty ) {
+			return $pretty;
+		}
+		$slugs = 'post' === $post->post_type ? $post->post_name : (string) get_page_uri( $post );
+		// A custom type's slugs are its own, so its name keeps them apart from pages. Documentation addresses
+		// follow its source folders instead.
+		if ( ! in_array( $post->post_type, array( 'post', 'page', DocsPostType::NAME ), true ) ) {
+			$slugs = $post->post_type . '/' . $slugs;
+		}
+
+		return $this->decode_slug_path( $slugs );
 	}
 
 	/**

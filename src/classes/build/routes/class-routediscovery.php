@@ -7,8 +7,6 @@
 
 namespace Staticberg\Build;
 
-use Staticberg\Source\DocsPostType;
-
 /**
  * Collects the site's public URLs in bounded steps, then plans them as the render queue.
  *
@@ -35,7 +33,7 @@ final class RouteDiscovery {
 	}
 
 	/**
-	 * Adds one batch of published page, post, and documentation permalinks.
+	 * Adds one batch of published page, post, and custom post type permalinks.
 	 *
 	 * @param BuildState $state Current build.
 	 * @throws RenderException With `protected_front_page` when the static front page has a password.
@@ -55,7 +53,7 @@ final class RouteDiscovery {
 		// Bound each query and retain only permalinks, avoiding one unbounded posts query for large sites.
 		$objects = get_posts(
 			array(
-				'post_type'        => array( 'page', 'post', DocsPostType::NAME ),
+				'post_type'        => PublicPostTypes::all(),
 				'post_status'      => 'publish',
 				'posts_per_page'   => self::BATCH_SIZE,
 				'paged'            => $state->discovery_cursor + 1,
@@ -78,7 +76,7 @@ final class RouteDiscovery {
 	}
 
 	/**
-	 * Adds the posts page and the pagination of the main posts listing.
+	 * Adds the posts page, the post type archives, and the pagination of each.
 	 *
 	 * @param BuildState $state Current build.
 	 */
@@ -89,6 +87,20 @@ final class RouteDiscovery {
 			$this->add_listing_routes( $state, get_permalink( $posts_page ), array() );
 		} elseif ( 'posts' === get_option( 'show_on_front' ) ) {
 			$this->add_listing_routes( $state, home_url( '/' ), array() );
+		}
+		foreach ( PublicPostTypes::custom() as $post_type ) {
+			// False for a type registered without an archive.
+			$archive_url = get_post_type_archive_link( $post_type );
+			if ( false === $archive_url ) {
+				continue;
+			}
+			$state->urls[]                  = $archive_url;
+			$state->sources[ $archive_url ] = array(
+				'type'      => 'archive',
+				'id'        => 0,
+				'post_type' => $post_type,
+			);
+			$this->add_listing_routes( $state, $archive_url, array( 'post_type' => $post_type ) );
 		}
 		$state->discovery_stage = 'category';
 	}
@@ -181,7 +193,7 @@ final class RouteDiscovery {
 	}
 
 	/**
-	 * Adds valid pagination URLs for a supported posts listing.
+	 * Adds valid pagination URLs for a supported listing.
 	 *
 	 * @param BuildState           $state       Current build, whose URLs are added to.
 	 * @param string               $archive_url Listing URL.
@@ -194,9 +206,10 @@ final class RouteDiscovery {
 		}
 		$query = new \WP_Query(
 			array_merge(
+				// Posts, unless the listing is another type's archive.
+				array( 'post_type' => 'post' ),
 				$query_args,
 				array(
-					'post_type'           => 'post',
 					'post_status'         => 'publish',
 					'posts_per_page'      => $per_page,
 					'fields'              => 'ids',
