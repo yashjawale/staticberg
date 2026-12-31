@@ -44,7 +44,7 @@ const LANGUAGES: [ string, string ][] = [
 function getHelp( language: string ): string {
 	if ( ! language ) {
 		return __(
-			'No copy button. Choose a language, or Plain text for the button alone.',
+			'Choose a language or Plain text option to show a copy button.',
 			'staticberg'
 		);
 	}
