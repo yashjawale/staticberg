@@ -8,10 +8,10 @@
 namespace Staticberg\Source;
 
 /**
- * Parses and serializes categories and tags.
+ * Parses and serializes categories, tags, and the terms of custom taxonomies.
  *
  * A term is `array{slug: string, name: string, description: string, parent: string}`; `parent` is
- * the slug of another category and is always empty for tags. Slugs identify terms.
+ * the slug of another term of the same taxonomy and is always empty for tags. Slugs identify terms.
  */
 final class TaxonomiesDocument {
 	/**
@@ -25,41 +25,64 @@ final class TaxonomiesDocument {
 	 * Parses and validates the file.
 	 *
 	 * @param string $json File contents.
-	 * @return array{categories: array<int, array<string, string>>, tags: array<int, array<string, string>>} Terms in file order.
+	 * @return array{categories: array<int, array<string, string>>, tags: array<int, array<string, string>>, taxonomies: array<string, array<int, array<string, string>>>} Terms in file order, those of custom taxonomies by taxonomy.
 	 * @throws SourceException With code `invalid_file` or `missing_reference` when terms are malformed, duplicated, or have a bad parent.
 	 */
 	public static function parse( string $json ): array {
 		$data = SourceJson::decode( $json, self::PATH );
-		SourceFields::assert_keys( $data, array( 'categories', 'tags' ), self::PATH );
+		SourceFields::assert_keys( $data, array( 'categories', 'tags', 'taxonomies' ), self::PATH );
 
 		$categories = self::parse_terms( $data['categories'] ?? array(), true );
 		$tags       = self::parse_terms( $data['tags'] ?? array(), false );
 		self::assert_parents( $categories );
 
+		$taxonomies = array();
+		foreach ( SourceFields::mapping( $data, 'taxonomies', self::PATH ) as $taxonomy => $terms ) {
+			$taxonomy = (string) $taxonomy;
+			if ( ! SourceFields::is_type_name( $taxonomy ) || in_array( $taxonomy, array( 'category', 'post_tag' ), true ) ) {
+				/* translators: %s: taxonomy name. */
+				throw SourceException::create( 'invalid_file', sprintf( __( '"%s" cannot be listed under "taxonomies"; use custom taxonomy names, and "categories" and "tags" for the built-in ones.', 'staticberg' ), $taxonomy ), self::PATH );
+			}
+			$taxonomies[ $taxonomy ] = self::parse_terms( $terms, true );
+			self::assert_parents( $taxonomies[ $taxonomy ] );
+		}
+
 		return array(
 			'categories' => $categories,
 			'tags'       => $tags,
+			'taxonomies' => $taxonomies,
 		);
 	}
 
 	/**
-	 * Serializes terms sorted by slug, omitting empty descriptions and parents.
+	 * Serializes terms sorted by slug, omitting empty descriptions and parents, and empty taxonomies.
 	 *
-	 * @param array<int, array<string, string>> $categories Category terms.
-	 * @param array<int, array<string, string>> $tags       Tag terms.
+	 * @param array<int, array<string, string>>                $categories Category terms.
+	 * @param array<int, array<string, string>>                $tags       Tag terms.
+	 * @param array<string, array<int, array<string, string>>> $taxonomies Terms of custom taxonomies, by taxonomy.
 	 * @return string File contents.
 	 */
-	public static function serialize( array $categories, array $tags ): string {
-		$data = array();
-		foreach ( array(
-			'categories' => $categories,
-			'tags'       => $tags,
-		) as $key => $terms ) {
-			usort( $terms, static fn( array $a, array $b ): int => strcmp( $a['slug'], $b['slug'] ) );
-			$data[ $key ] = array_map( static fn( array $term ): array => array_filter( $term, static fn( string $value ): bool => '' !== $value ), $terms );
-		}
+	public static function serialize( array $categories, array $tags, array $taxonomies = array() ): string {
+		ksort( $taxonomies, SORT_STRING );
+		$data = array(
+			'categories' => self::normalize( $categories ),
+			'tags'       => self::normalize( $tags ),
+			'taxonomies' => array_filter( array_map( array( self::class, 'normalize' ), $taxonomies ) ),
+		);
 
 		return SourceJson::encode( array_filter( $data ) );
+	}
+
+	/**
+	 * Orders one list of terms and drops their empty fields.
+	 *
+	 * @param array<int, array<string, string>> $terms Terms.
+	 * @return array<int, array<string, string>> Terms in slug order.
+	 */
+	private static function normalize( array $terms ): array {
+		usort( $terms, static fn( array $a, array $b ): int => strcmp( $a['slug'], $b['slug'] ) );
+
+		return array_map( static fn( array $term ): array => array_filter( $term, static fn( string $value ): bool => '' !== $value ), $terms );
 	}
 
 	/**
@@ -72,7 +95,7 @@ final class TaxonomiesDocument {
 	 */
 	private static function parse_terms( mixed $terms, bool $hierarchical ): array {
 		if ( ! is_array( $terms ) || ! array_is_list( $terms ) ) {
-			throw SourceException::create( 'invalid_file', __( 'Categories and tags must be lists.', 'staticberg' ), self::PATH );
+			throw SourceException::create( 'invalid_file', __( 'The terms of each taxonomy must be a list.', 'staticberg' ), self::PATH );
 		}
 
 		$result = array();
@@ -107,33 +130,33 @@ final class TaxonomiesDocument {
 	/**
 	 * Checks that every parent exists and that parents never loop.
 	 *
-	 * @param array<int, array<string, string>> $categories Normalized categories.
+	 * @param array<int, array<string, string>> $terms Normalized terms of one taxonomy.
 	 * @throws SourceException With code `missing_reference` or `invalid_file` for an unknown parent or a cycle.
 	 */
-	private static function assert_parents( array $categories ): void {
-		$parents = array_column( $categories, 'parent', 'slug' );
+	private static function assert_parents( array $terms ): void {
+		$parents = array_column( $terms, 'parent', 'slug' );
 		foreach ( $parents as $slug => $parent ) {
 			if ( '' !== $parent && ! isset( $parents[ $parent ] ) ) {
 				throw SourceException::create(
 					'missing_reference',
 					sprintf(
-						/* translators: 1: category slug, 2: parent slug. */
-						__( 'The category "%1$s" has an unknown parent "%2$s".', 'staticberg' ),
+						/* translators: 1: term slug, 2: parent slug. */
+						__( 'The term "%1$s" has an unknown parent "%2$s".', 'staticberg' ),
 						$slug,
 						$parent
 					),
 					self::PATH
 				);
 			}
-			// Following parents for more steps than there are categories can only happen in a loop.
+			// Following parents for more steps than there are terms can only happen in a loop.
 			$cursor = (string) $slug;
 			for ( $step = 0; '' !== $cursor; ++$step ) {
 				if ( $step > count( $parents ) ) {
 					throw SourceException::create(
 						'invalid_file',
 						sprintf(
-							/* translators: %s: category slug. */
-							__( 'The category "%s" is its own ancestor.', 'staticberg' ),
+							/* translators: %s: term slug. */
+							__( 'The term "%s" is its own ancestor.', 'staticberg' ),
 							$slug
 						),
 						self::PATH

@@ -57,14 +57,14 @@ export function Source( {
 							<dt>{ __( 'Included', 'staticberg' ) }</dt>
 							<dd>
 								{ __(
-									'Published posts and pages, categories and tags, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme and plugins to use.',
+									'Published posts, pages, and custom post type items, their categories, tags, and other terms, the media they use, templates, styles, patterns, menus, fonts, site settings, and which theme and plugins to use.',
 									'staticberg'
 								) }
 							</dd>
 							<dt>{ __( 'Left out', 'staticberg' ) }</dt>
 							<dd>
 								{ __(
-									'Drafts, private and password-protected content, comments, users, plugin settings and data, custom post types, unused media, and Markdown documentation files.',
+									'Drafts, private and password-protected content, comments, users, custom fields, plugin settings and data, unused media, and Markdown documentation files.',
 									'staticberg'
 								) }
 							</dd>

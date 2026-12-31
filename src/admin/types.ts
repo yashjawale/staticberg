@@ -113,8 +113,12 @@ export type SourceState = {
 export type SourceCounts = {
 	posts: number;
 	pages: number;
+	// Custom post type items.
+	items: number;
 	categories: number;
 	tags: number;
+	// Terms of custom taxonomies.
+	terms: number;
 	media: number;
 	templates: number;
 	parts: number;

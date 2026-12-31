@@ -44,7 +44,7 @@ final class SourceImporter {
 	 * The theme and plugins need not be installed yet, and whether the site is empty is {@see ImportGuard}'s question.
 	 *
 	 * @param string $source_path Source directory, or a ZIP archive of one.
-	 * @return array{title: string, theme: ThemeDeclaration, plugins: PluginDeclaration[], destination: string, replaces: string, counts: array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int}} What import would create; `destination` is the address the source records, and `replaces` the saved address it would replace.
+	 * @return array{title: string, theme: ThemeDeclaration, plugins: PluginDeclaration[], destination: string, replaces: string, counts: array{posts: int, pages: int, items: int, categories: int, tags: int, terms: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int}} What import would create; `destination` is the address the source records, and `replaces` the saved address it would replace.
 	 * @throws SourceException With a code describing the first problem.
 	 */
 	public function check( string $source_path ): array {
@@ -63,8 +63,10 @@ final class SourceImporter {
 					'counts'      => array(
 						'posts'      => $types['post'] ?? 0,
 						'pages'      => $types['page'] ?? 0,
+						'items'      => count( $source->documents ) - ( $types['post'] ?? 0 ) - ( $types['page'] ?? 0 ),
 						'categories' => count( $source->categories ),
 						'tags'       => count( $source->tags ),
+						'terms'      => array_sum( array_map( 'count', $source->taxonomies ) ),
 						'media'      => count( $source->media ),
 						'templates'  => count( $source->design->templates ),
 						'parts'      => count( $source->design->parts ),
@@ -117,7 +119,7 @@ final class SourceImporter {
 	 *
 	 * @param string $source_path           Source directory, or a ZIP archive of one.
 	 * @param bool   $remove_sample_content Whether to delete WordPress's default sample content, which the caller has confirmed.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Counts of imported records.
+	 * @return array{posts: int, pages: int, items: int, categories: int, tags: int, terms: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Counts of imported records.
 	 * @throws SourceException With a code describing the first problem; the message names the affected file when there is one.
 	 */
 	public function import( string $source_path, bool $remove_sample_content = false ): array {
@@ -132,7 +134,7 @@ final class SourceImporter {
 	 *
 	 * @param string $directory             Source directory.
 	 * @param bool   $remove_sample_content Whether deleting sample content is confirmed.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Counts of imported records.
+	 * @return array{posts: int, pages: int, items: int, categories: int, tags: int, terms: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Counts of imported records.
 	 * @throws SourceException When validation or WordPress rejects the source.
 	 */
 	private function import_directory( string $directory, bool $remove_sample_content ): array {
@@ -143,6 +145,8 @@ final class SourceImporter {
 		$theme  = new SiteTheme();
 		$theme->assert_active( $source->theme, $source->theme_files );
 		( new SitePlugins() )->assert_active( $source->plugins );
+		// The declared code is active now, so a type that is still missing comes from something the source does not declare.
+		( new ContentTypes() )->assert_registered( $source );
 		$guard = new ImportGuard();
 		$guard->assert_allowed( $remove_sample_content );
 		// Set before the first deletion, so that a request stopped during it still counts as having changed the site.
@@ -163,13 +167,15 @@ final class SourceImporter {
 		SiteSearch::set_enabled( $source->search );
 		$media_ids = $media->import( $source->media, $source->settings['icon'] ?? '' );
 		$settings->apply_media( $source->settings, $media_ids );
-		$term_ids   = ( new TermImporter() )->import( $source->categories, $source->tags );
+		$term_ids   = ( new TermImporter() )->import( $source->categories, $source->tags, $source->taxonomies );
 		$font_count = $fonts->import( $source->design->font_files, $source->design->font_families );
 		// Design comes before content because a page may use a custom template, which WordPress checks when the page is inserted.
 		$design   = ( new DesignImporter( $media_ids ) )->import( $source->design );
 		$imported = ( new DocumentImporter( $media_ids, $term_ids ) )->import( $source->documents );
 		$doc_ids  = $docs->create_pages( $source->docs );
-		$page_ids = $imported['pages'] + $doc_ids;
+		$page_ids = ( $imported['page'] ?? array() ) + $doc_ids;
+		$post_ids = $imported['post'] ?? array();
+		$item_ids = array_diff_key( $imported, array_flip( array( 'page', 'post' ) ) );
 		$settings->apply_homepage( $source->settings, $page_ids );
 		$docs->write_content( $source->docs, $doc_ids );
 		$menu_id = $docs->create_menu( $source->docs, $doc_ids );
@@ -181,17 +187,26 @@ final class SourceImporter {
 		if ( $menu_id > 0 ) {
 			$references[ 'navigation:' . DocsImporter::MENU_SLUG ] = $menu_id;
 		}
-		foreach ( array(
+		$by_kind = array(
 			'page'     => $page_ids,
-			'post'     => $imported['posts'],
+			'post'     => $post_ids,
 			'category' => $term_ids['category'],
 			'tag'      => $term_ids['post_tag'],
-		) as $kind => $by_key ) {
+		);
+		$records = array_merge( array_values( $page_ids ), array_values( $post_ids ), $design['posts'] );
+		foreach ( $item_ids as $type => $ids ) {
+			$by_kind[ EntityReferences::TYPE_PREFIX . $type ] = $ids;
+			$records = array_merge( $records, array_values( $ids ) );
+		}
+		foreach ( array_diff_key( $term_ids, array_flip( array( 'category', 'post_tag' ) ) ) as $taxonomy => $ids ) {
+			$by_kind[ EntityReferences::TERM_PREFIX . $taxonomy ] = $ids;
+		}
+		foreach ( $by_kind as $kind => $by_key ) {
 			foreach ( $by_key as $key => $id ) {
 				$references[ $kind . ':' . $key ] = $id;
 			}
 		}
-		( new ReferenceResolver( $references ) )->resolve( array_merge( array_values( $page_ids ), array_values( $imported['posts'] ), $design['posts'] ) );
+		( new ReferenceResolver( $references ) )->resolve( $records );
 		// The next export of this site reuses the declaration, so the user does not have to supply it again.
 		$theme->save( $source->theme );
 		// Do not flush here: taxonomies were registered at `init` without rewrite support because the permalink
@@ -200,10 +215,12 @@ final class SourceImporter {
 		delete_option( 'rewrite_rules' );
 
 		return array(
-			'posts'      => count( $imported['posts'] ),
-			'pages'      => count( $imported['pages'] ),
+			'posts'      => count( $post_ids ),
+			'pages'      => count( $imported['page'] ?? array() ),
+			'items'      => array_sum( array_map( 'count', $item_ids ) ),
 			'categories' => count( $source->categories ),
 			'tags'       => count( $source->tags ),
+			'terms'      => array_sum( array_map( 'count', $source->taxonomies ) ),
 			'media'      => count( $media_ids ),
 			'templates'  => count( $source->design->templates ),
 			'parts'      => count( $source->design->parts ),

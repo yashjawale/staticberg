@@ -135,7 +135,17 @@ function staticberg_source_test_wipe(): void {
 	delete_option( 'site_icon' );
 	foreach ( get_terms(
 		array(
-			'taxonomy'   => array( 'category', 'post_tag', 'wp_pattern_category' ),
+			'taxonomy'   => array_merge(
+				array( 'category', 'post_tag', 'wp_pattern_category' ),
+				array_values(
+					get_taxonomies(
+						array(
+							'public'   => true,
+							'_builtin' => false,
+						)
+					)
+				)
+			),
 			'hide_empty' => false,
 		)
 	) as $term ) {

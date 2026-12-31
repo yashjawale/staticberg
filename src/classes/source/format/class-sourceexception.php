@@ -27,6 +27,7 @@ namespace Staticberg\Source;
  * - `partial_import`: an earlier import stopped partway, and the site has not been reset.
  * - `sample_content_present`: import needs confirmation to remove WordPress's default sample content.
  * - `import_failed`: WordPress rejected a record while importing.
+ * - `missing_type`: a post type or taxonomy the source uses is not registered on this site.
  * - `theme_required`: the source has no theme declaration, or Git options were given without a theme source.
  * - `theme_mismatch`: the active theme is not the declared one.
  * - `theme_conflict`: a different theme is already installed where the declared one belongs.

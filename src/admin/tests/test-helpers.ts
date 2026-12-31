@@ -76,8 +76,10 @@ export const upload: ImportUpload = {
 	counts: {
 		posts: 2,
 		pages: 1,
+		items: 0,
 		categories: 0,
 		tags: 0,
+		terms: 0,
 		media: 0,
 		templates: 0,
 		parts: 0,

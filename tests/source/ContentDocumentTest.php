@@ -55,6 +55,30 @@ final class ContentDocumentTest extends TestCase {
 	}
 
 	/**
+	 * Stores a custom post type item in its type's folder, with its parent and custom taxonomy terms.
+	 */
+	public function test_round_trips_a_custom_post_type_item(): void {
+		$item = new ContentDocument( 'book', 'series/one', 'One', '2026-10-18T10:00:00Z', '', array( 'news' ), array(), '', '', 0, '<p>x</p>', false, 'aside', array( 'genre' => array( 'sci-fi', 'space' ) ) );
+		$file = $item->serialize();
+
+		$this->assertSame( 'content/types/book/series/one.html', $item->file_path() );
+		$this->assertSame( 'series', $item->parent_path() );
+		$this->assertStringContainsString( "terms: { genre: [sci-fi, space] }\n", $file );
+		$this->assertEquals( $item, ContentDocument::parse( 'book', 'series/one', $file ) );
+	}
+
+	/**
+	 * Keeps an empty title, so an untitled item's export can be imported.
+	 */
+	public function test_round_trips_an_untitled_item(): void {
+		$item = new ContentDocument( 'quote', '12', '', '2026-10-18T10:00:00Z', '', array(), array(), '', '', 0, '<p>x</p>' );
+		$file = $item->serialize();
+
+		$this->assertStringContainsString( "title: ''\n", $file );
+		$this->assertEquals( $item, ContentDocument::parse( 'quote', '12', $file ) );
+	}
+
+	/**
 	 * Reads nested page paths as slug and parent.
 	 */
 	public function test_derives_slug_and_parent_from_path(): void {
@@ -111,6 +135,10 @@ final class ContentDocumentTest extends TestCase {
 			'sticky not a boolean'   => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nsticky: 'yes'\n---\n\nx\n" ),
 			'unknown post format'    => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nformat: recipe\n---\n\nx\n" ),
 			'sticky page'            => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nsticky: true\n---\n\nx\n", 'page' ),
+			'sticky custom item'     => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nsticky: true\n---\n\nx\n", 'book' ),
+			'terms not a mapping'    => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nterms: [a]\n---\n\nx\n", 'book' ),
+			'terms not lists'        => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nterms: { genre: sci-fi }\n---\n\nx\n", 'book' ),
+			'built-in under terms'   => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\nterms: { category: [news] }\n---\n\nx\n", 'book' ),
 			'tags on a page'         => array( "---\ntitle: T\ndate: '2026-10-18T10:00:00Z'\ntags: [x]\n---\n\nx\n", 'page' ),
 		);
 	}

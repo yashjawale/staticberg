@@ -318,7 +318,7 @@ This is the single description of the source format. Validate it with round-trip
 ```text
 .staticberg/
   site.json            # Format version, site settings, theme declaration, logo/icon paths
-  taxonomies.json      # Categories and tags
+  taxonomies.json      # Categories, tags, and custom taxonomy terms
   media.json           # Alt text, captions, and descriptions, keyed by media path
   patterns.json        # Patterns, sync status, categories, block markup
   navigation.json      # Navigation menus
@@ -331,6 +331,7 @@ content/
   posts/<slug>.html
   pages/<slug>.html
   pages/<parent-slug>/<slug>.html   # Child page
+  types/<post-type>/<path>.html     # Custom post type item
 public/
   media/               # Referenced uploads
   design/              # Referenced fonts and design images
@@ -357,7 +358,8 @@ Identity and references:
 | --- | --- |
 | Posts | Slug, from the filename. |
 | Pages | Path under `content/pages/` without `.html`, such as `docs/install`. Directories record the parent hierarchy: `docs/install.html` is a child of `docs.html`. |
-| Categories and tags | Slug within its taxonomy. |
+| Custom post type items | Post type and path under `content/types/<post type>/`. |
+| Categories, tags, and custom terms | Slug within its taxonomy. |
 | Media | Path under `public/media/`, keeping the upload subpath, such as `public/media/2026/10/photo.jpg`. Import and export preserve it. |
 | Design assets | Fonts: path under `public/design/fonts/`, in `.staticberg/fonts.json` (installed families and faces) and `.staticberg/global-styles.json` (active fonts). Design images are media-library files and use `public/media/`, so one attachment never has two source paths. Import and export preserve both. |
 | Patterns, navigation, templates, and parts | Slug within its type. |
@@ -387,7 +389,8 @@ Rules:
 | Design | Customized templates, parts, global styles, navigation, patterns, logo/icon, and used design assets. |
 | Authors | Not exported initially; imported content belongs to the importing user and export warns that attribution is not preserved. |
 | Plugins | Declared by WordPress.org version or GitHub release ZIP; their code is not copied into the source. Settings and stored data are not exported. |
-| Custom post types and taxonomies, arbitrary metadata, block bindings | Not part of source; detect relevant use and report it. Static builds show public custom post types. |
+| Custom post types and taxonomies | Items of public, publicly queryable types, and public custom taxonomies, as registered by plugins and themes. Source never registers them; import requires them. |
+| Arbitrary metadata, block bindings | Not part of source; detect relevant use and report it. |
 | Comments, accounts, credentials, sessions, analytics, caches, logs, revision history | Excluded. |
 
 ### Markdown documentation site
@@ -551,7 +554,7 @@ Keep an example source repository/fixture alongside the implementation early. It
 - Markdown/Gutenberg round-trip editing.
 - Authentication, commerce, native WordPress comments, and backend-dependent forms/search.
 - Multiple publishing-provider integrations and Studio orchestration.
-- Custom post types in the portable source, arbitrary custom fields, multilingual plugins, and advanced block data bindings until explicitly supported.
+- Arbitrary custom fields, multilingual plugins, and advanced block data bindings until explicitly supported.
 
 Wiki-like initially means documentation structure and navigation, not collaborative editing on the published static site.
 
@@ -813,4 +816,11 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Shipped: a build renders each published, unprotected item of every public and publicly queryable post type that plugins and themes register, the archives of those with `has_archive` and their pagination, and their sitemaps, with pretty or plain permalinks. Links to them are rewritten, search indexes their items, the dashboard lists their changes, and a problem on an archive points at its template. Staticberg does not define post types.
 - Decisions: the same test as core's sitemaps chooses the types, so there is no setting. Archive pages are counted by a query that runs as the main query, so a plugin's own page size applies. An item without a pretty address is written under `<post type>/<slug>/`, apart from pages of the same name.
 - Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, `composer test`, `npm run check:types`, `npm run test:admin`, and the export, dashboard, source, theme, plugin, ci-build, docs, and import suites pass. By hand, with a fixture plugin (archive, hierarchical, no-rewrite, no-query-variable, empty, and private types): command-line and dashboard builds, the built pages in Chrome under a subpath, a link crawl, the change list, and problem hints. Search was checked only for its markup, with a stand-in for Pagefind.
-- Known gaps: custom taxonomy archives (still reported) and post type feeds are not exported. The portable source does not carry custom post type items, so a CI rebuild from source lacks them, and export still fails on a menu link or Query Loop filter that names one.
+- Known gaps: custom taxonomy archives (still reported) and post type feeds are not exported.
+
+### Custom post types in the portable source (on `feature/custom-post-types`)
+
+- Shipped: export writes each published, unprotected item of every public and publicly queryable custom post type to `content/types/<post type>/`, and the terms of public custom taxonomies to `taxonomies.json`, with their assignments (also on posts and pages). Menu links and Query Loop filters that name an item or term are portable (`type.<post type>:<path>`, `term.<taxonomy>:<slug>`). Import creates them, and refuses with `missing_type`, before changing anything, when a type or taxonomy is not registered. The CLI and dashboard count them.
+- Decisions: the types are the ones a build gives pages to, so nothing without a public page reaches a public repository. An empty `title` is now valid in every content file, because untitled items (and untitled posts, which export previously wrote as unimportable files) are normal.
+- Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, `composer test`, `npm run check:types`, `npm run test:admin`, and the integration suites pass. `test:source` now carries a hierarchical type and taxonomy through export, import, re-export, and an identical rebuild. By hand, a command-line round trip with six differently configured types reproduced the source and the list of built files.
+- Known gaps: custom fields are not carried (export warns for custom types, not for posts and pages), nor are term metadata, non-public taxonomies, or the items of types without public pages. A type registered by a plugin that source cannot pin must be installed by hand before import.

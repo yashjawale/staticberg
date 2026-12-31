@@ -121,6 +121,51 @@ final class SourceFields {
 	}
 
 	/**
+	 * Says whether a string can name a post type or taxonomy, as `sanitize_key()` leaves it.
+	 *
+	 * @param string $name Candidate name.
+	 * @return bool True for lowercase letters, numbers, hyphens, and underscores.
+	 */
+	public static function is_type_name( string $name ): bool {
+		return 1 === preg_match( '/^[a-z0-9_-]+$/', $name );
+	}
+
+	/**
+	 * Reads a mapping of custom taxonomy names to lists of non-empty strings.
+	 *
+	 * @param array<string, mixed> $data      Decoded mapping.
+	 * @param string               $key       Field name.
+	 * @param string               $file_path Source path for diagnostics.
+	 * @return array<string, string[]> Unique values by taxonomy, in source order; empty lists are left out.
+	 * @throws SourceException With code `invalid_file` when the field has another shape.
+	 */
+	public static function term_lists( array $data, string $key, string $file_path ): array {
+		$lists = array();
+		foreach ( self::mapping( $data, $key, $file_path ) as $taxonomy => $values ) {
+			$taxonomy = (string) $taxonomy;
+			// Categories and tags have fields of their own.
+			if ( ! self::is_type_name( $taxonomy ) || in_array( $taxonomy, array( 'category', 'post_tag' ), true ) ) {
+				throw SourceException::create(
+					'invalid_file',
+					sprintf(
+						/* translators: 1: field name, 2: taxonomy name. */
+						__( 'The "%1$s" field cannot list the taxonomy "%2$s"; use custom taxonomy names, and "categories" and "tags" for the built-in ones.', 'staticberg' ),
+						$key,
+						$taxonomy
+					),
+					$file_path
+				);
+			}
+			$values = self::string_list( array( $taxonomy => $values ), $taxonomy, $file_path );
+			if ( array() !== $values ) {
+				$lists[ $taxonomy ] = $values;
+			}
+		}
+
+		return $lists;
+	}
+
+	/**
 	 * Reads a nested mapping.
 	 *
 	 * @param array<string, mixed> $data      Decoded mapping.

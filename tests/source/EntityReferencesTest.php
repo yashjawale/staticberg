@@ -153,10 +153,47 @@ final class EntityReferencesTest extends TestCase {
 	}
 
 	/**
-	 * Flags menu links to items that are neither pages, posts, nor terms.
+	 * Names custom post type items and custom taxonomy terms after their type or taxonomy, and back.
 	 */
-	public function test_reports_links_to_other_post_types(): void {
-		$content = '<!-- wp:navigation-link {"label":"Shop","type":"product","id":9,"url":"/shop/","kind":"post-type"} /-->';
+	public function test_round_trips_custom_types_and_taxonomies(): void {
+		$content = '<!-- wp:navigation-link {"label":"Dune","type":"book","id":21,"url":"/book/dune/","kind":"post-type"} /-->'
+			. '<!-- wp:navigation-link {"label":"Sci-fi","type":"genre","id":31,"url":"/genre/sci-fi/","kind":"taxonomy"} /-->'
+			. '<!-- wp:query {"query":{"postType":"book","exclude":[21],"parents":[22],"taxQuery":{"include":{"genre":[31]},"exclude":{"category":[3]}}}} --><!-- /wp:query -->';
+		$maps    = array(
+			'type.book'  => array(
+				21 => 'dune',
+				22 => 'series/one',
+			),
+			'term.genre' => array( 31 => 'sci-fi' ),
+		) + self::MAPS;
+
+		$portable = EntityReferences::to_portable( $content, $maps );
+
+		$this->assertStringContainsString( '"type":"book","id":"type.book:dune"', $portable );
+		$this->assertStringContainsString( '"id":"term.genre:sci-fi"', $portable );
+		$this->assertStringContainsString( '"exclude":["type.book:dune"],"parents":["type.book:series/one"],"taxQuery":{"include":{"genre":["term.genre:sci-fi"]},"exclude":{"category":["category:日本語"]}}', $portable );
+		$this->assertSame( array( 'type.book:dune', 'term.genre:sci-fi', 'type.book:series/one', 'category:日本語' ), EntityReferences::find_portable( $portable ) );
+		$this->assertSame(
+			$content,
+			EntityReferences::to_wordpress(
+				$portable,
+				array(
+					'type.book:dune'       => 21,
+					'type.book:series/one' => 22,
+					'term.genre:sci-fi'    => 31,
+					'category:日本語'         => 3,
+				)
+			)
+		);
+		$this->assertSame( 'book', EntityReferences::name_of( 'type.book' ) );
+		$this->assertSame( 'page', EntityReferences::name_of( 'page' ) );
+	}
+
+	/**
+	 * Flags menu links that do not say what they point at.
+	 */
+	public function test_reports_links_to_unnamed_items(): void {
+		$content = '<!-- wp:navigation-link {"label":"Shop","id":9,"url":"/shop/","kind":"post-type"} /-->';
 
 		$this->assertSame(
 			array(

@@ -55,6 +55,160 @@ function staticberg_source_test_photo( string $name, int $width, int $height, in
 }
 
 /**
+ * Registers a custom post type and taxonomy for this process and, as a must-use plugin, for the requests that render
+ * pages.
+ *
+ * @return string Path of the plugin file, which the caller deletes.
+ */
+function staticberg_source_test_register_types(): string {
+	$plugin = WPMU_PLUGIN_DIR . '/staticberg-source-e2e.php';
+	$code   = <<<'PHP'
+<?php
+/**
+ * Types of the source round-trip test.
+ */
+function staticberg_source_test_types(): void {
+	register_taxonomy( 'staticberg_genre', array( 'post', 'staticberg_book' ), array( 'public' => true, 'hierarchical' => true ) );
+	register_post_type(
+		'staticberg_book',
+		array(
+			'public'       => true,
+			'has_archive'  => true,
+			'hierarchical' => true,
+			'taxonomies'   => array( 'category' ),
+			'supports'     => array( 'title', 'editor', 'excerpt', 'thumbnail', 'page-attributes' ),
+		)
+	);
+}
+add_action( 'init', 'staticberg_source_test_types' );
+PHP;
+	wp_mkdir_p( WPMU_PLUGIN_DIR );
+	SourceFilesystem::write_file( $plugin, $code . "\n" );
+	require_once $plugin;
+	// `init` has already run here.
+	staticberg_source_test_types();
+	flush_rewrite_rules( false );
+
+	return $plugin;
+}
+
+/**
+ * Adds custom post type items and custom taxonomy terms to site A, with each kind of reference to them.
+ *
+ * @param int $attachment_id Attachment ID of the shared test image.
+ */
+function staticberg_source_test_seed_types( int $attachment_id ): void {
+	$fiction = wp_insert_term(
+		'Science "fiction"',
+		'staticberg_genre',
+		array(
+			'slug'        => 'sci-fi',
+			'description' => 'Far & away',
+		)
+	)['term_id'];
+	$space   = wp_insert_term(
+		'Space',
+		'staticberg_genre',
+		array(
+			'slug'   => 'space',
+			'parent' => $fiction,
+		)
+	)['term_id'];
+	// Distinct dates, so the archive lists them in the same order on both sites.
+	$book  = static fn( string $slug, int $day, int $parent_id = 0 ): int => staticberg_source_test_insert(
+		array(
+			'post_type'    => 'staticberg_book',
+			'post_title'   => 'Book "' . $slug . '"',
+			'post_name'    => $slug,
+			'post_parent'  => $parent_id,
+			'post_date'    => '2026-01-0' . $day . ' 10:00:00',
+			'post_excerpt' => 'About ' . $slug . '.',
+			'post_content' => '<!-- wp:paragraph --><p><a href="' . home_url( '/docs/' ) . '">Docs</a></p><!-- /wp:paragraph -->',
+		)
+	);
+	$alpha = $book( 'alpha', 2 );
+	$saga  = $book( 'series', 3 );
+	// Types without a title field, and untitled posts, leave it empty.
+	wp_update_post(
+		array(
+			'ID'         => $book( 'untitled', 5 ),
+			'post_title' => '',
+		)
+	);
+	// Children come after every top-level item, as import creates them, so both sites list routes in the same ID order.
+	$one = $book( 'one', 4, $saga );
+	set_post_thumbnail( $alpha, $attachment_id );
+	wp_set_object_terms( $alpha, array( 'news' ), 'category' );
+	wp_set_object_terms( $alpha, array( $fiction ), 'staticberg_genre' );
+	wp_set_object_terms( $one, array( $space ), 'staticberg_genre' );
+	wp_set_object_terms( get_page_by_path( 'hello-source', OBJECT, 'post' )->ID, array( $fiction ), 'staticberg_genre' );
+	// A custom field is not carried, which export must say; a hidden one is bookkeeping.
+	add_post_meta( $one, 'isbn', '123' );
+	add_post_meta( $alpha, '_hidden', '1' );
+
+	$lists = get_page_by_path( 'lists' );
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $lists->ID,
+				'post_content' => $lists->post_content . '<!-- wp:query {"queryId":4,"query":{"perPage":5,"postType":"staticberg_book","inherit":false,"exclude":[' . $alpha . '],"parents":[' . $saga . '],"taxQuery":{"include":{"staticberg_genre":[' . $space . ']}}}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --></div><!-- /wp:query -->',
+			)
+		)
+	);
+	$menu = get_page_by_path( 'main-menu', OBJECT, 'wp_navigation' );
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $menu->ID,
+				'post_content' => $menu->post_content
+					. '<!-- wp:navigation-link {"label":"One","type":"staticberg_book","id":' . $one . ',"url":"' . get_permalink( $one ) . '","kind":"post-type"} /-->'
+					. '<!-- wp:navigation-link {"label":"Fiction","type":"staticberg_genre","id":' . $fiction . ',"url":"' . get_term_link( $fiction, 'staticberg_genre' ) . '","kind":"taxonomy"} /-->',
+			)
+		)
+	);
+}
+
+/**
+ * Checks the portable form of the custom post type items and terms.
+ *
+ * @param array<string, string> $files  Hash of every exported file by path.
+ * @param string                $export Exported source directory.
+ */
+function staticberg_source_test_assert_types_exported( array $files, string $export ): void {
+	$read = static fn( string $path ): string => SourceFilesystem::read_file( $export . '/' . $path );
+	foreach ( array( 'alpha', 'series', 'series/one', 'untitled' ) as $path ) {
+		staticberg_source_test_assert( isset( $files[ 'content/types/staticberg_book/' . $path . '.html' ] ), 'A custom post type item was not exported: ' . $path );
+	}
+	$alpha = $read( 'content/types/staticberg_book/alpha.html' );
+	foreach ( array( 'categories: [news]', 'terms: { staticberg_genre: [sci-fi] }', 'featuredImage: public/media/', 'href="/docs/"' ) as $expected ) {
+		staticberg_source_test_assert( str_contains( $alpha, $expected ), 'A custom post type item lacks ' . $expected . ': ' . $alpha );
+	}
+	staticberg_source_test_assert( str_contains( $read( 'content/posts/hello-source.html' ), 'terms: { staticberg_genre: [sci-fi] }' ), 'A custom taxonomy term of a post was not exported.' );
+	$genres = json_decode( $read( '.staticberg/taxonomies.json' ), true )['taxonomies']['staticberg_genre'] ?? array();
+	staticberg_source_test_assert( array( 'sci-fi', 'space' ) === array_column( $genres, 'slug' ) && 'sci-fi' === $genres[1]['parent'] && 'Science "fiction"' === $genres[0]['name'], 'The custom taxonomy was not exported with its hierarchy.' );
+	staticberg_source_test_assert( str_contains( $read( 'content/pages/lists.html' ), '"exclude":["type.staticberg_book:alpha"],"parents":["type.staticberg_book:series"],"taxQuery":{"include":{"staticberg_genre":["term.staticberg_genre:space"]}}' ), 'A Query Loop of custom items was not made portable: ' . $read( 'content/pages/lists.html' ) );
+	$menu = json_decode( $read( '.staticberg/navigation.json' ), true )['menus'][0]['content'];
+	staticberg_source_test_assert( str_contains( $menu, '"id":"type.staticberg_book:series/one"' ) && str_contains( $menu, '"id":"term.staticberg_genre:sci-fi"' ), 'Menu links to a custom item and term were not made portable: ' . $menu );
+}
+
+/**
+ * Checks that the imported references to custom items and terms name the new records.
+ */
+function staticberg_source_test_assert_types_imported(): void {
+	$alpha   = get_page_by_path( 'alpha', OBJECT, 'staticberg_book' );
+	$saga    = get_page_by_path( 'series', OBJECT, 'staticberg_book' );
+	$one     = get_page_by_path( 'series/one', OBJECT, 'staticberg_book' );
+	$fiction = get_term_by( 'slug', 'sci-fi', 'staticberg_genre' );
+	$space   = get_term_by( 'slug', 'space', 'staticberg_genre' );
+	staticberg_source_test_assert( $alpha && $saga && $one && $one->post_parent === $saga->ID && $space && $space->parent === $fiction->term_id, 'Custom items or terms were not imported with their hierarchy.' );
+	staticberg_source_test_assert( has_post_thumbnail( $alpha ) && array( 'space' ) === wp_get_object_terms( $one->ID, 'staticberg_genre', array( 'fields' => 'slugs' ) ), 'A custom item lost its featured image or terms.' );
+	$lists = get_page_by_path( 'lists' )->post_content;
+	staticberg_source_test_assert( str_contains( $lists, '"exclude":[' . $alpha->ID . '],"parents":[' . $saga->ID . '],"taxQuery":{"include":{"staticberg_genre":[' . $space->term_id . ']}}' ), 'References to custom items in a Query Loop were not resolved: ' . $lists );
+	$menu = get_page_by_path( 'main-menu', OBJECT, 'wp_navigation' )->post_content;
+	staticberg_source_test_assert( str_contains( $menu, '"id":' . $one->ID . ',' ) && str_contains( $menu, '"id":' . $fiction->term_id . ',' ), 'Menu links to a custom item and term were not resolved: ' . $menu );
+}
+
+/**
  * Seeds "site A": nested same-slug pages, terms, media, awkward block markup, and content that must never be exported.
  */
 function staticberg_source_test_seed(): void {
@@ -478,6 +632,14 @@ function staticberg_source_test_seed_private(): void {
 	);
 	staticberg_source_test_insert(
 		array(
+			'post_type'   => 'staticberg_book',
+			'post_title'  => 'Secret book',
+			'post_name'   => 'secret-book',
+			'post_status' => 'draft',
+		)
+	);
+	staticberg_source_test_insert(
+		array(
 			'post_title'    => 'Secret password',
 			'post_name'     => 'secret-password',
 			'post_password' => 'hunter2',
@@ -634,10 +796,13 @@ SourceFilesystem::make_directory( $staticberg_tmp );
 // own is put back by the helpers when the process ends.
 const STATICBERG_SOURCE_TEST_ADDRESS = 'https://example.org/project/';
 
+$staticberg_types_plugin = staticberg_source_test_register_types();
+
 try {
 	staticberg_source_test_assert( current_user_can( 'unfiltered_html' ), 'Run this test as an administrator (--user=admin).' );
 	staticberg_source_test_wipe();
 	staticberg_source_test_seed();
+	staticberg_source_test_seed_types( (int) get_page_by_path( 'source-test', OBJECT, 'attachment' )->ID );
 
 	// Site A: export, check what was left out, and build.
 	$build_a = staticberg_source_test_build( $staticberg_tmp . '/build-a' );
@@ -661,6 +826,10 @@ try {
 	staticberg_source_test_assert( isset( $files_a['content/pages/docs/install.html'], $files_a['content/pages/guides/install.html'] ), 'Same-slug pages under different parents did not both export.' );
 	$old_page_id = get_page_by_path( 'docs/install' )->ID;
 	staticberg_source_test_assert_design_exported( $files_a, $export_a );
+	staticberg_source_test_assert_types_exported( $files_a, $export_a );
+	staticberg_source_test_assert( 4 === $summary['items'] && 2 === $summary['terms'], 'Custom items and terms were not counted.' );
+	staticberg_source_test_assert( 1 === count( preg_grep( '/"staticberg_book" items have custom fields/', $summary['warnings'] ) ), 'Custom fields were not reported: ' . implode( ' | ', $summary['warnings'] ) );
+	staticberg_source_test_assert( isset( $build_a['staticberg_book/alpha/index.html'] ), 'The build of site A has no custom item pages: ' . implode( ', ', array_keys( $build_a ) ) );
 
 	// Site B: import into an empty site; IDs are new, and the source and the built site must be equivalent.
 	staticberg_source_test_wipe();
@@ -670,6 +839,7 @@ try {
 	staticberg_source_test_assert( '' === $result, 'Importing into an empty site failed: ' . $result );
 	staticberg_source_test_assert( get_page_by_path( 'docs/install' )->ID !== $old_page_id, 'Imported records unexpectedly kept their old IDs.' );
 	staticberg_source_test_assert_design_imported();
+	staticberg_source_test_assert_types_imported();
 	staticberg_source_test_assert( wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ) === 'Source "A" \\ site', 'The site title with quotes and a backslash did not survive.' );
 	$export_b = $staticberg_tmp . '/b';
 	( new SourceExporter() )->export( $export_b );
@@ -685,6 +855,24 @@ try {
 	staticberg_source_test_assert( '' === $result, 'Importing a ZIP failed: ' . $result );
 	( new SourceExporter() )->export( $staticberg_tmp . '/c' );
 	staticberg_source_test_assert( staticberg_source_test_hashes( $staticberg_tmp . '/c' ) === $files_a, 'The ZIP round trip changed the source.' );
+
+	// A type that nothing registers is refused before the site changes, naming the file.
+	staticberg_source_test_wipe();
+	$types_counts = ( new SourceImporter() )->check( $export_a )['counts'];
+	staticberg_source_test_assert( 4 === $types_counts['items'] && 2 === $types_counts['terms'], 'The preview did not count custom items and terms.' );
+	unregister_post_type( 'staticberg_book' );
+	$result = staticberg_source_test_import_code( $export_a );
+	staticberg_source_test_types();
+	staticberg_source_test_assert( str_starts_with( $result, 'missing_type|content/types/staticberg_book/' ), 'An unregistered post type was not refused: ' . $result );
+	staticberg_source_test_assert(
+		array() === get_posts(
+			array(
+				'post_type'   => array( 'post', 'page', 'staticberg_book' ),
+				'numberposts' => -1,
+			)
+		),
+		'A refused import changed the site.'
+	);
 
 	// Authoring URLs never reach source: importing under a different site URL, here a WordPress in a subfolder, gives
 	// the same source, no stale URLs, and links that stay inside the subfolder.
@@ -809,7 +997,7 @@ try {
 		)
 	);
 	$result = staticberg_source_test_export_code( $staticberg_tmp . '/product-link' );
-	staticberg_source_test_assert( str_starts_with( $result, 'unsupported_feature|' ) && str_contains( $result, '.staticberg/patterns.json' ), 'A link to another post type did not fail naming the patterns file: ' . $result );
+	staticberg_source_test_assert( str_starts_with( $result, 'missing_reference|' ) && str_contains( $result, '.staticberg/patterns.json' ), 'A link to an item that is not exported did not fail naming the patterns file: ' . $result );
 	staticberg_source_test_wipe();
 
 	// A menu WordPress made by itself is left out unless markup points at it; then it is part of the design.
@@ -850,7 +1038,7 @@ try {
 		'unsupported_feature|.staticberg/parts/header.html' => array( '.staticberg/parts/header.html' => staticberg_source_test_edit( $export_a, '.staticberg/parts/header.html', '"ref":"navigation:main-menu"', '"ref":7' ) ),
 		'missing_reference|.staticberg/patterns.json'      => array( '.staticberg/patterns.json' => staticberg_source_test_edit( $export_a, '.staticberg/patterns.json', 'source-test.png', 'gone.png' ) ),
 		'missing_reference|.staticberg/global-styles.json' => array( '.staticberg/global-styles.json' => staticberg_source_test_edit( $export_a, '.staticberg/global-styles.json', 'source-test.png', 'gone.png' ) ),
-		'missing_reference|.staticberg/site.json'          => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '"logo": "public/media/2026/12/source-test.png"', '"logo": "public/media/2026/12/gone.png"' ) ),
+		'missing_reference|.staticberg/site.json'          => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '/source-test.png"', '/gone.png"' ) ),
 		'missing_reference|.staticberg/fonts.json'         => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', 'inter-400.woff2', 'gone.woff2' ) ),
 		'missing_reference|global-styles.json'             => array( '.staticberg/global-styles.json' => staticberg_source_test_edit( $export_a, '.staticberg/global-styles.json', 'inter-400.woff2', 'gone.woff2' ) ),
 		'invalid_file|.staticberg/fonts.json'              => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', '"public/design/fonts/lora-italic.ttf"', '"public/media/lora-italic.ttf"' ) ),
@@ -1000,4 +1188,8 @@ try {
 	WP_CLI::success( 'Source export/import integration checks passed.' );
 } finally {
 	SourceFilesystem::remove_tree( $staticberg_tmp );
+	wp_delete_file( $staticberg_types_plugin );
+	unregister_post_type( 'staticberg_book' );
+	unregister_taxonomy( 'staticberg_genre' );
+	flush_rewrite_rules( false );
 }

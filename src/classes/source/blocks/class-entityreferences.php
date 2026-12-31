@@ -8,13 +8,14 @@
 namespace Staticberg\Source;
 
 /**
- * Replaces database IDs that point at patterns, navigation menus, pages, posts, and terms with `kind:key` references, and back.
+ * Replaces database IDs that point at patterns, navigation menus, pages, posts, custom post type items, and terms with `kind:key` references, and back.
  *
  * A portable reference names the entity by how source identifies it, never by ID:
  *
  * - `pattern:<slug>` and `navigation:<slug>`: a `wp_block` or `wp_navigation` record, by slug.
  * - `page:<path>` and `post:<slug>`: published content, by its source path.
  * - `category:<slug>` and `tag:<slug>`: a term, by slug.
+ * - `type.<post type>:<path>` and `term.<taxonomy>:<slug>`: a custom post type item or a custom taxonomy term.
  *
  * Only these block attributes are known to hold such an ID:
  *
@@ -22,7 +23,7 @@ namespace Staticberg\Source;
  * - `core/page-list` `parentPageID`.
  * - `id` of `core/navigation-link` and `core/navigation-submenu`, whose `kind` and `type` attributes say what it points at.
  * - Each `id` in `core/latest-posts` `categories`.
- * - In `core/query` `query`: the items of `exclude` (of the queried post type), `parents` (pages), the legacy
+ * - In `core/query` `query`: the items of `exclude` and `parents` (of the queried post type), the legacy
  *   `categoryIds` and `tagIds`, and the term lists of `taxQuery`, both `{"category":[…]}` and the newer
  *   `{"include":{"category":[…]},"exclude":{"post_tag":[…]}}`.
  *
@@ -31,11 +32,25 @@ namespace Staticberg\Source;
  */
 final class EntityReferences {
 	/**
-	 * Kinds of entity a reference can name.
+	 * Kinds of built-in entity a reference can name.
 	 *
 	 * @var string[]
 	 */
 	public const KINDS = array( 'pattern', 'navigation', 'page', 'post', 'category', 'tag' );
+
+	/**
+	 * Start of the kind that names a custom post type item, followed by the post type.
+	 *
+	 * @var string
+	 */
+	public const TYPE_PREFIX = 'type.';
+
+	/**
+	 * Start of the kind that names a custom taxonomy term, followed by the taxonomy.
+	 *
+	 * @var string
+	 */
+	public const TERM_PREFIX = 'term.';
 
 	/**
 	 * Finds database IDs that point at entities source can reference.
@@ -80,7 +95,7 @@ final class EntityReferences {
 	}
 
 	/**
-	 * Lists references to entities that source cannot name, such as a menu link to a custom post type.
+	 * Lists references to entities that source cannot name, such as a menu link that does not say what it points at.
 	 *
 	 * @param string $content Block markup.
 	 * @return array<int, array{block: string, key: string}> Block name and attribute (dot-separated when nested, without list indexes), in document order.
@@ -101,6 +116,16 @@ final class EntityReferences {
 		}
 
 		return array_values( $found );
+	}
+
+	/**
+	 * Words a kind for a message: the post type or taxonomy of a custom one, otherwise the kind itself.
+	 *
+	 * @param string $kind Kind of a reference.
+	 * @return string Such as `page`, `book`, or `genre`.
+	 */
+	public static function name_of( string $kind ): string {
+		return str_contains( $kind, '.' ) ? substr( $kind, strpos( $kind, '.' ) + 1 ) : $kind;
 	}
 
 	/**
@@ -196,12 +221,13 @@ final class EntityReferences {
 	 * Tells whether a string is a portable reference.
 	 *
 	 * @param string $value Attribute value.
-	 * @return bool Whether it starts with a known kind and a colon.
+	 * @return bool Whether it starts with a kind and a colon.
 	 */
 	private static function is_reference( string $value ): bool {
 		$parts = explode( ':', $value, 2 );
 
-		return 2 === count( $parts ) && '' !== $parts[1] && in_array( $parts[0], self::KINDS, true );
+		return 2 === count( $parts ) && '' !== $parts[1]
+			&& ( in_array( $parts[0], self::KINDS, true ) || 1 === preg_match( '/^(?:type|term)\.[a-z0-9_-]+$/', $parts[0] ) );
 	}
 
 	/**
@@ -272,8 +298,8 @@ final class EntityReferences {
 		$post_type = is_string( $query['postType'] ?? null ) ? $query['postType'] : 'post';
 		$lists     = array(
 			array( array( 'query', 'exclude' ), self::post_kind( $post_type ) ),
-			// WordPress uses `parents` only for hierarchical types, of which source has pages.
-			array( array( 'query', 'parents' ), 'page' === $post_type ? 'page' : null ),
+			// WordPress uses `parents` only for hierarchical types, which posts are not.
+			array( array( 'query', 'parents' ), 'post' === $post_type ? null : self::post_kind( $post_type ) ),
 			array( array( 'query', 'categoryIds' ), 'category' ),
 			array( array( 'query', 'tagIds' ), 'tag' ),
 		);
@@ -328,7 +354,7 @@ final class EntityReferences {
 	 * Says which kind of entity a menu link points at.
 	 *
 	 * @param array<string, mixed> $attributes Decoded attributes of a navigation link.
-	 * @return string|null Reference kind, or null for a link to something else such as a custom post type.
+	 * @return string|null Reference kind, or null for a link that does not say what it points at.
 	 */
 	private static function link_kind( array $attributes ): ?string {
 		$kind = $attributes['kind'] ?? '';
@@ -347,28 +373,36 @@ final class EntityReferences {
 	 * Gives the reference kind of a post type.
 	 *
 	 * @param mixed $post_type Post type name.
-	 * @return string|null `page` or `post`, or null for a type source does not carry. Documentation pages are
-	 *                     named by their path, like pages.
+	 * @return string|null `page`, `post`, or a custom type's kind; null when it is not a post type name.
+	 *                     Documentation pages are named by their path, like pages.
 	 */
 	private static function post_kind( mixed $post_type ): ?string {
-		return is_string( $post_type ) ? array(
+		if ( ! is_string( $post_type ) || ! SourceFields::is_type_name( $post_type ) ) {
+			return null;
+		}
+
+		return array(
 			'page'             => 'page',
 			'post'             => 'post',
 			DocsPostType::NAME => 'page',
-		)[ $post_type ] ?? null : null;
+		)[ $post_type ] ?? self::TYPE_PREFIX . $post_type;
 	}
 
 	/**
 	 * Gives the reference kind of a taxonomy.
 	 *
 	 * @param mixed $taxonomy Taxonomy name; menu links say `tag` where queries say `post_tag`.
-	 * @return string|null `category` or `tag`, or null for a taxonomy source does not carry.
+	 * @return string|null `category`, `tag`, or a custom taxonomy's kind; null when it is not a taxonomy name.
 	 */
 	private static function term_kind( mixed $taxonomy ): ?string {
-		return is_string( $taxonomy ) ? array(
+		if ( ! is_string( $taxonomy ) || ! SourceFields::is_type_name( $taxonomy ) ) {
+			return null;
+		}
+
+		return array(
 			'category' => 'category',
 			'tag'      => 'tag',
 			'post_tag' => 'tag',
-		)[ $taxonomy ] ?? null : null;
+		)[ $taxonomy ] ?? self::TERM_PREFIX . $taxonomy;
 	}
 }

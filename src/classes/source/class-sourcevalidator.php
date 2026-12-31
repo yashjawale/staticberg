@@ -20,7 +20,8 @@ final class SourceValidator {
 	public function validate( Source $source ): void {
 		$category_slugs = array_column( $source->categories, 'slug' );
 		$tag_slugs      = array_column( $source->tags, 'slug' );
-		$page_paths     = array();
+		$term_slugs     = array_map( static fn( array $terms ): array => array_column( $terms, 'slug' ), $source->taxonomies );
+		$paths          = array( ContentDocument::PAGE => array() );
 		$seen           = array();
 
 		foreach ( $source->documents as $document ) {
@@ -30,27 +31,32 @@ final class SourceValidator {
 			if ( isset( $seen[ $key ] ) ) {
 				throw SourceException::create( 'path_collision', sprintf( /* translators: %s: other source file. */ __( 'This file has the same slug as %s, ignoring letter case.', 'staticberg' ), $seen[ $key ] ), $file );
 			}
-			$seen[ $key ] = $file;
-			if ( ContentDocument::PAGE === $document->type ) {
-				$page_paths[ $document->path ] = true;
-			}
+			$seen[ $key ]                                = $file;
+			$paths[ $document->type ][ $document->path ] = true;
 		}
 
 		$this->assert_docs_routes( $source );
 		// Markup and settings may point at a generated page like any other page.
-		$page_paths += $source->docs->page_paths();
-		$known       = $this->known_entities( $source, $page_paths );
+		$paths[ ContentDocument::PAGE ] += $source->docs->page_paths();
+		$page_paths                      = $paths[ ContentDocument::PAGE ];
+		$known                           = $this->known_entities( $source, $paths );
 
 		foreach ( $source->documents as $document ) {
-			$file = $document->file_path();
-			if ( '' !== $document->parent_path() && ! isset( $page_paths[ $document->parent_path() ] ) ) {
-				throw $this->missing( $file, sprintf( /* translators: %s: page path. */ __( 'The parent page "%s" does not exist; add content/pages/<path>.html for it.', 'staticberg' ), $document->parent_path() ) );
+			$file   = $document->file_path();
+			$parent = $document->parent_path();
+			if ( '' !== $parent && ! isset( $paths[ $document->type ][ $parent ] ) ) {
+				throw $this->missing( $file, sprintf( /* translators: 1: parent path, 2: source file it needs. */ __( 'The parent "%1$s" does not exist; add %2$s for it.', 'staticberg' ), $parent, ContentDocument::file_path_for( $document->type, $parent ) ) );
 			}
 			foreach ( array_diff( $document->categories, $category_slugs ) as $slug ) {
 				throw $this->missing( $file, sprintf( /* translators: %s: category slug. */ __( 'The category "%s" is not defined in .staticberg/taxonomies.json.', 'staticberg' ), $slug ) );
 			}
 			foreach ( array_diff( $document->tags, $tag_slugs ) as $slug ) {
 				throw $this->missing( $file, sprintf( /* translators: %s: tag slug. */ __( 'The tag "%s" is not defined in .staticberg/taxonomies.json.', 'staticberg' ), $slug ) );
+			}
+			foreach ( $document->terms as $taxonomy => $slugs ) {
+				foreach ( array_diff( $slugs, $term_slugs[ $taxonomy ] ?? array() ) as $slug ) {
+					throw $this->missing( $file, sprintf( /* translators: 1: taxonomy name, 2: term slug. */ __( 'The "%1$s" term "%2$s" is not defined in .staticberg/taxonomies.json.', 'staticberg' ), $taxonomy, $slug ) );
+				}
 			}
 			if ( '' !== $document->featured_image && ! isset( $source->media[ $document->featured_image ] ) ) {
 				throw $this->missing( $file, sprintf( /* translators: %s: media path. */ __( 'The featured image "%s" does not exist.', 'staticberg' ), $document->featured_image ) );
@@ -83,8 +89,9 @@ final class SourceValidator {
 
 		foreach ( $source->documents as $document ) {
 			$first = mb_strtolower( explode( '/', $document->path )[0] );
-			// A post shares a page's address only when permalinks are the post name alone.
-			$taken = ContentDocument::PAGE === $document->type || '/%postname%/' === ( $source->settings['permalinks']['structure'] ?? '' );
+			// A post shares a page's address only when permalinks are the post name alone; a custom type's items are below its own address.
+			$taken = ContentDocument::PAGE === $document->type
+				|| ( ContentDocument::POST === $document->type && '/%postname%/' === ( $source->settings['permalinks']['structure'] ?? '' ) );
 			if ( $taken && in_array( $first, $sections, true ) ) {
 				throw SourceException::create( 'path_collision', sprintf( /* translators: %s: section folder. */ __( 'The address "%s" belongs to a Markdown documentation section. Rename this file or the section.', 'staticberg' ), $first ), $document->file_path() );
 			}
@@ -105,32 +112,35 @@ final class SourceValidator {
 	/**
 	 * Lists the entities that references in markup can name.
 	 *
-	 * @param Source              $source     Source model.
-	 * @param array<string, true> $page_paths Set of page paths in source.
-	 * @return array<string, array<string, true>> Sets of source keys by kind, see {@see EntityReferences::KINDS}.
+	 * @param Source                             $source Source model.
+	 * @param array<string, array<string, true>> $paths  Set of source paths by post type, including generated pages.
+	 * @return array<string, array<string, true>> Sets of source keys by kind, see {@see EntityReferences}.
 	 */
-	private function known_entities( Source $source, array $page_paths ): array {
-		$posts = array();
-		foreach ( $source->documents as $document ) {
-			if ( ContentDocument::POST === $document->type ) {
-				$posts[ $document->path ] = true;
-			}
-		}
-
+	private function known_entities( Source $source, array $paths ): array {
 		$menus = array_column( $source->design->menus, 'slug' );
 		// Import generates this menu from the documentation, so source can point at it without listing it.
 		if ( array() !== $source->docs->sections ) {
 			$menus[] = DocsImporter::MENU_SLUG;
 		}
 
-		return array(
-			'page'       => $page_paths,
-			'post'       => $posts,
+		$known = array(
+			'page'       => $paths[ ContentDocument::PAGE ],
+			'post'       => $paths[ ContentDocument::POST ] ?? array(),
 			'category'   => array_fill_keys( array_column( $source->categories, 'slug' ), true ),
 			'tag'        => array_fill_keys( array_column( $source->tags, 'slug' ), true ),
 			'pattern'    => array_fill_keys( array_column( $source->design->patterns, 'slug' ), true ),
 			'navigation' => array_fill_keys( $menus, true ),
 		);
+		foreach ( $paths as $type => $type_paths ) {
+			if ( ContentDocument::PAGE !== $type && ContentDocument::POST !== $type ) {
+				$known[ EntityReferences::TYPE_PREFIX . $type ] = $type_paths;
+			}
+		}
+		foreach ( $source->taxonomies as $taxonomy => $terms ) {
+			$known[ EntityReferences::TERM_PREFIX . $taxonomy ] = array_fill_keys( array_column( $terms, 'slug' ), true );
+		}
+
+		return $known;
 	}
 
 	/**
@@ -167,7 +177,7 @@ final class SourceValidator {
 				sprintf(
 					/* translators: 1: kind of item such as "page", 2: database ID, 3: kind again. */
 					__( 'It refers to a %1$s by database ID %2$d. Source never contains database IDs; write the reference as "%3$s:<name>" instead.', 'staticberg' ),
-					$reference['kind'],
+					EntityReferences::name_of( $reference['kind'] ),
 					$reference['id'],
 					$reference['kind']
 				),

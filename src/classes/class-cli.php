@@ -102,7 +102,7 @@ final class CLI {
 	}
 
 	/**
-	 * Exports the site as portable source: published posts and pages, categories, tags, referenced media, core settings, design customizations, and the theme and plugin declarations.
+	 * Exports the site as portable source: published posts, pages, and custom post type items, categories, tags, custom taxonomy terms, referenced media, core settings, design customizations, and the theme and plugin declarations.
 	 *
 	 * Active plugins that cannot be pinned are left out with a warning. Drafts, private, scheduled, and password-protected content are never exported. Export fails
 	 * for site features source cannot preserve yet instead of silently dropping them.
@@ -167,8 +167,8 @@ final class CLI {
 		}
 		\WP_CLI::success(
 			vsprintf(
-				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: output path. */
-				__( 'Exported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, and %10$d fonts to %11$s.', 'staticberg' ),
+				/* translators: 1: posts, 2: pages, 3: custom post type items, 4: categories, 5: tags, 6: custom taxonomy terms, 7: media files, 8: templates, 9: template parts, 10: patterns, 11: navigation menus, 12: Font Library fonts, 13: output path. */
+				__( 'Exported %1$d posts, %2$d pages, %3$d custom post type items, %4$d categories, %5$d tags, %6$d custom taxonomy terms, %7$d media files, %8$d templates, %9$d template parts, %10$d patterns, %11$d navigation menus, and %12$d fonts to %13$s.', 'staticberg' ),
 				array( ...$this->count_arguments( $summary ), $output )
 			)
 		);
@@ -225,8 +225,8 @@ final class CLI {
 		}
 		\WP_CLI::success(
 			vsprintf(
-				/* translators: 1: posts, 2: pages, 3: categories, 4: tags, 5: media files, 6: templates, 7: template parts, 8: patterns, 9: navigation menus, 10: Font Library fonts, 11: Markdown documents. */
-				__( 'Imported %1$d posts, %2$d pages, %3$d categories, %4$d tags, %5$d media files, %6$d templates, %7$d template parts, %8$d patterns, %9$d navigation menus, %10$d fonts, and %11$d Markdown documents.', 'staticberg' ),
+				/* translators: 1: posts, 2: pages, 3: custom post type items, 4: categories, 5: tags, 6: custom taxonomy terms, 7: media files, 8: templates, 9: template parts, 10: patterns, 11: navigation menus, 12: Font Library fonts, 13: Markdown documents. */
+				__( 'Imported %1$d posts, %2$d pages, %3$d custom post type items, %4$d categories, %5$d tags, %6$d custom taxonomy terms, %7$d media files, %8$d templates, %9$d template parts, %10$d patterns, %11$d navigation menus, %12$d fonts, and %13$d Markdown documents.', 'staticberg' ),
 				array( ...$this->count_arguments( $summary ), $summary['documents'] )
 			)
 		);
@@ -528,12 +528,12 @@ final class CLI {
 	 * Orders the counts of an export or import as their messages name them.
 	 *
 	 * @param array<string, mixed> $summary Summary holding the counts.
-	 * @return list<int> Posts, pages, categories, tags, media, templates, parts, patterns, menus, and fonts.
+	 * @return list<int> Posts, pages, items, categories, tags, terms, media, templates, parts, patterns, menus, and fonts.
 	 */
 	private function count_arguments( array $summary ): array {
 		return array_map(
 			static fn( string $kind ): int => $summary[ $kind ],
-			array( 'posts', 'pages', 'categories', 'tags', 'media', 'templates', 'parts', 'patterns', 'menus', 'fonts' )
+			array( 'posts', 'pages', 'items', 'categories', 'tags', 'terms', 'media', 'templates', 'parts', 'patterns', 'menus', 'fonts' )
 		);
 	}
 
@@ -591,7 +591,7 @@ final class CLI {
 	 * @param SourceImporter        $importer   Importer to use, which the caller asks afterwards what it replaced.
 	 * @param string                $source     Source directory or ZIP.
 	 * @param array<string, string> $assoc_args Named command arguments, which carry `--yes`.
-	 * @return array{posts: int, pages: int, categories: int, tags: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Imported counts.
+	 * @return array{posts: int, pages: int, items: int, categories: int, tags: int, terms: int, media: int, templates: int, parts: int, patterns: int, menus: int, fonts: int, documents: int} Imported counts.
 	 * @throws SourceException When the import fails.
 	 */
 	private function import_confirming_sample_removal( SourceImporter $importer, string $source, array $assoc_args ): array {
