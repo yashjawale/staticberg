@@ -254,7 +254,7 @@ try {
 	$blocks_page = SourceFilesystem::read_file( $scratch . '/blocks/references/blocks/index.html' );
 	// WordPress loads a block's styles only when the block is on the page, here inside a list item.
 	staticberg_source_test_assert( str_contains( $blocks_page, '.wp-block-code{' ) || str_contains( $blocks_page, '.wp-block-code {' ), 'The styles of the code block must be loaded.' );
-	staticberg_source_test_assert( 1 === preg_match( '#<pre[^>]* class="wp-block-code[^"]*"[^>]*><code class="language-bash">#', $blocks_page ), 'Code in a list must be a code block.' );
+	staticberg_source_test_assert( 1 === preg_match( '#<pre[^>]* class="wp-block-code[^"]* language-bash[^"]*"[^>]*><code>#', $blocks_page ), 'Code in a list must be a code block.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '<figure class="wp-block-image' ), 'An image on its own must be an image block.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, 'type="checkbox"' ), 'Task lists must keep their checkboxes.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '<li class="task-list-item">' ) && str_contains( $blocks_page, '.task-list-item{list-style-type:none}' ), 'A task must show its checkbox instead of a bullet.' );
@@ -268,7 +268,7 @@ try {
 	staticberg_source_test_assert( ! str_contains( SourceFilesystem::read_file( $scratch . '/blocks/index.html' ), '--staticberg-alert' ), 'A page without an alert must not carry the alert colors.' );
 
 	// A code block with a language is highlighted and offers to copy, and only such a page loads the script.
-	staticberg_source_test_assert( str_contains( $blocks_page, 'class="wp-block-code staticberg-code"' ) && str_contains( $blocks_page, 'data-copy="Copy"' ), 'A code block with a language must be marked for copying.' );
+	staticberg_source_test_assert( str_contains( $blocks_page, 'class="wp-block-code language-bash staticberg-code"' ) && str_contains( $blocks_page, 'data-copy="Copy"' ), 'A code block with a language must be marked for copying.' );
 	staticberg_source_test_assert( str_contains( $read_page( 'references/configuration/index.html' ), '<span class="hl-' ), 'Code must be highlighted.' );
 	staticberg_source_test_assert( str_contains( $blocks_page, '--wp--custom--staticberg--code--keyword' ) && str_contains( $blocks_page, 'src/frontend/code.js' ), 'The code styles and script must be on a page with code.' );
 	staticberg_source_test_assert( is_file( $scratch . '/blocks/wp-content/plugins/staticberg/src/frontend/code.js' ), 'The copy script must be published.' );
@@ -322,6 +322,14 @@ try {
 	staticberg_source_test_assert( 1 === preg_match( '#<a class="wp-block-navigation-item__content"[^>]*aria-current="page"[^>]*><span class="wp-block-navigation-item__label">Tuning<#', $tuning ), 'The current page must be marked.' );
 	staticberg_source_test_assert( 1 === substr_count( $tuning, 'aria-current="page"' ), 'Only the current page may be marked.' );
 	staticberg_source_test_assert( str_contains( $tuning, 'current-menu-ancestor' ) && str_contains( $tuning, 'open-always' ), 'Parents must be marked and shown open.' );
+
+	// The editor asks for the same highlighting; code is taken as written, entities included.
+	$request = new WP_REST_Request( 'POST', '/staticberg/v1/highlight' );
+	$request->set_param( 'code', 'const a = "<b> &amp;";' );
+	$request->set_param( 'language', 'js' );
+	$answer = rest_do_request( $request );
+	staticberg_source_test_assert( 200 === $answer->get_status() && str_contains( (string) $answer->get_data()['html'], '<span class="hl-keyword">const</span>' ), 'The editor must get highlighted code.' );
+	staticberg_source_test_assert( str_contains( (string) $answer->get_data()['html'], '&lt;b&gt; &amp;amp;' ), 'Highlighted code must stay as written.' );
 } catch ( Throwable $failure ) {
 	$failures[] = $failure->getMessage();
 } finally {

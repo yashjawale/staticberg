@@ -106,14 +106,18 @@ final class Alerts {
 	 */
 	private static function css(): string {
 		$css = '.wp-block-group.markdown-alert{padding-block:.5em;padding-inline:1em;border-inline-start:var(--wp--custom--staticberg--alert--width,4px) solid var(--staticberg-alert)}.markdown-alert-title{color:var(--staticberg-alert)}'
+			// A title belongs to the text under it, so they sit closer than two blocks do.
+			. '.markdown-alert>.markdown-alert-title{margin-block-end:0}.markdown-alert>.markdown-alert-title+*{margin-block-start:.5em}'
+			// Lighter than bold, to sit evenly beside the icon's lines.
+			. ':where(.markdown-alert-title) strong{font-weight:600}'
 			// Only the pseudo-element counts toward specificity, so a theme's `.markdown-alert-title::before` wins.
-			. ':where(.markdown-alert .markdown-alert-title)::before{content:"";display:inline-block;inline-size:1em;block-size:1em;margin-inline-end:.5em;vertical-align:-.125em;background-color:currentColor;mask:var(--staticberg-alert-icon) center/contain no-repeat}'
+			. ':where(.markdown-alert .markdown-alert-title)::before{content:"";display:inline-block;inline-size:1.15em;block-size:1.15em;margin-inline-end:.4em;vertical-align:-.22em;background-color:currentColor;mask:var(--staticberg-alert-icon) center/contain no-repeat}'
 			// Forced colors would otherwise paint the shape in the page's background.
 			. '@media (forced-colors:active){:where(.markdown-alert .markdown-alert-title)::before{background-color:CanvasText}}';
 		foreach ( self::COLORS as $type => $color ) {
 			// Mixing in the text color keeps the default readable on light and dark themes.
 			$default = "color-mix(in srgb,{$color} 70%,currentColor)";
-			$icon    = rawurlencode( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . self::ICONS[ $type ] . '</svg>' );
+			$icon    = rawurlencode( '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">' . self::ICONS[ $type ] . '</svg>' );
 			// No specificity, so any theme rule overrides these colors and icons.
 			$css .= ":where(.markdown-alert-{$type}){--staticberg-alert:var(--wp--custom--staticberg--alert--{$type},{$default});--staticberg-alert-icon:url(\"data:image/svg+xml,{$icon}\")}";
 		}

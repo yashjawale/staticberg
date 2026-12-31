@@ -35,6 +35,7 @@ final class Plugin {
 		SourceRestApi::get_instance()->init();
 		ImportRestApi::get_instance()->init();
 		PluginRestApi::get_instance()->init();
+		HighlightRestApi::get_instance()->init();
 		BuildScheduler::get_instance()->init();
 		GeneratedPages::get_instance()->init();
 		DocsPostType::get_instance()->init();

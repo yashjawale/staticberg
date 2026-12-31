@@ -8,14 +8,29 @@
 /**
  * The paths of the `copy`, `check`, and `closeSmall` icons of `@wordpress/icons`. They are written out here
  * because this script is published as it is, without a build step or WordPress's packages.
+ *
+ * The tick and the cross fill little of their 24-unit box. A tighter view box shows them as large as the copy
+ * icon, and their thinner stroke keeps the lines the same weight.
  */
 const ICONS = {
-	copy: [
-		'M20.25 6.75V19C20.25 19.6904 19.6904 20.25 19 20.25H6.75',
-		'M3.75 5C3.75 4.30964 4.30964 3.75 5 3.75H16C16.6904 3.75 17.25 4.30964 17.25 5V16C17.25 16.6904 16.6904 17.25 16 17.25H5C4.30964 17.25 3.75 16.6904 3.75 16V5Z',
-	],
-	check: [ 'M7 12L10 15L17 8' ],
-	failed: [ 'M7.75 16.25L16.25 7.75M16.25 16.25L7.75 7.75' ],
+	copy: {
+		viewBox: '0 0 24 24',
+		width: 1.5,
+		paths: [
+			'M20.25 6.75V19C20.25 19.6904 19.6904 20.25 19 20.25H6.75',
+			'M3.75 5C3.75 4.30964 4.30964 3.75 5 3.75H16C16.6904 3.75 17.25 4.30964 17.25 5V16C17.25 16.6904 16.6904 17.25 16 17.25H5C4.30964 17.25 3.75 16.6904 3.75 16V5Z',
+		],
+	},
+	check: {
+		viewBox: '4.5 4 15 15',
+		width: 0.94,
+		paths: [ 'M7 12L10 15L17 8' ],
+	},
+	failed: {
+		viewBox: '4.5 4.5 15 15',
+		width: 0.94,
+		paths: [ 'M7.75 16.25L16.25 7.75M16.25 16.25L7.75 7.75' ],
+	},
 };
 
 /**
@@ -29,16 +44,16 @@ function createIcon( name ) {
 	const icon = document.createElementNS( namespace, 'svg' );
 	for ( const [ attribute, value ] of Object.entries( {
 		class: `staticberg-code__icon staticberg-code__icon--${ name }`,
-		viewBox: '0 0 24 24',
+		viewBox: ICONS[ name ].viewBox,
 		fill: 'none',
 		stroke: 'currentColor',
-		'stroke-width': '1.5',
+		'stroke-width': String( ICONS[ name ].width ),
 		'aria-hidden': 'true',
 		focusable: 'false',
 	} ) ) {
 		icon.setAttribute( attribute, value );
 	}
-	for ( const shape of ICONS[ name ] ) {
+	for ( const shape of ICONS[ name ].paths ) {
 		const path = document.createElementNS( namespace, 'path' );
 		path.setAttribute( 'd', shape );
 		// Lets the styles draw the tick without knowing its length.
@@ -55,7 +70,8 @@ function createIcon( name ) {
  */
 function addCopyButton( block ) {
 	const code = block.querySelector( 'code' );
-	if ( ! code ) {
+	// An empty block has nothing to copy.
+	if ( ! code?.textContent?.trim() ) {
 		return;
 	}
 

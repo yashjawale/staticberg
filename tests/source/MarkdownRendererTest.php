@@ -135,7 +135,7 @@ final class MarkdownRendererTest extends TestCase {
 		$output = $this->render( "3. Run:\n   ```bash\n   ls\n   ```\n4. Done\n\n> Quote\n\n| a |\n| -: |\n| b |\n" );
 
 		$this->assertStringContainsString( "<!-- wp:list {\"ordered\":true,\"start\":3} -->\n<ol class=\"wp-block-list\" start=\"3\">", $output );
-		$this->assertStringContainsString( "<!-- wp:code -->\n<pre class=\"wp-block-code\"><code class=\"language-bash\">ls\n</code></pre>\n<!-- /wp:code -->", $output );
+		$this->assertStringContainsString( "<!-- wp:code {\"className\":\"language-bash\"} -->\n<pre class=\"wp-block-code language-bash\"><code>ls</code></pre>\n<!-- /wp:code -->", $output );
 		// The paragraphs of a tight list stay text of their items.
 		$this->assertStringNotContainsString( '<p>Done', $output );
 		$this->assertStringContainsString( "<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\">\n<!-- wp:paragraph -->", $output );

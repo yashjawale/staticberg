@@ -123,7 +123,18 @@ final class MarkdownBlockRenderer implements NodeRendererInterface, Configuratio
 			}
 		} elseif ( $node instanceof FencedCode || $node instanceof IndentedCode ) {
 			// The library's attribute settings reach the inner `code`, but themes style the `pre`.
-			$output->setAttribute( 'class', 'wp-block-code' );
+			$classes = 'wp-block-code';
+			$code    = $output->getContents( false );
+			if ( $code instanceof HtmlElement ) {
+				// Core's code block keeps a class only on `pre`; a language left on `code` makes the block invalid in the editor.
+				if ( preg_match( '/(?:^|\s)(language-\S+)/', (string) $code->getAttribute( 'class' ), $language ) ) {
+					$attributes['className'] = $language[1];
+					$classes                .= ' ' . $language[1];
+				}
+				// The final newline is the fence's, and the editor shows it as an empty line.
+				$output->setContents( new HtmlElement( 'code', array(), (string) preg_replace( '/\n\z/', '', $code->getContents() ) ) );
+			}
+			$output->setAttribute( 'class', $classes );
 		} elseif ( $node instanceof Table ) {
 			$attributes['hasFixedLayout'] = false;
 			$output                       = new HtmlElement( 'figure', array( 'class' => 'wp-block-table' ), $output );

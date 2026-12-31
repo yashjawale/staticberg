@@ -7,11 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Builds a page with one code block and runs the script on it.
  *
  * @param {Function} writeText Stands in for the clipboard.
- * @return {Promise<HTMLButtonElement>} The added button.
+ * @param {string}   code      Contents of the block.
+ * @return {Promise<HTMLButtonElement|null>} The added button.
  */
-async function load( writeText ) {
-	document.body.innerHTML =
-		'<pre class="staticberg-code" data-copy="Copy" data-copied="Copied" data-copy-failed="Copy failed"><code><span class="hl-keyword">npm</span> test\n</code></pre>';
+async function load(
+	writeText,
+	code = '<span class="hl-keyword">npm</span> test\n'
+) {
+	document.body.innerHTML = `<pre class="staticberg-code" data-copy="Copy" data-copied="Copied" data-copy-failed="Copy failed"><code>${ code }</code></pre>`;
 	Object.defineProperty( navigator, 'clipboard', {
 		configurable: true,
 		value: { writeText },
@@ -52,5 +55,9 @@ describe( 'Copy button', () => {
 
 		expect( button.classList.contains( 'is-failed' ) ).toBe( true );
 		expect( button.title ).toBe( 'Copy failed' );
+	} );
+
+	it( 'adds no button to an empty block', async () => {
+		expect( await load( vi.fn(), '\n' ) ).toBeNull();
 	} );
 } );

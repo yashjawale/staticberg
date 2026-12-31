@@ -12,8 +12,8 @@ use Staticberg\Traits\Singleton;
 /**
  * Enhances core's code block as it is shown; the saved block stays an ordinary one.
  *
- * The language is the `language-*` class Markdown import puts on the `code` element and the editor control
- * puts on the block.
+ * The language is the `language-*` class Markdown import and the editor control put on the block. One on the
+ * `code` element, as hand-written HTML has it, is read too.
  */
 final class CodeBlocks {
 	use Singleton;
@@ -49,6 +49,7 @@ final class CodeBlocks {
 	public function init(): void {
 		add_action( 'init', array( $this, 'register_assets' ) );
 		add_filter( 'render_block_core/code', array( $this, 'render' ) );
+		add_action( 'enqueue_block_assets', array( $this, 'enqueue_editor_styles' ) );
 	}
 
 	/**
@@ -69,6 +70,18 @@ final class CodeBlocks {
 		);
 		wp_register_style( self::HANDLE, false, array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- The styles are inline, so there is no file to version.
 		wp_add_inline_style( self::HANDLE, self::css() );
+	}
+
+	/**
+	 * Gives the editor's canvas the colors of the tokens the editor script marks.
+	 */
+	public function enqueue_editor_styles(): void {
+		if ( ! is_admin() ) {
+			return;
+		}
+		wp_register_style( self::HANDLE . '-editor', false, array(), null ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- The styles are inline, so there is no file to version.
+		wp_add_inline_style( self::HANDLE . '-editor', self::editor_css() );
+		wp_enqueue_style( self::HANDLE . '-editor' );
 	}
 
 	/**
@@ -125,8 +138,9 @@ final class CodeBlocks {
 	 */
 	private static function css(): string {
 		$css = 'pre.staticberg-code{position:relative}'
-			// Room for the button, added only once the script has put one there.
-			. 'pre.staticberg-code.has-copy-button>code{padding-block-start:1.5em}'
+			// Room beside the code for the button, added only once the script has put one there. The code, not the block,
+			// scrolls where a theme does not wrap lines, so the button stays in its corner.
+			. 'pre.staticberg-code.has-copy-button{min-block-size:3em}pre.staticberg-code.has-copy-button>code{display:block;overflow-x:auto;margin-inline-end:2em}'
 			. '.staticberg-code__copy{position:absolute;inset-block-start:.5em;inset-inline-end:.5em;display:grid;place-items:center;inline-size:2em;block-size:2em;padding:0;font:inherit;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 40%,transparent);border-radius:4px;cursor:pointer}'
 			. '.staticberg-code__copy:hover{background:color-mix(in srgb,currentColor 10%,transparent)}'
 			// The icons share one place, and the state picks the one that shows.
@@ -141,6 +155,22 @@ final class CodeBlocks {
 		foreach ( self::COLORS as $kind => list( $color, $classes ) ) {
 			// No specificity, so any theme rule overrides these colors.
 			$css .= ':where(.staticberg-code .' . implode( ',.staticberg-code .', $classes ) . "){color:var(--wp--custom--staticberg--code--{$kind},{$color})}";
+		}
+
+		return $css;
+	}
+
+	/**
+	 * Gets the colors for the editor, which marks ranges of the editable text rather than adding spans to it.
+	 *
+	 * @return string CSS.
+	 */
+	private static function editor_css(): string {
+		$css = '';
+		foreach ( self::COLORS as $kind => list( $color, $classes ) ) {
+			// `currentColor` in a highlight is not the block's text color, so the script passes that on.
+			$color = str_replace( 'currentColor', 'var(--staticberg-code-text,currentColor)', $color );
+			$css  .= '::highlight(staticberg-' . implode( '),::highlight(staticberg-', $classes ) . "){color:var(--wp--custom--staticberg--code--{$kind},{$color})}";
 		}
 
 		return $css;

@@ -4,8 +4,10 @@
 import { InspectorControls } from '@wordpress/block-editor';
 import { PanelBody, SelectControl } from '@wordpress/components';
 import { createHigherOrderComponent } from '@wordpress/compose';
+import { useEffect } from '@wordpress/element';
 import { addFilter } from '@wordpress/hooks';
 import { __ } from '@wordpress/i18n';
+import { highlightBlock } from './highlight';
 import { getLanguage, setLanguage } from './language';
 
 // Names of languages are not translated.
@@ -38,9 +40,33 @@ const LANGUAGES: [ string, string ][] = [
  */
 type EditProps = {
 	name: string;
+	clientId: string;
 	attributes: { className?: string };
 	setAttributes: ( attributes: { className?: string } ) => void;
 };
+
+/**
+ * Colors the block in the editor's canvas; renders nothing, so the canvas's layout is unaffected.
+ *
+ * @param props          Component props.
+ * @param props.clientId Editor identifier of the block.
+ * @param props.language Language the block names, or an empty string.
+ * @return Nothing.
+ */
+function Highlighting( {
+	clientId,
+	language,
+}: {
+	clientId: string;
+	language: string;
+} ): null {
+	useEffect( () => {
+		if ( language ) {
+			return highlightBlock( clientId, language );
+		}
+	}, [ clientId, language ] );
+	return null;
+}
 
 /**
  * Adds the control beside a code block's other settings.
@@ -71,6 +97,10 @@ export function registerCodeLanguage(): void {
 				return (
 					<>
 						<BlockEdit { ...props } />
+						<Highlighting
+							clientId={ props.clientId }
+							language={ language }
+						/>
 						<InspectorControls>
 							<PanelBody
 								title={ __( 'Highlighting', 'staticberg' ) }
