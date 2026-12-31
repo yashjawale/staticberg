@@ -10,7 +10,7 @@ namespace Staticberg;
 use Staticberg\Traits\Singleton;
 
 /**
- * Adds the alert variations of the group block and the language choice of the code block.
+ * Adds the alert variations of the group block, the kind choice of an alert and the language choice of the code block.
  */
 final class Editor {
 	use Singleton;

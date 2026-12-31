@@ -3,45 +3,41 @@
  */
 import { registerBlockVariation } from '@wordpress/blocks';
 import { __ } from '@wordpress/i18n';
+import { getKindLabel, type Kind } from './alert-kind';
 
 /**
  * Registers one variation for each kind of alert. Their classes are the ones Markdown alerts have.
  */
 export function registerAlerts(): void {
-	const alerts = [
+	const alerts: { type: Kind; name: string; icon: string }[] = [
 		{
 			type: 'note',
-			label: __( 'Note', 'staticberg' ),
 			name: __( 'Note alert', 'staticberg' ),
 			icon: 'info',
 		},
 		{
 			type: 'tip',
-			label: __( 'Tip', 'staticberg' ),
 			name: __( 'Tip alert', 'staticberg' ),
 			icon: 'lightbulb',
 		},
 		{
 			type: 'important',
-			label: __( 'Important', 'staticberg' ),
 			name: __( 'Important alert', 'staticberg' ),
 			icon: 'megaphone',
 		},
 		{
 			type: 'warning',
-			label: __( 'Warning', 'staticberg' ),
 			name: __( 'Warning alert', 'staticberg' ),
 			icon: 'warning',
 		},
 		{
 			type: 'caution',
-			label: __( 'Caution', 'staticberg' ),
 			name: __( 'Caution alert', 'staticberg' ),
 			icon: 'dismiss',
 		},
 	];
 
-	for ( const { type, label, name, icon } of alerts ) {
+	for ( const { type, name, icon } of alerts ) {
 		registerBlockVariation( 'core/group', {
 			name: `staticberg-alert-${ type }`,
 			title: name,
@@ -51,15 +47,17 @@ export function registerAlerts(): void {
 			),
 			keywords: [ 'alert', 'callout' ],
 			icon,
-			// Not offered as a transform, which would change the color and leave the old title.
+			// Not offered as a transform, which would change the color and leave the old title. The Alert panel changes both.
 			scope: [ 'inserter' ],
-			attributes: { className: `markdown-alert markdown-alert-${ type }` },
+			attributes: {
+				className: `markdown-alert markdown-alert-${ type }`,
+			},
 			innerBlocks: [
 				[
 					'core/paragraph',
 					{
 						className: 'markdown-alert-title',
-						content: `<strong>${ label }</strong>`,
+						content: `<strong>${ getKindLabel( type ) }</strong>`,
 					},
 				],
 				[ 'core/paragraph', {} ],

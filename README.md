@@ -240,7 +240,7 @@ If the home page is a documentation page, do not save **Settings → Reading** i
 These work on any page or post, not only Markdown documentation, and keep their content if Staticberg is removed.
 
 - **Code:** in the editor, choose **Highlighting → Language** in a Code block's settings; in Markdown, name the language after the opening fence. The published block is highlighted and, over HTTPS or on localhost, has a copy button. The editor colors the block the same way as you type, except for colors set by CSS aimed at the published page's spans rather than in `theme.json`. Formatting such as bold text or a link stays, along with the colors. A block in a language the highlighter does not know keeps its text uncolored. A theme can change the colors in `theme.json` (`settings.custom.staticberg.code`: `keyword`, `string`, `number`, `type`, `property`, `comment`, `addition`, `deletion`).
-- **Alerts:** insert **Note alert**, **Tip alert**, **Important alert**, **Warning alert**, or **Caution alert** from the block inserter. Each is an ordinary group block with a title you can edit. To change a kind, insert the other one and move the text.
+- **Alerts:** insert **Note alert**, **Tip alert**, **Important alert**, **Warning alert**, or **Caution alert** from the block inserter. Each is an ordinary group block with a title you can edit. To change a kind, click the alert and choose another under **Alert → Kind** in the block settings; a title you have not rewritten changes with it.
 
 A source checkout needs `npm run build:editor` for the editor controls; the built plugin includes them.
 
