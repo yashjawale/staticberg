@@ -144,6 +144,17 @@ final class MarkdownRendererTest extends TestCase {
 	}
 
 	/**
+	 * Code that names no language is plain text, fenced or indented, so that it gets the copy button.
+	 */
+	public function test_names_code_without_a_language_plain_text(): void {
+		$output = $this->render( "```\nfenced\n```\n\n    indented\n" );
+
+		foreach ( array( 'fenced', 'indented' ) as $code ) {
+			$this->assertStringContainsString( "<!-- wp:code {\"className\":\"language-text\"} -->\n<pre class=\"wp-block-code language-text\"><code>{$code}</code></pre>\n<!-- /wp:code -->", $output );
+		}
+	}
+
+	/**
 	 * An image on its own is an image block; one inside a sentence stays there.
 	 */
 	public function test_converts_images(): void {

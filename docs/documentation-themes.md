@@ -53,7 +53,7 @@ content (`core/post-content`) is native blocks, so a theme styles them as it sty
   border and title with GitHub's colors; set `--staticberg-alert` on those classes to change one. An icon is drawn
   before the title; set `--staticberg-alert-icon` to another `url()` to change it, or `content: none` on
   `.markdown-alert-title::before` to remove it.
-- `core/code`, as `pre > code`, with a `language-*` class on the `pre` when the fence names one. The `pre` then
+- `core/code`, as `pre > code`, with a `language-*` class on the `pre`: the fence's language, or `language-text` when it names none. The `pre` then
   also has the class `staticberg-code`, the copy button is `.staticberg-code__copy` (with `is-copied` or
   `is-failed` for two seconds after a click), and highlighted tokens are `span.hl-*`. The editor has no such
   spans, so set colors in `theme.json` for them to show there too.

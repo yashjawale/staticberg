@@ -127,10 +127,10 @@ final class MarkdownBlockRenderer implements NodeRendererInterface, Configuratio
 			$code    = $output->getContents( false );
 			if ( $code instanceof HtmlElement ) {
 				// Core's code block keeps a class only on `pre`; a language left on `code` makes the block invalid in the editor.
-				if ( preg_match( '/(?:^|\s)(language-\S+)/', (string) $code->getAttribute( 'class' ), $language ) ) {
-					$attributes['className'] = $language[1];
-					$classes                .= ' ' . $language[1];
-				}
+				// Code with no language is plain text, so it gets the copy button too.
+				$language                = preg_match( '/(?:^|\s)(language-\S+)/', (string) $code->getAttribute( 'class' ), $named ) ? $named[1] : 'language-text';
+				$attributes['className'] = $language;
+				$classes                .= ' ' . $language;
 				// The final newline is the fence's, and the editor shows it as an empty line.
 				$output->setContents( new HtmlElement( 'code', array(), (string) preg_replace( '/\n\z/', '', $code->getContents() ) ) );
 			}

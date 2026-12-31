@@ -36,6 +36,28 @@ const LANGUAGES: [ string, string ][] = [
 ];
 
 /**
+ * Says what the chosen language does to the published block.
+ *
+ * @param language Language the block names, or an empty string.
+ * @return The control's help text.
+ */
+function getHelp( language: string ): string {
+	if ( ! language ) {
+		return __(
+			'No copy button. Choose a language, or Plain text for the button alone.',
+			'staticberg'
+		);
+	}
+	if ( language === 'text' ) {
+		return __( 'The published block has a copy button.', 'staticberg' );
+	}
+	return __(
+		'The published block is highlighted and has a copy button.',
+		'staticberg'
+	);
+}
+
+/**
  * The part of a block's editing props the control uses.
  */
 type EditProps = {
@@ -108,10 +130,7 @@ export function registerCodeLanguage(): void {
 								<SelectControl
 									__next40pxDefaultSize
 									label={ __( 'Language', 'staticberg' ) }
-									help={ __(
-										'The published block is highlighted and has a copy button.',
-										'staticberg'
-									) }
+									help={ getHelp( language ) }
 									value={ language }
 									options={ options }
 									onChange={ ( value: string ) =>

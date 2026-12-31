@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T06:52:08+00:00\n"
+"POT-Creation-Date: 2026-12-31T15:32:19+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -40,15 +40,15 @@ msgstr ""
 msgid "A build with search on fails here, because Playground cannot run the search indexer. The static preview includes search."
 msgstr ""
 
-#: src/classes/blocks/class-codeblocks.php:122
+#: src/classes/blocks/class-codeblocks.php:113
 msgid "Copy"
 msgstr ""
 
-#: src/classes/blocks/class-codeblocks.php:123
+#: src/classes/blocks/class-codeblocks.php:114
 msgid "Copied"
 msgstr ""
 
-#: src/classes/blocks/class-codeblocks.php:124
+#: src/classes/blocks/class-codeblocks.php:115
 msgid "Copy failed"
 msgstr ""
 
@@ -2793,6 +2793,18 @@ msgid "A title you have not rewritten changes with it."
 msgstr ""
 
 #: build/editor/index.js:1
+msgid "The published block has a copy button."
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "The published block is highlighted and has a copy button."
+msgstr ""
+
+#: build/editor/index.js:1
+msgid "No copy button. Choose a language, or Plain text for the button alone."
+msgstr ""
+
+#: build/editor/index.js:1
 msgid "None"
 msgstr ""
 
@@ -2806,10 +2818,6 @@ msgstr ""
 
 #: build/editor/index.js:1
 msgid "Language"
-msgstr ""
-
-#: build/editor/index.js:1
-msgid "The published block is highlighted and has a copy button."
 msgstr ""
 
 #: build/editor/index.js:1
