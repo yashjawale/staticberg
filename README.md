@@ -125,7 +125,7 @@ The [portable source](#export-and-import-portable-source) carries the items of t
 
 - Each item is a file in `content/types/<post type>/`, with its parent for a hierarchical type, excerpt, template, featured image, menu order, post format, and terms.
 - Public custom taxonomies are carried with all their terms, their hierarchy, and their assignments, including ones attached to posts or pages.
-- Menu links, Query Loop filters, and synced patterns can point at these items and terms.
+- Menu links, Query Loop filters, Terms Query blocks, and synced patterns can point at these items and terms.
 - The plugin or theme that registers a type or taxonomy must be active before import. Source [declares plugins](#plugins) it can pin; import stops before changing anything, and names the file, when a type is still missing.
 - Not carried: custom fields (export warns for each type whose items have them), term metadata, taxonomies that are not public, and the items of types without public pages (export warns).
 

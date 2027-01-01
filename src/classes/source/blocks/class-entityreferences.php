@@ -26,6 +26,7 @@ namespace Staticberg\Source;
  * - In `core/query` `query`: the items of `exclude` and `parents` (of the queried post type), the legacy
  *   `categoryIds` and `tagIds`, and the term lists of `taxQuery`, both `{"category":[…]}` and the newer
  *   `{"include":{"category":[…]},"exclude":{"post_tag":[…]}}`.
+ * - In `core/terms-query` `termQuery`: the items of `include`, terms of its `taxonomy`.
  *
  * Edits never reformat the block: only the attribute that holds a converted ID is re-encoded, the way WordPress
  * encodes it (see {@see BlockAttributes}); everything else is left as written.
@@ -266,6 +267,14 @@ final class EntityReferences {
 				break;
 			case 'core/query':
 				$slots = self::query_slots( $attributes['query'] ?? null );
+				break;
+			case 'core/terms-query':
+				$include = $attributes['termQuery']['include'] ?? null;
+				// The block lists categories until a taxonomy is chosen.
+				$kind = self::term_kind( $attributes['termQuery']['taxonomy'] ?? 'category' );
+				foreach ( is_array( $include ) ? array_keys( $include ) : array() as $index ) {
+					$slots[] = array( array( 'termQuery', 'include', $index ), $kind );
+				}
 				break;
 		}
 

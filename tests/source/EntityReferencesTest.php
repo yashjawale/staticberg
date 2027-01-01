@@ -190,6 +190,36 @@ final class EntityReferencesTest extends TestCase {
 	}
 
 	/**
+	 * Names the terms a Terms Query block is limited to, whose IDs would be other terms on a rebuilt site.
+	 */
+	public function test_round_trips_terms_query_terms(): void {
+		$content = '<!-- wp:terms-query {"termQuery":{"taxonomy":"genre","include":[31,32]}} --><!-- /wp:terms-query -->'
+			. '<!-- wp:terms-query {"termQuery":{"include":[3]}} --><!-- /wp:terms-query -->';
+		$maps    = array(
+			'term.genre' => array(
+				31 => 'sci-fi',
+				32 => 'poetry',
+			),
+		) + self::MAPS;
+
+		$portable = EntityReferences::to_portable( $content, $maps );
+
+		$this->assertStringContainsString( '"include":["term.genre:sci-fi","term.genre:poetry"]', $portable );
+		$this->assertStringContainsString( '"include":["category:日本語"]', $portable );
+		$this->assertSame(
+			$content,
+			EntityReferences::to_wordpress(
+				$portable,
+				array(
+					'term.genre:sci-fi' => 31,
+					'term.genre:poetry' => 32,
+					'category:日本語'      => 3,
+				)
+			)
+		);
+	}
+
+	/**
 	 * Flags menu links that do not say what they point at.
 	 */
 	public function test_reports_links_to_unnamed_items(): void {
