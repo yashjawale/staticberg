@@ -64,12 +64,16 @@ template: ''                      # optional
 menuOrder: 0                      # optional
 sticky: true                      # posts only, optional: kept at the top of the posts page
 format: aside                     # not pages, optional: aside, audio, chat, gallery, image, link, quote, status, or video
+meta:                             # optional: registered custom fields, see below
+  price: 12.5
 ---
 
 <!-- wp:paragraph -->…
 ```
 
 `title` is required and may be empty (`title: ''`). The slug comes from the filename, never from a database ID. Block markup is kept as text, not parsed and re-serialized, so quotes, backslashes, and escaped attributes survive unchanged.
+
+`meta` holds the custom fields that are registered with `show_in_rest`, by name; a field registered with several values per item holds a list. Import refuses a name that is not registered (`missing_field`) and a value that does not match the registered type, so quote text that YAML would read as a number, date, or boolean. Media and own-site links in any text are written as in content, including inside JSON stored as text (footnotes), which is then written without escaped slashes. Numbers are never treated as database IDs.
 
 ## Portable references
 

@@ -79,6 +79,35 @@ final class ContentExporter {
 	}
 
 	/**
+	 * Converts the media and own-site links in a custom field's value.
+	 *
+	 * Unlike markup, a value may be a bare address, so each text is converted as if it were quoted.
+	 * Numbers stay as they are, because nothing says which of them are database IDs.
+	 *
+	 * @param mixed  $value Field value.
+	 * @param string $file  Source path of the item that holds it, named in diagnostics.
+	 * @return mixed Portable value.
+	 * @throws SourceException With code `missing_reference` when it points at media that cannot be exported.
+	 */
+	public function value_to_portable( mixed $value, string $file ): mixed {
+		return CustomFields::map_text(
+			$value,
+			function ( string $text ) use ( $file ): string {
+				$quoted = '"' . $text . '"';
+				foreach ( MediaReferences::find_ids( $quoted ) as $attachment_id ) {
+					$this->media->register_id( $attachment_id, $file );
+				}
+				foreach ( MediaReferences::find_upload_paths( $quoted, $this->uploads_url ) as $upload_path ) {
+					$this->media->register_url( $upload_path, $file );
+				}
+				$quoted = MediaReferences::to_portable( $quoted, $this->uploads_url, $this->media->paths_by_id(), $this->media->renamed() );
+
+				return substr( SiteLinks::to_portable( $quoted, $this->home_url ), 1, -1 );
+			}
+		);
+	}
+
+	/**
 	 * Tells whether any converted markup referenced an entity.
 	 *
 	 * @param string $kind Entity kind, see {@see EntityReferences}.

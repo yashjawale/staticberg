@@ -147,6 +147,7 @@ final class SourceImporter {
 		( new SitePlugins() )->assert_active( $source->plugins );
 		// The declared code is active now, so a type that is still missing comes from something the source does not declare.
 		( new ContentTypes() )->assert_registered( $source );
+		( new CustomFields() )->assert_registered( $source );
 		$guard = new ImportGuard();
 		$guard->assert_allowed( $remove_sample_content );
 		// Set before the first deletion, so that a request stopped during it still counts as having changed the site.

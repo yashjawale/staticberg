@@ -45,7 +45,7 @@ final readonly class ContentDocument {
 	 *
 	 * @var string[]
 	 */
-	private const KEYS = array( 'title', 'date', 'excerpt', 'categories', 'tags', 'template', 'featuredImage', 'menuOrder', 'sticky', 'format', 'terms' );
+	private const KEYS = array( 'title', 'date', 'excerpt', 'categories', 'tags', 'template', 'featuredImage', 'menuOrder', 'sticky', 'format', 'terms', 'meta' );
 
 	/**
 	 * Post formats WordPress knows. `standard` is what a post without a format has.
@@ -71,6 +71,7 @@ final readonly class ContentDocument {
 	 * @param bool                    $sticky         Whether the post is kept at the top of the posts page (posts only).
 	 * @param string                  $format         Post format such as `aside`, or an empty string for the standard one (not for pages).
 	 * @param array<string, string[]> $terms          Term slugs by custom taxonomy.
+	 * @param array<string, mixed>    $meta           Custom field values by name, see {@see CustomFields}.
 	 */
 	public function __construct(
 		public string $type,
@@ -86,7 +87,8 @@ final readonly class ContentDocument {
 		public string $content,
 		public bool $sticky = false,
 		public string $format = '',
-		public array $terms = array()
+		public array $terms = array(),
+		public array $meta = array()
 	) {}
 
 	/**
@@ -196,7 +198,8 @@ final readonly class ContentDocument {
 			$body,
 			SourceFields::bool( $data, 'sticky', $file_path ),
 			'standard' === $format ? '' : $format,
-			SourceFields::term_lists( $data, 'terms', $file_path )
+			SourceFields::term_lists( $data, 'terms', $file_path ),
+			SourceFields::values( $data, 'meta', $file_path )
 		);
 	}
 
@@ -223,6 +226,10 @@ final readonly class ContentDocument {
 		$frontmatter = array_filter( $frontmatter, static fn( mixed $value, string $key ): bool => 'title' === $key || ( array() !== $value && '' !== $value && 0 !== $value && false !== $value ), ARRAY_FILTER_USE_BOTH );
 		// Inline level 1 keeps lists on one line; the literal-block flag keeps multi-line excerpts readable.
 		$yaml = Yaml::dump( $frontmatter, 1, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK );
+		// Dumped apart, one level deeper, so that each custom field has its own line.
+		if ( array() !== $this->meta ) {
+			$yaml .= Yaml::dump( array( 'meta' => $this->meta ), 2, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK );
+		}
 
 		return "---\n" . $yaml . "---\n\n" . $this->content . "\n";
 	}

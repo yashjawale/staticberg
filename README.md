@@ -127,7 +127,16 @@ The [portable source](#export-and-import-portable-source) carries the items of t
 - Public custom taxonomies are carried with all their terms, their hierarchy, and their assignments, including ones attached to posts or pages.
 - Menu links, Query Loop filters, Terms Query blocks, and synced patterns can point at these items and terms.
 - The plugin or theme that registers a type or taxonomy must be active before import. Source [declares plugins](#plugins) it can pin; import stops before changing anything, and names the file, when a type is still missing.
-- Not carried: custom fields (export warns for each type whose items have them), term metadata, taxonomies that are not public, and the items of types without public pages (export warns).
+- Not carried: term metadata, taxonomies that are not public, and the items of types without public pages (export warns).
+
+### Custom fields in source
+
+A custom field of a post, page, or custom post type item is carried when WordPress, a plugin, or a theme registers it with `show_in_rest`, for example with `register_post_meta()`. The text of the Footnotes block is such a field. There is nothing to configure.
+
+- Values are written under `meta` in the item's file: text, numbers, true or false, and lists or groups of these. Links to your site and uploaded files in them work on the rebuilt site.
+- The code that registers a field must be active before import, and import stops before changing anything when a field is not registered.
+- Whole numbers are copied as they are. A field that holds the ID of a post, image, or term will point at the wrong item, so export names the fields that hold whole numbers.
+- Not carried: fields that are not registered with `show_in_rest`, including most fields of field plugins such as ACF, and term and user fields. Export names the fields it leaves out, except hidden ones (names starting with `_`).
 
 ## Export and import portable source
 
@@ -146,7 +155,7 @@ wp --user=<administrator> staticberg import --source=./snapshot [--yes]  # a dir
 - **Export fails** instead of losing data when a reference is broken: a template, pattern, or menu that points at an unpublished page or menu, media that is not in the media library, a menu link or Query Loop filter that points at an item or term that is not exported, or an author filter, since users are not part of source; and a font face whose file is missing. Messages name the affected file. The menu WordPress creates by itself when a block theme first renders, a plain list of all pages, is left out unless a template or part uses it.
 - **Git workflow:** the plugin never runs Git. To update a repository, delete its Staticberg-owned paths (`.staticberg/`, `content/`, `public/media/`, `public/design/`, and `themes/<slug>/` for a local theme), extract or copy the new snapshot over the checkout, and review `git diff`; only real changes appear.
 - **Media:** only each upload's main file is exported; WordPress regenerates image sizes on import. For a photo over 2560px or one stored sideways, the main file is WordPress's `-scaled` or `-rotated` copy; the original upload is not exported, and content references are renamed to match.
-- **Limits:** the format is version 1 (`formatVersion` in each JSON file, except `.staticberg/global-styles.json`, which is WordPress's own `theme.json` shape). Comments, users, custom fields, and plugin settings and data are not part of it.
+- **Limits:** the format is version 1 (`formatVersion` in each JSON file, except `.staticberg/global-styles.json`, which is WordPress's own `theme.json` shape). Comments, users, [unregistered custom fields](#custom-fields-in-source), and plugin settings and data are not part of it.
 
 ### Themes
 
@@ -203,7 +212,7 @@ Source lists the active plugins under `plugins` in `.staticberg/site.json`, pinn
 - **Your own and paid plugins:** add `Update URI: false` to the header comment of the plugin's main file. WordPress matches plugins by folder name, so without it a plugin whose folder has the name of a WordPress.org plugin is recorded as that one, with no warning, and a rebuild installs different code. With the header, export leaves the plugin out once WordPress has checked for updates; until then it records it as a WordPress.org plugin and warns.
 - **GitHub plugins:** install them with Staticberg, from **Add a plugin from GitHub** on the **Source** tab or with `wp --user=<administrator> staticberg install-plugin --repository=https://github.com/owner/name --release=v1.2.0 --yes`. Only then does Staticberg know the release. It does not look for later edits to the files, so export names the release even if you changed them. The repository must be public and the release must have a ZIP file of the plugin, ready to run; see [GitHub releases](#github-releases). Updating them is covered under [Plugin updates](#plugin-updates).
 - **Left out, with a warning:** a plugin that is neither (uploaded as a ZIP, or a paid plugin), and a single-file plugin without a folder such as Hello Dolly.
-- **Not carried:** plugin settings, custom fields, and database tables. A plugin that creates pages or posts when activated makes the new site count as not empty, so importing into it fails. Features that need a server, such as forms, carts, and logins, do not work on the published site, and the build does not detect them.
+- **Not carried:** plugin settings, [unregistered custom fields](#custom-fields-in-source), and database tables. A plugin that creates pages or posts when activated makes the new site count as not empty, so importing into it fails. Features that need a server, such as forms, carts, and logins, do not work on the published site, and the build does not detect them.
 - Declared plugins run on every build, including a pull request's in CI. Review a change to `plugins` as you would any code that gets executed. `import` refuses to run until they are installed and active as declared, and `install-plugin` replaces a different installed plugin only with `--replace`. A plugin that calls an outside service while rendering can change the output from one build to the next.
 
 #### Plugin updates

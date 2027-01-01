@@ -62,6 +62,14 @@ final class SourceValidator {
 				throw $this->missing( $file, sprintf( /* translators: %s: media path. */ __( 'The featured image "%s" does not exist.', 'staticberg' ), $document->featured_image ) );
 			}
 			$this->assert_markup( $source, $document->content, $file, $known );
+			CustomFields::map_text(
+				$document->meta,
+				function ( string $text ) use ( $source, $file ): string {
+					$this->assert_media( $source, '"' . $text . '"', $file );
+
+					return $text;
+				}
+			);
 		}
 
 		$this->assert_design( $source, $known );

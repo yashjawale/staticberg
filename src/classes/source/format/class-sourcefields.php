@@ -166,6 +166,34 @@ final class SourceFields {
 	}
 
 	/**
+	 * Reads a mapping of names to values of any shape but null, which an unfinished line in YAML gives.
+	 *
+	 * @param array<string, mixed> $data      Decoded mapping.
+	 * @param string               $key       Field name.
+	 * @param string               $file_path Source path for diagnostics.
+	 * @return array<string, mixed> The values by name; empty when absent.
+	 * @throws SourceException With code `invalid_file` when the field is not a mapping or a value is missing.
+	 */
+	public static function values( array $data, string $key, string $file_path ): array {
+		$values = self::mapping( $data, $key, $file_path );
+		$empty  = array_keys( $values, null, true );
+		if ( array() !== $empty ) {
+			throw SourceException::create(
+				'invalid_file',
+				sprintf(
+					/* translators: 1: field name, 2: name inside it. */
+					__( 'The "%1$s" field has no value for "%2$s".', 'staticberg' ),
+					$key,
+					(string) reset( $empty )
+				),
+				$file_path
+			);
+		}
+
+		return $values;
+	}
+
+	/**
 	 * Reads a nested mapping.
 	 *
 	 * @param array<string, mixed> $data      Decoded mapping.
