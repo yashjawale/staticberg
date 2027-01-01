@@ -126,6 +126,8 @@ final class UrlRewriterTest extends TestCase {
 			'pretty rdf'                => array( 'http://author.test/', 'http://author.test/feed/rdf/', 'feed-rdf.xml' ),
 			'pretty rss2'               => array( 'http://author.test/', 'http://author.test/feed/rss2/', 'feed-rss2.xml' ),
 			'query rss on home'         => array( 'http://author.test/', 'http://author.test/?feed=rss', 'feed-rss.xml' ),
+			'post type feed by query'   => array( 'http://author.test/', 'http://author.test/?post_type=note&feed=rss2', null ),
+			'category feed by query'    => array( 'http://author.test/', 'http://author.test/?cat=3&feed=rss2', null ),
 			'comments feed'             => array( 'http://author.test/', 'http://author.test/post/comments/feed/', null ),
 			'feed of a post'            => array( 'http://author.test/', 'http://author.test/blog/hello-world/feed/', null ),
 			'query rss2 on home'        => array( 'http://author.test/', 'http://author.test/?feed=rss2', 'feed.xml' ),

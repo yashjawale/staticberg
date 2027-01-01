@@ -63,7 +63,7 @@ final class ContentExporter {
 					sprintf(
 						/* translators: 1: kind of item such as "page", 2: its database ID. */
 						__( 'It refers to a %1$s with ID %2$d that is not exported. Only published items without a password are exported; publish it or remove the reference.', 'staticberg' ),
-						$reference['kind'],
+						EntityReferences::name_of( $reference['kind'] ),
 						$reference['id']
 					),
 					$file
@@ -81,7 +81,7 @@ final class ContentExporter {
 	/**
 	 * Tells whether any converted markup referenced an entity.
 	 *
-	 * @param string $kind Entity kind, see {@see EntityReferences::KINDS}.
+	 * @param string $kind Entity kind, see {@see EntityReferences}.
 	 * @param int    $id   Database ID.
 	 * @return bool True when it was referenced.
 	 */

@@ -29,6 +29,19 @@ export function describeCounts( summary: SourceCounts ): string[] {
 			),
 		],
 		[
+			summary.items,
+			sprintf(
+				/* translators: %d: number of custom post type items. */
+				_n(
+					'%d custom post type item',
+					'%d custom post type items',
+					summary.items,
+					'staticberg'
+				),
+				summary.items
+			),
+		],
+		[
 			summary.media,
 			sprintf(
 				/* translators: %d: number of media files. */
@@ -52,6 +65,19 @@ export function describeCounts( summary: SourceCounts ): string[] {
 					'staticberg'
 				),
 				summary.categories + summary.tags
+			),
+		],
+		[
+			summary.terms,
+			sprintf(
+				/* translators: %d: number of terms of custom taxonomies. */
+				_n(
+					'%d custom taxonomy term',
+					'%d custom taxonomy terms',
+					summary.terms,
+					'staticberg'
+				),
+				summary.terms
 			),
 		],
 		[

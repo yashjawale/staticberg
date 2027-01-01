@@ -35,6 +35,39 @@ final class SourceDocumentsTest extends TestCase {
 	}
 
 	/**
+	 * Keeps the terms of custom taxonomies, with their parents, apart from categories and tags.
+	 */
+	public function test_custom_taxonomies_round_trip(): void {
+		$genres = array(
+			array(
+				'slug'        => 'space',
+				'name'        => 'Space',
+				'description' => '',
+				'parent'      => 'sci-fi',
+			),
+			array(
+				'slug'        => 'sci-fi',
+				'name'        => 'Sci-fi',
+				'description' => 'Far out',
+				'parent'      => '',
+			),
+		);
+		$json   = TaxonomiesDocument::serialize(
+			array(),
+			array(),
+			array(
+				'genre' => $genres,
+				'mood'  => array(),
+			)
+		);
+		$parsed = TaxonomiesDocument::parse( $json );
+
+		$this->assertSame( array( 'genre' ), array_keys( $parsed['taxonomies'] ) );
+		$this->assertSame( array_reverse( $genres ), $parsed['taxonomies']['genre'] );
+		$this->assertSame( $json, TaxonomiesDocument::serialize( $parsed['categories'], $parsed['tags'], $parsed['taxonomies'] ) );
+	}
+
+	/**
 	 * Rejects term files that cannot be imported safely.
 	 *
 	 * @param string $json  File contents.

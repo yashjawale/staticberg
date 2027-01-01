@@ -290,6 +290,65 @@ final class SourceReaderTest extends SourceFilesTestCase {
 	}
 
 	/**
+	 * Reads custom post type items and custom taxonomy terms, and lets markup name both.
+	 */
+	public function test_reads_custom_post_types(): void {
+		$this->copy_fixture();
+		$this->put_custom_type_source( 'genre: [sci-fi]', 'type.book:series/one' );
+
+		$source = ( new SourceReader() )->read( $this->directory );
+		$items  = array_values( array_filter( $source->documents, static fn( $document ): bool => 'book' === $document->type ) );
+
+		$this->assertSame( array( 'series', 'series/one' ), array_column( $items, 'path' ) );
+		$this->assertSame( array( 'genre' => array( 'sci-fi' ) ), $items[1]->terms );
+		$this->assertSame( array( 'sci-fi' ), array_column( $source->taxonomies['genre'], 'slug' ) );
+	}
+
+	/**
+	 * Names the file with a term or reference that nothing in the source defines.
+	 */
+	public function test_rejects_undefined_custom_terms_and_items(): void {
+		$this->copy_fixture();
+		$this->put_custom_type_source( 'genre: [horror]', 'type.book:series/one' );
+		$this->assert_failure( 'missing_reference', 'content/types/book/series/one.html', 'horror' );
+
+		$this->put_custom_type_source( 'genre: [sci-fi]', 'type.book:gone' );
+		$this->assert_failure( 'missing_reference', 'content/types/book/series/one.html', 'type.book:gone' );
+	}
+
+	/**
+	 * Refuses folders under content/types that cannot hold a custom type's items.
+	 */
+	public function test_rejects_reserved_type_folders(): void {
+		$this->copy_fixture();
+		$this->put( 'content/types/page/a.html', "---\ntitle: A\ndate: '2026-01-01T00:00:00Z'\n---\n\nx\n" );
+
+		$this->assert_failure( 'unsupported_file', 'content/types/page/a.html' );
+	}
+
+	/**
+	 * Adds a hierarchical custom type with a taxonomy to the copied fixture.
+	 *
+	 * @param string $terms     Terms of the child item, as inline YAML.
+	 * @param string $reference Item that the child's Query Loop excludes.
+	 */
+	private function put_custom_type_source( string $terms, string $reference ): void {
+		$file               = $this->directory . '/.staticberg/taxonomies.json';
+		$data               = json_decode( SourceFilesystem::read_file( $file ), true );
+		$data['taxonomies'] = array(
+			'genre' => array(
+				array(
+					'slug' => 'sci-fi',
+					'name' => 'Sci-fi',
+				),
+			),
+		);
+		$this->put( '.staticberg/taxonomies.json', (string) json_encode( $data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Unit tests run without WordPress.
+		$this->put( 'content/types/book/series.html', "---\ntitle: Series\ndate: '2026-01-01T00:00:00Z'\n---\n\nx\n" );
+		$this->put( 'content/types/book/series/one.html', "---\ntitle: One\ndate: '2026-01-01T00:00:00Z'\nterms: { " . $terms . " }\n---\n\n<!-- wp:query {\"query\":{\"postType\":\"book\",\"exclude\":[\"" . $reference . "\"]}} --><!-- /wp:query -->\n" );
+	}
+
+	/**
 	 * Names the content file that uses an undefined category.
 	 */
 	public function test_rejects_undefined_category(): void {

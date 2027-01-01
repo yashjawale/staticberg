@@ -61,7 +61,7 @@ final class SearchOutput {
 			return;
 		}
 		$source = $state->sources[ $route['path'] ] ?? null;
-		// Only posts, pages, and documentation: listings and archives repeat their text. The posts page is a listing too.
+		// Only single posts, pages, and custom post type items: listings and archives repeat their text. The posts page is a listing too.
 		if ( 'post' !== ( $source['type'] ?? '' ) || ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $source['id'] ) ) {
 			return;
 		}

@@ -271,9 +271,17 @@ final class BuildDiagnostics {
 			'removed' => 2,
 		);
 
+		$names = $details[ $change['kind'] ] ?? null;
+		// Any other kind is a custom taxonomy's term or a custom post type's item.
+		if ( null === $names ) {
+			$names = function_exists( 'taxonomy_exists' ) && taxonomy_exists( $change['kind'] )
+				? array( __( 'New term', 'staticberg' ), __( 'Term updated', 'staticberg' ), __( 'Term removed', 'staticberg' ) )
+				: array( __( 'New item', 'staticberg' ), __( 'Item updated', 'staticberg' ), __( 'Item removed', 'staticberg' ) );
+		}
+
 		return array(
 			'title'  => '' === $title ? __( '(no title)', 'staticberg' ) : $title,
-			'detail' => $details[ $change['kind'] ][ $index[ $change['change'] ] ] ?? __( 'Changed', 'staticberg' ),
+			'detail' => $names[ $index[ $change['change'] ] ] ?? __( 'Changed', 'staticberg' ),
 		);
 	}
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * One exported post or page: YAML frontmatter plus untouched block markup.
+ * One exported post, page, or custom post type item: YAML frontmatter plus untouched block markup.
  *
  * @package Staticberg
  */
@@ -11,7 +11,8 @@ use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Parses and serializes `content/posts/<slug>.html` and `content/pages/<path>.html`.
+ * Parses and serializes `content/posts/<slug>.html`, `content/pages/<path>.html`, and, for custom post types,
+ * `content/types/<post type>/<path>.html`.
  *
  * File layout, which round-trips any body byte for byte:
  *
@@ -21,7 +22,7 @@ use Symfony\Component\Yaml\Yaml;
  *
  *     <block markup>
  *
- * The slug (or page path) comes from the filename and published status is implied, so neither is
+ * The slug (or path) comes from the filename and published status is implied, so neither is
  * stored in the frontmatter. Dates are RFC 3339 strings and are normalized to UTC.
  */
 final readonly class ContentDocument {
@@ -44,7 +45,7 @@ final readonly class ContentDocument {
 	 *
 	 * @var string[]
 	 */
-	private const KEYS = array( 'title', 'date', 'excerpt', 'categories', 'tags', 'template', 'featuredImage', 'menuOrder', 'sticky', 'format' );
+	private const KEYS = array( 'title', 'date', 'excerpt', 'categories', 'tags', 'template', 'featuredImage', 'menuOrder', 'sticky', 'format', 'terms' );
 
 	/**
 	 * Post formats WordPress knows. `standard` is what a post without a format has.
@@ -56,19 +57,20 @@ final readonly class ContentDocument {
 	/**
 	 * Creates a document.
 	 *
-	 * @param string   $type           Either {@see self::POST} or {@see self::PAGE}.
-	 * @param string   $path           Slug for posts, or the parent-qualified path such as `docs/install` for pages.
-	 * @param string   $title          Title as stored by WordPress.
-	 * @param string   $date           Publish date as UTC `Y-m-d\TH:i:s\Z`.
-	 * @param string   $excerpt        Excerpt, or an empty string.
-	 * @param string[] $categories     Category slugs (posts only).
-	 * @param string[] $tags           Tag slugs (posts only).
-	 * @param string   $template       Template slug, or an empty string for the default.
-	 * @param string   $featured_image Portable media path such as `public/media/2026/10/photo.jpg`, or an empty string.
-	 * @param int      $menu_order     Menu order; zero is the default.
-	 * @param string   $content        Block markup body.
-	 * @param bool     $sticky         Whether the post is kept at the top of the posts page (posts only).
-	 * @param string   $format         Post format such as `aside`, or an empty string for the standard one (posts only).
+	 * @param string                  $type           {@see self::POST}, {@see self::PAGE}, or a custom post type name.
+	 * @param string                  $path           Slug for posts, or the parent-qualified path such as `docs/install` for pages and hierarchical types.
+	 * @param string                  $title          Title as stored by WordPress.
+	 * @param string                  $date           Publish date as UTC `Y-m-d\TH:i:s\Z`.
+	 * @param string                  $excerpt        Excerpt, or an empty string.
+	 * @param string[]                $categories     Category slugs (not for pages).
+	 * @param string[]                $tags           Tag slugs (not for pages).
+	 * @param string                  $template       Template slug, or an empty string for the default.
+	 * @param string                  $featured_image Portable media path such as `public/media/2026/10/photo.jpg`, or an empty string.
+	 * @param int                     $menu_order     Menu order; zero is the default.
+	 * @param string                  $content        Block markup body.
+	 * @param bool                    $sticky         Whether the post is kept at the top of the posts page (posts only).
+	 * @param string                  $format         Post format such as `aside`, or an empty string for the standard one (not for pages).
+	 * @param array<string, string[]> $terms          Term slugs by custom taxonomy.
 	 */
 	public function __construct(
 		public string $type,
@@ -83,7 +85,8 @@ final readonly class ContentDocument {
 		public int $menu_order,
 		public string $content,
 		public bool $sticky = false,
-		public string $format = ''
+		public string $format = '',
+		public array $terms = array()
 	) {}
 
 	/**
@@ -98,12 +101,17 @@ final readonly class ContentDocument {
 	/**
 	 * Gets the source file for a document type and path.
 	 *
-	 * @param string $type Either {@see self::POST} or {@see self::PAGE}.
-	 * @param string $path Slug or page path.
+	 * @param string $type {@see self::POST}, {@see self::PAGE}, or a custom post type name.
+	 * @param string $path Slug or parent-qualified path.
 	 * @return string Relative source path.
 	 */
 	public static function file_path_for( string $type, string $path ): string {
-		return ( self::POST === $type ? 'content/posts/' : 'content/pages/' ) . $path . '.html';
+		$folder = array(
+			self::POST => 'posts',
+			self::PAGE => 'pages',
+		)[ $type ] ?? 'types/' . $type;
+
+		return 'content/' . $folder . '/' . $path . '.html';
 	}
 
 	/**
@@ -116,19 +124,19 @@ final readonly class ContentDocument {
 	}
 
 	/**
-	 * Gets the path of this page's parent.
+	 * Gets the path of this item's parent, which has the same type.
 	 *
-	 * @return string Parent page path, or an empty string for posts and top-level pages.
+	 * @return string Parent path, or an empty string for posts and top-level items.
 	 */
 	public function parent_path(): string {
-		return self::PAGE === $this->type && str_contains( $this->path, '/' ) ? dirname( $this->path ) : '';
+		return self::POST !== $this->type && str_contains( $this->path, '/' ) ? dirname( $this->path ) : '';
 	}
 
 	/**
 	 * Parses a source file.
 	 *
-	 * @param string $type Either {@see self::POST} or {@see self::PAGE}.
-	 * @param string $path Slug or page path derived from the filename.
+	 * @param string $type {@see self::POST}, {@see self::PAGE}, or a custom post type name.
+	 * @param string $path Slug or path derived from the filename.
 	 * @param string $file Complete file contents.
 	 * @return self
 	 * @throws SourceException With code `invalid_file` when the file or its frontmatter is invalid.
@@ -150,11 +158,19 @@ final readonly class ContentDocument {
 		}
 
 		SourceFields::assert_keys( $data, self::KEYS, $file_path );
+		// Untitled items are normal, for example in a type without a title field, so it may be empty but not left out.
+		if ( ! isset( $data['title'] ) ) {
+			throw SourceException::create( 'invalid_file', __( 'The "title" field is required; use an empty string for an untitled item.', 'staticberg' ), $file_path );
+		}
 		if ( self::PAGE === $type && ( isset( $data['categories'] ) || isset( $data['tags'] ) ) ) {
 			throw SourceException::create( 'invalid_file', __( 'Pages cannot have categories or tags.', 'staticberg' ), $file_path );
 		}
 		if ( self::PAGE === $type && ( isset( $data['sticky'] ) || isset( $data['format'] ) ) ) {
 			throw SourceException::create( 'invalid_file', __( 'Pages cannot be sticky or have a post format.', 'staticberg' ), $file_path );
+		}
+		// WordPress keeps only posts at the top of a listing.
+		if ( self::POST !== $type && isset( $data['sticky'] ) ) {
+			throw SourceException::create( 'invalid_file', __( 'Only posts can be sticky.', 'staticberg' ), $file_path );
 		}
 		$format = SourceFields::string( $data, 'format', $file_path );
 		if ( '' !== $format && ! in_array( $format, self::FORMATS, true ) ) {
@@ -169,7 +185,7 @@ final readonly class ContentDocument {
 		return new self(
 			$type,
 			$path,
-			SourceFields::string( $data, 'title', $file_path, true ),
+			SourceFields::string( $data, 'title', $file_path ),
 			self::normalize_date( $data['date'] ?? null, $file_path ),
 			SourceFields::string( $data, 'excerpt', $file_path ),
 			SourceFields::string_list( $data, 'categories', $file_path ),
@@ -179,7 +195,8 @@ final readonly class ContentDocument {
 			SourceFields::int( $data, 'menuOrder', $file_path, 0 ),
 			$body,
 			SourceFields::bool( $data, 'sticky', $file_path ),
-			'standard' === $format ? '' : $format
+			'standard' === $format ? '' : $format,
+			SourceFields::term_lists( $data, 'terms', $file_path )
 		);
 	}
 
@@ -200,9 +217,10 @@ final readonly class ContentDocument {
 			'menuOrder'     => $this->menu_order,
 			'sticky'        => $this->sticky,
 			'format'        => $this->format,
+			'terms'         => $this->terms,
 		);
-		// Empty optional values are omitted so unchanged defaults never show up in diffs.
-		$frontmatter = array_filter( $frontmatter, static fn( mixed $value ): bool => array() !== $value && '' !== $value && 0 !== $value && false !== $value );
+		// Empty optional values are omitted so unchanged defaults never show up in diffs. The title is required, even when empty.
+		$frontmatter = array_filter( $frontmatter, static fn( mixed $value, string $key ): bool => 'title' === $key || ( array() !== $value && '' !== $value && 0 !== $value && false !== $value ), ARRAY_FILTER_USE_BOTH );
 		// Inline level 1 keeps lists on one line; the literal-block flag keeps multi-line excerpts readable.
 		$yaml = Yaml::dump( $frontmatter, 1, 2, Yaml::DUMP_MULTI_LINE_LITERAL_BLOCK );
 

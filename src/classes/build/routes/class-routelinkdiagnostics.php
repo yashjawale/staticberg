@@ -66,6 +66,10 @@ final class RouteLinkDiagnostics {
 			if ( '' !== $search_url && strtok( $href, '?#' ) === $search_url ) {
 				continue;
 			}
+			// The URL rewriter points a feed declaration at a static feed or removes it, so it is never left broken.
+			if ( 'link' === $tag && preg_match( '#(?:rss|atom|rdf)\+xml#i', $element->getAttribute( 'type' ) ) ) {
+				continue;
+			}
 			$lookup_url = str_starts_with( $href, '?' ) ? home_url( '/' . $href ) : $href;
 			$url        = UrlParser::parse( $lookup_url );
 			if ( false === $url || 0 !== strcasecmp( $site_host, (string) ( $url['host'] ?? $site_host ) ) ) {
@@ -325,14 +329,15 @@ final class RouteLinkDiagnostics {
 
 		// Snapshot public route registrations once; this scan runs for every rendered HTML document.
 		$prefixes = array();
+		$exported = PublicPostTypes::taxonomies();
 		foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) {
-			if ( in_array( $taxonomy->name, array( 'category', 'post_tag' ), true ) || ! is_array( $taxonomy->rewrite ) || empty( $taxonomy->rewrite['slug'] ) ) {
+			if ( in_array( $taxonomy->name, $exported, true ) || ! is_array( $taxonomy->rewrite ) || empty( $taxonomy->rewrite['slug'] ) ) {
 				continue;
 			}
 			$prefixes[ $this->get_rewrite_base( $taxonomy->rewrite ) ] = 'unsupported_taxonomy_archive_link';
 		}
 		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $post_type ) {
-			if ( in_array( $post_type->name, array( 'post', 'page', 'attachment' ), true ) || ! is_array( $post_type->rewrite ) || empty( $post_type->rewrite['slug'] ) ) {
+			if ( 'attachment' === $post_type->name || in_array( $post_type->name, PublicPostTypes::all(), true ) || ! is_array( $post_type->rewrite ) || empty( $post_type->rewrite['slug'] ) ) {
 				continue;
 			}
 			$prefixes[ $this->get_rewrite_base( $post_type->rewrite ) ] = 'unsupported_post_type_link';

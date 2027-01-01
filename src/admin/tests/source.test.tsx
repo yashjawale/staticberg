@@ -39,8 +39,10 @@ describe( 'Source', () => {
 			summary: {
 				posts: 2,
 				pages: 1,
+				items: 3,
 				categories: 1,
 				tags: 0,
+				terms: 2,
 				media: 0,
 				templates: 0,
 				parts: 0,
@@ -87,7 +89,9 @@ describe( 'Source', () => {
 			release: 'v1.2.0',
 		} );
 		expect(
-			screen.getByText( '2 posts, 1 page, 1 category or tag' )
+			screen.getByText(
+				'2 posts, 1 page, 3 custom post type items, 1 category or tag, 2 custom taxonomy terms'
+			)
 		).toBeTruthy();
 		expect(
 			screen.getByText( 'One plugin is not part of source.' )

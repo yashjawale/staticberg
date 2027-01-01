@@ -80,7 +80,7 @@ final class BuildState {
 	/**
 	 * What each discovered URL shows, by URL while discovering and by output path afterwards.
 	 *
-	 * @var array<string, array{type: string, id: int, taxonomy?: string}>
+	 * @var array<string, array{type: string, id: int, taxonomy?: string, post_type?: string}>
 	 */
 	public array $sources = array();
 

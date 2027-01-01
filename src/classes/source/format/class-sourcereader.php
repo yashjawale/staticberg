@@ -53,6 +53,7 @@ final class SourceReader {
 			: array(
 				'categories' => array(),
 				'tags'       => array(),
+				'taxonomies' => array(),
 			);
 
 		$site_json = SourceFilesystem::read_file( $configuration['site.json'] );
@@ -70,7 +71,8 @@ final class SourceReader {
 			( new DocsReader() )->read( $directory, SiteSettingsDocument::parse_docs( $site_json ) ),
 			SiteSettingsDocument::parse_destination( $site_json ),
 			SiteSettingsDocument::parse_search( $site_json ),
-			SiteSettingsDocument::parse_plugins( $site_json )
+			SiteSettingsDocument::parse_plugins( $site_json ),
+			$taxonomies['taxonomies']
 		);
 		( new SourceValidator() )->validate( $source );
 
@@ -274,27 +276,41 @@ final class SourceReader {
 	}
 
 	/**
-	 * Parses every post and page file.
+	 * Parses every post, page, and custom post type file.
 	 *
 	 * @param string $directory Source directory.
-	 * @return ContentDocument[] Documents in path order: posts, then pages.
+	 * @return ContentDocument[] Documents in path order.
 	 * @throws SourceException With code `unsupported_file` for unexpected files, or `invalid_file` for malformed documents.
 	 */
 	private function read_documents( string $directory ): array {
 		$documents = array();
 		foreach ( SourceFilesystem::list_files( $directory . '/content' ) as $relative => $absolute ) {
 			$path = 'content/' . $relative;
-			// Posts are flat; pages nest to record their parents. Nothing else belongs in content/.
+			// Posts are flat; pages and hierarchical types nest to record their parents. Nothing else belongs in content/.
 			if ( preg_match( '#^content/posts/([^/]+)\.html$#', $path, $match ) ) {
-				$type = ContentDocument::POST;
+				list( $type, $name ) = array( ContentDocument::POST, $match[1] );
 			} elseif ( preg_match( '#^content/pages/(.+)\.html$#', $path, $match ) ) {
-				$type = ContentDocument::PAGE;
+				list( $type, $name ) = array( ContentDocument::PAGE, $match[1] );
+			} elseif ( preg_match( '#^content/types/([^/]+)/(.+)\.html$#', $path, $match ) && self::is_custom_folder( $match[1] ) ) {
+				list( , $type, $name ) = $match;
 			} else {
-				throw SourceException::create( 'unsupported_file', __( 'Only content/posts/<slug>.html and content/pages/<path>.html files are supported.', 'staticberg' ), $path );
+				throw SourceException::create( 'unsupported_file', __( 'Only content/posts/<slug>.html, content/pages/<path>.html, and content/types/<post type>/<path>.html files are supported.', 'staticberg' ), $path );
 			}
-			$documents[] = ContentDocument::parse( $type, $match[1], SourceFilesystem::read_file( $absolute ) );
+			$documents[] = ContentDocument::parse( $type, $name, SourceFilesystem::read_file( $absolute ) );
 		}
 
 		return $documents;
+	}
+
+	/**
+	 * Says whether a folder under `content/types/` can hold a custom post type's items.
+	 *
+	 * Posts and pages have folders of their own, and documentation pages come from Markdown.
+	 *
+	 * @param string $folder Folder name.
+	 * @return bool Whether it names another post type.
+	 */
+	private static function is_custom_folder( string $folder ): bool {
+		return SourceFields::is_type_name( $folder ) && ! in_array( $folder, array( ContentDocument::POST, ContentDocument::PAGE, DocsPostType::NAME ), true );
 	}
 }

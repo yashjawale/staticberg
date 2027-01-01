@@ -1,6 +1,6 @@
 <?php
 /**
- * Imports posts and pages.
+ * Imports posts, pages, and custom post type items.
  *
  * @package Staticberg
  */
@@ -8,7 +8,7 @@
 namespace Staticberg\Source;
 
 /**
- * Creates published posts and pages, resolving media references to this site's IDs and URLs.
+ * Creates published posts, pages, and custom post type items, resolving media references to this site's IDs and URLs.
  *
  * References to other entities stay portable here and are completed by {@see ReferenceResolver}.
  */
@@ -16,8 +16,8 @@ final class DocumentImporter {
 	/**
 	 * Creates an importer.
 	 *
-	 * @param array<string, int>                                                $media_ids Attachment IDs by portable media path.
-	 * @param array{category: array<string, int>, post_tag: array<string, int>} $term_ids Term IDs by taxonomy and slug.
+	 * @param array<string, int>                $media_ids Attachment IDs by portable media path.
+	 * @param array<string, array<string, int>> $term_ids  Term IDs by taxonomy and slug.
 	 */
 	public function __construct(
 		private readonly array $media_ids,
@@ -25,41 +25,32 @@ final class DocumentImporter {
 	) {}
 
 	/**
-	 * Imports documents, pages before posts and parents before children.
+	 * Imports documents, type by type and parents before children.
 	 *
-	 * @param ContentDocument[] $documents Posts and pages.
-	 * @return array{pages: array<string, int>, posts: array<string, int>} Page IDs by page path and post IDs by slug.
+	 * @param ContentDocument[] $documents Posts, pages, and custom post type items.
+	 * @return array<string, array<string, int>> Post IDs by post type and then by slug or path.
 	 * @throws SourceException With code `import_failed` when WordPress rejects or alters a record.
 	 */
 	public function import( array $documents ): array {
-		// Order by type then depth so a page's parent always exists first.
+		// Order by type then depth so an item's parent always exists first.
 		usort(
 			$documents,
 			static fn( ContentDocument $a, ContentDocument $b ): int => array( $a->type, substr_count( $a->path, '/' ), $a->path ) <=> array( $b->type, substr_count( $b->path, '/' ), $b->path )
 		);
 
-		$page_ids = array();
-		$post_ids = array();
+		$ids = array();
 		foreach ( $documents as $document ) {
-			$post_id = $this->insert( $document, $page_ids[ $document->parent_path() ] ?? 0 );
-			if ( ContentDocument::PAGE === $document->type ) {
-				$page_ids[ $document->path ] = $post_id;
-			} else {
-				$post_ids[ $document->path ] = $post_id;
-			}
+			$ids[ $document->type ][ $document->path ] = $this->insert( $document, $ids[ $document->type ][ $document->parent_path() ] ?? 0 );
 		}
 
-		return array(
-			'pages' => $page_ids,
-			'posts' => $post_ids,
-		);
+		return $ids;
 	}
 
 	/**
 	 * Inserts one document.
 	 *
 	 * @param ContentDocument $document  Document to import.
-	 * @param int             $parent_id Parent page ID, or zero.
+	 * @param int             $parent_id Parent post ID, or zero.
 	 * @return int Post ID.
 	 * @throws SourceException With code `import_failed` when WordPress rejects the record or changes its slug or status.
 	 */
@@ -101,6 +92,9 @@ final class DocumentImporter {
 
 		$this->assign_terms( $post_id, $document->categories, 'category' );
 		$this->assign_terms( $post_id, $document->tags, 'post_tag' );
+		foreach ( $document->terms as $taxonomy => $slugs ) {
+			$this->assign_terms( $post_id, $slugs, (string) $taxonomy );
+		}
 		if ( '' !== $document->featured_image ) {
 			set_post_thumbnail( $post_id, $this->media_ids[ $document->featured_image ] );
 		}

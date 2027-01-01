@@ -8,7 +8,6 @@
 namespace Staticberg\Build;
 
 use Staticberg\Source\DesignRecords;
-use Staticberg\Source\DocsPostType;
 use Staticberg\Source\SitePlugins;
 use Staticberg\Source\SiteTheme;
 
@@ -86,7 +85,7 @@ final class SiteSnapshot {
 	 * @param array<string, array{hash: string, kind: string, title: string, time: int}> $items Items, appended to.
 	 */
 	private function add_posts( array &$items ): void {
-		$types = array( 'post', 'page', DocsPostType::NAME, 'wp_navigation', 'wp_block' );
+		$types = array_merge( PublicPostTypes::all(), array( 'wp_navigation', 'wp_block' ) );
 		$page  = 1;
 		do {
 			$posts = get_posts(
@@ -172,14 +171,14 @@ final class SiteSnapshot {
 	}
 
 	/**
-	 * Adds categories and tags, which have archive pages of their own.
+	 * Adds categories, tags, and custom taxonomy terms, which have archive pages of their own.
 	 *
 	 * @param array<string, array{hash: string, kind: string, title: string, time: int}> $items Items, appended to.
 	 */
 	private function add_terms( array &$items ): void {
 		$terms = get_terms(
 			array(
-				'taxonomy'   => array( 'category', 'post_tag' ),
+				'taxonomy'   => PublicPostTypes::taxonomies(),
 				'hide_empty' => false,
 			)
 		);

@@ -14,7 +14,7 @@ final class UnsupportedBlocks {
 	/**
 	 * Block attributes (dot-separated for nested values) that store database IDs of entities source does not carry.
 	 *
-	 * References to patterns, menus, pages, posts, and terms are portable (see {@see EntityReferences}), and so
+	 * References to patterns, menus, posts of any type, and terms are portable (see {@see EntityReferences}), and so
 	 * are media (see {@see MediaReferences}).
 	 *
 	 * @var array<string, string[]>
@@ -49,7 +49,7 @@ final class UnsupportedBlocks {
 		foreach ( EntityReferences::find_unsupported( $content ) as $reference ) {
 			$problems[] = sprintf(
 				/* translators: 1: block name, 2: attribute name. */
-				__( 'The %1$s block uses "%2$s" to point at an item that is not a page, post, category, or tag, which source cannot represent yet.', 'staticberg' ),
+				__( 'The %1$s block uses "%2$s" to point at an item that source cannot name.', 'staticberg' ),
 				$reference['block'],
 				$reference['key']
 			);

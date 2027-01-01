@@ -15,24 +15,21 @@ use Staticberg\Source\UnsupportedBlocks;
  */
 final class UnsupportedBlocksTest extends TestCase {
 	/**
-	 * Reports references source cannot carry: authors, custom taxonomies and post types, and parents of non-pages.
+	 * Reports references source cannot carry: authors, parents of posts, and links that do not say what they point at.
 	 */
 	public function test_reports_unsupported_references(): void {
 		$content = '<!-- wp:latest-posts {"selectedAuthor":2} /-->'
-			. '<!-- wp:query {"query":{"author":"2","taxQuery":{"include":{"genre":[5],"category":[3]}}}} --><!-- /wp:query -->'
-			. '<!-- wp:query {"query":{"postType":"product","exclude":[8],"parents":[4]}} --><!-- /wp:query -->'
+			. '<!-- wp:query {"query":{"author":"2"}} --><!-- /wp:query -->'
 			. '<!-- wp:query {"query":{"postType":"post","parents":[4]}} --><!-- /wp:query -->'
-			. '<!-- wp:navigation-link {"label":"Shop","id":9,"kind":"post-type","type":"product","url":"/shop/"} /-->';
+			. '<!-- wp:navigation-link {"label":"Shop","id":9,"kind":"post-type","url":"/shop/"} /-->';
 
 		$problems = UnsupportedBlocks::find( $content );
 
-		$this->assertCount( 6, $problems, implode( "\n", $problems ) );
+		$this->assertCount( 4, $problems, implode( "\n", $problems ) );
 		$this->assertStringContainsString( 'core/latest-posts block uses "selectedAuthor"', $problems[0] );
 		$this->assertStringContainsString( '"query.author"', $problems[1] );
-		$this->assertStringContainsString( '"query.taxQuery.include.genre"', $problems[2] );
-		$this->assertStringContainsString( '"query.exclude"', $problems[3] );
-		$this->assertStringContainsString( '"query.parents"', $problems[4] );
-		$this->assertStringContainsString( 'core/navigation-link', $problems[5] );
+		$this->assertStringContainsString( '"query.parents"', $problems[2] );
+		$this->assertStringContainsString( 'core/navigation-link', $problems[3] );
 	}
 
 	/**
@@ -44,6 +41,16 @@ final class UnsupportedBlocksTest extends TestCase {
 			. '<!-- wp:latest-posts {"categories":[{"id":3,"value":"News"}]} /-->'
 			. '<!-- wp:query {"query":{"postType":"page","exclude":[8],"parents":[4],"taxQuery":{"category":[5],"post_tag":[6]}}} --><!-- /wp:query -->'
 			. '<!-- wp:gallery {"ids":[1,2]} --><!-- /wp:gallery -->';
+
+		$this->assertSame( array(), UnsupportedBlocks::find( $content ) );
+	}
+
+	/**
+	 * Accepts custom post type items and custom taxonomy terms, which source carries.
+	 */
+	public function test_accepts_custom_types_and_taxonomies(): void {
+		$content = '<!-- wp:query {"query":{"postType":"product","exclude":[8],"parents":[4],"taxQuery":{"include":{"genre":[5]}}}} --><!-- /wp:query -->'
+			. '<!-- wp:navigation-link {"label":"Shop","id":9,"kind":"post-type","type":"product","url":"/shop/"} /-->';
 
 		$this->assertSame( array(), UnsupportedBlocks::find( $content ) );
 	}

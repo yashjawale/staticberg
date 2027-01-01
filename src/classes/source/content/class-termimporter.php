@@ -1,6 +1,6 @@
 <?php
 /**
- * Imports categories and tags.
+ * Imports categories, tags, and the terms of custom taxonomies.
  *
  * @package Staticberg
  */
@@ -8,35 +8,49 @@
 namespace Staticberg\Source;
 
 /**
- * Creates terms parents-first, reusing the default category that every site already has.
+ * Creates terms parents-first, reusing any that already exist: the default category that every site has, and terms
+ * a plugin creates for its own taxonomy when it is activated.
  */
 final class TermImporter {
 	/**
-	 * Imports both taxonomies.
+	 * Imports every taxonomy.
 	 *
-	 * @param array<int, array<string, string>> $categories Category terms.
-	 * @param array<int, array<string, string>> $tags       Tag terms.
-	 * @return array{category: array<string, int>, post_tag: array<string, int>} Term IDs by taxonomy and slug.
+	 * @param array<int, array<string, string>>                $categories Category terms.
+	 * @param array<int, array<string, string>>                $tags       Tag terms.
+	 * @param array<string, array<int, array<string, string>>> $taxonomies Terms of custom taxonomies, by taxonomy.
+	 * @return array<string, array<string, int>> Term IDs by taxonomy and slug, always including `category` and `post_tag`.
 	 * @throws SourceException With code `import_failed` when WordPress rejects a term.
 	 */
-	public function import( array $categories, array $tags ): array {
-		$ids = array(
-			'category' => array(),
-			'post_tag' => array(),
-		);
+	public function import( array $categories, array $tags, array $taxonomies = array() ): array {
+		$ids = array();
+		foreach ( array(
+			'category' => $categories,
+			'post_tag' => $tags,
+		) + $taxonomies as $taxonomy => $terms ) {
+			$ids[ $taxonomy ] = $this->import_taxonomy( $terms, (string) $taxonomy );
+		}
 
-		// A child can only be created after its parent, so repeat until every category is placed. Validation ruled out unknown parents and cycles.
-		$pending = $categories;
-		while ( array() !== $pending ) {
-			foreach ( $pending as $index => $term ) {
-				if ( '' === $term['parent'] || isset( $ids['category'][ $term['parent'] ] ) ) {
-					$ids['category'][ $term['slug'] ] = $this->save( $term, 'category', $ids['category'][ $term['parent'] ] ?? 0 );
-					unset( $pending[ $index ] );
+		return $ids;
+	}
+
+	/**
+	 * Creates the terms of one taxonomy.
+	 *
+	 * @param array<int, array<string, string>> $terms    Terms, in any order.
+	 * @param string                            $taxonomy Taxonomy name.
+	 * @return array<string, int> Term IDs by slug.
+	 * @throws SourceException With code `import_failed` when WordPress rejects a term.
+	 */
+	private function import_taxonomy( array $terms, string $taxonomy ): array {
+		$ids = array();
+		// A child can only be created after its parent, so repeat until every term is placed. Validation ruled out unknown parents and cycles.
+		while ( array() !== $terms ) {
+			foreach ( $terms as $index => $term ) {
+				if ( '' === $term['parent'] || isset( $ids[ $term['parent'] ] ) ) {
+					$ids[ $term['slug'] ] = $this->save( $term, $taxonomy, $ids[ $term['parent'] ] ?? 0 );
+					unset( $terms[ $index ] );
 				}
 			}
-		}
-		foreach ( $tags as $term ) {
-			$ids['post_tag'][ $term['slug'] ] = $this->save( $term, 'post_tag' );
 		}
 
 		return $ids;

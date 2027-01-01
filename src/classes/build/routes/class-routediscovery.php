@@ -7,17 +7,18 @@
 
 namespace Staticberg\Build;
 
-use Staticberg\Source\DocsPostType;
-
 /**
  * Collects the site's public URLs in bounded steps, then plans them as the render queue.
  *
- * Progress lives in {@see BuildState}: `content`, `listings`, `category`, and `post_tag` add URLs, and the last
- * stage turns them into routes.
+ * Progress lives in {@see BuildState}: `content`, `listings`, and one `terms:<taxonomy>` stage for each taxonomy
+ * with archives add URLs, and the last stage turns them into routes.
  */
 final class RouteDiscovery {
 	/** Published objects or terms fetched per query. */
 	private const BATCH_SIZE = 100;
+
+	/** Prefix of a term stage, so that no taxonomy's name can be read as another stage. */
+	private const TERM_STAGE = 'terms:';
 
 	/**
 	 * Runs the next part of route discovery: one batch of content or terms, or the final route plan.
@@ -26,16 +27,19 @@ final class RouteDiscovery {
 	 * @throws RenderException When routes collide or cannot be mapped safely.
 	 */
 	public function advance( BuildState $state ): void {
+		if ( str_starts_with( $state->discovery_stage, self::TERM_STAGE ) ) {
+			$this->add_term_archive_routes( $state, substr( $state->discovery_stage, strlen( self::TERM_STAGE ) ) );
+			return;
+		}
 		match ( $state->discovery_stage ) {
-			'content'              => $this->discover_content( $state ),
-			'listings'             => $this->discover_listings( $state ),
-			'category', 'post_tag' => $this->add_term_archive_routes( $state, $state->discovery_stage ),
-			default                => $this->plan_routes( $state ),
+			'content'  => $this->discover_content( $state ),
+			'listings' => $this->discover_listings( $state ),
+			default    => $this->plan_routes( $state ),
 		};
 	}
 
 	/**
-	 * Adds one batch of published page, post, and documentation permalinks.
+	 * Adds one batch of published page, post, and custom post type permalinks.
 	 *
 	 * @param BuildState $state Current build.
 	 * @throws RenderException With `protected_front_page` when the static front page has a password.
@@ -55,7 +59,7 @@ final class RouteDiscovery {
 		// Bound each query and retain only permalinks, avoiding one unbounded posts query for large sites.
 		$objects = get_posts(
 			array(
-				'post_type'        => array( 'page', 'post', DocsPostType::NAME ),
+				'post_type'        => PublicPostTypes::all(),
 				'post_status'      => 'publish',
 				'posts_per_page'   => self::BATCH_SIZE,
 				'paged'            => $state->discovery_cursor + 1,
@@ -78,7 +82,7 @@ final class RouteDiscovery {
 	}
 
 	/**
-	 * Adds the posts page and the pagination of the main posts listing.
+	 * Adds the posts page, the post type archives, and the pagination of each.
 	 *
 	 * @param BuildState $state Current build.
 	 */
@@ -86,11 +90,25 @@ final class RouteDiscovery {
 		$posts_page = (int) get_option( 'page_for_posts' );
 		if ( $posts_page > 0 ) {
 			$state->urls[] = get_permalink( $posts_page );
-			$this->add_listing_routes( $state, get_permalink( $posts_page ), array() );
+			$this->add_listing_routes( $state, get_permalink( $posts_page ) );
 		} elseif ( 'posts' === get_option( 'show_on_front' ) ) {
-			$this->add_listing_routes( $state, home_url( '/' ), array() );
+			$this->add_listing_routes( $state, home_url( '/' ) );
 		}
-		$state->discovery_stage = 'category';
+		foreach ( PublicPostTypes::custom() as $post_type ) {
+			// False for a type registered without an archive.
+			$archive_url = get_post_type_archive_link( $post_type );
+			if ( false === $archive_url ) {
+				continue;
+			}
+			$state->urls[]                  = $archive_url;
+			$state->sources[ $archive_url ] = array(
+				'type'      => 'archive',
+				'id'        => 0,
+				'post_type' => $post_type,
+			);
+			$this->add_pagination_routes( $state, $archive_url, $this->count_archive_pages( array( 'post_type' => $post_type ) ) );
+		}
+		$state->discovery_stage = self::TERM_STAGE . PublicPostTypes::taxonomies()[0];
 	}
 
 	/**
@@ -181,45 +199,87 @@ final class RouteDiscovery {
 	}
 
 	/**
-	 * Adds valid pagination URLs for a supported posts listing.
+	 * Adds valid pagination URLs for the posts listing.
 	 *
-	 * @param BuildState           $state       Current build, whose URLs are added to.
-	 * @param string               $archive_url Listing URL.
-	 * @param array<string, mixed> $query_args Additional query arguments for the listing query.
+	 * @param BuildState $state       Current build, whose URLs are added to.
+	 * @param string     $archive_url Listing URL.
 	 */
-	private function add_listing_routes( BuildState $state, string $archive_url, array $query_args ): void {
+	private function add_listing_routes( BuildState $state, string $archive_url ): void {
 		$per_page = (int) get_option( 'posts_per_page', 10 );
 		if ( $per_page <= 0 ) {
 			return;
 		}
 		$query = new \WP_Query(
-			array_merge(
-				$query_args,
-				array(
-					'post_type'           => 'post',
-					'post_status'         => 'publish',
-					'posts_per_page'      => $per_page,
-					'fields'              => 'ids',
-					'no_found_rows'       => false,
-					'ignore_sticky_posts' => true,
-					// Protected posts are not listed, so they must not add pages of pagination.
-					'has_password'        => false,
-				)
+			array(
+				'post_type'           => 'post',
+				'post_status'         => 'publish',
+				'posts_per_page'      => $per_page,
+				'fields'              => 'ids',
+				'no_found_rows'       => false,
+				'ignore_sticky_posts' => true,
+				// Protected posts are not listed, so they must not add pages of pagination.
+				'has_password'        => false,
 			)
 		);
-		for ( $page = 2; $page <= (int) $query->max_num_pages; ++$page ) {
+		$this->add_pagination_routes( $state, $archive_url, (int) $query->max_num_pages );
+	}
+
+	/**
+	 * Adds the address of every page of a listing after the first.
+	 *
+	 * @param BuildState $state       Current build, whose URLs are added to.
+	 * @param string     $archive_url Listing URL.
+	 * @param int        $pages       Number of pages the listing has.
+	 */
+	private function add_pagination_routes( BuildState $state, string $archive_url, int $pages ): void {
+		for ( $page = 2; $page <= $pages; ++$page ) {
 			$state->urls[] = $this->get_pagination_url( $archive_url, $page );
 		}
 	}
 
 	/**
-	 * Discovers one batch of category or tag archives and their in-range pagination.
+	 * Counts a post type or term archive's pages the way WordPress does when it serves the archive.
+	 *
+	 * Plugins often set what and how much their archive shows in `pre_get_posts`, for the main query of that
+	 * archive only, so the count runs as that query. A wrong count asks for a page that does not exist, or misses one.
+	 *
+	 * @param array<string, string> $query_vars Query variables of the archive's address.
+	 * @return int Number of pages.
+	 */
+	private function count_archive_pages( array $query_vars ): int {
+		// Both globals: `$query->is_main_query()` reads one, and `is_post_type_archive()` the other.
+		global $wp_query, $wp_the_query;
+		$previous = array( $wp_query, $wp_the_query );
+		$query    = new \WP_Query();
+		try {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below; hooks must see this as the main query.
+			$wp_query = $query;
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored below; hooks must see this as the main query.
+			$wp_the_query = $query;
+			// No page size: the site's setting applies unless a plugin changes it.
+			$query->query(
+				$query_vars + array(
+					'post_status'  => 'publish',
+					'fields'       => 'ids',
+					'has_password' => false,
+				)
+			);
+		} finally {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Puts the globals back.
+			list( $wp_query, $wp_the_query ) = $previous;
+		}
+
+		return (int) $query->max_num_pages;
+	}
+
+	/**
+	 * Discovers one batch of a taxonomy's term archives and their in-range pagination.
 	 *
 	 * @param BuildState $state    Current build.
-	 * @param string     $taxonomy Supported taxonomy: category or post_tag.
+	 * @param string     $taxonomy Taxonomy with archives.
 	 */
 	private function add_term_archive_routes( BuildState $state, string $taxonomy ): void {
-		$terms = get_terms(
+		$terms     = get_terms(
 			array(
 				'taxonomy'   => $taxonomy,
 				'hide_empty' => false,
@@ -229,29 +289,20 @@ final class RouteDiscovery {
 				'order'      => 'ASC',
 			)
 		);
-		$terms = is_wp_error( $terms ) ? array() : $terms;
+		$terms     = is_wp_error( $terms ) ? array() : $terms;
+		$query_var = (string) get_taxonomy( $taxonomy )?->query_var;
 
 		foreach ( $terms as $term ) {
 			$archive_url = get_term_link( $term );
 			if ( is_wp_error( $archive_url ) ) {
 				continue;
 			}
-			$this->add_listing_routes(
-				$state,
-				$archive_url,
-				array(
-					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Taxonomy filters are needed to count valid archive pagination routes.
-					'tax_query' => array(
-						array(
-							'taxonomy'         => $taxonomy,
-							'field'            => 'term_id',
-							'terms'            => (int) $term->term_id,
-							'include_children' => 'category' === $taxonomy,
-							'operator'         => 'IN',
-						),
-					),
-				)
-			);
+			// A taxonomy registered without a query variable of its own is asked for by name.
+			$query_vars = '' === $query_var ? array(
+				'taxonomy' => $taxonomy,
+				'term'     => $term->slug,
+			) : array( $query_var => $term->slug );
+			$this->add_pagination_routes( $state, $archive_url, $this->count_archive_pages( $query_vars ) );
 			$state->urls[] = $archive_url;
 			$this->remember_source( $state, $archive_url, 'term', (int) $term->term_id, $taxonomy );
 		}
@@ -259,7 +310,10 @@ final class RouteDiscovery {
 		// Keep memory bounded while still discovering empty terms and every later batch.
 		$state->discovery_cursor += count( $terms );
 		if ( count( $terms ) < self::BATCH_SIZE ) {
-			$state->discovery_stage  = 'category' === $taxonomy ? 'post_tag' : 'plan';
+			$taxonomies              = PublicPostTypes::taxonomies();
+			$position                = array_search( $taxonomy, $taxonomies, true );
+			$next                    = false === $position ? null : ( $taxonomies[ $position + 1 ] ?? null );
+			$state->discovery_stage  = null === $next ? 'plan' : self::TERM_STAGE . $next;
 			$state->discovery_cursor = 0;
 		}
 	}
