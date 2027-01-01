@@ -79,6 +79,17 @@ function staticberg_source_test_types(): void {
 			'supports'     => array( 'title', 'editor', 'excerpt', 'thumbnail', 'page-attributes' ),
 		)
 	);
+	foreach (
+		array(
+			'staticberg_author'   => array( 'string', true ),
+			'staticberg_price'    => array( 'number', true ),
+			'staticberg_in_print' => array( 'boolean', true ),
+			'staticberg_related'  => array( 'integer', true ),
+			'staticberg_links'    => array( 'string', false ),
+		) as $key => list( $type, $single )
+	) {
+		register_post_meta( 'staticberg_book', $key, array( 'type' => $type, 'single' => $single, 'show_in_rest' => true ) );
+	}
 }
 add_action( 'init', 'staticberg_source_test_types' );
 PHP;
@@ -142,9 +153,24 @@ function staticberg_source_test_seed_types( int $attachment_id ): void {
 	wp_set_object_terms( $alpha, array( $fiction ), 'staticberg_genre' );
 	wp_set_object_terms( $one, array( $space ), 'staticberg_genre' );
 	wp_set_object_terms( get_page_by_path( 'hello-source', OBJECT, 'post' )->ID, array( $fiction ), 'staticberg_genre' );
-	// A custom field is not carried, which export must say; a hidden one is bookkeeping.
+	// An unregistered custom field is not carried, which export must say; a hidden one is bookkeeping.
 	add_post_meta( $one, 'isbn', '123' );
 	add_post_meta( $alpha, '_hidden', '1' );
+	// Registered ones are carried, with their types, and with their media and links made portable.
+	add_post_meta( $alpha, 'staticberg_author', wp_slash( 'Ursula "U" \\ Vale' ) );
+	add_post_meta( $alpha, 'staticberg_price', '12.5' );
+	add_post_meta( $alpha, 'staticberg_in_print', true );
+	add_post_meta( $alpha, 'staticberg_related', $one );
+	add_post_meta( $alpha, 'staticberg_links', home_url( '/docs/' ) );
+	add_post_meta( $alpha, 'staticberg_links', wp_get_attachment_url( $attachment_id ) );
+	// WordPress keeps the text of the Footnotes block in a field, as JSON with escaped slashes.
+	$footnotes = array(
+		array(
+			'id'      => 'a1',
+			'content' => 'See <a href="' . home_url( '/docs/' ) . '">the docs</a>.',
+		),
+	);
+	add_post_meta( get_page_by_path( 'hello-source', OBJECT, 'post' )->ID, 'footnotes', wp_slash( wp_json_encode( $footnotes ) ) );
 
 	$lists = get_page_by_path( 'lists' );
 	wp_update_post(
@@ -175,7 +201,13 @@ function staticberg_source_test_seed_types( int $attachment_id ): void {
  * @param string                $export Exported source directory.
  */
 function staticberg_source_test_assert_types_exported( array $files, string $export ): void {
-	$read = static fn( string $path ): string => SourceFilesystem::read_file( $export . '/' . $path );
+	$read  = static fn( string $path ): string => SourceFilesystem::read_file( $export . '/' . $path );
+	$alpha = $read( 'content/types/staticberg_book/alpha.html' );
+	foreach ( array( "meta:\n", "  staticberg_price: 12.5\n", "  staticberg_in_print: true\n", '  staticberg_links: [/docs/, public/media/' ) as $expected ) {
+		staticberg_source_test_assert( str_contains( $alpha, $expected ), 'A custom field was not exported as ' . $expected . ': ' . $alpha );
+	}
+	$post = $read( 'content/posts/hello-source.html' );
+	staticberg_source_test_assert( str_contains( $post, 'footnotes:' ) && str_contains( $post, 'href=\\"/docs/\\"' ), 'Footnotes were not exported with portable links: ' . $post );
 	foreach ( array( 'alpha', 'series', 'series/one', 'untitled' ) as $path ) {
 		staticberg_source_test_assert( isset( $files[ 'content/types/staticberg_book/' . $path . '.html' ] ), 'A custom post type item was not exported: ' . $path );
 	}
@@ -828,7 +860,8 @@ try {
 	staticberg_source_test_assert_design_exported( $files_a, $export_a );
 	staticberg_source_test_assert_types_exported( $files_a, $export_a );
 	staticberg_source_test_assert( 4 === $summary['items'] && 2 === $summary['terms'], 'Custom items and terms were not counted.' );
-	staticberg_source_test_assert( 1 === count( preg_grep( '/"staticberg_book" items have custom fields/', $summary['warnings'] ) ), 'Custom fields were not reported: ' . implode( ' | ', $summary['warnings'] ) );
+	staticberg_source_test_assert( 1 === count( preg_grep( '/"staticberg_book" items have custom fields .*: isbn\./', $summary['warnings'] ) ), 'Custom fields left out were not reported by name: ' . implode( ' | ', $summary['warnings'] ) );
+	staticberg_source_test_assert( 1 === count( preg_grep( '/whole numbers.*: staticberg_related\./', $summary['warnings'] ) ), 'A field that may hold an ID was not reported: ' . implode( ' | ', $summary['warnings'] ) );
 	staticberg_source_test_assert( isset( $build_a['staticberg_book/alpha/index.html'] ), 'The build of site A has no custom item pages: ' . implode( ', ', array_keys( $build_a ) ) );
 
 	// Site B: import into an empty site; IDs are new, and the source and the built site must be equivalent.
@@ -840,6 +873,12 @@ try {
 	staticberg_source_test_assert( get_page_by_path( 'docs/install' )->ID !== $old_page_id, 'Imported records unexpectedly kept their old IDs.' );
 	staticberg_source_test_assert_design_imported();
 	staticberg_source_test_assert_types_imported();
+	$book = get_page_by_path( 'alpha', OBJECT, 'staticberg_book' )->ID;
+	staticberg_source_test_assert( 'Ursula "U" \\ Vale' === get_post_meta( $book, 'staticberg_author', true ) && '12.5' === get_post_meta( $book, 'staticberg_price', true ) && '1' === get_post_meta( $book, 'staticberg_in_print', true ), 'Custom field values were not imported.' );
+	$links = get_post_meta( $book, 'staticberg_links', false );
+	staticberg_source_test_assert( 2 === count( $links ) && '/docs/' === $links[0] && str_starts_with( $links[1], wp_get_upload_dir()['baseurl'] . '/' ), 'A field with several values was not imported: ' . implode( ', ', $links ) );
+	$notes = json_decode( get_post_meta( get_page_by_path( 'hello-source', OBJECT, 'post' )->ID, 'footnotes', true ), true );
+	staticberg_source_test_assert( 'See <a href="/docs/">the docs</a>.' === ( $notes[0]['content'] ?? '' ), 'Footnotes were not imported.' );
 	staticberg_source_test_assert( wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ) === 'Source "A" \\ site', 'The site title with quotes and a backslash did not survive.' );
 	$export_b = $staticberg_tmp . '/b';
 	( new SourceExporter() )->export( $export_b );
@@ -874,6 +913,13 @@ try {
 		'A refused import changed the site.'
 	);
 
+	// So is a custom field that nothing registers.
+	unregister_post_meta( 'staticberg_book', 'staticberg_price' );
+	$result = staticberg_source_test_import_code( $export_a );
+	staticberg_source_test_types();
+	staticberg_source_test_assert( str_starts_with( $result, 'missing_field|content/types/staticberg_book/' ), 'An unregistered custom field was not refused: ' . $result );
+	staticberg_source_test_assert( array() === get_posts( array( 'post_type' => 'staticberg_book' ) ), 'A refused import changed the site.' );
+
 	// Authoring URLs never reach source: importing under a different site URL, here a WordPress in a subfolder, gives
 	// the same source, no stale URLs, and links that stay inside the subfolder.
 	$authoring_host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
@@ -896,6 +942,8 @@ try {
 		$content = get_page_by_path( 'hello-source', OBJECT, 'post' )->post_content;
 		staticberg_source_test_assert( ! str_contains( $content, $authoring_host ) && str_contains( $content, 'https://other.example/' ), 'Imported content does not use the new site URL.' );
 		staticberg_source_test_assert( str_contains( $content, 'href="/wp/docs/"' ), 'A link to a page of the site does not include the subfolder: ' . $content );
+		$notes = (string) get_post_meta( get_page_by_path( 'hello-source', OBJECT, 'post' )->ID, 'footnotes', true );
+		staticberg_source_test_assert( str_contains( $notes, '/wp/docs/' ), 'A link in a footnote does not include the subfolder: ' . $notes );
 		( new SourceExporter() )->export( $staticberg_tmp . '/d' );
 	} finally {
 		remove_filter( 'pre_option_home', $other_url );

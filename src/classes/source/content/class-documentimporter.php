@@ -57,7 +57,7 @@ final class DocumentImporter {
 	private function insert( ContentDocument $document, int $parent_id ): int {
 		$file    = $document->file_path();
 		$gmt     = ( new \DateTimeImmutable( $document->date ) )->format( 'Y-m-d H:i:s' );
-		$content = MediaReferences::to_wordpress( SiteLinks::to_wordpress( $document->content, home_url() ), wp_get_upload_dir()['baseurl'], $this->media_ids );
+		$content = $this->to_wordpress( $document->content );
 
 		$arguments = array(
 			'post_type'     => $document->type,
@@ -95,6 +95,7 @@ final class DocumentImporter {
 		foreach ( $document->terms as $taxonomy => $slugs ) {
 			$this->assign_terms( $post_id, $slugs, (string) $taxonomy );
 		}
+		$this->add_fields( $post_id, $document );
 		if ( '' !== $document->featured_image ) {
 			set_post_thumbnail( $post_id, $this->media_ids[ $document->featured_image ] );
 		}
@@ -109,6 +110,43 @@ final class DocumentImporter {
 		}
 
 		return $post_id;
+	}
+
+	/**
+	 * Points portable media and links at this site.
+	 *
+	 * @param string $portable Portable markup or text.
+	 * @return string Text for this site.
+	 */
+	private function to_wordpress( string $portable ): string {
+		return MediaReferences::to_wordpress( SiteLinks::to_wordpress( $portable, home_url() ), wp_get_upload_dir()['baseurl'], $this->media_ids );
+	}
+
+	/**
+	 * Saves the custom fields of a document, which {@see CustomFields::assert_registered()} has checked.
+	 *
+	 * @param int             $post_id  Post ID.
+	 * @param ContentDocument $document Document that was inserted.
+	 * @throws SourceException With code `import_failed` when WordPress does not save a value.
+	 */
+	private function add_fields( int $post_id, ContentDocument $document ): void {
+		if ( array() === $document->meta ) {
+			return;
+		}
+		$fields = CustomFields::registered( $document->type );
+		// Quoted while converting, as a value may be a bare address.
+		$change = fn( string $text ): string => substr( $this->to_wordpress( '"' . $text . '"' ), 1, -1 );
+		foreach ( $document->meta as $key => $value ) {
+			// A plugin may have saved a default when the post was inserted; the source's values replace it.
+			delete_post_meta( $post_id, (string) $key );
+			foreach ( $fields[ $key ]['single'] ? array( $value ) : $value as $item ) {
+				// add_post_meta() unslashes its input, as wp_insert_post() does.
+				if ( false === add_post_meta( $post_id, (string) $key, wp_slash( CustomFields::map_text( $item, $change ) ) ) ) {
+					/* translators: %s: custom field name. */
+					throw SourceException::create( 'import_failed', sprintf( __( 'WordPress did not save the custom field "%s".', 'staticberg' ), $key ), $document->file_path() );
+				}
+			}
+		}
 	}
 
 	/**

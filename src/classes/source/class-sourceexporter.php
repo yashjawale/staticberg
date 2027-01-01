@@ -198,7 +198,18 @@ final class SourceExporter {
 			'patterns'   => $design['patterns'],
 			'menus'      => $design['menus'],
 			'fonts'      => $design['fonts'],
-			'warnings'   => array_merge( $this->warnings( $items ), $design['warnings'], array_values( array_filter( array_column( $plugins, 'warning' ) ) ), $this->docs_warnings( $owned ) ),
+			'warnings'   => array_merge(
+				$this->warnings( $items ),
+				$this->field_warnings(
+					array(
+						'post' => $posts,
+						'page' => $pages,
+					) + $items
+				),
+				$design['warnings'],
+				array_values( array_filter( array_column( $plugins, 'warning' ) ) ),
+				$this->docs_warnings( $owned )
+			),
 		);
 	}
 
@@ -298,7 +309,8 @@ final class SourceExporter {
 			ContentDocument::POST === $type && is_sticky( $post->ID ),
 			// False, so an empty string, for a type without post formats.
 			ContentDocument::PAGE === $type ? '' : (string) get_post_format( $post ),
-			$terms
+			$terms,
+			array_map( static fn( mixed $value ): mixed => $content->value_to_portable( $value, $file ), CustomFields::read( $post->ID, $type ) )
 		);
 
 		$writer->write( $file, $document->serialize() );
@@ -396,15 +408,6 @@ final class SourceExporter {
 	 */
 	private function warnings( array $items ): array {
 		$warnings = array();
-		foreach ( $items as $type => $type_items ) {
-			if ( $this->have_custom_fields( $type_items ) ) {
-				$warnings[] = sprintf(
-					/* translators: %s: post type name. */
-					__( 'Some "%s" items have custom fields, which are not part of the source, so a site rebuilt from it will not have them.', 'staticberg' ),
-					$type
-				);
-			}
-		}
 		foreach ( get_post_types(
 			array(
 				'public'   => true,
@@ -430,20 +433,52 @@ final class SourceExporter {
 	}
 
 	/**
-	 * Tells whether any of some records holds a custom field, as opposed to hidden bookkeeping of WordPress and plugins.
+	 * Reports custom fields that are left out, and carried ones that may not survive a rebuild.
 	 *
-	 * @param \WP_Post[] $posts Records.
-	 * @return bool True when one does.
+	 * Hidden fields are bookkeeping of WordPress and plugins, as is the `enclosure` WordPress adds for linked media.
+	 *
+	 * @param array<string, \WP_Post[]> $records Exported records, by post type.
+	 * @return string[] Plain-text warnings.
 	 */
-	private function have_custom_fields( array $posts ): bool {
-		foreach ( $posts as $post ) {
-			foreach ( (array) get_post_custom_keys( $post->ID ) as $key ) {
-				if ( ! is_protected_meta( (string) $key, 'post' ) ) {
-					return true;
+	private function field_warnings( array $records ): array {
+		$warnings = array();
+		$numbers  = array();
+		foreach ( $records as $type => $posts ) {
+			$left   = array();
+			$fields = CustomFields::registered( (string) $type );
+			foreach ( $posts as $post ) {
+				$carried = CustomFields::read( $post->ID, (string) $type );
+				foreach ( (array) get_post_custom_keys( $post->ID ) as $key ) {
+					$key = (string) $key;
+					if ( ! isset( $carried[ $key ] ) && 'enclosure' !== $key && ! is_protected_meta( $key, 'post' ) ) {
+						$left[ $key ] = $key;
+					}
+				}
+				foreach ( $carried as $key => $value ) {
+					if ( $fields[ $key ]['numbers'] && array() !== array_filter( (array) $value ) ) {
+						$numbers[ $key ] = $key;
+					}
 				}
 			}
+			if ( array() !== $left ) {
+				ksort( $left, SORT_STRING );
+				$warnings[] = sprintf(
+					/* translators: 1: post type name, 2: list of custom field names. */
+					__( 'Some "%1$s" items have custom fields that are not part of the source, so a site rebuilt from it will not have them: %2$s. A field is carried when a plugin or theme registers it with "show_in_rest".', 'staticberg' ),
+					$type,
+					implode( ', ', $left )
+				);
+			}
+		}
+		if ( array() !== $numbers ) {
+			ksort( $numbers, SORT_STRING );
+			$warnings[] = sprintf(
+				/* translators: %s: list of custom field names. */
+				__( 'These custom fields hold whole numbers, which are copied as they are: %s. Any that are IDs of posts, media, or terms will point at the wrong items on a rebuilt site.', 'staticberg' ),
+				implode( ', ', $numbers )
+			);
 		}
 
-		return false;
+		return $warnings;
 	}
 }

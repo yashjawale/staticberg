@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-01T03:03:18+00:00\n"
+"POT-Creation-Date: 2027-01-01T06:56:56+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -885,30 +885,36 @@ msgid "This page is inside a Markdown documentation section. Move it elsewhere, 
 msgstr ""
 
 #. translators: %s: title of a page or other item.
-#: src/classes/source/class-sourceexporter.php:246
+#: src/classes/source/class-sourceexporter.php:257
 #, php-format
 msgid "\"%s\" has a parent that is not published (or is password protected), so its place in the hierarchy cannot be exported. Publish the parent or remove this item."
 msgstr ""
 
 #. translators: %s: list of folder names.
-#: src/classes/source/class-sourceexporter.php:385
+#: src/classes/source/class-sourceexporter.php:397
 #, php-format
 msgid "Markdown documents and their images are not exported. Keep these folders from your repository with this snapshot: %s, and public/images if documents use it."
 msgstr ""
 
-#. translators: %s: post type name.
-#: src/classes/source/class-sourceexporter.php:403
-#, php-format
-msgid "Some \"%s\" items have custom fields, which are not part of the source, so a site rebuilt from it will not have them."
-msgstr ""
-
 #. translators: 1: number of items, 2: post type name.
-#: src/classes/source/class-sourceexporter.php:422
+#: src/classes/source/class-sourceexporter.php:425
 #, php-format
 msgid "%1$d published \"%2$s\" item has no public page, so it is not part of the source."
 msgid_plural "%1$d published \"%2$s\" items have no public pages, so they are not part of the source."
 msgstr[0] ""
 msgstr[1] ""
+
+#. translators: 1: post type name, 2: list of custom field names.
+#: src/classes/source/class-sourceexporter.php:467
+#, php-format
+msgid "Some \"%1$s\" items have custom fields that are not part of the source, so a site rebuilt from it will not have them: %2$s. A field is carried when a plugin or theme registers it with \"show_in_rest\"."
+msgstr ""
+
+#. translators: %s: list of custom field names.
+#: src/classes/source/class-sourceexporter.php:477
+#, php-format
+msgid "These custom fields hold whole numbers, which are copied as they are: %s. Any that are IDs of posts, media, or terms will point at the wrong items on a rebuilt site."
+msgstr ""
 
 #. translators: %s: other source file.
 #: src/classes/source/class-sourcevalidator.php:32
@@ -946,103 +952,103 @@ msgstr ""
 msgid "The featured image \"%s\" does not exist."
 msgstr ""
 
-#: src/classes/source/class-sourcevalidator.php:71
+#: src/classes/source/class-sourcevalidator.php:79
 msgid "A documentation page cannot be the posts page. Use a page in content/pages/."
 msgstr ""
 
 #. translators: %s: menu slug.
-#: src/classes/source/class-sourcevalidator.php:87
+#: src/classes/source/class-sourcevalidator.php:95
 #, php-format
 msgid "The menu slug \"%s\" is taken by the generated documentation menu. Rename this menu."
 msgstr ""
 
 #. translators: %s: section folder.
-#: src/classes/source/class-sourcevalidator.php:96
+#: src/classes/source/class-sourcevalidator.php:104
 #, php-format
 msgid "The address \"%s\" belongs to a Markdown documentation section. Rename this file or the section."
 msgstr ""
 
 #. translators: %s: section folder.
-#: src/classes/source/class-sourcevalidator.php:107
+#: src/classes/source/class-sourcevalidator.php:115
 #, php-format
 msgid "The documentation section \"%s\" uses the address of the category or tag archives."
 msgstr ""
 
 #. translators: 1: kind of item such as "page", 2: database ID, 3: kind again.
-#: src/classes/source/class-sourcevalidator.php:179
+#: src/classes/source/class-sourcevalidator.php:187
 #, php-format
 msgid "It refers to a %1$s by database ID %2$d. Source never contains database IDs; write the reference as \"%3$s:<name>\" instead."
 msgstr ""
 
 #. translators: %s: reference such as page:about.
-#: src/classes/source/class-sourcevalidator.php:190
+#: src/classes/source/class-sourcevalidator.php:198
 #, php-format
 msgid "The reference \"%s\" does not name anything in this source."
 msgstr ""
 
 #. translators: 1: field name, 2: media path.
-#: src/classes/source/class-sourcevalidator.php:220
+#: src/classes/source/class-sourcevalidator.php:228
 #, php-format
 msgid "The \"%1$s\" is the media file \"%2$s\", which does not exist."
 msgstr ""
 
 #. translators: %s: font path.
-#: src/classes/source/class-sourcevalidator.php:236
+#: src/classes/source/class-sourcevalidator.php:244
 #, php-format
 msgid "The font file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: media path.
-#: src/classes/source/class-sourcevalidator.php:252
-#: src/classes/source/class-sourcevalidator.php:258
+#: src/classes/source/class-sourcevalidator.php:260
+#: src/classes/source/class-sourcevalidator.php:266
 #, php-format
 msgid "The media file \"%s\" does not exist."
 msgstr ""
 
 #. translators: %s: page path.
-#: src/classes/source/class-sourcevalidator.php:278
+#: src/classes/source/class-sourcevalidator.php:286
 #, php-format
 msgid "The homepage setting refers to the page \"%s\", which does not exist in content/pages/."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:148
+#: src/classes/source/content/class-contentdocument.php:150
 #: src/classes/source/markdown/class-markdowndocument.php:90
 msgid "The file must start with YAML frontmatter between \"---\" lines."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:154
+#: src/classes/source/content/class-contentdocument.php:156
 #: src/classes/source/markdown/class-markdowndocument.php:96
 msgid "The frontmatter is not valid YAML."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:157
+#: src/classes/source/content/class-contentdocument.php:159
 #: src/classes/source/markdown/class-markdowndocument.php:99
 msgid "The frontmatter must be a YAML mapping."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:163
+#: src/classes/source/content/class-contentdocument.php:165
 msgid "The \"title\" field is required; use an empty string for an untitled item."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:166
+#: src/classes/source/content/class-contentdocument.php:168
 msgid "Pages cannot have categories or tags."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:169
+#: src/classes/source/content/class-contentdocument.php:171
 msgid "Pages cannot be sticky or have a post format."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:173
+#: src/classes/source/content/class-contentdocument.php:175
 msgid "Only posts can be sticky."
 msgstr ""
 
 #. translators: %s: comma-separated list of post formats.
-#: src/classes/source/content/class-contentdocument.php:178
+#: src/classes/source/content/class-contentdocument.php:180
 #, php-format
 msgid "The \"format\" must be one of: %s."
 msgstr ""
 
-#: src/classes/source/content/class-contentdocument.php:245
+#: src/classes/source/content/class-contentdocument.php:252
 msgid "The \"date\" must be a quoted RFC 3339 timestamp with a timezone, such as \"2026-10-18T10:00:00Z\"."
 msgstr ""
 
@@ -1076,6 +1082,18 @@ msgstr ""
 msgid "The taxonomy \"%1$s\" is not registered for the post type \"%2$s\" on this site."
 msgstr ""
 
+#. translators: 1: custom field name, 2: post type name.
+#: src/classes/source/content/class-customfields.php:87
+#, php-format
+msgid "The custom field \"%1$s\" is not registered for \"%2$s\" items on this site. Activate the plugin or theme that registers it, then import again."
+msgstr ""
+
+#. translators: %s: custom field name.
+#: src/classes/source/content/class-customfields.php:92
+#, php-format
+msgid "The value of the custom field \"%s\" does not match its registered type."
+msgstr ""
+
 #. translators: %s: slug WordPress chose.
 #: src/classes/source/content/class-documentimporter.php:87
 #: src/classes/source/markdown/class-docsimporter.php:79
@@ -1085,6 +1103,12 @@ msgstr ""
 
 #: src/classes/source/content/class-documentimporter.php:90
 msgid "The date is in the future, so WordPress would schedule the item instead of publishing it."
+msgstr ""
+
+#. translators: %s: custom field name.
+#: src/classes/source/content/class-documentimporter.php:146
+#, php-format
+msgid "WordPress did not save the custom field \"%s\"."
 msgstr ""
 
 #. translators: %s: taxonomy name.
@@ -1198,7 +1222,7 @@ msgstr ""
 
 #. translators: %s: field name.
 #: src/classes/source/design/class-globalstylesdocument.php:61
-#: src/classes/source/format/class-sourcefields.php:184
+#: src/classes/source/format/class-sourcefields.php:212
 #, php-format
 msgid "The \"%s\" field must be an object."
 msgstr ""
@@ -1367,24 +1391,30 @@ msgstr ""
 msgid "The \"%1$s\" field cannot list the taxonomy \"%2$s\"; use custom taxonomy names, and \"categories\" and \"tags\" for the built-in ones."
 msgstr ""
 
+#. translators: 1: field name, 2: name inside it.
+#: src/classes/source/format/class-sourcefields.php:185
+#, php-format
+msgid "The \"%1$s\" field has no value for \"%2$s\"."
+msgstr ""
+
 #. translators: %s: field name.
-#: src/classes/source/format/class-sourcefields.php:210
+#: src/classes/source/format/class-sourcefields.php:238
 #, php-format
 msgid "The \"%s\" field must be true or false."
 msgstr ""
 
 #. translators: %s: field name.
-#: src/classes/source/format/class-sourcefields.php:236
+#: src/classes/source/format/class-sourcefields.php:264
 #, php-format
 msgid "The \"%s\" field must be a list of objects."
 msgstr ""
 
-#: src/classes/source/format/class-sourcefields.php:257
+#: src/classes/source/format/class-sourcefields.php:285
 msgid "A slug cannot contain a slash."
 msgstr ""
 
 #. translators: %s: slug.
-#: src/classes/source/format/class-sourcefields.php:277
+#: src/classes/source/format/class-sourcefields.php:305
 #, php-format
 msgid "The slug \"%s\" is used twice."
 msgstr ""
