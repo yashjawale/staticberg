@@ -424,7 +424,7 @@ final class BuildService {
 		if ( str_contains( $route['url'], 'wp-sitemap.xml' ) ) {
 			$child_routes = $this->discover_sitemap_children( $xml );
 		}
-		if ( preg_match( XmlRouteFilter::POST_SITEMAP_PATTERN, $route['url'] ) ) {
+		if ( preg_match( XmlRouteFilter::CHILD_SITEMAP_PATTERN, $route['url'] ) ) {
 			$sitemap = $filter->filter_sitemap( $xml, home_url( '/' ), $planned_paths );
 			$xml     = $sitemap['xml'];
 			if ( $sitemap['removed'] > 0 ) {
@@ -453,14 +453,14 @@ final class BuildService {
 	}
 
 	/**
-	 * Keeps supported page/post sitemaps and finds their output routes.
+	 * Keeps the sitemaps of exported content and terms, and finds their output routes.
 	 *
 	 * @param string $xml Rendered sitemap XML; unsupported child entries are removed.
 	 * @return list<array{url: string, path: string}> Child sitemap routes.
 	 * @throws RenderException When the sitemap index cannot be parsed.
 	 */
 	private function discover_sitemap_children( string &$xml ): array {
-		$index = ( new XmlRouteFilter() )->filter_sitemap_index( $xml );
+		$index = ( new XmlRouteFilter() )->filter_sitemap_index( $xml, PublicPostTypes::taxonomies() );
 		$xml   = $index['xml'];
 
 		return empty( $index['urls'] ) ? array() : ( new RoutePlanner() )->plan( home_url( '/' ), $index['urls'] );

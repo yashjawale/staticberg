@@ -47,12 +47,12 @@ final class XmlRouteFilterTest extends TestCase {
 	}
 
 	/**
-	 * Retains post type sitemaps and excludes unsupported taxonomy and author sitemaps.
+	 * Retains post type and exported taxonomy sitemaps and excludes other taxonomy and author sitemaps.
 	 */
 	public function test_filters_unsupported_sitemap_providers(): void {
-		$xml = '<sitemapindex><sitemap><loc>https://author.test/wp-sitemap-posts-post-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-page-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-staticberg_doc-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-book-review-2.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-taxonomies-category-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-users-1.xml</loc></sitemap></sitemapindex>';
+		$xml = '<sitemapindex><sitemap><loc>https://author.test/wp-sitemap-posts-post-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-page-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-staticberg_doc-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-posts-book-review-2.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-taxonomies-category-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-taxonomies-book-genre-2.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-taxonomies-post_format-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-taxonomies-genre-1.xml</loc></sitemap><sitemap><loc>https://author.test/wp-sitemap-users-1.xml</loc></sitemap></sitemapindex>';
 
-		$result = ( new XmlRouteFilter() )->filter_sitemap_index( $xml );
+		$result = ( new XmlRouteFilter() )->filter_sitemap_index( $xml, array( 'category', 'post_tag', 'book-genre' ) );
 
 		$this->assertSame(
 			array(
@@ -60,11 +60,14 @@ final class XmlRouteFilterTest extends TestCase {
 				'https://author.test/wp-sitemap-posts-page-1.xml',
 				'https://author.test/wp-sitemap-posts-staticberg_doc-1.xml',
 				'https://author.test/wp-sitemap-posts-book-review-2.xml',
+				'https://author.test/wp-sitemap-taxonomies-category-1.xml',
+				'https://author.test/wp-sitemap-taxonomies-book-genre-2.xml',
 			),
 			$result['urls']
 		);
 		$this->assertStringNotContainsString( 'wp-sitemap-users', $result['xml'] );
-		$this->assertStringNotContainsString( 'wp-sitemap-taxonomies', $result['xml'] );
+		$this->assertStringNotContainsString( 'post_format', $result['xml'] );
+		$this->assertStringNotContainsString( 'taxonomies-genre-', $result['xml'] );
 	}
 
 	/**
@@ -106,6 +109,6 @@ final class XmlRouteFilterTest extends TestCase {
 			}
 		}
 		$this->expectException( RenderException::class );
-		$filter->filter_sitemap_index( '<broken' );
+		$filter->filter_sitemap_index( '<broken', array() );
 	}
 }

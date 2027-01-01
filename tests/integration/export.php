@@ -283,6 +283,7 @@ try {
 		wp_set_object_terms( (int) $fixture_id, array( $child_category_id ), 'category' );
 		wp_set_object_terms( (int) $fixture_id, array( $fixture_tag_id ), 'post_tag' );
 	}
+	set_post_format( $fixture_post_ids[0], 'aside' );
 	foreach (
 		array(
 			array( 'staticberg-private-draft', 'draft', '' ),
@@ -440,6 +441,7 @@ try {
 				'fields'              => 'ids',
 				'no_found_rows'       => false,
 				'ignore_sticky_posts' => true,
+				'has_password'        => false,
 			)
 		);
 		$expected_home_pages = (int) $expected_home_query->max_num_pages;
@@ -558,7 +560,15 @@ try {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the sitemap index from the test-owned build output.
 		$sitemap = file_get_contents( $output_dir . '/wp-sitemap.xml' );
 		staticberg_source_test_assert( is_string( $sitemap ) && ! str_contains( $sitemap, untrailingslashit( home_url( '/' ) ) ), 'The sitemap index still advertises the authoring URL.' );
-		staticberg_source_test_assert( is_string( $sitemap ) && ! str_contains( $sitemap, 'taxonomies-' ), 'The sitemap index advertises unsupported taxonomy sitemaps.' );
+		foreach ( array( 'category', 'post_tag', 'staticberg_topic' ) as $taxonomy_name ) {
+			staticberg_source_test_assert( is_string( $sitemap ) && str_contains( $sitemap, 'wp-sitemap-taxonomies-' . $taxonomy_name . '-1.xml' ), 'The sitemap index lacks the sitemap of a taxonomy: ' . $taxonomy_name );
+		}
+		// A post has a format, but formats have no exported pages.
+		staticberg_source_test_assert( is_string( $sitemap ) && ! str_contains( $sitemap, 'post_format' ), 'The sitemap index advertises a taxonomy without exported pages.' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read the generated taxonomy sitemap from the test-owned build output.
+		$topic_sitemap = file_get_contents( $output_dir . '/wp-sitemap-taxonomies-staticberg_topic-1.xml' );
+		staticberg_source_test_assert( is_string( $topic_sitemap ) && str_contains( $topic_sitemap, $expected_base . '/blog/staticberg-topics/staticberg-export-topic/' ), 'The custom taxonomy sitemap does not list its term.' );
+		staticberg_source_test_assert( empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_sitemap_urls_filtered' === $warning['code'] && str_starts_with( $warning['route'], 'wp-sitemap-taxonomies-' ) ) ), 'A taxonomy sitemap listed a page the build does not have.' );
 		$sitemap_document = new DOMDocument();
 		$sitemap_document->load( $output_dir . '/wp-sitemap.xml', LIBXML_NONET | LIBXML_NOBLANKS );
 		$sitemap_xpath = new DOMXPath( $sitemap_document );

@@ -820,10 +820,10 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 
 ### Custom taxonomy archives (on `feature/custom-post-types`)
 
-- Shipped: a build renders the archive of every term, empty ones included, of each public and publicly queryable custom taxonomy attached to posts, pages, or exported custom types, with pagination and pretty or plain permalinks. Links to them are rewritten instead of reported, term changes appear in the dashboard's change list, and a problem on a term page points at its template.
+- Shipped: a build renders the archive of every term, empty ones included, of each public and publicly queryable custom taxonomy attached to posts, pages, or exported custom types, with pagination and pretty or plain permalinks. Links to them are rewritten instead of reported, the sitemaps of categories, tags, and custom taxonomies list their non-empty terms, term changes appear in the dashboard's change list, and a problem on a term page points at its template.
 - Decisions: no setting, as for post types. Every term archive, categories and tags included, is now counted by a query that runs as its main query, so a plugin's page size or post types apply. A term without a pretty address is written under `<taxonomy>/<slug>/`.
 - Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, `composer test`, and the export, dashboard, source, theme, plugin, ci-build, docs, and import suites pass. By hand, a command-line build of the six-type fixture passed output validation and its term pages were checked in Chrome.
-- Known gaps: term pages are not in the sitemap (category and tag pages never were), and term feeds are not exported.
+- Known gaps: term feeds are not exported.
 
 ### Custom post types in the portable source (on `feature/custom-post-types`)
 

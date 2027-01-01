@@ -11,8 +11,8 @@ namespace Staticberg\Build;
  * Removes feed entries and sitemap locations that point at private, unsupported, or otherwise unexported content.
  */
 final class XmlRouteFilter {
-	/** Matches the URL or path of a post type's sitemap, the only child sitemaps with exported routes. */
-	public const POST_SITEMAP_PATTERN = '#/wp-sitemap-posts-[a-z0-9_-]+-[0-9]+\.xml$#';
+	/** Matches the URL or path of a post type's or taxonomy's sitemap, capturing which of the two and its name. */
+	public const CHILD_SITEMAP_PATTERN = '#/wp-sitemap-(posts|taxonomies)-([a-z0-9_-]+)-[0-9]+\.xml$#';
 
 	/** Namespace of RDF attributes such as `rdf:about` and `rdf:resource`. */
 	private const RDF_NAMESPACE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
@@ -94,11 +94,12 @@ final class XmlRouteFilter {
 	/**
 	 * Removes unsupported child sitemaps from a sitemap index and returns the supported ones.
 	 *
-	 * @param string $xml WordPress-generated sitemap index.
+	 * @param string   $xml        WordPress-generated sitemap index.
+	 * @param string[] $taxonomies Taxonomies whose term pages are exported.
 	 * @return array{xml: string, urls: string[]} Filtered index and child sitemap URLs.
 	 * @throws RenderException When the sitemap index cannot be parsed.
 	 */
-	public function filter_sitemap_index( string $xml ): array {
+	public function filter_sitemap_index( string $xml, array $taxonomies ): array {
 		$document = Markup::load_xml( $xml ) ?? throw new RenderException( 'invalid_xml', 'The sitemap index could not be parsed.' );
 
 		$urls  = array();
@@ -111,8 +112,8 @@ final class XmlRouteFilter {
 			}
 			$url  = $location->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode exposes the native camelCase textContent property.
 			$path = (string) UrlParser::parse( $url, PHP_URL_PATH );
-			// Only post type sitemaps are kept; taxonomy and author maps would list pages that may not be exported.
-			if ( preg_match( self::POST_SITEMAP_PATTERN, $path ) ) {
+			// Author maps, and maps of taxonomies without pages such as post formats, would list pages that are not exported.
+			if ( preg_match( self::CHILD_SITEMAP_PATTERN, $path, $matches ) && ( 'posts' === $matches[1] || in_array( $matches[2], $taxonomies, true ) ) ) {
 				$urls[] = $url;
 				continue;
 			}
