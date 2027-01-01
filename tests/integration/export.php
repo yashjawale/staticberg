@@ -254,6 +254,8 @@ try {
 			array(
 				'post_title'  => 'Staticberg book ' . $number,
 				'post_name'   => 'staticberg-book-' . $number,
+				// A term archive can list equal dates either way round, so two builds would differ.
+				'post_date'   => '2026-01-0' . ( $number + 1 ) . ' 00:00:00',
 				'post_status' => $book_status,
 				'post_type'   => $test_post_type_name,
 			),
