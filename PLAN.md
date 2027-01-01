@@ -807,3 +807,10 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, `composer test`, `npm run check:types`, `npm run test:admin`, `npm run build`, the source, theme, plugin, ci-build, docs, dashboard, import, and export suites, and `tests/build-environment.sh` pass. In headless Chrome: the copy button, highlighting, the five alert colors, the language control, and inserting an alert, in Twenty Twenty-Five. After the editor highlighting: typing, pasting, formatting, undo, a dark block, a phone-wide page, and an author's account in headless Chrome; duplicating, deleting, the code editor, the mobile preview, and saving in Chrome.
 - Known gaps: pages imported before this change keep quote alerts without colors until the source is imported again. Code is not highlighted in feeds. The editor shows no color for code over 100,000 characters, in browsers without the Highlight API, or from theme CSS aimed at `.hl-*`; a 2,000-line block typed about 40 ms slower per key than without a language (262 and 221 ms).
 
+
+### Theme records from 0.1.0 (on `fix/legacy-theme-records`)
+
+- Fixed: a theme source saved by 0.1.0 made export fail with `The "source" field is required`, on the command line and on the Source tab. Its record is read again and rewritten in the current form by the next export. A saved `git` source, which no longer exists, counts as nothing saved, so export asks or warns again.
+- Also: the source suite named the upload folder of December 2026, so it failed from January 2027.
+- Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, `composer test`, and the source, theme, plugin, ci-build, docs, dashboard, import, and export suites.
+- Known gaps: plugin records changed shape in the same way, but no tagged version wrote the old one; such a record is now ignored rather than read.

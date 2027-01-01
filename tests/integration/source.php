@@ -10,6 +10,7 @@
 
 use Staticberg\Build\BuildStore;
 use Staticberg\Source\SiteSettingsDocument;
+use Staticberg\Source\SiteTheme;
 use Staticberg\Source\SourceException;
 use Staticberg\Source\SourceExporter;
 use Staticberg\Source\SourceFilesystem;
@@ -656,6 +657,45 @@ try {
 	staticberg_source_test_assert( array( 'The font "Inter" loads files from fonts.example, which are not copied into source. The published site will depend on that server.' ) === array_values( preg_grep( '/^The font /', $summary['warnings'] ) ), 'The external font was not reported exactly once: ' . implode( ' | ', $summary['warnings'] ) );
 	staticberg_source_test_assert( 'wordpress.org' === Staticberg\Source\SiteSettingsDocument::parse_theme( Staticberg\Source\SourceFilesystem::read_file( $export_a . '/.staticberg/site.json' ) )->source, 'The assumed theme source is not wordpress.org.' ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- The source format's literal identifier, not prose.
 	staticberg_source_test_assert( false === get_option( 'staticberg_themes' ), 'An assumed theme source was remembered.' );
+
+	// Version 0.1.0 kept the declaration under `theme`; it is still read, and saved in the current form.
+	$slug = get_stylesheet();
+	update_option(
+		'staticberg_themes',
+		array(
+			$slug => array(
+				'theme'    => array(
+					'source' => 'local',
+					'slug'   => $slug,
+				),
+				'files'    => '',
+				'verified' => false,
+			),
+		)
+	);
+	( new SourceExporter() )->export( $staticberg_tmp . '/old-record' );
+	$declared = json_decode( SourceFilesystem::read_file( $staticberg_tmp . '/old-record/' . SiteSettingsDocument::PATH ), true )['theme'];
+	staticberg_source_test_assert( 'local' === $declared['source'], 'A theme source recorded by 0.1.0 was not used.' );
+	staticberg_source_test_assert( get_option( 'staticberg_themes' )[ $slug ] === $declared, 'A record from 0.1.0 was not saved in the current form.' );
+
+	// 0.1.0 could record a Git source, which can no longer be declared, so export asks for one again.
+	update_option(
+		'staticberg_themes',
+		array(
+			$slug => array(
+				'theme' => array(
+					'source'     => 'git',
+					'slug'       => $slug,
+					'repository' => 'https://github.com/owner/name',
+					'commit'     => str_repeat( 'a', 40 ),
+				),
+			),
+		)
+	);
+	staticberg_source_test_assert( ! ( new SiteTheme() )->has_saved(), 'A Git record counted as a saved theme source.' );
+	$summary = ( new SourceExporter() )->export( $staticberg_tmp . '/git-record' );
+	staticberg_source_test_assert( 1 === count( preg_grep( '/--theme-source/', $summary['warnings'] ) ), 'A dropped Git record was not reported.' );
+	delete_option( 'staticberg_themes' );
 	$files_a = staticberg_source_test_hashes( $export_a );
 	staticberg_source_test_assert( array() === array_filter( array_keys( $files_a ), static fn( string $path ): bool => str_contains( $path, 'secret' ) ), 'Draft, private, scheduled, or password-protected content was exported.' );
 	staticberg_source_test_assert( isset( $files_a['content/pages/docs/install.html'], $files_a['content/pages/guides/install.html'] ), 'Same-slug pages under different parents did not both export.' );
@@ -844,13 +884,15 @@ try {
 	staticberg_source_test_wipe();
 
 	// Design source that cannot be imported fails before the site changes, naming the file.
+	// The seed uploads the logo now, so its folder is this month's.
+	$logo            = 'public/media' . wp_upload_dir()['subdir'];
 	$design_failures = array(
 		'missing_reference|.staticberg/templates.json'     => array( '.staticberg/templates.json' => staticberg_source_test_edit( $export_a, '.staticberg/templates.json', '"slug": "sidebar"', '"slug": "nowhere"' ) ),
 		'missing_reference|.staticberg/templates/single.html' => array( '.staticberg/templates/single.html' => staticberg_source_test_edit( $export_a, '.staticberg/templates/single.html', 'pattern:callout', 'pattern:nope' ) ),
 		'unsupported_feature|.staticberg/parts/header.html' => array( '.staticberg/parts/header.html' => staticberg_source_test_edit( $export_a, '.staticberg/parts/header.html', '"ref":"navigation:main-menu"', '"ref":7' ) ),
 		'missing_reference|.staticberg/patterns.json'      => array( '.staticberg/patterns.json' => staticberg_source_test_edit( $export_a, '.staticberg/patterns.json', 'source-test.png', 'gone.png' ) ),
 		'missing_reference|.staticberg/global-styles.json' => array( '.staticberg/global-styles.json' => staticberg_source_test_edit( $export_a, '.staticberg/global-styles.json', 'source-test.png', 'gone.png' ) ),
-		'missing_reference|.staticberg/site.json'          => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '"logo": "public/media/2026/12/source-test.png"', '"logo": "public/media/2026/12/gone.png"' ) ),
+		'missing_reference|.staticberg/site.json'          => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '"logo": "' . $logo . '/source-test.png"', '"logo": "' . $logo . '/gone.png"' ) ),
 		'missing_reference|.staticberg/fonts.json'         => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', 'inter-400.woff2', 'gone.woff2' ) ),
 		'missing_reference|global-styles.json'             => array( '.staticberg/global-styles.json' => staticberg_source_test_edit( $export_a, '.staticberg/global-styles.json', 'inter-400.woff2', 'gone.woff2' ) ),
 		'invalid_file|.staticberg/fonts.json'              => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', '"public/design/fonts/lora-italic.ttf"', '"public/media/lora-italic.ttf"' ) ),

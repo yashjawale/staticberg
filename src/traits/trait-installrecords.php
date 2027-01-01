@@ -72,10 +72,10 @@ trait InstallRecords {
 	 */
 	public function from_github(): array {
 		$installed = array();
-		foreach ( (array) get_option( self::OPTION, array() ) as $slug => $record ) {
+		foreach ( array_keys( (array) get_option( self::OPTION, array() ) ) as $slug ) {
 			$key = $this->is_from_github( (string) $slug ) ? $this->key_of( (string) $slug ) : '';
 			if ( '' !== $key ) {
-				$installed[ $key ] = $this->declaration( $record );
+				$installed[ $key ] = $this->declaration( $this->record( (string) $slug ) );
 			}
 		}
 
@@ -129,9 +129,16 @@ trait InstallRecords {
 	 * Looks up the record of one directory.
 	 *
 	 * @param string $slug Directory name.
-	 * @return array<string, string>|null Declaration in its source form, or null when nothing is recorded.
+	 * @return array<string, string>|null Declaration in its source form, or null when nothing usable is recorded.
 	 */
 	private function record( string $slug ): ?array {
-		return ( (array) get_option( self::OPTION, array() ) )[ $slug ] ?? null;
+		$record = ( (array) get_option( self::OPTION, array() ) )[ $slug ] ?? null;
+		// Version 0.1.0 kept a theme's declaration under `theme`, beside details that are no longer used.
+		$record = $record['theme'] ?? $record;
+
+		// A source that can no longer be declared, such as 0.1.0's "git", counts as nothing recorded.
+		$sources = array( ThemeDeclaration::WORDPRESS_ORG, ThemeDeclaration::GITHUB, ThemeDeclaration::LOCAL );
+
+		return in_array( $record['source'] ?? '', $sources, true ) ? $record : null;
 	}
 }
