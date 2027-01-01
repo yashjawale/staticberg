@@ -844,13 +844,15 @@ try {
 	staticberg_source_test_wipe();
 
 	// Design source that cannot be imported fails before the site changes, naming the file.
+	// The seed uploads the logo now, so its folder is this month's.
+	$logo            = 'public/media' . wp_upload_dir()['subdir'];
 	$design_failures = array(
 		'missing_reference|.staticberg/templates.json'     => array( '.staticberg/templates.json' => staticberg_source_test_edit( $export_a, '.staticberg/templates.json', '"slug": "sidebar"', '"slug": "nowhere"' ) ),
 		'missing_reference|.staticberg/templates/single.html' => array( '.staticberg/templates/single.html' => staticberg_source_test_edit( $export_a, '.staticberg/templates/single.html', 'pattern:callout', 'pattern:nope' ) ),
 		'unsupported_feature|.staticberg/parts/header.html' => array( '.staticberg/parts/header.html' => staticberg_source_test_edit( $export_a, '.staticberg/parts/header.html', '"ref":"navigation:main-menu"', '"ref":7' ) ),
 		'missing_reference|.staticberg/patterns.json'      => array( '.staticberg/patterns.json' => staticberg_source_test_edit( $export_a, '.staticberg/patterns.json', 'source-test.png', 'gone.png' ) ),
 		'missing_reference|.staticberg/global-styles.json' => array( '.staticberg/global-styles.json' => staticberg_source_test_edit( $export_a, '.staticberg/global-styles.json', 'source-test.png', 'gone.png' ) ),
-		'missing_reference|.staticberg/site.json'          => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '"logo": "public/media/2026/12/source-test.png"', '"logo": "public/media/2026/12/gone.png"' ) ),
+		'missing_reference|.staticberg/site.json'          => array( '.staticberg/site.json' => staticberg_source_test_edit( $export_a, '.staticberg/site.json', '"logo": "' . $logo . '/source-test.png"', '"logo": "' . $logo . '/gone.png"' ) ),
 		'missing_reference|.staticberg/fonts.json'         => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', 'inter-400.woff2', 'gone.woff2' ) ),
 		'missing_reference|global-styles.json'             => array( '.staticberg/global-styles.json' => staticberg_source_test_edit( $export_a, '.staticberg/global-styles.json', 'inter-400.woff2', 'gone.woff2' ) ),
 		'invalid_file|.staticberg/fonts.json'              => array( '.staticberg/fonts.json' => staticberg_source_test_edit( $export_a, '.staticberg/fonts.json', '"public/design/fonts/lora-italic.ttf"', '"public/media/lora-italic.ttf"' ) ),
