@@ -329,8 +329,9 @@ final class RouteLinkDiagnostics {
 
 		// Snapshot public route registrations once; this scan runs for every rendered HTML document.
 		$prefixes = array();
+		$exported = PublicPostTypes::taxonomies();
 		foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) {
-			if ( in_array( $taxonomy->name, array( 'category', 'post_tag' ), true ) || ! is_array( $taxonomy->rewrite ) || empty( $taxonomy->rewrite['slug'] ) ) {
+			if ( in_array( $taxonomy->name, $exported, true ) || ! is_array( $taxonomy->rewrite ) || empty( $taxonomy->rewrite['slug'] ) ) {
 				continue;
 			}
 			$prefixes[ $this->get_rewrite_base( $taxonomy->rewrite ) ] = 'unsupported_taxonomy_archive_link';

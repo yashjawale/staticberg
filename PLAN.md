@@ -816,7 +816,14 @@ No Milestone 2 work has shipped on `main`. [PR #5](https://github.com/yashjawale
 - Shipped: a build renders each published, unprotected item of every public and publicly queryable post type that plugins and themes register, the archives of those with `has_archive` and their pagination, and their sitemaps, with pretty or plain permalinks. Links to them are rewritten, search indexes their items, the dashboard lists their changes, and a problem on an archive points at its template. Staticberg does not define post types.
 - Decisions: the same test as core's sitemaps chooses the types, so there is no setting. Archive pages are counted by a query that runs as the main query, so a plugin's own page size applies. An item without a pretty address is written under `<post type>/<slug>/`, apart from pages of the same name.
 - Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, `composer test`, `npm run check:types`, `npm run test:admin`, and the export, dashboard, source, theme, plugin, ci-build, docs, and import suites pass. By hand, with a fixture plugin (archive, hierarchical, no-rewrite, no-query-variable, empty, and private types): command-line and dashboard builds, the built pages in Chrome under a subpath, a link crawl, the change list, and problem hints. Search was checked only for its markup, with a stand-in for Pagefind.
-- Known gaps: custom taxonomy archives (still reported) and post type feeds are not exported.
+- Known gaps: post type feeds are not exported.
+
+### Custom taxonomy archives (on `feature/custom-post-types`)
+
+- Shipped: a build renders the archive of every term, empty ones included, of each public and publicly queryable custom taxonomy attached to posts, pages, or exported custom types, with pagination and pretty or plain permalinks. Links to them are rewritten instead of reported, term changes appear in the dashboard's change list, and a problem on a term page points at its template.
+- Decisions: no setting, as for post types. Every term archive, categories and tags included, is now counted by a query that runs as its main query, so a plugin's page size or post types apply. A term without a pretty address is written under `<taxonomy>/<slug>/`.
+- Validation (WordPress 7.1/PHP 8.4 wp-env): `composer lint`, `composer cs`, `composer test`, and the export, dashboard, source, theme, plugin, ci-build, docs, and import suites pass. By hand, a command-line build of the six-type fixture passed output validation and its term pages were checked in Chrome.
+- Known gaps: term pages are not in the sitemap (category and tag pages never were), and term feeds are not exported.
 
 ### Custom post types in the portable source (on `feature/custom-post-types`)
 

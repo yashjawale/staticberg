@@ -171,14 +171,14 @@ final class SiteSnapshot {
 	}
 
 	/**
-	 * Adds categories and tags, which have archive pages of their own.
+	 * Adds categories, tags, and custom taxonomy terms, which have archive pages of their own.
 	 *
 	 * @param array<string, array{hash: string, kind: string, title: string, time: int}> $items Items, appended to.
 	 */
 	private function add_terms( array &$items ): void {
 		$terms = get_terms(
 			array(
-				'taxonomy'   => array( 'category', 'post_tag' ),
+				'taxonomy'   => PublicPostTypes::taxonomies(),
 				'hide_empty' => false,
 			)
 		);

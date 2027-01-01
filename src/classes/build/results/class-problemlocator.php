@@ -211,7 +211,14 @@ final class ProblemLocator {
 		if ( '404.html' === $route ) {
 			$slug = '404';
 		} elseif ( null !== $source && 'term' === $source['type'] ) {
-			$slug = 'post_tag' === ( $source['taxonomy'] ?? '' ) ? 'tag' : 'category';
+			$taxonomy = $source['taxonomy'] ?? '';
+			$term     = get_term( $source['id'], $taxonomy );
+			$slug     = match ( $taxonomy ) {
+				'category' => 'category',
+				'post_tag' => 'tag',
+				// WordPress derives the taxonomy's own template and the generic ones from the term's.
+				default    => 'taxonomy-' . $taxonomy . ( $term instanceof \WP_Term ? '-' . $term->slug : '' ),
+			};
 		} elseif ( null !== $source && 'archive' === $source['type'] ) {
 			$prefix = 'archive';
 			$slug   = 'archive-' . ( $source['post_type'] ?? '' );

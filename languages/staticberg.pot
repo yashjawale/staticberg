@@ -7,7 +7,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T18:35:53+00:00\n"
+"POT-Creation-Date: 2027-01-01T03:03:18+00:00\n"
 "Project-Id-Version: Staticberg 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/staticberg\n"
 "X-Domain: staticberg\n"
@@ -330,7 +330,7 @@ msgid "Site settings"
 msgstr ""
 
 #: src/classes/build/results/class-builddiagnostics.php:243
-#: src/classes/build/results/class-builddiagnostics.php:279
+#: src/classes/build/results/class-builddiagnostics.php:284
 msgid "Changed"
 msgstr ""
 
@@ -462,19 +462,31 @@ msgstr ""
 msgid "Tag removed"
 msgstr ""
 
-#: src/classes/build/results/class-builddiagnostics.php:275
-msgid "New item"
-msgstr ""
-
-#: src/classes/build/results/class-builddiagnostics.php:275
-msgid "Item updated"
-msgstr ""
-
-#: src/classes/build/results/class-builddiagnostics.php:275
-msgid "Item removed"
+#: src/classes/build/results/class-builddiagnostics.php:278
+msgid "New term"
 msgstr ""
 
 #: src/classes/build/results/class-builddiagnostics.php:278
+msgid "Term updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:278
+msgid "Term removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:279
+msgid "New item"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:279
+msgid "Item updated"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:279
+msgid "Item removed"
+msgstr ""
+
+#: src/classes/build/results/class-builddiagnostics.php:283
 msgid "(no title)"
 msgstr ""
 

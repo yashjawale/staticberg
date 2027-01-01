@@ -46,6 +46,10 @@ final class QueryRouteMapper {
 		if ( ! function_exists( 'get_option' ) ) {
 			return null;
 		}
+		// The address of a term whose taxonomy has no query variable of its own: `?taxonomy=genre&term=sci-fi`.
+		if ( 2 === count( $query ) && isset( $query['taxonomy'], $query['term'] ) && is_string( $query['term'] ) && in_array( $query['taxonomy'], PublicPostTypes::taxonomies(), true ) ) {
+			return $this->get_term_archive_path( get_term_by( 'slug', $query['term'], $query['taxonomy'] ) );
+		}
 		// The address of a custom post type item that has no query variable of its own: `?post_type=book&p=12`.
 		if ( 2 === count( $query ) && isset( $query['post_type'], $query['p'] ) && get_post_type( absint( $query['p'] ) ) === $query['post_type'] ) {
 			unset( $query['post_type'] );
@@ -98,6 +102,14 @@ final class QueryRouteMapper {
 			return $this->get_term_archive_path( get_term_by( 'slug', sanitize_title( $query['tag'] ), 'post_tag' ) );
 		}
 
+		// A custom taxonomy's term without pretty permalinks, such as `?genre=sci-fi`.
+		foreach ( PublicPostTypes::taxonomies() as $taxonomy ) {
+			$query_var = get_taxonomy( $taxonomy )?->query_var;
+			if ( $query_var && isset( $query[ $query_var ] ) && is_string( $query[ $query_var ] ) ) {
+				return $this->get_term_archive_path( get_term_by( 'slug', $query[ $query_var ], $taxonomy ) );
+			}
+		}
+
 		return null;
 	}
 
@@ -129,7 +141,7 @@ final class QueryRouteMapper {
 	}
 
 	/**
-	 * Maps a category or tag lookup result to its archive path.
+	 * Maps a term lookup result to its archive path.
 	 *
 	 * @param mixed $term Result of a term lookup, which is not a term when nothing was found.
 	 * @return string|null Relative static route path, or null when there is no such archive.
@@ -143,8 +155,18 @@ final class QueryRouteMapper {
 			return null;
 		}
 
-		return $this->get_pretty_permalink_path( $term_url )
-			?? $this->decode_slug_path( 'category' === $term->taxonomy ? $this->get_category_path( $term ) : $this->get_term_base_path( 'tag_base', 'tag', $term->slug ) );
+		$pretty = $this->get_pretty_permalink_path( $term_url );
+		if ( null !== $pretty ) {
+			return $pretty;
+		}
+		// A custom taxonomy's name keeps its terms apart from pages, as a custom post type's name does its items.
+		$path = match ( $term->taxonomy ) {
+			'category' => $this->get_category_path( $term ),
+			'post_tag' => $this->get_term_base_path( 'tag_base', 'tag', $term->slug ),
+			default    => $term->taxonomy . '/' . $term->slug,
+		};
+
+		return $this->decode_slug_path( $path );
 	}
 
 	/**

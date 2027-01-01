@@ -86,7 +86,7 @@ function staticberg_export_test_snapshot( string $directory ): array {
 		if ( 'staticberg-manifest.json' === $relative_path ) {
 			$manifest = json_decode( (string) $content, true );
 			if ( is_array( $manifest ) && isset( $manifest['warnings'] ) ) {
-				// The temporary custom route registrations exist only in the parent integration request, not its nested WP-CLI process.
+				// This process keeps the route bases of its first build, whose permalinks the nested WP-CLI process no longer has.
 				$manifest['warnings'] = array_values(
 					array_filter(
 						$manifest['warnings'],
@@ -183,7 +183,6 @@ $fixture_post_id     = 0;
 $fixture_post_ids    = array();
 $excluded_post_ids   = array();
 $fixture_term_ids    = array();
-$test_taxonomy_name  = 'staticberg_topic';
 $test_post_type_name = 'staticberg_book';
 // Registered for the HTTP requests that render pages, which do not run this script.
 $test_post_type_plugin        = WPMU_PLUGIN_DIR . '/staticberg-export-e2e.php';
@@ -225,38 +224,30 @@ try {
 		$empty_archive_renders = 'unexpected_status' !== $exception->get_error_code();
 	}
 	staticberg_source_test_assert( $empty_archive_renders, 'WordPress did not render the empty category archive successfully.' );
-	$taxonomy_registration  = register_taxonomy(
-		$test_taxonomy_name,
-		array( 'post' ),
-		array(
-			'public'  => true,
-			'rewrite' => array(
-				'slug'       => 'staticberg-topics',
-				'with_front' => true,
-			),
-		)
-	);
-	$post_type_registration = register_post_type(
-		$test_post_type_name,
-		array(
-			'public'      => true,
-			'has_archive' => true,
-			'rewrite'     => array(
-				'slug'       => 'staticberg-books',
-				'with_front' => true,
-			),
-		)
-	);
-	staticberg_source_test_assert( ! is_wp_error( $taxonomy_registration ) && ! is_wp_error( $post_type_registration ), 'Custom route diagnostic fixtures could not be registered.' );
 	staticberg_export_test_write_file(
 		$test_post_type_plugin,
-		"<?php add_action( 'init', static function () { register_post_type( 'staticberg_book', array( 'public' => true, 'has_archive' => true, 'rewrite' => array( 'slug' => 'staticberg-books', 'with_front' => true ) ) ); } );\n"
+		"<?php\n"
+		. "function staticberg_export_e2e_register() {\n"
+		. "register_post_type( 'staticberg_book', array( 'public' => true, 'has_archive' => true, 'rewrite' => array( 'slug' => 'staticberg-books', 'with_front' => true ) ) );\n"
+		. "register_taxonomy( 'staticberg_topic', array( 'post', 'staticberg_book' ), array( 'public' => true, 'rewrite' => array( 'slug' => 'staticberg-topics', 'with_front' => true ) ) );\n"
+		// Terms of this one are asked for by taxonomy and term name when permalinks are plain.
+		. "register_taxonomy( 'staticberg_shelf', 'staticberg_book', array( 'public' => true, 'query_var' => false ) );\n"
+		// Public, but without pages of its own, so a link to it stays reported.
+		. "register_taxonomy( 'staticberg_hidden', 'post', array( 'public' => true, 'publicly_queryable' => false, 'rewrite' => array( 'slug' => 'staticberg-hidden', 'with_front' => true ) ) );\n"
+		. "}\n"
+		. "add_action( 'init', 'staticberg_export_e2e_register' );\n"
 		// A plugin's own archive page size, one below the site's setting.
-		. "add_action( 'pre_get_posts', static function ( \$query ) { if ( \$query->is_main_query() && is_post_type_archive( 'staticberg_book' ) ) { \$query->set( 'posts_per_page', 1 ); } } );\n"
+		. "add_action( 'pre_get_posts', static function ( \$query ) { if ( \$query->is_main_query() && ( \$query->is_post_type_archive( 'staticberg_book' ) || \$query->is_tax( 'staticberg_topic' ) ) ) { \$query->set( 'posts_per_page', 1 ); } } );\n"
 	);
-	// This process discovers the pages, so it needs the hook too.
+	// This process discovers the pages, so it needs the types and the hook too.
 	require_once $test_post_type_plugin;
+	staticberg_export_e2e_register();
 	flush_rewrite_rules( false );
+	$topic_term_id                        = staticberg_export_test_create_term( 'Staticberg export topic', 'staticberg_topic' );
+	$empty_topic_term_id                  = staticberg_export_test_create_term( 'Staticberg export quiet topic', 'staticberg_topic' );
+	$shelf_term_id                        = staticberg_export_test_create_term( 'Staticberg export shelf', 'staticberg_shelf' );
+	$fixture_term_ids['staticberg_topic'] = array( $topic_term_id, $empty_topic_term_id );
+	$fixture_term_ids['staticberg_shelf'] = array( $shelf_term_id );
 	// Three items make three archive pages at one per page; the draft must not be exported.
 	foreach ( array( 'publish', 'publish', 'publish', 'draft' ) as $number => $book_status ) {
 		$book_id = wp_insert_post(
@@ -270,6 +261,8 @@ try {
 		);
 		staticberg_source_test_assert( ! is_wp_error( $book_id ), 'A custom post type fixture could not be created.' );
 		$fixture_book_ids[] = (int) $book_id;
+		wp_set_object_terms( (int) $book_id, array( $topic_term_id ), 'staticberg_topic' );
+		wp_set_object_terms( (int) $book_id, array( $shelf_term_id ), 'staticberg_shelf' );
 	}
 	for ( $post_number = 1; $post_number <= 4; ++$post_number ) {
 		$fixture_id = wp_insert_post(
@@ -344,7 +337,7 @@ try {
 	wp_update_post(
 		array(
 			'ID'           => $page_id,
-			'post_content' => $page_content . '<!-- wp:html --><div class="wp-block-query-pagination"><a href="/?query-42-page=2">Unsupported Query Loop pagination</a></div><span class="post-page-numbers">1</span><form action="/" method="get"><input name="s"></form><link rel="alternate" type="application/json+oembed" href="/wp-json/oembed/1.0/embed"><a href="/?preview=true&amp;preview_id=1">Unsupported preview</a><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Pretty author archive</a><a href="/?m=202601">Unsupported date archive</a><a href="' . esc_url( get_year_link( 2026 ) ) . '">Year archive</a><a href="' . esc_url( get_day_link( 2026, 1, 1 ) ) . '">Day archive</a><a href="' . esc_url( wp_login_url( home_url( '/' ) ) ) . '">Sign in</a><p class="post-nav-links">Pages: <span class="post-page-numbers current">1</span> <a class="post-page-numbers" href="' . esc_url( home_url( '/staticberg-export-e2e/2/' ) ) . '">2</a></p><a href="/wp-admin/">Unsupported admin link</a><a href="' . esc_url( rest_url() ) . '">REST link</a><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Fixture category link</a><a href="' . esc_url( home_url( '/blog/staticberg-topics/review-term/' ) ) . '">Custom taxonomy with front</a><a href="' . esc_url( home_url( '/blog/staticberg-books/staticberg-book-0/' ) ) . '">Custom post type with front</a><!-- /wp:html -->',
+			'post_content' => $page_content . '<!-- wp:html --><div class="wp-block-query-pagination"><a href="/?query-42-page=2">Unsupported Query Loop pagination</a></div><span class="post-page-numbers">1</span><form action="/" method="get"><input name="s"></form><link rel="alternate" type="application/json+oembed" href="/wp-json/oembed/1.0/embed"><a href="/?preview=true&amp;preview_id=1">Unsupported preview</a><a href="' . esc_url( get_author_posts_url( get_current_user_id() ) ) . '">Pretty author archive</a><a href="/?m=202601">Unsupported date archive</a><a href="' . esc_url( get_year_link( 2026 ) ) . '">Year archive</a><a href="' . esc_url( get_day_link( 2026, 1, 1 ) ) . '">Day archive</a><a href="' . esc_url( wp_login_url( home_url( '/' ) ) ) . '">Sign in</a><p class="post-nav-links">Pages: <span class="post-page-numbers current">1</span> <a class="post-page-numbers" href="' . esc_url( home_url( '/staticberg-export-e2e/2/' ) ) . '">2</a></p><a href="/wp-admin/">Unsupported admin link</a><a href="' . esc_url( rest_url() ) . '">REST link</a><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Fixture category link</a><a href="' . esc_url( get_term_link( $topic_term_id, 'staticberg_topic' ) ) . '">Custom taxonomy with front</a><a href="' . esc_url( home_url( '/blog/staticberg-hidden/review-term/' ) ) . '">Taxonomy without pages</a><a href="' . esc_url( home_url( '/blog/staticberg-books/staticberg-book-0/' ) ) . '">Custom post type with front</a><!-- /wp:html -->',
 		)
 	);
 	$failed_output_dir  = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-failure-' . wp_generate_password( 12, false );
@@ -510,7 +503,14 @@ try {
 		// The one visible REST link is all that is left to say about these endpoints.
 		staticberg_source_test_assert( empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_internal_route_link' === $warning['code'] && preg_match( '/[?&](?:ver|query-42-page)=/', (string) ( $warning['target'] ?? '' ) ) ) ), 'A versioned file or a Query Loop page number was reported as an unsupported route.' );
 		staticberg_source_test_assert( 1 === count( array_filter( $result['warnings'], static fn( array $warning ): bool => in_array( $warning['code'], array( 'unsupported_rest_link', 'unsupported_internal_route_link' ), true ) && $page_path === $warning['route'] && str_contains( (string) ( $warning['target'] ?? '' ), 'wp-json' ) ) ), 'Discovery links still produce warnings.' );
-		staticberg_source_test_assert( ! empty( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_taxonomy_archive_link' === $warning['code'] && $page_path === $warning['route'] ) ), 'A custom taxonomy link with with_front enabled did not produce a build warning.' );
+		$taxonomy_warnings = array_values( array_filter( $result['warnings'], static fn( array $warning ): bool => 'unsupported_taxonomy_archive_link' === $warning['code'] && $page_path === $warning['route'] ) );
+		staticberg_source_test_assert( 1 === count( $taxonomy_warnings ) && str_contains( (string) $taxonomy_warnings[0]['target'], 'staticberg-hidden' ), 'Only the link to a taxonomy without pages should be reported: ' . wp_json_encode( $taxonomy_warnings ) );
+		// Three books at the topic's own one per page, and a term with nothing in it.
+		foreach ( array( 'blog/staticberg-topics/staticberg-export-topic', 'blog/staticberg-topics/staticberg-export-topic/page/3', 'blog/staticberg-topics/staticberg-export-quiet-topic' ) as $topic_path ) {
+			staticberg_source_test_assert( in_array( $topic_path . '/index.html', $result['routes'], true ), 'A custom taxonomy archive page was not exported: ' . $topic_path );
+		}
+		staticberg_source_test_assert( ! in_array( 'blog/staticberg-topics/staticberg-export-topic/page/4/index.html', $result['routes'], true ), 'A custom taxonomy archive got a page it does not have.' );
+		staticberg_source_test_assert( is_string( $page_html ) && str_contains( $page_html, 'href="' . $expected_base . '/blog/staticberg-topics/staticberg-export-topic/"' ), 'A link to a custom taxonomy archive was not rewritten.' );
 		foreach ( array( 'staticberg-book-0', 'staticberg-book-2', '', 'page/2', 'page/3' ) as $book_path ) {
 			$book_route = ltrim( 'blog/staticberg-books/' . $book_path, '/' );
 			staticberg_source_test_assert( in_array( rtrim( $book_route, '/' ) . '/index.html', $result['routes'], true ), 'A custom post type item or archive page was not exported: ' . $book_route );
@@ -679,7 +679,7 @@ try {
 	wp_update_post(
 		array(
 			'ID'           => $page_id,
-			'post_content' => get_post_field( 'post_content', $page_id ) . '<!-- wp:html --><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Query-style category link</a><a href="?p=' . (int) $fixture_post_ids[0] . '">Relative query-only post shortlink</a><a href="' . esc_url( get_permalink( $non_latin_post_id ) ) . '">Non-Latin post</a><!-- /wp:html -->',
+			'post_content' => get_post_field( 'post_content', $page_id ) . '<!-- wp:html --><a href="' . esc_url( get_term_link( $child_category_id, 'category' ) ) . '">Query-style category link</a><a href="?p=' . (int) $fixture_post_ids[0] . '">Relative query-only post shortlink</a><a href="' . esc_url( get_permalink( $non_latin_post_id ) ) . '">Non-Latin post</a><a href="' . esc_url( get_term_link( $topic_term_id, 'staticberg_topic' ) ) . '">Query-style topic link</a><a href="' . esc_url( get_term_link( $shelf_term_id, 'staticberg_shelf' ) ) . '">Query-style shelf link</a><!-- /wp:html -->',
 		)
 	);
 	$plain_output_dir = trailingslashit( sys_get_temp_dir() ) . 'staticberg-export-query-permalinks-' . wp_generate_password( 12, false );
@@ -706,6 +706,12 @@ try {
 	staticberg_source_test_assert( is_string( $plain_page_html ) && str_contains( $plain_page_html, rtrim( $destination_urls[1], '/' ) . '/' . rawurlencode( 'staticberg-परीक्षण' ) . '/"' ), 'A link to a non-Latin post was not rewritten to its percent-encoded route.' );
 	foreach ( array( 'staticberg_book/staticberg-book-0', 'staticberg_book', 'staticberg_book/page/2' ) as $plain_book_route ) {
 		staticberg_source_test_assert( in_array( $plain_book_route . '/index.html', $plain_result['routes'], true ), 'A query-style custom post type address was not mapped to a static path: ' . $plain_book_route );
+	}
+	foreach ( array( 'staticberg_topic/staticberg-export-topic', 'staticberg_topic/staticberg-export-topic/page/3', 'staticberg_shelf/staticberg-export-shelf', 'staticberg_shelf/staticberg-export-shelf/page/2' ) as $plain_term_route ) {
+		staticberg_source_test_assert( in_array( $plain_term_route . '/index.html', $plain_result['routes'], true ), 'A query-style custom taxonomy address was not mapped to a static path: ' . $plain_term_route );
+	}
+	foreach ( array( 'staticberg_topic/staticberg-export-topic', 'staticberg_shelf/staticberg-export-shelf' ) as $plain_term_path ) {
+		staticberg_source_test_assert( str_contains( $plain_page_html, rtrim( $destination_urls[1], '/' ) . '/' . $plain_term_path . '/' ), 'A query-style custom taxonomy link was not rewritten: ' . $plain_term_path );
 	}
 	$last_tag_id = 0;
 	for ( $term_number = 1; $term_number <= 101; ++$term_number ) {
@@ -780,6 +786,40 @@ try {
 		}
 	}
 
+	$topic_items = ( new \Staticberg\Build\SiteSnapshot() )->take();
+	$topic_item  = $topic_items[ 'staticberg_topic:' . $topic_term_id ] ?? null;
+	staticberg_source_test_assert( null !== $topic_item, 'A custom taxonomy term is not part of the change list.' );
+	$topic_change = \Staticberg\Build\BuildDiagnostics::describe_change( array( 'change' => 'edited' ) + $topic_item );
+	staticberg_source_test_assert( 'Term updated' === $topic_change['detail'], 'A changed term was not described as one.' );
+
+	$topic_template_id  = wp_insert_post(
+		array(
+			'post_type'    => 'wp_template',
+			'post_name'    => 'taxonomy-staticberg_topic',
+			'post_title'   => 'Staticberg topic template',
+			'post_status'  => 'publish',
+			'post_content' => '<!-- wp:query-pagination /-->',
+		)
+	);
+	$fixture_post_ids[] = (int) $topic_template_id;
+	wp_set_object_terms( $topic_template_id, get_stylesheet(), 'wp_theme' );
+	$topic_location = ( new \Staticberg\Build\ProblemLocator(
+		array(
+			'topic/index.html' => array(
+				'type'     => 'term',
+				'id'       => $topic_term_id,
+				'taxonomy' => 'staticberg_topic',
+			),
+		)
+	) )->locate(
+		array(
+			'code'   => 'unsupported_independent_pagination',
+			'target' => '',
+			'routes' => array( 'topic/index.html' ),
+		)
+	);
+	staticberg_source_test_assert( get_stylesheet() . '//taxonomy-staticberg_topic' === ( $topic_location['id'] ?? '' ), 'A problem on a term page did not point at its template.' );
+
 	// The command must not report success for a site with a dead link.
 	wp_update_post(
 		array(
@@ -813,7 +853,7 @@ try {
 	foreach ( $fixture_post_ids as $fixture_id ) {
 		wp_delete_post( $fixture_id, true );
 	}
-	foreach ( $fixture_book_ids as $fixture_id ) {
+	foreach ( array_merge( $excluded_post_ids, $fixture_book_ids ) as $fixture_id ) {
 		wp_delete_post( $fixture_id, true );
 	}
 	wp_delete_file( $test_post_type_plugin );
@@ -822,8 +862,10 @@ try {
 			wp_delete_term( $term_id, $taxonomy_name );
 		}
 	}
-	if ( taxonomy_exists( $test_taxonomy_name ) ) {
-		unregister_taxonomy( $test_taxonomy_name );
+	foreach ( array( 'staticberg_topic', 'staticberg_shelf', 'staticberg_hidden' ) as $taxonomy_name ) {
+		if ( taxonomy_exists( $taxonomy_name ) ) {
+			unregister_taxonomy( $taxonomy_name );
+		}
 	}
 	if ( post_type_exists( $test_post_type_name ) ) {
 		unregister_post_type( $test_post_type_name );
